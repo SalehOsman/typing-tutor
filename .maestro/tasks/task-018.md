@@ -5,7 +5,9 @@
 - Methodology: `standard` (rules: `.maestro/EXECUTOR_RULES.md`)
 - Kind: feature
 - Base: `main` at `d917a52`. Work on branch `feature/FEAT-24`. Never commit on `main`, never merge.
-- **Read first:** `docs/curriculum-spec.md` (approved by the user). Sections 2, 3.2, 5.1, 5.2, 6, 7, 8 and
+- **Read first:** `docs/curriculum-spec.md` (approved by the user; §5.1, §5.2, §6.2, §7 and §11 were
+  UPDATED on 2026-11-08 — Arabic order now follows tybaa.com in 20 lessons, English 15 lessons; take
+  only the order from references, never copy their texts). Sections 2, 3.2, 5.1, 5.2, 6, 7, 8 and
   11 are requirements for this task. Section 9/9b (lesson engine, stars, level certificates) is a
   later feature — do not build it here.
 
@@ -29,10 +31,11 @@
                            … ],
                 "test": "ar-beginner-test" } ] }
 ```
-      Lesson ids `ar-beginner-00` … `ar-beginner-13` / `en-beginner-00` … `en-beginner-13`, files
-      `<language>/beginner-NN.json`; level test `<language>/beginner-test.json`.
+      Lesson ids `ar-beginner-00` … `ar-beginner-19` (20 lessons) / `en-beginner-00` … `en-beginner-14`
+      (15 lessons) — spec §5.1/§5.2 as updated 2026-11-08; files `<language>/beginner-NN.json`; level test `<language>/beginner-test.json`.
 - [ ] Lesson files follow spec §6.2 (`id, language, level, order, unit, new_keys, goal, i18n, stages`).
-      Units and `new_keys` per spec §5.1 (Arabic) and §5.2 (English). Lesson 13 = review (no new keys).
+      Units and `new_keys` per spec §5.1 (Arabic) and §5.2 (English). The last lesson of each language = review (no new keys). Units, in this order for both languages:
+      `intro`, `home-row`, `top-row`, `bottom-row`, `shift-symbols`, `numbers`, `review`.
       Lesson 00 = intro: for now only its trial exercise (spec §4 item 6) as one `introduce` stage;
       the onboarding screens come with the engine.
 - [ ] Level test file: `{ "id", "language", "level": "beginner", "type": "level-test", "text" }`,
@@ -53,14 +56,15 @@
 - [ ] Rust or Node tests (run by `cargo test --all-targets`) implementing every rule of spec §7,
       including: by the end of the beginner level every Arabic letter
       (ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي ة ى ء أ إ آ ؤ ئ) and every English
-      letter a–z has been taught; digits 0–9 taught in lesson 12; both indexes have the same structure.
+      letter a–z has been taught; digits 0–9 taught in the `numbers` unit; both indexes have the same levels, the same units in the
+      same order and a level test (lesson counts per unit may differ — spec §7 rule 8 as updated).
       Each rule has a red test with a deliberately broken fixture.
 
 ### D. Wiring (interim, decision 1)
 - [ ] Remove `ARABIC_LESSONS`, `ENGLISH_LESSONS`, `ARABIC_TESTS`, `ENGLISH_TESTS` and the old
       `assets/lessons/`, `assets/tests/`; `getCurriculumStages` / `getCurriculumTests` and the
       certificate catalog are built from `index.json` + i18n. Lesson menu: units as stage headers,
-      lessons 0–13 with titles in the UI language. Tests menu: the beginner level test (duration chips
+      all lessons of the level with titles in the UI language. Tests menu: the beginner level test (duration chips
       keep working). Lesson/test loading uses the joined stage texts through `startExercise`.
 - [ ] `src/assets/loader.rs` and the CLI read the new format (`cargo run --bin cli -- --lesson 1 …`
       still works).
@@ -79,7 +83,7 @@
 ### F. Tests and verification
 - [ ] Red before green. Verify: `cargo build --release && cargo test --all-targets`; clippy no new warnings.
 - [ ] **Manual check in the report** (release build, temp APPDATA/LOCALAPPDATA, real WebView2): both
-      training languages, lesson menu shows 14 lessons in 5 units, lesson 1 and the level test can be
+      training languages, lesson menu shows 20 Arabic / 15 English lessons in 7 units, lesson 1 and the level test can be
       typed to completion (Enter between stages), special-key labels follow the UI language.
 
 ## Constraints
