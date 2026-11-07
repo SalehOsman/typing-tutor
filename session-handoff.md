@@ -1,38 +1,30 @@
 # Session Handoff - مدرب الطباعة (Arabic Typing Tutor)
 
-## Quality Gate Verification (FEAT-21: Task 012 — Built-in Sample Dictations, Slower Playback Without Distortion, and B2 Bug Fixes)
+## Quality Gate Verification (FEAT-21: Task 016 Round 1 Fixes — Speed Control, Visible Dialogs, Game Input)
 - **Branch**: `feature/FEAT-21` (active; never merged to main)
-- **Node.js Test Suite**: 147/147 tests passing (100% green) across all 8 suites in `tests/js/`.
+- **Node.js Test Suite**: 159/159 tests passing (100% green) across all 8 suites in `tests/js/` (12 new tests added for Task 016).
 - **Rust Test Suite**: 153/153 tests passing (100% green) across all 28 test suites (`cargo test --all-targets`).
-- **Release Binary**: Standalone optimized executable built cleanly at `target/release/typing-tutor.exe` (27.2 MB).
-- **Clippy**: 0 errors, 0 new warnings on `cargo clippy --all-targets`.
-- **Real App Verification**: 6 screenshots captured and verified in artifact directory `C:\Users\saleh\.gemini\antigravity\brain\4c3c3a8b-a352-4a14-8ef2-3e6ab967e591/`.
-- **Key Accomplishments in FEAT-21**:
-  1. **Built-in Sample Dictations**:
-     - Embedded `ar-sample-01.mp3`, `en-sample-01.mp3`, and `samples.json` in release binary with distribution rights `README.md`.
-     - Samples appear first in dictation dropdown with localized "sample" badge (`.dictation-sample-badge`) matching current training language.
-     - Dedicated read-only group in Settings → Dictations with practice buttons and no delete buttons.
-     - "Show sample dictations" switch in Settings → Preferences backed by `localStorage['show_sample_dictations']`.
-     - Completed samples recorded in history as `ExerciseType::Dictation { id: "sample:<id>" }`.
-  2. **Pitch-Preserving Playback Speed Controls**:
-     - Allowed rates: `1`, `0.9`, `0.8`, `0.75` selectable via `#dictation-playback-speed` in player bar.
-     - Pitch preservation enforced via `preservesPitch`, `webkitPreservesPitch`, and `mozPreservesPitch` before playback.
-     - Playback rate applied on track load, replay, and pause/resume; persisted in `localStorage['dictation_speed']` with fallback to `1`.
-  3. **B2: Enter for Line Breaks**:
-     - Pure helper `TypingCore.normalizeExerciseText(text)` normalizes CRLF/CR to LF, strips trailing spaces before newlines, collapses consecutive newlines, and trims overall text across all exercise loaders.
-     - `matchKeystroke(chars, cursor, 'Enter')` advances 1 character on `\n` (`status: 'correct'`) and records an error on non-newline characters.
-     - Current newline span displays visual "↵" marker (`.char-box.char-newline.char-current::before`).
-     - Virtual keyboard visual guide highlights Enter key and right pinky finger when next character is `\n`.
-  4. **B2: Repeat Reloads Correct Target**:
-     - Pure helper `TypingCore.resolveRepeatTarget(state)` resolves the exact exercise target strictly from state properties (`currentExerciseType` and IDs), completely ignoring tab CSS classes.
-     - Tested across all exercise types, specifically verifying "dictation then article then repeat".
-  5. **B2: Replaced Native Browser Dialogs**:
-     - Replaced all 6 native `alert()` and `confirm()` calls with accessible in-app modal `#modal-app-dialog` using `.textContent` only (safe against XSS).
-     - Full keyboard navigation: Escape cancels, Enter confirms, tab focus trapped.
-     - Static test `test_static_no_native_dialogs_in_ui_js` guarantees 0 native dialog calls in `assets/ui/*.js`.
-  6. **Requirement F: Single Entry Point & State Invariants**:
-     - Unified single entry point `startExercise(spec)` with incremental `currentExerciseRunId++`, interval clearing, stats reset, and clean span rebuild.
-     - Scripted sequence invariant test verifies after every action: exactly 1 `.char-current`, at most 1 `.char-error`, total spans equal text length, no `.char-correct` at/after cursor, and at most 1 active countdown interval.
+- **Release Binary**: Standalone optimized executable built cleanly at `target/release/typing-tutor.exe`.
+- **Clippy**: 0 errors, 15 pre-existing warnings (0 new warnings) on `cargo clippy --all-targets`.
+- **Real App Verification**: Real WebView2 CDP manual verification with temp APPDATA/LOCALAPPDATA:
+  1. Dictation speed 0.75: stored value `'0.75'`, select value `'0.75'`, audio `playbackRate: 0.75`, `preservesPitch: true`.
+  2. In-app dialog: opened with `display: 'flex'`, `computedZIndex: '10050'`, deleted custom article from storage upon confirmation.
+  3. Words War input: typed "abc" successfully into `#game-word-input` (`value === "abc"`).
+  4. Multi-line article: typed line 1, pressed Enter on `\n`, typed line 2, pressed Enter on `\n`, typed line 3, completed exercise with `summaryVisible: true`.
+- **Key Accomplishments in Task 016 Round 1 Fixes**:
+  1. **Speed Control Boundary Conversion (Finding 1 - Blocking)**:
+     - Converted string inputs from `<select>` and `localStorage` using `Number(speed)` at the boundary in `setDictationSpeed(speed)` and `initDictationSpeed()`, keeping `DictationCore.normalizePlaybackRate` strictly typed for numbers.
+     - Playback rate (0.75, 0.8, 0.9, 1.0) sets `audio.playbackRate`, enforces `preservesPitch = true` and `webkitPreservesPitch = true`, persists in `localStorage['dictation_speed']`, survives track load, replay, restart, and pause/resume, and reflects in `#select-dictation-speed`.
+  2. **In-App Dialog Visibility, Layering & Focus Trap (Finding 2 - Blocking)**:
+     - Added `.modal-overlay.app-dialog-modal { z-index: 10050; }` and `.modal-overlay.app-dialog-modal.active, .modal-overlay.active { display: flex; }` in `style.css` so `#modal-app-dialog` renders above other modals (`z-index: 9999`) and cannot be hidden by inline style collisions.
+     - Added explicit `modal.style.display = 'flex'` / `'none'` in `showAppDialog` / `closeAppDialog`, Tab focus trap between `#btn-dialog-confirm` and `#btn-dialog-cancel`, Esc key cancellation, Enter key confirmation, and focus restoration to the previous active element on close.
+     - Verified with VM computed style tests and end-to-end tests for deleting custom articles and custom dictations.
+  3. **Words War Input & Editable Element Keyboard Gating (Finding 3 - Blocking)**:
+     - Added `isWordsWarActive()` and `isEditableElement(target)` helpers. Gated global `keydown`, `keypress`, and `keyup` listeners so they return immediately and never invoke `preventDefault()` or the collector when Words War is active or when an `<input>`, `<textarea>`, `<select>`, or contenteditable element is focused.
+     - Words War input receives "abc", settings inputs and textareas receive typing, while exercise typing (including Lam-Alef ligatures and Enter line breaks) continues to function seamlessly, even when focus rests on non-editable buttons (such as the Repeat button).
+  4. **Weak-Keys Localization Parity & Parametric Translation (Finding 4 - Should-Fix)**:
+     - Replaced hardcoded Arabic and English alert sentences in `startWeakKeysDrill` with `t('weak_keys.no_mistakes', { lang: langName })` in the current UI language.
+     - Added `common.language_arabic` and `common.language_english` to `ar.json` and `en.json`, and added `weak_keys.no_mistakes` with `{lang}` placeholder in both dictionaries.
 
 ### How to Try It
 ```powershell
@@ -49,25 +41,25 @@ $env:LOCALAPPDATA = "$env:TEMP\TypingTutor_Test_LocalAppData"
 ```
 
 In the GUI:
-1. **Sample Dictations**:
-   - In Arabic training mode: click "الإملاء الصوتي" (Dictation) dropdown. Notice "نص عربي نموذجي" is listed first with a distinct "نموذج" (Sample) badge.
-   - Switch training language to English in top menu. Open "Dictation" dropdown. Notice "English Sample Passage" is listed first with a "Sample" badge.
-   - Click Settings gear -> "Dictation" tab: notice the built-in sample is listed under "Sample dictations" with a "Practice" button and NO delete button.
-   - Click Settings gear -> "Preferences" tab: toggle off "Show sample dictations". Open the Dictation dropdown: the sample is hidden. Toggle it back on: the sample reappears.
-2. **Playback Speed Controls**:
-   - Open a dictation track. The playback bar appears with a speed dropdown defaulting to 100%.
-   - Select 75% speed. Click play or pause/resume. Listen to the playback: audio plays 25% slower while voice pitch remains natural and undistorted.
-   - Restart the app: the 75% speed setting is preserved.
-3. **Enter Key Line Breaks**:
-   - Open an article or custom text with line breaks.
-   - Type up to the end of a line. When the cursor lands on the newline, a visible "↵" marker appears on the character box, and the virtual keyboard highlights the Enter key and the right pinky finger.
-   - Press Enter: the cursor advances cleanly to the next line. Pressing any letter key instead flags an error.
-4. **Repeat Button Accuracy**:
-   - Open a dictation. Stop it, navigate to Articles, open an article, and press the "Repeat" button (Space or repeat icon).
-   - The article reloads cleanly under its own text and title (does not reload the dictation).
-5. **In-App Modal Dialogs**:
-   - Try deleting a custom article or clicking "Practice Weak Keys" when no mistakes exist.
-   - An in-app modal appears inside the app design without the browser "app.localhost says" title bar. Press Enter to confirm or Escape to cancel.
+1. **Speed 75% Verification**:
+   - Open any dictation track (sample or custom).
+   - In the player bar, change the speed dropdown from 100% to 75%.
+   - Click Play or Replay: notice the audio plays at 0.75x speed with natural voice pitch preserved (no robotic chipmunk/demon artifact).
+   - Pause and resume or replay: speed stays at 75%. Restart the app: the dropdown restores 75%.
+2. **In-App Dialog Visibility & Deletion**:
+   - Open Settings gear -> "Articles" tab -> Add a custom article.
+   - Click the "حذف" (Delete) button on the custom article.
+   - The `#modal-app-dialog` appears clearly visible *above* the Settings modal (with z-index 10050).
+   - Press Cancel or Escape: the article is preserved. Click Delete again and press Confirm or Enter: the article is deleted, and focus returns to the articles container.
+3. **Words War Typing ("abc")**:
+   - Click "الألعاب" (Games) in the top navigation bar.
+   - Start the Words War game.
+   - Type "abc" in the word input field: letters are typed immediately into the input box without being swallowed or intercepted by the exercise typing listener.
+4. **Multi-line Article with Enter Progression**:
+   - Load an article with multiple paragraphs/lines.
+   - Type through line 1 until the cursor reaches the newline character (indicated by a red "↵" marker).
+   - Press Enter: the cursor advances cleanly to line 2.
+   - Complete line 2, press Enter, complete the final line: the exercise completion summary modal appears cleanly.
 
 ---
 

@@ -1,7 +1,7 @@
-# Plan: FEAT-21 — Built-in Sample Dictations, Slower Playback Without Distortion, and Bug Fixes
+# Plan: FEAT-21 Fix Round 1: Speed Control, Visible Dialogs, Game Input, and Weak-Keys Translation
 
 - Feature id: `FEAT-21`
-- Task: Task 012
+- Task: Task 016 (Review Round 1 Fixes)
 - Methodology: `standard` (rules: `.maestro/EXECUTOR_RULES.md`)
 
 ---
@@ -10,247 +10,184 @@
 
 ### Chosen Approach
 
-1. **Sample Dictations Staging & Embedding (Acceptance Criteria A)**:
-   - Copy `ar-sample-01.mp3`, `en-sample-01.mp3`, and `samples.json` byte-for-byte from `F:\arabictyping_samples_staging\` into `assets/ui/dictation-samples/`.
-   - Add `assets/ui/dictation-samples/README.md` containing exactly:
-     `"Provided by the project owner, who holds the distribution rights."`
-   - Files will be automatically embedded in the release executable by `RustEmbed` under `assets/ui/`.
-   - In `assets/ui/dictation-core.js`, implement pure helper `DictationCore.mergeDictationLists(samples, userList, trainingLanguage, showSamples)`:
-     - Filters `samples` by `trainingLanguage` (case-insensitive); if `showSamples` is true, prepends them in original given order with `isSample: true`.
-     - Filters `userList` by `trainingLanguage` (case-insensitive), sorts them newest first by `created_at`, and appends them with `isSample: false`.
-     - Handles invalid/empty inputs gracefully without mutating input arrays.
-   - At startup, fetch `dictation-samples/samples.json` (relative URL).
-   - In `assets/ui/app.js` (`populateDictationDropdown`), render merged items for current training language:
-     - Sample items are rendered first with a localized "sample" badge (`t('dictation.sample_badge')`) and `data-dictation-id="${id}" data-is-sample="true"`.
-     - Titles remain in their original language.
-     - Empty-state message appears only when both samples and user dictations are empty.
-   - Settings -> Dictations tab: Render sample dictations in a separate read-only group titled "Sample dictations" (`t('settings.dictations.samples_group')`) with no delete button.
-   - Settings -> Preferences tab: Add "Show sample dictations" toggle/checkbox (`localStorage` key `show_sample_dictations`, default `true`, wrapped in try/catch). Toggling updates the dictation dropdown immediately.
-   - History persistence: When a sample dictation completes, record in history as `ExerciseType::Dictation { id: "sample:<id>" }` (e.g. `sample:ar-sample-01`).
-   - In `src/ui/ipc.rs`, extend `IpcRequest::SaveSessionResult` with optional `#[serde(default)] exercise_type: Option<ExerciseType>`. When provided, store it directly in `SessionRecord.exercise_type` (supporting `ExerciseType::Dictation { id: ... }`).
-
-2. **Playback Speed & Pitch Preservation (Acceptance Criteria B)**:
-   - In `assets/ui/dictation-core.js`, implement pure helper `DictationCore.normalizePlaybackRate(x)`:
-     - Allowed rates: `[1, 0.9, 0.8, 0.75]`.
-     - Returns nearest allowed value.
-     - Non-number / `NaN` / `<= 0` falls back to `1`. Below `0.75` clamps to `0.75`. Above `1` clamps to `1`.
-   - In `assets/ui/index.html`, add speed control inside `#dictation-player-bar`:
-     - Styled speed select `<select id="select-dictation-speed">` with options `100%`, `90%`, `80%`, `75%`, labeled via i18n (`audio_player.speed_100`, etc.).
+1. **Finding 1 (Blocking) — Dictation Speed Conversion at the Boundary**:
    - In `assets/ui/app.js`:
-     - Maintain `currentDictationSpeed` (restored from `localStorage['dictation_speed']` on startup via `normalizePlaybackRate`, default `1`).
-     - Set `audio.preservesPitch = true`, `audio.webkitPreservesPitch = true`, and `audio.mozPreservesPitch = true` before playback.
-     - Apply `audio.playbackRate = currentDictationSpeed` on load (`playDictationTrack`), on replay (`replayDictationAudio`), after pause/resume (`toggleDictationAudio`), and immediately when changing the speed selector.
-     - Persist choice to `localStorage` key `dictation_speed` (try/catch).
+     - In `setDictationSpeed(speed)`: parse `speed` to a number using `Number(speed)` at the boundary *before* calling `DictationCore.normalizePlaybackRate`.
+     - In `initDictationSpeed()`: parse `saved` from `localStorage.getItem('dictation_speed')` using `Number(saved)` before calling `DictationCore.normalizePlaybackRate`.
+     - Keep `DictationCore.normalizePlaybackRate(x)` strict: it strictly requires `typeof x === 'number'` and returns `1` for non-numbers, NaN, or non-finite inputs.
+     - Ensure `audio.playbackRate` is set to `currentDictationSpeed` (0.75, 0.8, 0.9, 1.0), `audio.preservesPitch = true` (plus vendor prefixes `webkitPreservesPitch` and `mozPreservesPitch`), and value persists in `localStorage['dictation_speed']` and survives replay, pause/resume, and app restart.
+     - Sync the select element `#select-dictation-speed` value to `String(currentDictationSpeed)`.
 
-3. **User-Reported Bug Fixes (Acceptance Criteria B2)**:
-   - **Enter for line breaks**:
-     - Implement pure helper `TypingCore.normalizeExerciseText(text)`:
-       - Converts `\r\n` and `\r` to `\n`.
-       - Strips trailing spaces before `\n` (`/[ \t]+(?=\n)/g`).
-       - Collapses 2+ consecutive `\n` into a single `\n` (`/\n{2,}/g`).
-       - Trims leading/trailing whitespace of the whole text.
-       - Safely handles non-string/null/undefined inputs returning `''`.
-       - Every exercise text (lesson, test, article, custom article, dictation, sample, weak-keys drill) passes through it on load.
-     - Update `matchKeystroke(chars, cursor, key)`:
-       - When `key === 'Enter'`, return `{ status: 'correct', advance: 1 }` if `chars[cursor] === '\n'`, else `{ status: 'error', advance: 0 }`.
-       - Any other control key stays `{ status: 'ignored', advance: 0 }`.
-     - Update `createKeyEventCollector` in `typing-core.js` and `setupKeyboardListener` in `app.js` to emit and process `Enter` when exercise is in progress.
-     - Line break display: `.char-box` on `\n` has `.char-newline`. When `cursor === idx`, `.char-current` displays visible `"↵"` marker (`.char-box.char-newline.char-current::before { content: "↵"; }`).
-     - Visual guide: When `currentChars[cursor] === '\n'`, highlight Enter key (`.key[data-key="Enter"]`) and right pinky finger (`#hand-r-pinky`).
-   - **Repeat reloads the wrong exercise**:
-     - Implement pure helper `TypingCore.resolveRepeatTarget(state)`:
-       - Resolves reload target strictly from state properties (`currentExerciseType` + id/category/index), never inspecting DOM tab classes (`nav-tab-*.active`).
-       - Returns target descriptor e.g. `{ kind: 'article', category, index, key }`, `{ kind: 'dictation', id, isSample }`, `{ kind: 'lesson', id }`, `{ kind: 'test', id }`, `{ kind: 'custom-article', id }`, `{ kind: 'weak-keys' }`.
-     - Refactor `repeatCurrentLesson()` to call `resolveRepeatTarget` and reload the exact current exercise.
-   - **Native browser dialogs**:
-     - Create accessible in-app modal `#modal-app-dialog` in `assets/ui/index.html` (message, icon, OK / Confirm / Cancel buttons, focus trapped, Esc to cancel/close, Enter to confirm, mirrored in RTL/LTR).
-     - Replace all 6 `alert()` and `confirm()` calls in `assets/ui/app.js`:
-       1. Line 763: Delete last trainee warning -> `showAppDialog({ type: 'alert', message: t('trainees.cannot_delete_only') })`.
-       2. Line 769: Delete trainee confirmation -> `showAppDialog({ type: 'confirm', message: t('trainees.confirm_delete', { name }) })`.
-       3. Line 2643: Weak keys no mistakes alert -> `showAppDialog({ type: 'alert', message: t('weak_keys.no_mistakes') })` (localized in both Arabic and English).
-       4. Line 3069: Delete custom article confirmation -> `showAppDialog({ type: 'confirm', message: t('articles.confirm_delete') })`.
-       5. Line 3568: Delete custom dictation confirmation -> `showAppDialog({ type: 'confirm', message: t('dictation.confirm_delete') })`.
-       6. Line 4578: Game over score alert -> `showAppDialog({ type: 'alert', message: t('game.game_over_score', { score: gameScore }) })`.
-     - Add static test asserting 0 occurrences of `alert(`, `confirm(`, `prompt(` across all `assets/ui/*.js`.
+2. **Finding 2 (Blocking) — In-App Dialog Visibility, Layering, and Focus Management**:
+   - In `assets/ui/style.css`:
+     - Set `.modal-overlay.app-dialog-modal { z-index: 10050; }` so the dialog is rendered above all other modals (`.modal-overlay` has `z-index: 9999`).
+     - Set `.modal-overlay.app-dialog-modal.active { display: flex; }` so the class toggle controls visibility reliably.
+   - In `assets/ui/app.js`:
+     - In `showAppDialog`: set `modal.style.display = 'flex'`, `modal.classList.add('active')`, and `modal.setAttribute('aria-hidden', 'false')`.
+     - In `closeAppDialog`: set `modal.style.display = 'none'`, `modal.classList.remove('active')`, and `modal.setAttribute('aria-hidden', 'true')`.
+     - Implement keyboard focus trapping inside `#modal-app-dialog` while open (Tab and Shift+Tab cycle focus between `#btn-dialog-confirm` and `#btn-dialog-cancel`).
+     - Ensure Confirm button click, OK button click, and Enter key resolve the Promise to `true`.
+     - Ensure Cancel button click, Escape key, and backdrop click resolve the Promise to `false`.
+     - End-to-end custom article deletion (`deleteCustomArticle`) and custom dictation deletion (`deleteCustomDictation`) work after confirming and leave data untouched after cancelling.
+
+3. **Finding 3 (Blocking) — Keyboard Listeners & Words War / Editable Element Isolation**:
+   - In `assets/ui/app.js`:
+     - Add helper `isEditableElement(target)`: returns true if `target` is an `INPUT`, `TEXTAREA`, `SELECT`, or has `isContentEditable === true`.
+     - Add helper `isWordsWarActive()`: returns true if `#game-container` is displayed (`display !== 'none'`).
+     - In `setupKeyboardListener`:
+       - `keydown`:
+         - If in-app dialog is active: handle Escape, Enter, Tab (focus trap), then `return` (never send to exercise or collector).
+         - If Words War is active: if `e.key === 'Escape'` call `exitGameMode()`, then `return` immediately without calling `preventDefault` or feeding the collector.
+         - If `isEditableElement(e.target)`: `return` immediately without calling `preventDefault` or feeding the collector.
+       - `keypress`:
+         - If `isWordsWarActive() || isEditableElement(e.target)`: `return` immediately without calling `preventDefault` or feeding the collector.
+       - `keyup`:
+         - If `isWordsWarActive() || isEditableElement(e.target)`: `return` immediately without calling `preventDefault` or feeding the collector.
+     - This ensures `#game-word-input` receives all keys ("abc", etc.) without interference, all settings/search inputs and textareas receive typed characters, while exercise typing (including Lam-Alef ligatures and Enter line-breaks) functions without regression.
+
+4. **Finding 4 (Should-Fix) — Weak-Keys "No Mistakes" Message Localization**:
+   - In `assets/ui/i18n/ar.json` and `en.json`:
+     - Update `weak_keys.no_mistakes` to use placeholder `{lang}`:
+       - ar: `"لا توجد أخطاء مسجلة بعد في {lang} لهذا المتدرب! تدرب على بعض الدروس أولاً وسيقوم النظام بتحليل نقاط ضعفك تلقائياً."`
+       - en: `"No mistakes recorded yet in {lang} for this trainee! Practice some lessons first and the system will automatically analyze your weak keys."`
+     - Add language name keys:
+       - `common.language_arabic`: `"اللغة العربية"` (ar) / `"Arabic"` (en).
+       - `common.language_english`: `"اللغة الإنجليزية"` (ar) / `"English"` (en).
+   - In `assets/ui/app.js` (`startWeakKeysDrill`):
+     - When no weak keys exist and `!silentIfEmpty`:
+       - Determine `langName = (currentLanguage === 'english') ? t('common.language_english') : t('common.language_arabic');`
+       - Construct `msg = t('weak_keys.no_mistakes', { lang: langName });`
+       - Display via `showAppDialog({ type: 'alert', message: msg });`
+     - Completely eliminate the hard-coded Arabic/English sentences in `app.js`.
 
 ### Rejected Alternative
 
-- **Alternative (for dialogs)**: Using HTML5 `<dialog>` element with `.showModal()`.
-- **Reason rejected**: In WebView2 and Chromium embedded wrappers, native `<dialog>::backdrop` styling, top-layer z-index management, and animation consistency can conflict with existing modal overlay styles (`.modal-overlay`). Implementing a cohesive Fluent in-app dialog matching existing modals (`#modal-settings`, `#modal-summary`) guarantees pixel-perfect theming (light/dark mode), reliable keyboard focus traps, and flawless RTL/LTR mirroring without runtime browser quirks.
-
-- **Alternative (for repeat target)**: Relying on DOM active tab classes or saving the last action as a string command.
-- **Reason rejected**: Tab classes drift easily when menus are opened, closed, or switched without finishing an exercise. A pure functional state resolver `TypingCore.resolveRepeatTarget(state)` guarantees deterministic reloads, is trivially unit-testable for all combinations (including dictation -> article -> repeat), and decouples application state from CSS class mutations.
-
----
-
-## 1.1 Reviewer Notes & Added Requirement F
-
-### Reviewer Notes
-1. **Enter Key Priority Rules**:
-   - While an exercise is in progress and no dropdown/dialog is open: `Enter` is strictly a typing key (produces correct keystroke only when `chars[cursor] === '\n'`, else error).
-   - When an in-app dialog is open: `Enter` confirms the dialog.
-   - When a dropdown menu is open: `Enter` selects the highlighted item.
-   - After exercise completion (exercise completed bar or summary modal active): `Enter` retains its shortcut meaning (`goToNextLesson`).
-   - Covered by dedicated tests for each of these states.
-2. **App Dialog Security & Async Contracts**:
-   - In-app dialog displays messages strictly via `textContent` (or `textNode`), never `innerHTML`, since trainee names and article/dictation titles contain user-provided data.
-   - `showAppDialog` returns a `Promise<boolean>`; all confirmation callers (`confirmDeleteTrainee`, `deleteCustomArticle`, `deleteCustomDictation`) must `await` the Promise before executing deletions.
-3. **Sample Dictation History Identity & Titles**:
-   - History identifier `sample:<id>` (e.g. `sample:ar-sample-01`) is prefixed to prevent collision with user dictation IDs.
-   - History table renders the sample dictation's real title.
-
-### Requirement F: Unified Exercise Lifecycle & Invariant Safety (`startExercise`)
-- **Single Exercise Launcher (`startExercise(spec)`)**:
-  - Unify all exercise startup entry points into a single deterministic function:
-    - Menu selections (`loadLesson`, `loadTest`, `loadArticle`, `loadCustomArticle`, `loadDictation`).
-    - Summary & completion actions (`repeatCurrentLesson`, `goToNextLesson`, Space/Enter completion shortcuts).
-    - Header retry buttons.
-    - Training-language toggle reloads.
-    - Timer expiry -> summary -> restart sequences.
-  - Lifecycle clean-slate guarantee:
-    - Generates a unique monotonic run ID (`currentExerciseRunId++`).
-    - Immediately cancels and clears all active timers/intervals from any previous run:
-      - `timerInterval` (stats timer)
-      - `testCountdownInterval` (timed test clock)
-      - `paceRacerInterval` / auto-advance timeouts
-    - Closes summary modal and completed action bars (`isExerciseCompleted = false`, `setExerciseCompletedUi(false)`).
-    - Resets all exercise state: `cursor = 0`, `pendingError = false`, `startTime = null`, `totalKeystrokes = 0`, `correctKeystrokes = 0`, `errorKeystrokes = 0`.
-    - Resets the keypress event collector.
-    - Sets `currentTextOriginal` and `currentText = TypingCore.normalizeExerciseText(rawText)`.
-    - Increments `currentTextVersion++` and fully rebuilds character spans (`renderExerciseText(true)`).
-  - Timer staleness guard:
-    - Every asynchronous timer/interval callback checks `if (runId !== currentExerciseRunId) return;` and immediately terminates if the run ID has changed, preventing ghost timers from mutating the active exercise.
-- **Invariant Test (`tests/js/scripts_load_together.test.js`)**:
-  - Scripted VM sequence:
-    1. Select 60s timed test duration.
-    2. Load Test 1.
-    3. Type 8 characters.
-    4. Load Test 1 again from the dropdown menu while in progress.
-    5. Type several characters.
-    6. Press Repeat.
-    7. Type several characters.
-    8. Simulate timer expiration.
-    9. Press Space/Enter completion shortcut.
-    10. Type several characters.
-    11. Press Next.
-    12. Type several characters.
-  - After **every single step**, assert the following DOM & state invariants:
-    - Exactly one `.char-current` span exists.
-    - At most one `.char-error` span exists.
-    - Any `.char-error` is present only on the current span (`.char-current`).
-    - Total number of `.char-box` spans equals `currentChars.length`.
-    - Zero `.char-correct` spans at or after `cursor`.
-    - At most one active countdown timer.
-- **Manual Verification & Screenshot**:
-  - Execute the exact sequence in the real release build and capture screenshot evidence for the report.
+- **Alternative Rejected**: Loosening `DictationCore.normalizePlaybackRate` to accept strings internally (e.g. `const num = parseFloat(x)` inside `normalizePlaybackRate`), and handling editable elements via `keydown` only without gating `keypress` and `keyup`.
+- **Reason Rejected**:
+  1. The reviewer finding explicitly demands keeping `normalizePlaybackRate` strict: `"convert with Number() at the boundary before normalizePlaybackRate (keep the helper strict)"`. A strict mathematical core helper should not perform loose coercion or hide boundary type bugs.
+  2. The root cause of the Words War regression was precisely that `keypress` and `keyup` listeners were missing target/state gating and called `collector.keypress(e)` which unconditionally returned `preventDefault: true` for printable characters. Gating only `keydown` would leave `keypress` active and continue preventing typing into `#game-word-input` and other inputs. All three listeners (`keydown`, `keypress`, `keyup`) must strictly check `isWordsWarActive() || isEditableElement(e.target)`.
 
 ---
 
 ## 2. Files to Create or Change
 
-1. `assets/ui/dictation-samples/ar-sample-01.mp3` (Create/Copy from staging)
-2. `assets/ui/dictation-samples/en-sample-01.mp3` (Create/Copy from staging)
-3. `assets/ui/dictation-samples/samples.json` (Create/Copy from staging)
-4. `assets/ui/dictation-samples/README.md` (Create: distribution rights notice)
-5. `assets/ui/dictation-core.js` (Modify: add `normalizePlaybackRate`, `mergeDictationLists`, update exports)
-6. `assets/ui/typing-core.js` (Modify: add `normalizeExerciseText`, `resolveRepeatTarget`, update `matchKeystroke`, `createKeyEventCollector`, `resolveInputKeyForExercise`)
-7. `assets/ui/app.js` (Modify: sample dictations fetching/merging/playing, speed control, pitch preservation, in-app dialogs replacing 6 native calls, exercise text normalization, repeat logic, Enter key & finger highlighting)
-8. `assets/ui/index.html` (Modify: dictation player speed select, `#modal-app-dialog` markup, "Show sample dictations" preference checkbox)
-9. `assets/ui/style.css` (Modify: speed selector styling, sample badge styling, in-app dialog styles, `char-newline` visible "↵" marker)
-10. `assets/ui/i18n/ar.json` & `assets/ui/i18n/en.json` (Modify: add keys for sample badge, speed control, dialog buttons and messages)
-11. `src/ui/ipc.rs` (Modify: support optional `exercise_type` in `IpcRequest::SaveSessionResult`)
-12. `tests/embedded_assets_tests.rs` (Modify: assert sample files and README are embedded)
-13. `tests/js/dictation_core.test.js` (Modify: unit tests for `normalizePlaybackRate`, `mergeDictationLists`, samples.json schema and validator)
-14. `tests/js/typing_core.test.js` (Modify: unit tests for `normalizeExerciseText`, `resolveRepeatTarget`, `matchKeystroke('Enter')`)
-15. `tests/js/i18n_keys.test.js` (Modify: static test enforcing 0 `alert(`, `confirm(`, `prompt(` in `assets/ui/*.js`, and i18n key parity)
-16. `tests/js/scripts_load_together.test.js` (Modify: VM test ensuring all updated scripts load together seamlessly)
-17. `feature_list.json` (Modify: record `FEAT-21` passing with verification evidence)
-18. `progress.md` (Modify: append `FEAT-21` progress and decisions)
-19. `session-handoff.md` (Modify: update handoff and "How to try it" instructions)
+- `assets/ui/app.js` (Modify: boundary `Number()` parsing in `setDictationSpeed` and `initDictationSpeed`; `showAppDialog` / `closeAppDialog` display and focus trapping; keyboard listener gating for Words War and editable targets; `weak_keys.no_mistakes` localization)
+- `assets/ui/style.css` (Modify: `.modal-overlay.app-dialog-modal` z-index 10050 and `.active` display rule)
+- `assets/ui/index.html` (Modify: remove or adjust inline `style="display: none;"` on `#modal-app-dialog` to cooperate with CSS/JS display)
+- `assets/ui/i18n/ar.json` (Modify: `weak_keys.no_mistakes` with `{lang}` placeholder; `common.language_arabic`, `common.language_english`)
+- `assets/ui/i18n/en.json` (Modify: `weak_keys.no_mistakes` with `{lang}` placeholder; `common.language_arabic`, `common.language_english`)
+- `tests/js/dictation_core.test.js` (Modify: add string input tests at boundary, localStorage restoration, and strict helper verification)
+- `tests/js/scripts_load_together.test.js` (Modify: add VM tests for dialog computed visibility, focus trap, Confirm/Cancel resolution, article/dictation deletion, Words War game input "abc", editable input typing, and weak-keys translation)
+- `tests/js/i18n_keys.test.js` (Modify: parity checks for new language keys and `weak_keys.no_mistakes` placeholder)
 
 ---
 
 ## 3. Tests to Write
 
-### Requirement & Error-Path Tests
+### Requirement 1: Dictation Speed String Conversion & Invariants
+1. `test_dictation_speed_string_input_converted_at_boundary_in_app`:
+   - Calls `setDictationSpeed("0.75")`, `setDictationSpeed("0.8")`, `setDictationSpeed("0.9")`, `setDictationSpeed("1")`.
+   - Asserts `currentDictationSpeed` is number `0.75`, `localStorage.getItem('dictation_speed') === "0.75"`, select element value is `"0.75"`, and `audio.playbackRate === 0.75` with `audio.preservesPitch === true`.
+2. `test_dictation_speed_startup_restores_from_localstorage_string`:
+   - Seeds `localStorage.setItem('dictation_speed', "0.8")`.
+   - Calls `initDictationSpeed()`.
+   - Asserts `currentDictationSpeed` is numeric `0.8` and `#select-dictation-speed` value is `"0.8"`.
+3. `test_dictation_speed_error_path_invalid_string_defaults_to_1`:
+   - Calls `setDictationSpeed("not_a_number")` and `setDictationSpeed("-5")`.
+   - Asserts fallback to numeric `1.0`.
+4. `test_dictation_core_normalize_playback_rate_remains_strict`:
+   - Verifies `DictationCore.normalizePlaybackRate("0.75") === 1` (strict non-coercion) and `DictationCore.normalizePlaybackRate(0.75) === 0.75`.
 
-1. `test_normalize_playback_rate_exact_values`:
-   - Checks that exact allowed rates `1`, `0.9`, `0.8`, `0.75` return their exact values.
-2. `test_normalize_playback_rate_nearest_and_clamps`:
-   - Checks nearest neighbor rounding (e.g. `0.96` -> `1`, `0.84` -> `0.8`, `0.76` -> `0.75`), below `0.75` clamps to `0.75`, above `1` clamps to `1`.
-3. `test_normalize_playback_rate_invalid_and_error_paths`:
-   - Checks `NaN`, non-numbers (`null`, `undefined`, `"abc"`), zero, and negative values safely fall back to `1`.
-4. `test_merge_dictation_lists_samples_first_with_badges`:
-   - Checks matching language samples are placed first with `isSample: true` in given order, followed by matching user dictations sorted newest first by `created_at` with `isSample: false`.
-5. `test_merge_dictation_lists_show_samples_false`:
-   - Checks that when `showSamples` is `false`, sample dictations are omitted completely and only user dictations are returned.
-6. `test_merge_dictation_lists_language_filtering`:
-   - Checks that requesting Arabic returns only Arabic samples and dictations, and requesting English returns only English samples and dictations.
-7. `test_merge_dictation_lists_invalid_inputs_error_path`:
-   - Checks that `null`, `undefined`, or empty arrays for samples or userList return safe arrays without throwing exceptions.
-8. `test_samples_json_validity_and_audio_files_exist`:
-   - Validates that `samples.json` parses as an array of objects matching `{ id, language, title, text, file, mime }`, languages are `arabic`/`english`, both texts pass `validateDictationInput`, and the audio files exist on disk with valid file size.
-9. `test_normalize_exercise_text_line_breaks_and_whitespace`:
-   - Checks `\r\n` and `\r` are converted to `\n`, trailing spaces before `\n` are removed, multiple consecutive `\n` are collapsed to one, and leading/trailing whitespace of the text is trimmed.
-10. `test_normalize_exercise_text_invalid_inputs_error_path`:
-    - Checks that `null`, `undefined`, numbers, objects, and empty strings return empty string `''`.
-11. `test_match_keystroke_enter_on_newline`:
-    - Checks that `matchKeystroke(chars, cursor, 'Enter')` returns `{ status: 'correct', advance: 1 }` when `chars[cursor] === '\n'`.
-12. `test_match_keystroke_enter_on_non_newline_error_path`:
-    - Checks that `matchKeystroke(chars, cursor, 'Enter')` returns `{ status: 'error', advance: 0 }` when `chars[cursor] !== '\n'`.
-13. `test_match_keystroke_other_control_keys_stay_ignored`:
-    - Checks that `Shift`, `Backspace`, `Escape`, `Tab`, `Dead`, `Process` return `{ status: 'ignored', advance: 0 }`.
-14. `test_resolve_repeat_target_all_exercise_types`:
-    - Checks resolveRepeatTarget returns correct target for lesson, test, article, custom-article, dictation (including sample), and weak-keys.
-15. `test_resolve_repeat_target_dictation_then_article_then_repeat`:
-    - Verifies that when state represents choosing a dictation and then selecting an article, `resolveRepeatTarget` resolves strictly to the article, not the dictation.
-16. `test_resolve_repeat_target_invalid_or_missing_state_error_path`:
-    - Checks that `null`, `undefined`, or empty state object defaults safely to `{ kind: 'lesson', id: 1 }`.
-17. `test_static_no_native_dialogs_in_ui_js`:
-    - Static code audit scanning all `.js` files in `assets/ui/` asserting zero occurrences of `alert(`, `confirm(`, or `prompt(`.
-18. `test_static_no_native_dialogs_scanner_detects_violation_error_path`:
-    - Verifies that the test scanner correctly detects and fails if a native dialog call is introduced.
-19. `test_embedded_assets_include_dictation_samples` (Rust):
-    - Asserts that `EmbeddedAssets::get` finds `dictation-samples/samples.json`, `dictation-samples/ar-sample-01.mp3`, `dictation-samples/en-sample-01.mp3`, and `dictation-samples/README.md`.
+### Requirement 2: In-App Dialog Visibility & Operations
+5. `test_in_app_dialog_visible_when_opened_computed_style`:
+   - Calls `showAppDialog({ type: 'confirm', message: 'Test message' })`.
+   - Asserts `#modal-app-dialog` has `style.display === 'flex'` (or computed display `flex` ≠ `none`), class `active`, and `aria-hidden === 'false'`.
+   - Asserts z-index is higher than standard modal overlay (`10050 > 9999`).
+6. `test_in_app_dialog_confirm_ok_and_enter_resolves_true`:
+   - Calls `showAppDialog({ type: 'confirm', message: 'Confirm test' })`.
+   - Triggers Enter key / click on `#btn-dialog-confirm`.
+   - Asserts promise resolves to `true` and dialog is closed (`display === 'none'`).
+7. `test_in_app_dialog_cancel_and_esc_resolves_false`:
+   - Calls `showAppDialog({ type: 'confirm', message: 'Cancel test' })`.
+   - Triggers Escape key / click on `#btn-dialog-cancel`.
+   - Asserts promise resolves to `false` and dialog is closed (`display === 'none'`).
+8. `test_in_app_dialog_focus_trapping`:
+   - With dialog open, dispatches Tab / Shift+Tab `keydown` events.
+   - Asserts focus remains trapped within dialog buttons.
+9. `test_delete_custom_article_end_to_end_confirm_and_cancel`:
+   - Seeds a custom article into `localStorage['custom_articles']`.
+   - Calls `deleteCustomArticle(id)` with confirm -> article is removed.
+   - Calls `deleteCustomArticle(id)` with cancel -> article remains in storage.
+10. `test_delete_custom_dictation_end_to_end_confirm_and_cancel`:
+    - Calls `deleteCustomDictation(id)` with confirm -> sends DELETE request and refreshes.
+    - Calls `deleteCustomDictation(id)` with cancel -> no DELETE request is sent.
+
+### Requirement 3: Words War Game Input & Editable Field Isolation
+11. `test_words_war_game_input_receives_abc_without_default_prevented`:
+    - Activates Words War game mode (`startGameMode()`).
+    - Dispatches `keydown`, `keypress`, `keyup` for 'a', 'b', 'c' on `#game-word-input`.
+    - Asserts `defaultPrevented === false` for all events, `handleKeystroke` was not called, collector was not called, and `#game-word-input.value` receives `"abc"`.
+12. `test_editable_elements_receive_typing_without_default_prevented`:
+    - Focuses `#input-article-title`, `#custom-dictation-text`, and `.dropdown-search-input`.
+    - Dispatches typing events.
+    - Asserts `defaultPrevented === false` on `keydown`, `keypress`, and `keyup`.
+13. `test_exercise_typing_retains_lam_alef_and_enter_functionality`:
+    - In normal exercise typing mode, dispatches `KeyB` sequence for `لا` -> advances 2 characters.
+    - Dispatches `Enter` on `\n` -> advances 1 character.
+    - Dispatches `Enter` on non-newline -> flags error.
+
+### Requirement 4: Weak-Keys Localization
+14. `test_weak_keys_no_mistakes_uses_t_in_ui_language_with_training_lang_param`:
+    - With 0 mistakes and UI=en, training=arabic: calls `startWeakKeysDrill()`.
+    - Asserts dialog message equals `"No mistakes recorded yet in Arabic for this trainee! Practice some lessons first and the system will automatically analyze your weak keys."`.
+    - With 0 mistakes and UI=ar, training=english: calls `startWeakKeysDrill()`.
+    - Asserts dialog message equals `"لا توجد أخطاء مسجلة بعد في اللغة الإنجليزية لهذا المتدرب! تدرب على بعض الدروس أولاً وسيقوم النظام بتحليل نقاط ضعفك تلقائياً."`.
+15. `test_weak_keys_i18n_dictionary_parity_and_lang_placeholder`:
+    - Asserts `weak_keys.no_mistakes` exists in both `ar.json` and `en.json` and contains `{lang}`.
+    - Asserts `common.language_arabic` and `common.language_english` exist in both dictionaries.
 
 ---
 
-## 4. Steps in Order
+## 4. Execution Steps (In Order)
 
-1. **Stop Point 1**: Submit plan via `maestro_checkpoint` (kind: `plan`, task_id: `012`) and wait for `APPROVED`.
-2. **Branch**: Create and checkout branch `feature/FEAT-21` from `main` at `ffb5bf2`.
-3. **Staging Assets**: Copy files from `F:\arabictyping_samples_staging\` to `assets/ui/dictation-samples/`, add `README.md`.
-4. **TDD Red Phase**:
-   - Write unit tests in `tests/js/dictation_core.test.js`, `tests/js/typing_core.test.js`, `tests/js/i18n_keys.test.js`, and `tests/embedded_assets_tests.rs`.
-   - Run tests and record the failing Red output.
-5. **TDD Green Phase**:
-   - Implement `DictationCore.normalizePlaybackRate` and `DictationCore.mergeDictationLists` in `assets/ui/dictation-core.js`.
-   - Implement `TypingCore.normalizeExerciseText` and `TypingCore.resolveRepeatTarget` in `assets/ui/typing-core.js`.
-   - Update `matchKeystroke`, `createKeyEventCollector`, and `resolveInputKeyForExercise` in `assets/ui/typing-core.js` to handle `Enter` on `\n`.
-   - Update `src/ui/ipc.rs` to accept optional `exercise_type` in `IpcRequest::SaveSessionResult`.
-   - Run tests to confirm Green.
-6. **UI Integration**:
-   - Implement in-app dialog component `#modal-app-dialog` in `assets/ui/index.html` and `showAppDialog` in `assets/ui/app.js`, replacing all 6 `alert` / `confirm` calls.
-   - Add playback speed selector and pitch preservation logic (`preservesPitch`, `webkitPreservesPitch`, `mozPreservesPitch`) in dictation player bar.
-   - Integrate sample dictations into dictation dropdown (with "sample" badge), Settings read-only group, and "Show sample dictations" preference toggle.
-   - Implement line break rendering (real line break with "↵" marker on current newline) and visual guide highlighting for `Enter` key (right pinky).
-   - Normalize exercise texts on load across all exercise types.
-   - Add all required i18n translation keys in `assets/ui/i18n/ar.json` and `assets/ui/i18n/en.json`.
-7. **Verification & Refactoring**:
-   - Run full verification command: `cargo build --release && cargo test --all-targets && node --test tests/js/*.test.js`.
-   - Run `cargo clippy --all-targets` to verify 0 new warnings.
-   - Verify `tests/js/scripts_load_together.test.js` passes with all updated modules.
-8. **Manual Verification**:
-   - Launch release binary `target/release/typing-tutor.exe` with clean isolated temp `%APPDATA%` and `%LOCALAPPDATA%`.
-   - Confirm zero console errors.
-   - Confirm Arabic sample appears under training = Arabic, English sample appears under training = English.
-   - Play audio and test speed change to 75%: verify playback slows down with preserved pitch.
-   - Verify speed setting survives restart.
-   - Test Enter key on multi-line text (e.g. sample dictation or article).
-   - Test Repeat after dictation -> article -> Repeat.
-   - Test in-app dialogs.
-9. **Harness Updates**:
-   - Update `feature_list.json` marking `FEAT-21` as `passing` with real command evidence.
-   - Append detailed accomplishment summary to `progress.md`.
+1. **Step 1: Plan Checkpoint (Stop Point 1)**
+   - Submit plan via `maestro_checkpoint(kind: "plan", project: "F:\\arabictyping", task_id: "016", summary: "...")`.
+   - Wait for `APPROVED`.
+
+2. **Step 2: TDD Red Phase — Author Failing Tests**
+   - Add new tests in `tests/js/dictation_core.test.js`, `tests/js/scripts_load_together.test.js`, and `tests/js/i18n_keys.test.js`.
+   - Run `node --test tests/js/*.test.js` and record failing outputs (Red).
+
+3. **Step 3: Green Phase — Implement Fixes**
+   - In `assets/ui/app.js`:
+     - Fix `setDictationSpeed` and `initDictationSpeed` to convert values with `Number()` at boundary.
+     - Fix `showAppDialog` and `closeAppDialog` display handling and focus trapping.
+     - Implement `isEditableElement` and `isWordsWarActive`; gate `keydown`, `keypress`, and `keyup` listeners.
+     - Update `startWeakKeysDrill` to use `t('weak_keys.no_mistakes', { lang: langName })`.
+   - In `assets/ui/style.css`:
+     - Add `.modal-overlay.app-dialog-modal { z-index: 10050; }` and `.modal-overlay.app-dialog-modal.active { display: flex; }`.
+   - In `assets/ui/index.html`:
+     - Ensure `#modal-app-dialog` works harmoniously with `showAppDialog` display toggle.
+   - In `assets/ui/i18n/ar.json` and `en.json`:
+     - Update `weak_keys.no_mistakes` with `{lang}` placeholder.
+     - Add `common.language_arabic` and `common.language_english` keys.
+
+4. **Step 4: Green Verification & Refactoring**
+   - Run `node --test tests/js/*.test.js` (All tests green).
+   - Run `cargo build --release && cargo test --all-targets` (All tests green).
+   - Verify clippy with `cargo clippy --all-targets` (no new warnings).
+
+5. **Step 5: Real-App WebView2 Manual Verification**
+   - Launch release build with clean temp APPDATA/LOCALAPPDATA.
+   - Check speed 75% (`audio.playbackRate === 0.75` and pitch preserved).
+   - Delete custom article via visible in-app dialog end-to-end.
+   - Open Words War and type "abc" into game input.
+   - Finish a multi-line article using Enter at each line end.
+
+6. **Step 6: Update Documentation & State Files**
+   - Update `progress.md` with detailed fix log.
+   - Update `feature_list.json` evidence for `FEAT-21` (status remains `passing`, review untouched).
    - Update `session-handoff.md` with "How to try it" instructions.
-10. **Stop Point 2**: Write final report `.maestro/reports/task-012.done.md` following `.maestro/report-template.md`.
+
+7. **Step 7: Report (Stop Point 2)**
+   - Write `.maestro/reports/task-016.done.md` following `.maestro/report-template.md`.

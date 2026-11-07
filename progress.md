@@ -615,4 +615,47 @@
   - Standalone release binary built: `target/release/typing-tutor.exe` (27.2 MB).
   - Real browser / Playwright manual verification: 6 screenshots captured and verified in artifact directory `C:\Users\saleh\.gemini\antigravity\brain\4c3c3a8b-a352-4a14-8ef2-3e6ab967e591/`.
 
+## 2026-11-07 - FEAT-21 Round 1 Fixes: Speed Control, Visible Dialogs, Game Input (Task 016)
+
+- **Completed Task 016 Round 1 Fixes (Review Findings 1–4)**:
+  - **Finding 1 (Blocking) - Dictation Speed Boundary Type Conversion**:
+    - *Root Cause*: HTML `<select>` values and `localStorage.getItem()` return strings. `DictationCore.normalizePlaybackRate(x)` was strictly typed (`typeof x !== 'number'` defaults to 1.0). String inputs such as `"0.75"` were treated as invalid types and normalized to 1.0.
+    - *Implementation*: Added boundary conversion using `Number(speed)` in `setDictationSpeed(speed)` and `initDictationSpeed()`. Kept `DictationCore.normalizePlaybackRate` strict.
+    - *Audio & UI State*: Ensured `audio.playbackRate` is updated, `audio.preservesPitch = true`, `audio.webkitPreservesPitch = true`, persisted in `localStorage['dictation_speed']`, and reflected in `#select-dictation-speed` across track load, replay, restart, and pause/resume.
+    - *Tests*: Added unit and VM integration tests in `tests/js/scripts_load_together.test.js` asserting string conversion, fallback to 1.0 on invalid strings, and persistence.
+  - **Finding 2 (Blocking) - In-App Dialog Visibility, Layering & Focus Trap**:
+    - *Root Cause*: `.modal-overlay` default CSS had `z-index: 9999` and `display: none`. When deleting items inside `#modal-settings` (which also sits at `z-index: 9999`), the in-app confirmation dialog was either hidden behind the settings modal or occluded by inline style conflicts.
+    - *Implementation*:
+      - Added CSS rule `.modal-overlay.app-dialog-modal { z-index: 10050; }` and `.modal-overlay.app-dialog-modal.active, .modal-overlay.active { display: flex; }` in `assets/ui/style.css`.
+      - In `assets/ui/app.js`: In `showAppDialog`, explicitly set `modal.style.display = 'flex'`, added `.active` class, recorded `appDialogPreviousActiveElement = document.activeElement`, and focused `#btn-dialog-confirm`.
+      - Trapped Tab focus between `#btn-dialog-confirm` and `#btn-dialog-cancel`.
+      - On close (`closeAppDialog`), set `modal.style.display = 'none'`, removed `.active`, and restored focus to `appDialogPreviousActiveElement`.
+    - *Tests*: Added VM integration tests asserting computed display (`flex`), z-index (`10050`), focus trap cycling, previous element focus restoration, and end-to-end confirmation/cancellation for deleting custom articles and custom dictations.
+  - **Finding 3 (Blocking) - Words War Game Input & Editable Element Keyboard Gating**:
+    - *Root Cause*: Global keyboard event listeners on `window` (`keydown`, `keypress`, and `keyup`) passed all events into `collector.keypress(e)` and called `e.preventDefault()`. When Words War (`#game-container`) was active or when an `<input>`, `<textarea>`, or `<select>` was focused, user keystrokes were intercepted and swallowed.
+    - *Implementation*:
+      - Added helpers `isWordsWarActive()` (checking `#game-container` visibility and `isGameActive`) and `isEditableElement(target)` (checking `INPUT`, `TEXTAREA`, `SELECT`, and `isContentEditable`).
+      - Gated `keydown`, `keypress`, and `keyup` listeners: if Words War is active or target is editable, return immediately without touching the collector and without calling `e.preventDefault()`.
+      - Preserved body and non-editable button focus (e.g. focus on Repeat button) so exercise typing, Lam-Alef ligatures, and Enter line breaks continue working without requiring mouse re-focusing on the text container.
+    - *Tests*: Added VM tests asserting Words War receives "abc" without `defaultPrevented`, settings inputs/textareas receive typing, and exercise typing continues when focus sits on Repeat buttons.
+  - **Finding 4 (Should-Fix) - Weak-Keys Localization Parity & Parametric Translation**:
+    - *Root Cause*: "No mistakes" message in `startWeakKeysDrill` contained hardcoded Arabic and English sentences instead of using `t()` with dynamic parameters.
+    - *Implementation*:
+      - Added `common.language_arabic` and `common.language_english` to `assets/ui/i18n/ar.json` and `en.json`.
+      - Added `weak_keys.no_mistakes` with `{lang}` parameter in both dictionaries:
+        - Arabic: `"لا توجد أخطاء مسجلة في {lang}. أحسنت!"`
+        - English: `"No mistakes recorded in {lang}. Well done!"`
+      - Replaced hardcoded strings in `startWeakKeysDrill` with `t('weak_keys.no_mistakes', { lang: langName })` in the current UI language.
+    - *Tests*: Added dictionary parity test in `tests/js/i18n_keys.test.js` and placeholder substitution test in `tests/js/scripts_load_together.test.js`.
+- **Verification Summary**:
+  - `cargo build --release && cargo test --all-targets`: Passed 100% green (153 tests passed across 28 test suites, 0 failed).
+  - `node --test tests/js/*.test.js`: Passed 100% green (159 tests passed across 8 test suites, 0 failed; 12 new tests added).
+  - `cargo clippy --all-targets`: 0 errors, 15 pre-existing warnings (0 new warnings).
+  - Real WebView2 CDP manual verification (`target/release/typing-tutor.exe`):
+    1. Dictation speed 0.75: stored value `'0.75'`, select value `'0.75'`, audio `playbackRate: 0.75`, `preservesPitch: true`.
+    2. In-app dialog: opened with `display: 'flex'`, `computedZIndex: '10050'`, deleted custom article from storage upon confirmation.
+    3. Words War input: typed "abc" successfully into `#game-word-input` (`value === "abc"`).
+    4. Multi-line article: typed line 1, pressed Enter on `\n`, typed line 2, pressed Enter on `\n`, typed line 3, completed exercise with `summaryVisible: true`.
+
+
 

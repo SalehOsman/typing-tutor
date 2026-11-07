@@ -1500,6 +1500,15 @@ html[dir="ltr"] #btn-modal-next svg {
   justify-content: center;
 }
 
+.modal-overlay.app-dialog-modal {
+  z-index: 10050;
+}
+
+.modal-overlay.app-dialog-modal.active,
+.modal-overlay.active {
+  display: flex;
+}
+
 .modal-dialog,
 .modal-card {
   background: #ffffff;

@@ -464,5 +464,22 @@ test('test_static_no_native_dialogs_scanner_detects_violation_error_path', () =>
   assert.ok(violations.some(v => v.text.includes('alert(')));
 });
 
+test('test_weak_keys_no_mistakes_dictionary_parity_and_lang_placeholder', () => {
+  const ar = JSON.parse(fs.readFileSync(arJsonPath, 'utf8'));
+  const en = JSON.parse(fs.readFileSync(enJsonPath, 'utf8'));
+
+  assert.ok(ar['weak_keys.no_mistakes'], 'ar.json must contain weak_keys.no_mistakes');
+  assert.ok(en['weak_keys.no_mistakes'], 'en.json must contain weak_keys.no_mistakes');
+
+  assert.ok(ar['weak_keys.no_mistakes'].includes('{lang}'), 'ar.json weak_keys.no_mistakes must include {lang} placeholder');
+  assert.ok(en['weak_keys.no_mistakes'].includes('{lang}'), 'en.json weak_keys.no_mistakes must include {lang} placeholder');
+
+  assert.ok(ar['common.language_arabic'], 'ar.json must contain common.language_arabic');
+  assert.ok(en['common.language_arabic'], 'en.json must contain common.language_arabic');
+  assert.ok(ar['common.language_english'], 'ar.json must contain common.language_english');
+  assert.ok(en['common.language_english'], 'en.json must contain common.language_english');
+});
+
+
 
 

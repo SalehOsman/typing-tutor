@@ -22,6 +22,7 @@ let currentExerciseRunId = 0;
 let currentDictationSpeed = 1.0;
 let sampleDictations = [];
 let appDialogResolver = null;
+let appDialogPreviousActiveElement = null;
 let currentFontSize = 24;
 
 function syncCurrentChars(forceRebuild = false) {
@@ -778,6 +779,10 @@ function showAppDialog({ type = 'alert', message = '', confirmText = null, cance
       prev(false);
     }
 
+    appDialogPreviousActiveElement = (document.activeElement && typeof document.activeElement.focus === 'function')
+      ? document.activeElement
+      : null;
+
     msgEl.textContent = String(message || '');
 
     const isEn = (currentUiLanguage === 'en');
@@ -792,13 +797,15 @@ function showAppDialog({ type = 'alert', message = '', confirmText = null, cance
       btnCancel.style.display = 'none';
     }
 
+    modal.style.display = 'flex';
     modal.classList.add('active');
     modal.setAttribute('aria-hidden', 'false');
 
     appDialogResolver = resolve;
 
+    btnConfirm.focus();
     setTimeout(() => {
-      btnConfirm.focus();
+      try { btnConfirm.focus(); } catch (_) {}
     }, 50);
   });
 }
@@ -806,6 +813,7 @@ function showAppDialog({ type = 'alert', message = '', confirmText = null, cance
 function closeAppDialog(result = false) {
   const modal = document.getElementById('modal-app-dialog');
   if (modal) {
+    modal.style.display = 'none';
     modal.classList.remove('active');
     modal.setAttribute('aria-hidden', 'true');
   }
@@ -813,6 +821,12 @@ function closeAppDialog(result = false) {
     const res = appDialogResolver;
     appDialogResolver = null;
     res(Boolean(result));
+  }
+  if (appDialogPreviousActiveElement && typeof appDialogPreviousActiveElement.focus === 'function') {
+    try {
+      appDialogPreviousActiveElement.focus();
+    } catch (_) {}
+    appDialogPreviousActiveElement = null;
   }
 }
 
@@ -2818,9 +2832,13 @@ function startWeakKeysDrill(silentIfEmpty = false) {
 
   if (!drill) {
     if (!silentIfEmpty) {
-      const msg = isEn
-        ? "No mistakes recorded yet in English for this trainee! Practice some English lessons first and the system will automatically analyze your weak keys."
-        : "لا توجد أخطاء مسجلة بعد في اللغة العربية لهذا المتدرب! تدرب على بعض الدروس العربية أولاً وسيقوم النظام بتحليل نقاط ضعفك تلقائياً.";
+      const langKey = (currentLanguage === 'english') ? 'common.language_english' : 'common.language_arabic';
+      const langName = (typeof t === 'function' && t(langKey) !== langKey)
+        ? t(langKey)
+        : (currentLanguage === 'english' ? 'English' : 'العربية');
+      const msg = (typeof t === 'function' && t('weak_keys.no_mistakes') !== 'weak_keys.no_mistakes')
+        ? t('weak_keys.no_mistakes', { lang: langName })
+        : `No mistakes recorded yet in ${langName} for this trainee! Practice some lessons first and the system will automatically analyze your weak keys.`;
       showAppDialog({ type: 'alert', message: msg });
     }
     return false;
@@ -4056,12 +4074,12 @@ let dictationPlayToken = 0;
 function initDictationSpeed() {
   try {
     const saved = localStorage.getItem('dictation_speed');
-    if (saved) {
-      const parsed = parseFloat(saved);
+    if (saved !== null && saved !== undefined && String(saved).trim() !== '') {
+      const num = Number(saved);
       if (window.DictationCore && typeof window.DictationCore.normalizePlaybackRate === 'function') {
-        currentDictationSpeed = window.DictationCore.normalizePlaybackRate(parsed);
-      } else if (!isNaN(parsed) && parsed > 0) {
-        currentDictationSpeed = parsed;
+        currentDictationSpeed = window.DictationCore.normalizePlaybackRate(num);
+      } else if (Number.isFinite(num) && num > 0) {
+        currentDictationSpeed = num;
       }
     }
   } catch (_) {}
@@ -4072,9 +4090,10 @@ function initDictationSpeed() {
 }
 
 function setDictationSpeed(speed) {
+  const num = Number(speed);
   const normalized = (window.DictationCore && typeof window.DictationCore.normalizePlaybackRate === 'function')
-    ? window.DictationCore.normalizePlaybackRate(speed)
-    : (parseFloat(speed) || 1.0);
+    ? window.DictationCore.normalizePlaybackRate(num)
+    : ((Number.isFinite(num) && num > 0) ? num : 1.0);
   currentDictationSpeed = normalized;
   try {
     localStorage.setItem('dictation_speed', String(normalized));
@@ -4489,13 +4508,26 @@ function getAppKeyEventCollector() {
   return appKeyEventCollector;
 }
 
+function isWordsWarActive() {
+  const gameCont = document.getElementById('game-container');
+  return Boolean(gameCont && gameCont.style.display !== 'none');
+}
+
+function isEditableElement(target) {
+  if (!target || !target.tagName) return false;
+  const tag = target.tagName.toUpperCase();
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (target.isContentEditable) return true;
+  return false;
+}
+
 function setupKeyboardListener() {
   const collector = getAppKeyEventCollector();
 
   window.addEventListener('keydown', (e) => {
-    // 0. If in-app dialog is open, intercept Escape and Enter
+    // 0. If in-app dialog is open, intercept Escape, Enter, and Tab focus trapping
     const modalAppDialog = document.getElementById('modal-app-dialog');
-    if (modalAppDialog && modalAppDialog.classList.contains('active')) {
+    if (modalAppDialog && (modalAppDialog.classList.contains('active') || modalAppDialog.style.display !== 'none')) {
       if (e.key === 'Escape') {
         e.preventDefault();
         closeAppDialog(false);
@@ -4506,10 +4538,40 @@ function setupKeyboardListener() {
         closeAppDialog(true);
         return;
       }
+      if (e.key === 'Tab') {
+        const btnConfirm = document.getElementById('btn-dialog-confirm');
+        const btnCancel = document.getElementById('btn-dialog-cancel');
+        const isCancelVisible = btnCancel && btnCancel.style.display !== 'none';
+        if (isCancelVisible) {
+          e.preventDefault();
+          if (document.activeElement === btnConfirm) {
+            btnCancel.focus();
+          } else {
+            btnConfirm.focus();
+          }
+        } else if (btnConfirm) {
+          e.preventDefault();
+          btnConfirm.focus();
+        }
+        return;
+      }
       return;
     }
 
-    // 1. If summary modal is open, intercept Enter, Space, and Escape
+    // 1. If Words War game mode is active, do not intercept typing so game-word-input functions normally
+    if (isWordsWarActive()) {
+      if (e.key === 'Escape') {
+        exitGameMode();
+      }
+      return;
+    }
+
+    // 2. If focus is inside an editable element, do nothing and never call preventDefault
+    if (isEditableElement(e.target)) {
+      return;
+    }
+
+    // 3. If summary modal is open, intercept Enter, Space, and Escape
     const modalSummary = document.getElementById('modal-summary');
     if (modalSummary && modalSummary.style.display !== 'none') {
       if (e.key === 'Enter') {
@@ -4527,7 +4589,7 @@ function setupKeyboardListener() {
       }
     }
 
-    // 2. If any other modal is open, allow normal modal typing / Escape
+    // 4. If any other modal is open, allow normal modal typing / Escape
     const modalAdd = document.getElementById('modal-add-user');
     const modalAnalytics = document.getElementById('modal-analytics');
     const modalSettings = document.getElementById('modal-settings');
@@ -4545,16 +4607,7 @@ function setupKeyboardListener() {
       return;
     }
 
-    // 3. If Words War game mode is active, do not intercept typing so game-word-input functions normally
-    const gameCont = document.getElementById('game-container');
-    if (gameCont && gameCont.style.display !== 'none') {
-      if (e.key === 'Escape') {
-        exitGameMode();
-      }
-      return;
-    }
-
-    // 4. If any dropdown menu is open, handle navigation & selection
+    // 5. If any dropdown menu is open, handle navigation & selection
     const openDropdown = document.querySelector('.nav-dropdown.show');
     if (openDropdown) {
       if (e.key === 'Escape') {
@@ -4588,10 +4641,10 @@ function setupKeyboardListener() {
       }
     }
 
-    // 5. Ignore control combinations
+    // 6. Ignore control combinations
     if (e.ctrlKey || e.altKey || e.metaKey) return;
 
-    // 6. If current exercise is already completed (inactive screen after closing summary modal),
+    // 7. If current exercise is already completed (inactive screen after closing summary modal),
     // allow Enter (next lesson) and Space (repeat lesson) directly!
     if (isExerciseCompleted) {
       if (e.key === 'Enter') {
@@ -4637,6 +4690,13 @@ function setupKeyboardListener() {
   });
 
   window.addEventListener('keypress', (e) => {
+    if (isWordsWarActive() || isEditableElement(e.target)) {
+      return;
+    }
+    const modalAppDialog = document.getElementById('modal-app-dialog');
+    if (modalAppDialog && (modalAppDialog.classList.contains('active') || modalAppDialog.style.display !== 'none')) {
+      return;
+    }
     if (!collector) return;
     const res = collector.keypress(e);
     if (res.preventDefault) {
@@ -4649,6 +4709,13 @@ function setupKeyboardListener() {
   });
 
   window.addEventListener('keyup', (e) => {
+    if (isWordsWarActive() || isEditableElement(e.target)) {
+      return;
+    }
+    const modalAppDialog = document.getElementById('modal-app-dialog');
+    if (modalAppDialog && (modalAppDialog.classList.contains('active') || modalAppDialog.style.display !== 'none')) {
+      return;
+    }
     if (!collector) return;
     const res = collector.keyup(e);
     if (res.preventDefault) {
@@ -5187,7 +5254,19 @@ if (typeof window !== 'undefined') {
   window.changeFont = changeFont;
   window.setupEventListeners = setupEventListeners;
   window.setupTraineeMenuKeyboardNav = setupTraineeMenuKeyboardNav;
+  window.isWordsWarActive = isWordsWarActive;
+  window.isEditableElement = isEditableElement;
+  window.deleteCustomArticle = deleteCustomArticle;
+  window.deleteCustomDictation = deleteCustomDictation;
+  window.renderCustomArticlesList = renderCustomArticlesList;
+  window.applyDictationPlaybackSpeed = applyDictationPlaybackSpeed;
+  window.initDictationSpeed = initDictationSpeed;
   try {
+    Object.defineProperty(window, 'currentDictationSpeed', {
+      get: () => currentDictationSpeed,
+      set: (v) => { currentDictationSpeed = v; },
+      configurable: true
+    });
     Object.defineProperty(window, 'currentUiLanguage', {
       get: () => currentUiLanguage,
       set: (v) => { currentUiLanguage = v; },

@@ -58,6 +58,8 @@
   "common.confirm_delete_dictation": "Are you sure you want to delete this audio dictation?",
   "common.confirm_delete_trainee": "Are you sure you want to delete trainee \"{name}\"?",
   "common.delete": "Delete",
+  "common.language_arabic": "Arabic",
+  "common.language_english": "English",
   "common.ok": "OK",
   "common.practice": "Practice Now",
   "completed_bar.msg": "Exercise completed! Choose your next step:",
@@ -328,5 +330,5 @@
   "users.stats_none": "—",
   "users.switch_trainee_label": "Registered Trainees",
   "users.target_wpm_label": "Target Speed (WPM):",
-  "weak_keys.no_mistakes": "No mistakes recorded yet in this language for this trainee! Practice some lessons first and the system will automatically analyze your weak keys."
+  "weak_keys.no_mistakes": "No mistakes recorded yet in {lang} for this trainee! Practice some lessons first and the system will automatically analyze your weak keys."
 }

@@ -58,6 +58,8 @@
   "common.confirm_delete_dictation": "هل أنت متأكد من حذف هذا الإملاء الصوتي؟",
   "common.confirm_delete_trainee": "هل أنت متأكد من حذف المتدرب «{name}»؟",
   "common.delete": "حذف",
+  "common.language_arabic": "اللغة العربية",
+  "common.language_english": "اللغة الإنجليزية",
   "common.ok": "موافق",
   "common.practice": "تدرب الآن",
   "completed_bar.msg": "انتهى التمرين بنجاح! يمكنك اختيار خطوتك التالية:",
@@ -328,5 +330,5 @@
   "users.stats_none": "—",
   "users.switch_trainee_label": "المتدربون المسجلون",
   "users.target_wpm_label": "الهدف المرجو (كلمة/دقيقة):",
-  "weak_keys.no_mistakes": "لا توجد أخطاء مسجلة بعد في هذه اللغة لهذا المتدرب! تدرب على بعض الدروس أولاً وسيقوم النظام بتحليل نقاط ضعفك تلقائياً."
+  "weak_keys.no_mistakes": "لا توجد أخطاء مسجلة بعد في {lang} لهذا المتدرب! تدرب على بعض الدروس أولاً وسيقوم النظام بتحليل نقاط ضعفك تلقائياً."
 }
