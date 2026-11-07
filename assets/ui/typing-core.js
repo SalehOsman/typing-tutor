@@ -163,9 +163,11 @@ function getKeySoundProfile(type) {
   if (type === 'typewriter') {
     return {
       type: 'typewriter',
+      sampleUrl: 'sounds/typewriter.wav',
+      spaceSampleUrl: 'sounds/typewriter_space.wav',
       waveform: 'square',
       frequency: 1200,
-      gain: 0.30,
+      gain: 0.75,
       duration: 0.05,
       envelope: { attack: 0.001, decay: 0.05, sustain: 0.8, release: 0.005 }
     };
@@ -174,9 +176,11 @@ function getKeySoundProfile(type) {
   if (type === 'soft') {
     return {
       type: 'soft',
+      sampleUrl: 'sounds/soft.wav',
+      spaceSampleUrl: 'sounds/soft.wav',
       waveform: 'sine',
       frequency: 520,
-      gain: 0.32,
+      gain: 0.65,
       duration: 0.06,
       envelope: { attack: 0.002, decay: 0.06, sustain: 0.85, release: 0.005 }
     };
@@ -185,9 +189,11 @@ function getKeySoundProfile(type) {
   // 'mechanical' or unknown fallback
   return {
     type: 'mechanical',
+    sampleUrl: 'sounds/mechanical.wav',
+    spaceSampleUrl: 'sounds/mechanical_space.wav',
     waveform: 'triangle',
     frequency: 800,
-    gain: 0.35,
+    gain: 0.80,
     duration: 0.055,
     envelope: { attack: 0.001, decay: 0.055, sustain: 0.85, release: 0.005 }
   };

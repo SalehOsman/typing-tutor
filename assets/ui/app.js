@@ -16,8 +16,20 @@ let currentLessonId = 1;
 let currentExerciseType = 'lesson';
 let currentFontSize = 24;
 
-// Audio Context for sound effects with AutoPlay resume handling
+// Audio Context & Preloaded WAV Sample Buffers for Authentic Keyboard Sounds
 let audioCtx = null;
+const SOUND_SAMPLE_URLS = {
+  mechanical: 'sounds/mechanical.wav',
+  mechanical_space: 'sounds/mechanical_space.wav',
+  typewriter: 'sounds/typewriter.wav',
+  typewriter_space: 'sounds/typewriter_space.wav',
+  soft: 'sounds/soft.wav',
+  error: 'sounds/error.wav',
+  success: 'sounds/success.wav'
+};
+const audioBuffers = {};
+const audioElementCache = {};
+let soundSamplesLoading = false;
 
 // Audio Dictation Player State
 let dictationAudio = null;
@@ -33,6 +45,9 @@ function initAudio() {
       }
     } catch (e) {}
   }
+  if (!soundSamplesLoading) {
+    preloadSoundSamples();
+  }
   if (audioCtx && audioCtx.state === 'suspended') {
     try {
       return audioCtx.resume();
@@ -41,82 +56,117 @@ function initAudio() {
   return Promise.resolve();
 }
 
-function playSound(type) {
+function preloadSoundSamples() {
+  if (soundSamplesLoading || typeof fetch === 'undefined') return;
+  soundSamplesLoading = true;
+
+  Object.entries(SOUND_SAMPLE_URLS).forEach(([key, url]) => {
+    try {
+      if (typeof Audio !== 'undefined' && !audioElementCache[url]) {
+        const el = new Audio(url);
+        el.preload = 'auto';
+        audioElementCache[url] = el;
+      }
+    } catch (_) {}
+
+    fetch(url)
+      .then(res => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('HTTP ' + res.status))))
+      .then(buf => {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.decodeAudioData) {
+          return new Promise((resolve, reject) => {
+            audioCtx.decodeAudioData(buf, resolve, reject);
+          });
+        }
+        return null;
+      })
+      .then(decoded => {
+        if (decoded) {
+          audioBuffers[url] = decoded;
+        }
+      })
+      .catch(() => {});
+  });
+}
+
+function resolveSoundSampleRequest(type, isSpaceKey = false) {
+  if (type === 'click') {
+    const profile = (window.TypingCore && window.TypingCore.getKeySoundProfile)
+      ? window.TypingCore.getKeySoundProfile(currentSoundType)
+      : {
+          type: 'mechanical',
+          sampleUrl: SOUND_SAMPLE_URLS.mechanical,
+          spaceSampleUrl: SOUND_SAMPLE_URLS.mechanical_space,
+          gain: 0.80
+        };
+    if (!profile) return null;
+    const url = (isSpaceKey && profile.spaceSampleUrl)
+      ? profile.spaceSampleUrl
+      : (profile.sampleUrl || SOUND_SAMPLE_URLS.mechanical);
+    // Subtle natural pitch variation (0.97 - 1.03) so rapid typing feels organic
+    const rate = 0.97 + Math.random() * 0.06;
+    return { url, gain: profile.gain || 0.80, rate };
+  }
+  if (type === 'error') {
+    return { url: SOUND_SAMPLE_URLS.error, gain: 0.85, rate: 1.0 };
+  }
+  if (type === 'success' || type === 'level') {
+    return { url: SOUND_SAMPLE_URLS.success, gain: 0.80, rate: type === 'level' ? 1.08 : 1.0 };
+  }
+  return null;
+}
+
+function playSound(type, isSpaceKey = false) {
   if (!isSoundEnabled) return;
   const resumePromise = initAudio();
-  if (!audioCtx) return;
+  const req = resolveSoundSampleRequest(type, isSpaceKey);
+  if (!req) return;
 
-  const triggerTone = () => {
-    if (!audioCtx || !isSoundEnabled) return;
+  const triggerSample = () => {
+    if (!isSoundEnabled) return;
+
+    // 1. Zero-latency decoded AudioBuffer playback via WebAudio
+    const decodedBuffer = audioBuffers[req.url];
+    if (audioCtx && decodedBuffer) {
+      try {
+        const source = audioCtx.createBufferSource();
+        const gainNode = audioCtx.createGain();
+        source.buffer = decodedBuffer;
+        source.playbackRate.value = req.rate || 1.0;
+        gainNode.gain.value = req.gain || 0.80;
+        source.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        source.onended = () => {
+          try {
+            source.disconnect();
+            gainNode.disconnect();
+          } catch (_) {}
+        };
+        source.start(0);
+        return;
+      } catch (_) {}
+    }
+
+    // 2. Immediate HTMLAudioElement WAV sample fallback (if buffer still decoding)
     try {
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.onended = () => {
-        try {
-          osc.disconnect();
-          gain.disconnect();
-        } catch (_) {}
-      };
-
-      if (type === 'click') {
-        const profile = (window.TypingCore && window.TypingCore.getKeySoundProfile)
-          ? window.TypingCore.getKeySoundProfile(currentSoundType)
-          : { type: 'mechanical', waveform: 'triangle', frequency: 800, gain: 0.35, duration: 0.055 };
-        if (!profile) {
-          try { osc.disconnect(); gain.disconnect(); } catch (_) {}
-          return;
-        }
-
-        const dur = profile.duration || 0.055;
-        const peakGain = profile.gain || 0.35;
-        const baseFreq = profile.frequency || 800;
-
-        osc.type = profile.waveform || 'triangle';
-        osc.frequency.setValueAtTime(baseFreq * 1.15, now);
-        osc.frequency.exponentialRampToValueAtTime(Math.max(80, baseFreq * 0.72), now + dur);
-
-        gain.gain.setValueAtTime(peakGain, now);
-        gain.gain.setValueAtTime(peakGain * 0.85, now + dur * 0.35);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-        osc.start(now);
-        osc.stop(now + dur);
-      } else if (type === 'error') {
-        const dur = 0.18;
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(240, now);
-        osc.frequency.setValueAtTime(175, now + 0.07);
-        gain.gain.setValueAtTime(0.38, now);
-        gain.gain.setValueAtTime(0.32, now + 0.10);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-        osc.start(now);
-        osc.stop(now + dur);
-      } else if (type === 'success' || type === 'level') {
-        const dur = 0.24;
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(523.25, now); // C5
-        osc.frequency.exponentialRampToValueAtTime(659.25, now + 0.09); // E5
-        if (type === 'level') {
-          osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.16); // G5
-        }
-        gain.gain.setValueAtTime(0.30, now);
-        gain.gain.setValueAtTime(0.25, now + 0.12);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-        osc.start(now);
-        osc.stop(now + dur);
-      } else {
-        try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+      if (typeof Audio !== 'undefined') {
+        const baseAudio = audioElementCache[req.url];
+        const player = baseAudio ? baseAudio.cloneNode() : new Audio(req.url);
+        player.volume = Math.min(1, Math.max(0, req.gain || 0.80));
+        player.playbackRate = req.rate || 1.0;
+        const p = player.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
       }
-    } catch (e) {}
+    } catch (_) {}
   };
 
-  if (audioCtx.state === 'suspended' && resumePromise && typeof resumePromise.then === 'function') {
-    resumePromise.then(triggerTone).catch(() => {});
+  if (audioCtx && audioCtx.state === 'suspended' && resumePromise && typeof resumePromise.then === 'function') {
+    resumePromise.then(triggerSample).catch(triggerSample);
   } else {
-    triggerTone();
+    triggerSample();
   }
 }
 
@@ -1570,7 +1620,7 @@ function handleKeystroke(charEntered, isBackspace = false) {
         correctKeystrokes += match.advance;
       }
 
-      playSound('click');
+      playSound('click', charEntered === ' ');
       const updates = (window.TypingCore && window.TypingCore.computeSpanUpdates)
         ? window.TypingCore.computeSpanUpdates(oldCursor, cursor, oldErr, false)
         : [];
@@ -1600,7 +1650,7 @@ function handleKeystroke(charEntered, isBackspace = false) {
       correctKeystrokes += match.advance;
     }
 
-    playSound('click');
+    playSound('click', charEntered === ' ');
 
     // Proactive buffer extension for timed tests: keep plenty of runway ahead!
     if (testTimeLimitSeconds > 0 && (currentChars.length - cursor) <= 60) {
@@ -3736,6 +3786,7 @@ window.addEventListener('DOMContentLoaded', () => {
   initTheme();
   initProfileStore();
   initSoundPreference();
+  preloadSoundSamples();
   updateNavLabels('arabic');
   populateLessonsDropdown('arabic');
   populateTestsDropdown('arabic');
