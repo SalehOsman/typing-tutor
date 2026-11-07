@@ -130,7 +130,7 @@
     "verification": "cargo build --release && cargo test --all-targets",
     "status": "passing",
     "evidence": "cargo build --release && cargo test --all-targets passed: 129 tests passed across 27 Rust suites (100% green) and 61/61 Node.js unit tests in tests/js passed. Standalone release executable built at target/release/typing-tutor.exe.",
-    "review": "changes-requested"
+    "review": "accepted"
   },
   {
     "id": "FEAT-18",
@@ -139,7 +139,7 @@
     "verification": "cargo build --release && cargo test --all-targets",
     "status": "passing",
     "evidence": "cmd /c \"cargo build --release && cargo test --all-targets\" passed: 147 Rust tests passed across 27 test suites (0 failed) and 73/73 Node.js unit tests in tests/js passed (0 failed). Release binary target/release/typing-tutor.exe verified in real WebView2 with 0 console errors on load and completed lesson typing.",
-    "review": "changes-requested"
+    "review": "accepted"
   },
   {
     "id": "GAP-01",
