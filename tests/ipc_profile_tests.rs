@@ -117,3 +117,54 @@ fn test_ipc_save_session_result_null_lesson_id_stores_none_and_number_zero() {
     assert_eq!(record.date_iso, "2026-11-07T03:30:00Z");
     assert!(!active.completed_lessons.contains(&0), "0 must not be added to completed_lessons");
 }
+
+#[test]
+fn test_ipc_save_session_result_round_trips_language_and_defaults_legacy_none() {
+    let mut store = ProfileStore::new();
+    let en_json = r#"{
+        "action": "SaveSessionResult",
+        "payload": {
+            "lesson_id": 1,
+            "lesson_title": "Lesson 1: Home Row (Basic Keys)",
+            "language": "english",
+            "date_iso": "2026-11-07T04:00:00Z",
+            "wpm": 52.0,
+            "net_wpm": 50.0,
+            "accuracy": 96.4285,
+            "errors": 1,
+            "duration_seconds": 60.0,
+            "is_test": false
+        }
+    }"#;
+    let req: IpcRequest = serde_json::from_str(en_json).unwrap();
+    let res = handle_ipc_message(&mut store, req);
+    assert!(matches!(res, IpcResponse::Ok(_)));
+
+    let serialized = serde_json::to_string(&store).unwrap();
+    let round_tripped: ProfileStore = serde_json::from_str(&serialized).unwrap();
+    let active = round_tripped.get_active_profile().unwrap();
+    assert_eq!(active.history.len(), 1);
+    assert_eq!(active.history[0].language.as_deref(), Some("english"));
+    assert!((active.history[0].accuracy - 96.4285).abs() < 1e-6);
+
+    // Legacy payload without language defaults to None
+    let legacy_req_json = r#"{
+        "action": "SaveSessionResult",
+        "payload": {
+            "lesson_id": 2,
+            "lesson_title": "الدرس 2",
+            "date_iso": "2026-11-07T04:05:00Z",
+            "wpm": 40.0,
+            "net_wpm": 38.0,
+            "accuracy": 95.0,
+            "errors": 1,
+            "duration_seconds": 60.0,
+            "is_test": false
+        }
+    }"#;
+    let req2: IpcRequest = serde_json::from_str(legacy_req_json).unwrap();
+    let _ = handle_ipc_message(&mut store, req2);
+    let active2 = store.get_active_profile().unwrap();
+    assert_eq!(active2.history[1].language, None);
+}
+

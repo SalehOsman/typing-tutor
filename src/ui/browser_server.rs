@@ -1,16 +1,113 @@
 use crate::dictations::DictationStore;
 use crate::model::profile::ProfileStore;
-use crate::ui::ipc::{handle_ipc_message, IpcRequest, IpcResponse};
+use crate::ui::ipc::{append_log_entry, handle_ipc_message, IpcRequest, IpcResponse};
 use crate::ui::window::{handle_dictation_route, resolve_asset};
 use std::env;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+pub const BROWSER_IDLE_TIMEOUT_SECS: u64 = 1800; // 30 minutes
+pub const DEFAULT_BYE_GRACE_SECS: u64 = 10;
+const MAX_HEADER_COUNT: usize = 64;
+const MAX_HEADER_LINE_BYTES: usize = 8 * 1024;
+
+pub fn generate_browser_token() -> String {
+    let mut bytes = [0u8; 16]; // 128 bits from OS CSPRNG
+    if getrandom::fill(&mut bytes).is_err() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let pid = std::process::id() as u128;
+        bytes = (nanos ^ (pid << 64)).to_le_bytes();
+    }
+    let mut out = String::with_capacity(32);
+    for b in bytes {
+        out.push_str(&format!("{:02x}", b));
+    }
+    out
+}
+
+pub fn check_request_allowed(
+    method: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    token: &str,
+    port: u16,
+) -> Result<(), u16> {
+    let get_header = |name: &str| -> Option<&str> {
+        headers
+            .iter()
+            .find(|(k, _)| k.trim().eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.trim())
+    };
+
+    let expected_host_ip = format!("127.0.0.1:{}", port);
+    let expected_host_local = format!("localhost:{}", port);
+
+    match get_header("Host") {
+        Some(h)
+            if h.eq_ignore_ascii_case(&expected_host_ip)
+                || h.eq_ignore_ascii_case(&expected_host_local) => {}
+        _ => return Err(403),
+    }
+
+    if let Some(origin) = get_header("Origin") {
+        let expected_origin_ip = format!("http://127.0.0.1:{}", port);
+        let expected_origin_local = format!("http://localhost:{}", port);
+        if !origin.eq_ignore_ascii_case(&expected_origin_ip)
+            && !origin.eq_ignore_ascii_case(&expected_origin_local)
+        {
+            return Err(403);
+        }
+    }
+
+    let (clean_path, query) = match path.split_once('?') {
+        Some((p, q)) => (p, q),
+        None => (path, ""),
+    };
+
+    if clean_path.starts_with("/api/") {
+        let header_tok = get_header("X-TT-Token");
+        let header_matches = header_tok.map(|t| !token.is_empty() && t == token).unwrap_or(false);
+
+        let bye_query_matches = if clean_path == "/api/bye" && !token.is_empty() {
+            query.split('&').any(|pair| {
+                if let Some((k, v)) = pair.split_once('=') {
+                    k == "t" && v == token
+                } else {
+                    false
+                }
+            })
+        } else {
+            false
+        };
+
+        if !header_matches && !bye_query_matches {
+            return Err(403);
+        }
+    }
+
+    if clean_path == "/api/ipc" && method.eq_ignore_ascii_case("POST") {
+        match get_header("Content-Type") {
+            Some(ct) => {
+                let media_type = ct.split(';').next().unwrap_or("").trim();
+                if !media_type.eq_ignore_ascii_case("application/json") {
+                    return Err(415);
+                }
+            }
+            None => return Err(415),
+        }
+    }
+
+    Ok(())
+}
 
 #[derive(Clone)]
 pub struct BrowserServerState {
@@ -22,6 +119,11 @@ pub struct BrowserServerState {
     pub blocked_logged: Arc<AtomicBool>,
     pub last_activity_secs: Arc<AtomicU64>,
     pub client_connected_once: Arc<AtomicBool>,
+    pub token: String,
+    pub port: Arc<AtomicU16>,
+    pub bye_grace_duration: Duration,
+    pub bye_deadline_ms: Arc<AtomicU64>,
+    pub last_save_error: Arc<Mutex<Option<String>>>,
 }
 
 fn now_unix_secs() -> u64 {
@@ -31,10 +133,63 @@ fn now_unix_secs() -> u64 {
         .as_secs()
 }
 
+fn now_unix_millis() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
+
 impl BrowserServerState {
+    pub fn new(
+        dictation_store: Arc<Mutex<Option<DictationStore>>>,
+        profile_store: Arc<Mutex<ProfileStore>>,
+        profiles_path: PathBuf,
+        allow_save: bool,
+        blocked_reason: &'static str,
+        blocked_logged: Arc<AtomicBool>,
+        token: String,
+    ) -> Self {
+        Self {
+            dictation_store,
+            profile_store,
+            profiles_path,
+            allow_save,
+            blocked_reason,
+            blocked_logged,
+            last_activity_secs: Arc::new(AtomicU64::new(now_unix_secs())),
+            client_connected_once: Arc::new(AtomicBool::new(false)),
+            token,
+            port: Arc::new(AtomicU16::new(0)),
+            bye_grace_duration: Duration::from_secs(DEFAULT_BYE_GRACE_SECS),
+            bye_deadline_ms: Arc::new(AtomicU64::new(0)),
+            last_save_error: Arc::new(Mutex::new(None)),
+        }
+    }
+
     pub fn touch(&self) {
         self.last_activity_secs.store(now_unix_secs(), Ordering::SeqCst);
     }
+}
+
+pub fn should_exit_browser_server(state: &BrowserServerState, startup_secs: u64) -> bool {
+    let deadline_ms = state.bye_deadline_ms.load(Ordering::SeqCst);
+    if deadline_ms > 0 && now_unix_millis() >= deadline_ms {
+        return true;
+    }
+
+    let now = now_unix_secs();
+    let last = state.last_activity_secs.load(Ordering::SeqCst);
+    let connected = state.client_connected_once.load(Ordering::SeqCst);
+
+    if connected && last > 0 && now.saturating_sub(last) > BROWSER_IDLE_TIMEOUT_SECS {
+        return true;
+    }
+    if !connected && startup_secs > 0 && now.saturating_sub(startup_secs) > BROWSER_IDLE_TIMEOUT_SECS {
+        return true;
+    }
+
+    false
 }
 
 pub fn handle_http_request(
@@ -43,8 +198,21 @@ pub fn handle_http_request(
     body: &[u8],
     state: &BrowserServerState,
 ) -> (u16, String, Vec<u8>) {
-    state.touch();
     let path = raw_path.split('?').next().unwrap_or("/");
+
+    if path == "/api/bye" {
+        let deadline = now_unix_millis().saturating_add(state.bye_grace_duration.as_millis() as u64);
+        state.bye_deadline_ms.store(deadline.max(1), Ordering::SeqCst);
+        return (
+            200,
+            "application/json; charset=utf-8".to_string(),
+            b"{\"ok\":true}".to_vec(),
+        );
+    }
+
+    // Any subsequent non-bye request (such as after an F5 reload) cancels pending bye shutdown
+    state.bye_deadline_ms.store(0, Ordering::SeqCst);
+    state.touch();
 
     if path == "/index.html" || path == "/" {
         state.client_connected_once.store(true, Ordering::SeqCst);
@@ -56,6 +224,20 @@ pub fn handle_http_request(
             200,
             "application/json; charset=utf-8".to_string(),
             b"{\"ok\":true}".to_vec(),
+        );
+    }
+
+    if path == "/api/save-status" && method == "GET" {
+        let last_err = state
+            .last_save_error
+            .lock()
+            .ok()
+            .and_then(|g| g.clone());
+        let body_json = serde_json::json!({ "last_error": last_err }).to_string();
+        return (
+            200,
+            "application/json; charset=utf-8".to_string(),
+            body_json.into_bytes(),
         );
     }
 
@@ -78,6 +260,10 @@ pub fn handle_http_request(
 
     if path == "/api/ipc" && method == "POST" {
         state.client_connected_once.store(true, Ordering::SeqCst);
+        let data_dir = state
+            .profiles_path
+            .parent()
+            .unwrap_or_else(|| Path::new("."));
         match serde_json::from_slice::<IpcRequest>(body) {
             Ok(ipc_req) => {
                 if let Ok(mut store) = state.profile_store.lock() {
@@ -86,13 +272,44 @@ pub fn handle_http_request(
                         eprintln!("Error handling HTTP IPC message: {}", err);
                     }
                     if state.allow_save {
-                        if let Err(e) = store.save_atomic(&state.profiles_path) {
-                            eprintln!("Failed to save profile store atomically: {}", e);
+                        match store.save_atomic(&state.profiles_path) {
+                            Ok(()) => {
+                                if let Ok(mut guard) = state.last_save_error.lock() {
+                                    *guard = None;
+                                }
+                            }
+                            Err(e) => {
+                                let msg = format!("Failed to save profile store atomically: {}", e);
+                                eprintln!("{}", msg);
+                                append_log_entry(data_dir, &msg);
+                                if let Ok(mut guard) = state.last_save_error.lock() {
+                                    *guard = Some(msg.clone());
+                                }
+                                let err_body = serde_json::json!({ "error": msg }).to_string();
+                                return (
+                                    500,
+                                    "application/json; charset=utf-8".to_string(),
+                                    err_body.into_bytes(),
+                                );
+                            }
                         }
-                    } else if !state.blocked_logged.swap(true, Ordering::SeqCst) {
-                        eprintln!(
+                    } else {
+                        let msg = format!(
                             "Warning: Profile saving blocked for this session because {}. User data preserved.",
                             state.blocked_reason
+                        );
+                        if !state.blocked_logged.swap(true, Ordering::SeqCst) {
+                            eprintln!("{}", msg);
+                            append_log_entry(data_dir, &msg);
+                        }
+                        if let Ok(mut guard) = state.last_save_error.lock() {
+                            *guard = Some(msg.clone());
+                        }
+                        let err_body = serde_json::json!({ "error": msg }).to_string();
+                        return (
+                            500,
+                            "application/json; charset=utf-8".to_string(),
+                            err_body.into_bytes(),
                         );
                     }
                     let json = serde_json::to_string(&res)
@@ -178,11 +395,45 @@ fn status_reason(code: u16) -> &'static str {
         200 => "OK",
         201 => "Created",
         400 => "Bad Request",
+        403 => "Forbidden",
         404 => "Not Found",
         405 => "Method Not Allowed",
         413 => "Payload Too Large",
+        415 => "Unsupported Media Type",
+        431 => "Request Header Fields Too Large",
         500 => "Internal Server Error",
         _ => "OK",
+    }
+}
+
+fn write_json_error(stream: &mut TcpStream, status: u16, msg: &str) {
+    let body = serde_json::json!({ "error": msg }).to_string();
+    let resp = format!(
+        "HTTP/1.1 {} {}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        status,
+        status_reason(status),
+        body.len(),
+        body
+    );
+    let _ = stream.write_all(resp.as_bytes());
+    let _ = stream.flush();
+}
+
+fn read_bounded_line<R: BufRead>(reader: &mut R, max_bytes: usize) -> Result<Option<String>, ()> {
+    let mut buf = Vec::new();
+    let mut limited = reader.take((max_bytes + 1) as u64);
+    match limited.read_until(b'\n', &mut buf) {
+        Ok(0) => Ok(None),
+        Ok(n) => {
+            if n > max_bytes && !buf.ends_with(b"\n") {
+                return Err(());
+            }
+            if buf.len() > max_bytes {
+                return Err(());
+            }
+            String::from_utf8(buf).map(Some).map_err(|_| ())
+        }
+        Err(_) => Ok(None),
     }
 }
 
@@ -190,15 +441,24 @@ fn serve_connection(mut stream: TcpStream, state: BrowserServerState) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(15)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(15)));
 
+    let local_port = stream
+        .local_addr()
+        .map(|a| a.port())
+        .unwrap_or_else(|_| state.port.load(Ordering::SeqCst));
+
     let mut reader = match stream.try_clone() {
         Ok(s) => BufReader::new(s),
         Err(_) => return,
     };
 
-    let mut request_line = String::new();
-    if reader.read_line(&mut request_line).unwrap_or(0) == 0 {
-        return;
-    }
+    let request_line = match read_bounded_line(&mut reader, MAX_HEADER_LINE_BYTES) {
+        Ok(Some(line)) => line,
+        Ok(None) => return,
+        Err(()) => {
+            write_json_error(&mut stream, 431, "Request line exceeds 8 KiB cap");
+            return;
+        }
+    };
 
     let parts: Vec<&str> = request_line.trim_end().split_whitespace().collect();
     if parts.len() < 2 {
@@ -208,26 +468,53 @@ fn serve_connection(mut stream: TcpStream, state: BrowserServerState) {
     let raw_path = parts[1].to_string();
 
     let mut content_length: usize = 0;
+    let mut headers_owned: Vec<(String, String)> = Vec::new();
+
     loop {
-        let mut header_line = String::new();
-        if reader.read_line(&mut header_line).unwrap_or(0) == 0 {
-            break;
-        }
+        let header_line = match read_bounded_line(&mut reader, MAX_HEADER_LINE_BYTES) {
+            Ok(Some(line)) => line,
+            Ok(None) => break,
+            Err(()) => {
+                write_json_error(&mut stream, 431, "Header line exceeds 8 KiB cap");
+                return;
+            }
+        };
         let trimmed = header_line.trim_end();
         if trimmed.is_empty() {
             break;
         }
-        if let Some((k, v)) = trimmed.split_once(':') {
-            if k.trim().eq_ignore_ascii_case("content-length") {
-                content_length = v.trim().parse::<usize>().unwrap_or(0);
-            }
+        if headers_owned.len() >= MAX_HEADER_COUNT {
+            write_json_error(&mut stream, 431, "Too many request headers (max 64)");
+            return;
         }
+        if let Some((k, v)) = trimmed.split_once(':') {
+            let k_trim = k.trim().to_string();
+            let v_trim = v.trim().to_string();
+            if k_trim.eq_ignore_ascii_case("content-length") {
+                content_length = v_trim.parse::<usize>().unwrap_or(0);
+            }
+            headers_owned.push((k_trim, v_trim));
+        }
+    }
+
+    let header_refs: Vec<(&str, &str)> = headers_owned
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
+
+    if let Err(code) = check_request_allowed(&method, &raw_path, &header_refs, &state.token, local_port) {
+        let msg = if code == 415 {
+            "Unsupported Media Type: expected application/json"
+        } else {
+            "Forbidden: invalid Host, Origin, or missing/invalid X-TT-Token"
+        };
+        write_json_error(&mut stream, code, msg);
+        return;
     }
 
     // Cap maximum request payload at 25 MB to prevent memory exhaustion
     if content_length > 25 * 1024 * 1024 {
-        let resp = b"HTTP/1.1 413 Payload Too Large\r\nContent-Type: application/json\r\nContent-Length: 36\r\nConnection: close\r\n\r\n{\"error\":\"Payload exceeds 25MB cap\"}";
-        let _ = stream.write_all(resp);
+        write_json_error(&mut stream, 413, "Payload exceeds 25MB cap");
         return;
     }
 
@@ -362,6 +649,7 @@ pub fn start_browser_server_background(
 ) -> std::io::Result<(u16, thread::JoinHandle<()>)> {
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     let port = listener.local_addr()?.port();
+    state.port.store(port, Ordering::SeqCst);
 
     let handle = thread::spawn(move || {
         for stream in listener.incoming().flatten() {
@@ -378,11 +666,15 @@ pub fn start_browser_server_background(
 pub fn run_browser_fallback(state: BrowserServerState) -> Result<(), Box<dyn std::error::Error>> {
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     let port = listener.local_addr()?.port();
+    state.port.store(port, Ordering::SeqCst);
     listener.set_nonblocking(true)?;
 
-    let url = format!("http://127.0.0.1:{}/index.html", port);
-    eprintln!("Starting Typing Tutor in Universal Browser Mode at {}", url);
-    let _ = launch_in_any_browser(&url);
+    let launch_url = format!("http://127.0.0.1:{}/index.html#t={}", port, state.token);
+    eprintln!(
+        "Starting Typing Tutor in Universal Browser Mode at http://127.0.0.1:{}/index.html",
+        port
+    );
+    let _ = launch_in_any_browser(&launch_url);
 
     let startup_secs = now_unix_secs();
     state.touch();
@@ -404,16 +696,7 @@ pub fn run_browser_fallback(state: BrowserServerState) -> Result<(), Box<dyn std
             }
         }
 
-        let now = now_unix_secs();
-        let last = state.last_activity_secs.load(Ordering::SeqCst);
-        let connected = state.client_connected_once.load(Ordering::SeqCst);
-
-        // If a browser connected and then stopped sending heartbeats for > 25 seconds (tab closed), exit cleanly.
-        if connected && now.saturating_sub(last) > 25 {
-            break;
-        }
-        // If no browser connected at all within 90 seconds of startup, exit cleanly.
-        if !connected && now.saturating_sub(startup_secs) > 90 {
+        if should_exit_browser_server(&state, startup_secs) {
             break;
         }
     }

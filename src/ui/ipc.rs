@@ -26,6 +26,8 @@ pub enum IpcRequest {
         #[serde(default)]
         lesson_title: Option<String>,
         #[serde(default)]
+        language: Option<String>,
+        #[serde(default)]
         date_iso: Option<String>,
         wpm: f64,
         net_wpm: f64,
@@ -96,6 +98,7 @@ pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcRespo
         IpcRequest::SaveSessionResult {
             lesson_id,
             lesson_title,
+            language,
             date_iso,
             wpm,
             net_wpm,
@@ -110,6 +113,14 @@ pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcRespo
             };
             let date = date_iso.unwrap_or_else(current_timestamp_iso);
             let title = lesson_title;
+            let norm_lang = language.and_then(|l| {
+                let trimmed = l.trim().to_ascii_lowercase();
+                if trimmed.is_empty() {
+                    None
+                } else {
+                    Some(trimmed)
+                }
+            });
             let record = SessionRecord {
                 exercise_type: if is_test {
                     ExerciseType::Test { number: num }
@@ -120,6 +131,7 @@ pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcRespo
                 timestamp: Some(date),
                 lesson_id: stored_id,
                 lesson_title: title,
+                language: norm_lang,
                 duration_secs: duration_seconds,
                 gross_wpm: wpm,
                 net_wpm,
@@ -136,9 +148,23 @@ pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcRespo
     }
 }
 
-use std::path::PathBuf;
-use std::sync::mpsc::{self, Sender};
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
+use std::time::Duration;
+
+pub fn append_log_entry(data_dir: &Path, message: &str) {
+    let _ = std::fs::create_dir_all(data_dir);
+    let log_path = data_dir.join("typing-tutor.log");
+    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(log_path) {
+        let ts = current_timestamp_iso();
+        let _ = writeln!(f, "[{}] {}", ts, message);
+    }
+}
 
 enum PersistenceCommand {
     Save(ProfileStore),
@@ -151,31 +177,82 @@ enum PersistenceCommand {
 pub struct ProfilePersistenceWorker {
     tx: Option<Sender<PersistenceCommand>>,
     handle: Option<JoinHandle<()>>,
+    save_count: Arc<AtomicUsize>,
+    last_save_error: Arc<Mutex<Option<String>>>,
 }
 
 impl ProfilePersistenceWorker {
     pub fn spawn(target_path: PathBuf) -> Self {
         let (tx, rx) = mpsc::channel::<PersistenceCommand>();
+        let save_count = Arc::new(AtomicUsize::new(0));
+        let last_save_error = Arc::new(Mutex::new(None));
+
+        let save_count_bg = Arc::clone(&save_count);
+        let last_save_error_bg = Arc::clone(&last_save_error);
+
         let handle = thread::spawn(move || {
+            let data_dir = target_path
+                .parent()
+                .map(|p| p.to_path_buf())
+                .unwrap_or_else(|| PathBuf::from("."));
+
             while let Ok(cmd) = rx.recv() {
                 match cmd {
                     PersistenceCommand::Save(mut latest_store) => {
                         let mut pending_flushes = Vec::new();
                         let mut should_shutdown = false;
-                        // Coalesce any queued Save commands that arrived while busy
-                        while let Ok(next_cmd) = rx.try_recv() {
-                            match next_cmd {
-                                PersistenceCommand::Save(newer) => latest_store = newer,
-                                PersistenceCommand::Flush(ack) => pending_flushes.push(ack),
-                                PersistenceCommand::Shutdown => {
+
+                        // Short coalesce window (15ms) so rapid bursts of saves are coalesced
+                        // into a single atomic disk write, while Flush/Shutdown wakes immediately.
+                        loop {
+                            match rx.recv_timeout(Duration::from_millis(15)) {
+                                Ok(PersistenceCommand::Save(newer)) => {
+                                    latest_store = newer;
+                                }
+                                Ok(PersistenceCommand::Flush(ack)) => {
+                                    pending_flushes.push(ack);
+                                    while let Ok(next_cmd) = rx.try_recv() {
+                                        match next_cmd {
+                                            PersistenceCommand::Save(newer) => latest_store = newer,
+                                            PersistenceCommand::Flush(ack2) => pending_flushes.push(ack2),
+                                            PersistenceCommand::Shutdown => {
+                                                should_shutdown = true;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    break;
+                                }
+                                Ok(PersistenceCommand::Shutdown) => {
                                     should_shutdown = true;
+                                    break;
+                                }
+                                Err(RecvTimeoutError::Timeout) | Err(RecvTimeoutError::Disconnected) => {
                                     break;
                                 }
                             }
                         }
-                        if let Err(e) = latest_store.save_atomic(&target_path) {
-                            eprintln!("Failed to save profile store atomically in background worker: {}", e);
+
+                        match latest_store.save_atomic(&target_path) {
+                            Ok(()) => {
+                                save_count_bg.fetch_add(1, Ordering::SeqCst);
+                                if let Ok(mut guard) = last_save_error_bg.lock() {
+                                    *guard = None;
+                                }
+                            }
+                            Err(e) => {
+                                let msg = format!(
+                                    "Failed to save profile store atomically in background worker: {}",
+                                    e
+                                );
+                                eprintln!("{}", msg);
+                                append_log_entry(&data_dir, &msg);
+                                if let Ok(mut guard) = last_save_error_bg.lock() {
+                                    *guard = Some(msg);
+                                }
+                            }
                         }
+
                         for ack in pending_flushes {
                             let _ = ack.send(());
                         }
@@ -194,6 +271,8 @@ impl ProfilePersistenceWorker {
         Self {
             tx: Some(tx),
             handle: Some(handle),
+            save_count,
+            last_save_error,
         }
     }
 
@@ -210,6 +289,21 @@ impl ProfilePersistenceWorker {
                 let _ = ack_rx.recv();
             }
         }
+    }
+
+    pub fn save_count(&self) -> usize {
+        self.save_count.load(Ordering::SeqCst)
+    }
+
+    pub fn last_save_error(&self) -> Option<String> {
+        self.last_save_error
+            .lock()
+            .ok()
+            .and_then(|guard| guard.clone())
+    }
+
+    pub fn last_save_error_handle(&self) -> Arc<Mutex<Option<String>>> {
+        Arc::clone(&self.last_save_error)
     }
 }
 

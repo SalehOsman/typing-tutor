@@ -133,6 +133,14 @@
     "review": "changes-requested"
   },
   {
+    "id": "FEAT-18",
+    "title": "Review fixes: truthful certificate numbers, session language, browser-mode security",
+    "description": "Single real session per certificate line (best: { net_wpm, accuracy, date_iso } plus firstPassDate; no cross-session max stitching); session language recorded on SaveSessionResult/SessionRecord and filtered in computeAchievements (with legacy title catalog matching); browser-mode security (check_request_allowed enforcing Host, Origin, 128-bit X-TT-Token / ?t= beacon token, Content-Type: application/json on POST /api/ipc, 64-header and 8 KiB header line caps); 30-minute idle timeout and 10s /api/bye grace period cancelled on reload; ProfilePersistenceWorker coalescing and save error logging/UI banner; sounds README.md and dead oscillator/span code removal; unified default target WPM = 30, unrounded accuracy >= 90 pass rule, and target WPM shown on certificates; currentTextVersion counter, keyboard layout remapping tests, and Windows Arabic 101 Unidentified KeyB keypress sequence collection for Lam-Alef ligatures.",
+    "verification": "cargo build --release && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "cmd /c \"cargo build --release && cargo test --all-targets\" passed: 138 Rust tests passed across 27 test suites (0 failed) and 71/71 Node.js unit tests in tests/js passed (0 failed). Release binary built at target/release/typing-tutor.exe."
+  },
+  {
     "id": "GAP-01",
     "category": "quality",
     "behavior": "Windows Arabic 101/102 Ligature (KeyB / Lam-Alef 'لا', 'لآ', 'لأ', 'لإ') keystroke dropping. In app.js, e.key.length === 1 check drops 'لا' because length is 2. Keyboard event handler must accept multi-character ligatures, advance cursor by 2 graphemes, and highlight KeyB on virtual keyboard.",

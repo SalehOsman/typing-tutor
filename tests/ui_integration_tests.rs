@@ -129,4 +129,58 @@ fn test_ui_certificate_core_and_truthful_certificates_integrity() {
         !js_content.contains("ممتاز مع مرتبة الشرف"),
         "app.js must not contain invented fallback grade"
     );
+    assert!(
+        !html_content.contains("onclick=\"openCertificateModal({ kind: 'achievements' })\""),
+        "btn-analytics-certificate in index.html must not use inline onclick"
+    );
+    assert!(
+        !js_content.contains("currentChars.length !=="),
+        "app.js must use currentTextVersion instead of UTF-16 currentChars.length !== currentText.length check"
+    );
+    assert!(
+        js_content.contains("currentTextVersion"),
+        "app.js must track currentTextVersion"
+    );
+    assert!(
+        js_content.contains("X-TT-Token") && js_content.contains("/api/bye"),
+        "app.js must send X-TT-Token and register /api/bye beacon"
+    );
+    assert!(
+        js_content.contains("shouldCollectKeypressForKeydown")
+            && js_content.contains("combineCollectedKeypressChars"),
+        "app.js must handle Windows Arabic 101 Unidentified KeyB + keypress sequence"
+    );
+
+    let sounds_readme = manifest_dir
+        .join("assets")
+        .join("ui")
+        .join("sounds")
+        .join("README.md");
+    assert!(
+        sounds_readme.exists(),
+        "assets/ui/sounds/README.md must exist"
+    );
+    let readme_content =
+        std::fs::read_to_string(&sounds_readme).expect("Failed to read sounds/README.md");
+    for wav in [
+        "error.wav",
+        "mechanical.wav",
+        "mechanical_space.wav",
+        "soft.wav",
+        "success.wav",
+        "typewriter.wav",
+        "typewriter_space.wav",
+    ] {
+        assert!(
+            readme_content.contains(wav),
+            "sounds/README.md must list {}",
+            wav
+        );
+    }
+    assert!(
+        readme_content
+            .to_lowercase()
+            .contains("provided by the project owner"),
+        "sounds/README.md must state the files are provided by the project owner"
+    );
 }

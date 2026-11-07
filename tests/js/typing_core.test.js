@@ -3,17 +3,21 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const typingCore = require('../../assets/ui/typing-core.js');
 const {
   matchKeystroke,
   applyKeystrokeStats,
   computeSpanUpdates,
-  createAppendedSpanIndices,
   getKeySoundProfile,
   filterWeakKeysByLanguage,
   buildWeakKeysDrill,
   calculateTypingMetrics,
+  resolveInputKeyForExercise,
+  shouldCollectKeypressForKeydown,
+  combineCollectedKeypressChars,
+  collectKeyEventsToKeystrokes,
   LAM_ALEF_KEYS
-} = require('../../assets/ui/typing-core.js');
+} = typingCore;
 
 /* ==========================================================================
    A. Keystroke Matching Tests
@@ -285,43 +289,54 @@ test('test_compute_span_updates_touches_at_most_4_indexes_property: touches <= 4
   }
 });
 
-test('test_create_appended_span_indices_starts_as_pending: extension starts as pending spans (Reviewer Note 2)', () => {
-  const appended = createAppendedSpanIndices(100, 150);
-  assert.strictEqual(appended.length, 50);
-  assert.strictEqual(appended[0].index, 100);
-  assert.strictEqual(appended[0].state, 'pending');
-  assert.strictEqual(appended[49].index, 149);
-  assert.strictEqual(appended[49].state, 'pending');
+test('test_create_appended_span_indices_removed_dead_code: createAppendedSpanIndices is no longer exported', () => {
+  assert.strictEqual(typingCore.createAppendedSpanIndices, undefined);
 });
 
 /* ==========================================================================
-   C. Keystroke Sound Profiles Tests
+   C. Keystroke Sound Profiles Tests (Sample URL, Space Sample URL, Gain, Mute)
    ========================================================================== */
 
-test('test_get_key_sound_profile_mechanical: returns mechanical sound profile', () => {
+test('test_get_key_sound_profile_mechanical: returns mechanical sample URLs, gain, and no dead oscillator fields', () => {
   const profile = getKeySoundProfile('mechanical');
   assert.ok(profile !== null && typeof profile === 'object');
-  assert.strictEqual(profile.waveform, 'triangle');
-  assert.ok(profile.frequency > 500 && profile.frequency < 1200);
-  assert.ok(profile.duration >= 0.04);
-  assert.ok(profile.gain >= 0.25, `Expected audible mechanical gain >= 0.25, got ${profile.gain}`);
+  assert.strictEqual(profile.sampleUrl, 'sounds/mechanical.wav');
+  assert.strictEqual(profile.spaceSampleUrl, 'sounds/mechanical_space.wav');
+  assert.ok(profile.gain >= 0.25 && profile.gain <= 1.0, `Expected audible mechanical gain, got ${profile.gain}`);
+  assert.strictEqual(profile.waveform, undefined);
+  assert.strictEqual(profile.frequency, undefined);
+  assert.strictEqual(profile.duration, undefined);
+  assert.strictEqual(profile.envelope, undefined);
+  assert.ok(fs.existsSync(path.resolve(__dirname, '../../assets/ui', profile.sampleUrl)));
+  assert.ok(fs.existsSync(path.resolve(__dirname, '../../assets/ui', profile.spaceSampleUrl)));
 });
 
-test('test_get_key_sound_profile_typewriter: returns distinct typewriter sound profile', () => {
+test('test_get_key_sound_profile_typewriter: returns distinct typewriter sample URLs, gain, and no dead oscillator fields', () => {
   const profile = getKeySoundProfile('typewriter');
   assert.ok(profile !== null && typeof profile === 'object');
-  assert.strictEqual(profile.waveform, 'square');
-  assert.notStrictEqual(profile.frequency, getKeySoundProfile('mechanical').frequency);
-  assert.notStrictEqual(profile.waveform, getKeySoundProfile('mechanical').waveform);
-  assert.ok(profile.gain >= 0.25, `Expected audible typewriter gain >= 0.25, got ${profile.gain}`);
+  assert.strictEqual(profile.sampleUrl, 'sounds/typewriter.wav');
+  assert.strictEqual(profile.spaceSampleUrl, 'sounds/typewriter_space.wav');
+  assert.notStrictEqual(profile.sampleUrl, getKeySoundProfile('mechanical').sampleUrl);
+  assert.ok(profile.gain >= 0.25 && profile.gain <= 1.0, `Expected audible typewriter gain, got ${profile.gain}`);
+  assert.strictEqual(profile.waveform, undefined);
+  assert.strictEqual(profile.frequency, undefined);
+  assert.strictEqual(profile.duration, undefined);
+  assert.strictEqual(profile.envelope, undefined);
+  assert.ok(fs.existsSync(path.resolve(__dirname, '../../assets/ui', profile.sampleUrl)));
+  assert.ok(fs.existsSync(path.resolve(__dirname, '../../assets/ui', profile.spaceSampleUrl)));
 });
 
-test('test_get_key_sound_profile_soft: returns soft sound profile with sine waveform', () => {
+test('test_get_key_sound_profile_soft: returns soft sample URLs, gain, and no dead oscillator fields', () => {
   const profile = getKeySoundProfile('soft');
   assert.ok(profile !== null && typeof profile === 'object');
-  assert.strictEqual(profile.waveform, 'sine');
-  assert.ok(profile.frequency < 600);
-  assert.ok(profile.gain >= 0.25, `Expected audible soft gain >= 0.25, got ${profile.gain}`);
+  assert.strictEqual(profile.sampleUrl, 'sounds/soft.wav');
+  assert.strictEqual(profile.spaceSampleUrl, 'sounds/soft.wav');
+  assert.ok(profile.gain >= 0.25 && profile.gain <= 1.0, `Expected audible soft gain, got ${profile.gain}`);
+  assert.strictEqual(profile.waveform, undefined);
+  assert.strictEqual(profile.frequency, undefined);
+  assert.strictEqual(profile.duration, undefined);
+  assert.strictEqual(profile.envelope, undefined);
+  assert.ok(fs.existsSync(path.resolve(__dirname, '../../assets/ui', profile.sampleUrl)));
 });
 
 test('test_get_key_sound_profile_mute: returns null for mute', () => {
@@ -428,4 +443,147 @@ test('test_calculate_typing_metrics_matches_rust_engine_formula', () => {
     netWpm: 38,
     accuracy: 99
   });
+});
+
+test('test_unrounded_accuracy_89_point_5_is_preserved_in_metrics_and_stats', () => {
+  // 179 correct out of 200 total = 89.5% (must NOT be rounded to 90 in metrics or stats!)
+  const res = calculateTypingMetrics({
+    totalKeystrokes: 200,
+    correctKeystrokes: 179,
+    errorKeystrokes: 21,
+    elapsedSecs: 60
+  });
+  assert.strictEqual(res.accuracy, 89.5);
+
+  const stats = applyKeystrokeStats(
+    { totalKeystrokes: 199, correctKeystrokes: 179, errorKeystrokes: 20 },
+    { status: 'error', advance: 0 }
+  );
+  assert.strictEqual(stats.accuracy, 89.5);
+});
+
+/* ==========================================================================
+   G. Keyboard Layout Remapping Tests (Requirement 10)
+   ========================================================================== */
+
+test('test_resolve_input_key_for_exercise_remaps_arabic_and_english_layouts_and_digits', () => {
+  // 1. OS layout is Arabic ('ش' on KeyA), exercise expects English 'a' or 'A'
+  assert.strictEqual(
+    resolveInputKeyForExercise({ key: 'ش', code: 'KeyA', shiftKey: false }, Array.from('apple'), 0),
+    'a'
+  );
+  assert.strictEqual(
+    resolveInputKeyForExercise({ key: 'ش', code: 'KeyA', shiftKey: true }, Array.from('Apple'), 0),
+    'A'
+  );
+
+  // 2. OS layout is English ('a' on KeyA), exercise expects Arabic 'ش'
+  assert.strictEqual(
+    resolveInputKeyForExercise({ key: 'a', code: 'KeyA', shiftKey: false }, Array.from('شمس'), 0),
+    'ش'
+  );
+  // OS layout is English ('b' on KeyB), exercise expects Arabic Lam-Alef 'لا' or shifted 'لآ'
+  assert.strictEqual(
+    resolveInputKeyForExercise({ key: 'b', code: 'KeyB', shiftKey: false }, Array.from('لا'), 0),
+    'لا'
+  );
+  assert.strictEqual(
+    resolveInputKeyForExercise({ key: 'B', code: 'KeyB', shiftKey: true }, Array.from('لآ'), 0),
+    'لآ'
+  );
+
+  // 3. Digit keys match expected ASCII or Eastern Arabic numerals
+  assert.strictEqual(
+    resolveInputKeyForExercise({ key: '٥', code: 'Digit5', shiftKey: false }, Array.from('50'), 0),
+    '5'
+  );
+  assert.strictEqual(
+    resolveInputKeyForExercise({ key: '5', code: 'Digit5', shiftKey: false }, Array.from('٥٠'), 0),
+    '٥'
+  );
+
+  // 4. Null/empty safety
+  assert.strictEqual(resolveInputKeyForExercise(null, Array.from('نص'), 0), '');
+  assert.strictEqual(resolveInputKeyForExercise({ key: 'س', code: 'KeyS' }, [], 0), 'س');
+});
+
+/* ==========================================================================
+   H. Windows Arabic 101 Unidentified KeyB + Keypress Sequence (Requirement 12)
+   ========================================================================== */
+
+test('test_unidentified_keyb_keypress_sequence_combines_lam_alef_ligatures_and_prevents_double_counting', () => {
+  assert.strictEqual(typeof shouldCollectKeypressForKeydown, 'function');
+  assert.strictEqual(typeof combineCollectedKeypressChars, 'function');
+  assert.strictEqual(typeof collectKeyEventsToKeystrokes, 'function');
+
+  // 1. Exact Windows Arabic 101 sequence for KeyB ("لا"):
+  //    keydown key="Unidentified" code="KeyB" keyCode=66
+  //    keypress key="ل" code="KeyB"
+  //    keypress key="ا" code="KeyB"
+  const bareLamAlefSeq = [
+    { type: 'keydown', key: 'Unidentified', code: 'KeyB', keyCode: 66, shiftKey: false },
+    { type: 'keypress', key: 'ل', code: 'KeyB', shiftKey: false },
+    { type: 'keypress', key: 'ا', code: 'KeyB', shiftKey: false }
+  ];
+  const strokes1 = collectKeyEventsToKeystrokes(bareLamAlefSeq);
+  assert.deepStrictEqual(strokes1, [{ key: 'لا', code: 'KeyB', shiftKey: false }]);
+
+  // Feed into matchKeystroke & applyKeystrokeStats: advances 2, +2 correct / +2 total
+  const chars1 = Array.from('لا إله');
+  const match1 = matchKeystroke(chars1, 0, strokes1[0].key);
+  assert.deepStrictEqual(match1, { status: 'correct', advance: 2 });
+  const stats1 = applyKeystrokeStats({ totalKeystrokes: 0, correctKeystrokes: 0, errorKeystrokes: 0 }, match1);
+  assert.strictEqual(stats1.correctKeystrokes, 2);
+  assert.strictEqual(stats1.totalKeystrokes, 2);
+  assert.strictEqual(stats1.errorKeystrokes, 0);
+
+  // Mismatch on "لا" counts as 1 error
+  const errMatch = matchKeystroke(Array.from('كتب'), 0, strokes1[0].key);
+  assert.deepStrictEqual(errMatch, { status: 'error', advance: 0 });
+  const errStats = applyKeystrokeStats({ totalKeystrokes: 0, correctKeystrokes: 0, errorKeystrokes: 0 }, errMatch);
+  assert.strictEqual(errStats.errorKeystrokes, 1);
+  assert.strictEqual(errStats.totalKeystrokes, 1);
+
+  // 2. Shift+B gives "ل" then "آ" -> combines into "لآ"
+  const maddaSeq = [
+    { type: 'keydown', key: 'Unidentified', code: 'KeyB', keyCode: 66, shiftKey: true },
+    { type: 'keypress', key: 'ل', code: 'KeyB', shiftKey: true },
+    { type: 'keypress', key: 'آ', code: 'KeyB', shiftKey: true },
+    { type: 'keyup', key: 'Unidentified', code: 'KeyB', keyCode: 66, shiftKey: true }
+  ];
+  assert.deepStrictEqual(collectKeyEventsToKeystrokes(maddaSeq), [
+    { key: 'لآ', code: 'KeyB', shiftKey: true }
+  ]);
+
+  // 3. Other Lam-Alef forms: "ل" + "إ" -> "لإ", and "ل" + "أ" -> "لأ"
+  assert.deepStrictEqual(combineCollectedKeypressChars(['ل', 'إ']), ['لإ']);
+  assert.deepStrictEqual(combineCollectedKeypressChars(['ل', 'أ']), ['لأ']);
+
+  // 4. Non-ligature collected chars feed each char as its own keystroke
+  assert.deepStrictEqual(combineCollectedKeypressChars(['س', 'م']), ['س', 'م']);
+  const nonLigatureSeq = [
+    { type: 'keydown', key: 'Unidentified', code: 'KeyX', keyCode: 88, shiftKey: false },
+    { type: 'keypress', key: 'س', code: 'KeyX', shiftKey: false },
+    { type: 'keypress', key: 'م', code: 'KeyX', shiftKey: false },
+    { type: 'keyup', key: 'Unidentified', code: 'KeyX', keyCode: 88, shiftKey: false }
+  ];
+  assert.deepStrictEqual(collectKeyEventsToKeystrokes(nonLigatureSeq), [
+    { key: 'س', code: 'KeyX', shiftKey: false },
+    { key: 'م', code: 'KeyX', shiftKey: false }
+  ]);
+
+  // 5. Normal letter keydown followed by its keypress must count ONCE (no double counting)
+  const normalLetterThenLamAlef = [
+    { type: 'keydown', key: 'ب', code: 'KeyF', keyCode: 70, shiftKey: false },
+    { type: 'keypress', key: 'ب', code: 'KeyF', shiftKey: false },
+    { type: 'keyup', key: 'ب', code: 'KeyF', keyCode: 70, shiftKey: false },
+    { type: 'keydown', key: 'Unidentified', code: 'KeyB', keyCode: 66, shiftKey: false },
+    { type: 'keypress', key: 'ل', code: 'KeyB', shiftKey: false },
+    { type: 'keypress', key: 'ا', code: 'KeyB', shiftKey: false },
+    { type: 'keyup', key: 'Unidentified', code: 'KeyB', keyCode: 66, shiftKey: false }
+  ];
+  assert.deepStrictEqual(collectKeyEventsToKeystrokes(normalLetterThenLamAlef), [
+    { key: 'ب', code: 'KeyF', shiftKey: false },
+    { key: 'لا', code: 'KeyB', shiftKey: false }
+  ]);
 });

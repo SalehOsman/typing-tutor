@@ -565,7 +565,7 @@
         </div>
         <div class="form-group">
           <label for="input-target-wpm">الهدف المرجو (كلمة/دقيقة):</label>
-          <input type="number" id="input-target-wpm" value="40" min="15" max="150">
+          <input type="number" id="input-target-wpm" value="30" min="15" max="150">
         </div>
         <div class="form-error-msg" id="add-user-error" style="display: none;"></div>
       </div>
@@ -585,7 +585,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
             <span>سجل أداء وتطور المتدرب: <strong id="analytics-student-name">المتدرب</strong></span>
           </div>
-          <span class="analytics-target-badge" id="analytics-target-badge">الهدف: 40 ك/د</span>
+          <span class="analytics-target-badge" id="analytics-target-badge">الهدف: 30 ك/د</span>
         </div>
         <button class="modal-close-icon" onclick="closeAnalyticsModal()">&times;</button>
       </div>
@@ -643,7 +643,7 @@
         </div>
       </div>
       <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
-        <button class="btn btn-gold" id="btn-analytics-certificate" onclick="openAchievementsCertificateFromAnalytics()" disabled>
+        <button class="btn btn-gold" id="btn-analytics-certificate" disabled>
           <span id="lbl-analytics-certificate">لم تُسجَّل إنجازات بعد</span>
         </button>
         <button class="btn btn-primary" id="btn-analytics-close" onclick="closeAnalyticsModal()">إغلاق</button>

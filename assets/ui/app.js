@@ -2,7 +2,10 @@
 // 100% UTF-8 Arabic - Zero Mojibake - Full Windows 11 Fluent Support
 
 let currentText = "كمنت شسيب كمنت شسيب تنمك بيسش تنمك بيسش كمنتا شسيبلا طالب طالب طلب طلبكم بلاط طبل طب طلب الطبيب";
+let currentTextOriginal = currentText;
+let currentTextVersion = 1;
 let currentChars = Array.from(currentText);
+let currentCharsVersion = 1;
 let cursor = 0;
 let totalKeystrokes = 0;
 let correctKeystrokes = 0;
@@ -15,6 +18,97 @@ let currentLanguage = "arabic";
 let currentLessonId = 1;
 let currentExerciseType = 'lesson';
 let currentFontSize = 24;
+
+function syncCurrentChars(forceRebuild = false) {
+  if (forceRebuild || !currentChars || currentCharsVersion !== currentTextVersion) {
+    currentChars = Array.from(currentText || '');
+    currentCharsVersion = currentTextVersion;
+  }
+}
+
+let browserLaunchToken = '';
+
+function initBrowserLaunchToken() {
+  try {
+    if (typeof window !== 'undefined' && window.location && window.location.hash) {
+      const rawHash = window.location.hash.replace(/^#/, '');
+      const params = new URLSearchParams(rawHash);
+      const tok = params.get('t') || '';
+      if (tok) {
+        browserLaunchToken = tok;
+        try {
+          if (typeof sessionStorage !== 'undefined') {
+            sessionStorage.setItem('tt_browser_token', tok);
+          }
+        } catch (_) {}
+        return;
+      }
+    }
+    if (typeof sessionStorage !== 'undefined') {
+      const saved = sessionStorage.getItem('tt_browser_token');
+      if (saved) browserLaunchToken = saved;
+    }
+  } catch (_) {}
+}
+
+initBrowserLaunchToken();
+
+function getBrowserApiHeaders(extraHeaders = {}) {
+  const headers = { ...extraHeaders };
+  if (browserLaunchToken) {
+    headers['X-TT-Token'] = browserLaunchToken;
+  }
+  return headers;
+}
+
+let saveErrorBannerTimer = null;
+
+function showSaveErrorBanner(message) {
+  if (typeof document === 'undefined') return;
+  let banner = document.getElementById('save-error-banner');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'save-error-banner';
+    banner.setAttribute('role', 'status');
+    banner.setAttribute('aria-live', 'polite');
+    banner.style.cssText = [
+      'position: fixed',
+      'bottom: 16px',
+      'left: 16px',
+      'z-index: 9999',
+      'max-width: 420px',
+      'padding: 10px 14px',
+      'border-radius: 8px',
+      'background: #d83b01',
+      'color: #ffffff',
+      'font-size: 13px',
+      'font-weight: 600',
+      'box-shadow: 0 4px 14px rgba(0,0,0,0.25)',
+      'pointer-events: none'
+    ].join(';');
+    document.body.appendChild(banner);
+  }
+  const isEn = (currentLanguage === 'english');
+  const prefix = isEn ? '⚠️ Could not save profile data: ' : '⚠️ تعذر حفظ بيانات المتدرب: ';
+  banner.textContent = prefix + (message || (isEn ? 'Disk write failed.' : 'فشل الحفظ على القرص.'));
+  banner.style.display = 'block';
+  if (saveErrorBannerTimer) clearTimeout(saveErrorBannerTimer);
+  saveErrorBannerTimer = setTimeout(() => {
+    if (banner) banner.style.display = 'none';
+  }, 6000);
+}
+
+function checkBackendSaveStatus() {
+  if (typeof fetch === 'undefined') return;
+  fetch('/api/save-status', { headers: getBrowserApiHeaders() })
+    .then(res => (res && res.ok ? res.json() : null))
+    .then(status => {
+      if (status && status.ok === false && status.error) {
+        showSaveErrorBanner(status.error);
+      }
+    })
+    .catch(() => {});
+}
 
 // Audio Context & Preloaded WAV Sample Buffers for Authentic Keyboard Sounds
 let audioCtx = null;
@@ -180,7 +274,7 @@ let profileStore = {
     {
       name: "المتدرب",
       level: "مبتدئ",
-      target_wpm: 40,
+      target_wpm: 30,
       total_practice_time_secs: 0,
       best_net_wpm: 0.0,
       avg_accuracy: 100.0,
@@ -190,13 +284,15 @@ let profileStore = {
 };
 
 let browserHeartbeatTimer = null;
+let browserPagehideBound = false;
 
 function initProfileStore() {
+  initBrowserLaunchToken();
   if (window.__INITIAL_PROFILE_STORE__) {
     profileStore = window.__INITIAL_PROFILE_STORE__;
   } else if (typeof fetch !== 'undefined') {
     // Universal Browser Mode (Chrome, Firefox, Brave, Opera, etc.): fetch profile from local server
-    fetch('/api/profile')
+    fetch('/api/profile', { headers: getBrowserApiHeaders() })
       .then(res => (res && res.ok ? res.json() : null))
       .then(data => {
         if (data && Array.isArray(data.profiles)) {
@@ -209,8 +305,20 @@ function initProfileStore() {
 
     if (!browserHeartbeatTimer && !(window.ipc && window.ipc.postMessage)) {
       browserHeartbeatTimer = setInterval(() => {
-        fetch('/api/heartbeat', { method: 'POST' }).catch(() => {});
+        fetch('/api/heartbeat', { method: 'POST', headers: getBrowserApiHeaders() }).catch(() => {});
       }, 5000);
+    }
+
+    if (!browserPagehideBound && !(window.ipc && window.ipc.postMessage) && typeof window !== 'undefined') {
+      browserPagehideBound = true;
+      window.addEventListener('pagehide', () => {
+        try {
+          if (navigator && typeof navigator.sendBeacon === 'function') {
+            const q = browserLaunchToken ? `?t=${encodeURIComponent(browserLaunchToken)}` : '';
+            navigator.sendBeacon(`/api/bye${q}`);
+          }
+        } catch (_) {}
+      });
     }
   }
   renderUserHeader();
@@ -220,24 +328,40 @@ function sendIpc(reqObj) {
   try {
     if (window.ipc && window.ipc.postMessage) {
       window.ipc.postMessage(JSON.stringify(reqObj));
+      setTimeout(checkBackendSaveStatus, 80);
     } else if (typeof fetch !== 'undefined') {
       fetch('/api/ipc', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getBrowserApiHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(reqObj)
-      }).catch(() => {});
+      })
+        .then(async res => {
+          if (!res || !res.ok) {
+            const errData = res ? await res.json().catch(() => ({})) : {};
+            showSaveErrorBanner(errData.error || (res ? `HTTP ${res.status}` : 'Network error'));
+            return;
+          }
+          const data = await res.json().catch(() => ({}));
+          if (data && data.status === 'Error') {
+            showSaveErrorBanner(data.error || 'Save error');
+          }
+        })
+        .catch(err => {
+          showSaveErrorBanner(err && err.message ? err.message : 'Network error');
+        });
     }
   } catch (e) {
     console.error("IPC send error:", e);
+    showSaveErrorBanner(e && e.message ? e.message : 'IPC error');
   }
 }
 
 function getActiveProfile() {
   if (!profileStore || !profileStore.profiles) {
-    return { name: "المتدرب", level: "مبتدئ", target_wpm: 40, history: [] };
+    return { name: "المتدرب", level: "مبتدئ", target_wpm: 30, history: [] };
   }
   const found = profileStore.profiles.find(p => p.name === profileStore.active_user);
-  return found || profileStore.profiles[0] || { name: "المتدرب", level: "مبتدئ", target_wpm: 40, history: [] };
+  return found || profileStore.profiles[0] || { name: "المتدرب", level: "مبتدئ", target_wpm: 30, history: [] };
 }
 
 function renderUserHeader() {
@@ -421,7 +545,7 @@ function submitAddNewUser() {
 
   const name = (inputName ? inputName.value : '').trim();
   const level = selectLevel ? selectLevel.value : 'مبتدئ';
-  const targetWpm = parseInt(inputTarget ? inputTarget.value : '40', 10) || 40;
+  const targetWpm = parseInt(inputTarget ? inputTarget.value : '30', 10) || 30;
 
   if (!name) {
     if (errorMsg) {
@@ -475,7 +599,7 @@ function openAnalyticsModal() {
   const profile = getActiveProfile();
 
   document.getElementById('analytics-student-name').textContent = profile.name;
-  document.getElementById('analytics-target-badge').textContent = `الهدف: ${profile.target_wpm || 40} ك/د`;
+  document.getElementById('analytics-target-badge').textContent = `الهدف: ${profile.target_wpm || 30} ك/د`;
 
   // Aggregate stats
   const bestWpm = Math.round(profile.best_net_wpm || 0);
@@ -509,10 +633,10 @@ function updateAnalyticsCertificateButton(profile) {
   if (!btn) return;
 
   const isEn = (currentLanguage === 'english');
-  const targetWpm = (profile && profile.target_wpm) || 40;
+  const targetWpm = (profile && profile.target_wpm) || 30;
   const catalog = buildCatalog(currentLanguage);
   const achievements = (window.CertificateCore && window.CertificateCore.computeAchievements)
-    ? window.CertificateCore.computeAchievements((profile && profile.history) || [], targetWpm, catalog)
+    ? window.CertificateCore.computeAchievements((profile && profile.history) || [], targetWpm, catalog, currentLanguage || 'arabic')
     : null;
 
   const hasPasses = Boolean(
@@ -581,7 +705,7 @@ function renderAnalyticsChart(profile) {
   });
 
   // Target line
-  const targetWpm = profile.target_wpm || 40;
+  const targetWpm = profile.target_wpm || 30;
   const targetY = padT + (height - padT - padB) * (1 - targetWpm / maxVal);
 
   const svgHtml = `
@@ -1415,16 +1539,26 @@ function loadLesson(num) {
   currentExerciseType = 'lesson';
   currentLessonId = num;
   const isAr = currentLanguage === "arabic";
+  const stages = getCurriculumStages(currentLanguage);
+  let catalogTitle = null;
+  for (const stg of stages) {
+    const found = (stg.lessons || []).find(l => l.id === num);
+    if (found && found.title) {
+      catalogTitle = found.title;
+      break;
+    }
+  }
   const titleEl = document.getElementById('exercise-title');
   if (titleEl) {
-    titleEl.textContent = isAr 
-      ? `الدرس ${num}: تمرين تفاعلي مكثف` 
-      : `Lesson ${num}: Interactive Speed Drill`;
+    titleEl.textContent = catalogTitle || (isAr
+      ? `الدرس ${num}: تمرين تفاعلي مكثف`
+      : `Lesson ${num}: Interactive Speed Drill`);
   }
 
   const pool = isAr ? ARABIC_LESSONS : ENGLISH_LESSONS;
   currentText = pool[num] || pool[1];
   currentTextOriginal = currentText;
+  currentTextVersion++;
   resetExerciseState();
   renderExerciseText();
   updateVisualGuide();
@@ -1474,7 +1608,8 @@ function renderExerciseText(forceRebuild = true) {
   const container = document.getElementById('text-display');
   if (!container) return;
 
-  currentChars = Array.from(currentText || '');
+  currentTextVersion++;
+  syncCurrentChars(true);
 
   if (forceRebuild || container.children.length !== currentChars.length) {
     container.innerHTML = '';
@@ -1567,9 +1702,7 @@ function updateVisualGuide() {
   if (badgeLeft) badgeLeft.textContent = '-';
   if (badgeRight) badgeRight.textContent = '-';
 
-  if (!currentChars || currentChars.length !== (currentText || '').length) {
-    currentChars = Array.from(currentText || '');
-  }
+  syncCurrentChars();
 
   if (cursor >= currentChars.length) return;
 
@@ -1631,9 +1764,7 @@ function updateVisualGuide() {
    ========================================================================== */
 
 function handleKeystroke(charEntered, isBackspace = false) {
-  if (!currentChars || currentChars.length !== (currentText || '').length) {
-    currentChars = Array.from(currentText || '');
-  }
+  syncCurrentChars();
 
   if (cursor >= currentChars.length) {
     if (testTimeLimitSeconds > 0) {
@@ -1641,7 +1772,8 @@ function handleKeystroke(charEntered, isBackspace = false) {
       if (elapsedSecs < testTimeLimitSeconds) {
         currentText += " " + (currentTextOriginal || currentText);
         const oldLen = currentChars.length;
-        currentChars = Array.from(currentText);
+        currentTextVersion++;
+        syncCurrentChars(true);
         appendExerciseSpans(oldLen, currentChars.length);
         updateVisualGuide();
       } else {
@@ -1735,7 +1867,8 @@ function handleKeystroke(charEntered, isBackspace = false) {
       if (elapsedSecs < testTimeLimitSeconds) {
         currentText += " " + (currentTextOriginal || currentText);
         const oldLen = currentChars.length;
-        currentChars = Array.from(currentText);
+        currentTextVersion++;
+        syncCurrentChars(true);
         appendExerciseSpans(oldLen, currentChars.length);
       }
     }
@@ -1873,11 +2006,12 @@ function updateStatsDisplay() {
     : {
         grossWpm: elapsedMins > 0 ? Math.round((totalKeystrokes / 5) / elapsedMins) : 0,
         netWpm: elapsedMins > 0 ? Math.max(0, Math.round(((totalKeystrokes / 5) - errorKeystrokes) / elapsedMins)) : 0,
-        accuracy: totalKeystrokes > 0 ? Math.max(0, Math.round((correctKeystrokes / totalKeystrokes) * 100)) : 100
+        accuracy: totalKeystrokes > 0 ? Math.max(0, (correctKeystrokes / totalKeystrokes) * 100) : 100
       };
   const grossWpm = metrics.grossWpm;
   const netWpm = metrics.netWpm;
   const accuracy = metrics.accuracy;
+  const displayAccuracy = Math.round(accuracy);
 
   // Rating
   let rating = 'مستعد';
@@ -1897,7 +2031,7 @@ function updateStatsDisplay() {
   const elRating = document.getElementById('val-rating');
 
   if (elTime) elTime.textContent = timeStr;
-  if (elAcc) elAcc.textContent = `${accuracy}%`;
+  if (elAcc) elAcc.textContent = `${displayAccuracy}%`;
   if (elNet) elNet.textContent = `${netWpm} ك/د`;
   if (elGross) elGross.textContent = `${grossWpm} ك/د`;
   if (elCorrect) elCorrect.textContent = correctKeystrokes;
@@ -1908,9 +2042,7 @@ function updateStatsDisplay() {
 }
 
 function checkCompletion(forceFinish = false) {
-  if (!currentChars || currentChars.length !== (currentText || '').length) {
-    currentChars = Array.from(currentText || '');
-  }
+  syncCurrentChars();
 
   if (!forceFinish && cursor < currentChars.length) return;
 
@@ -1920,7 +2052,8 @@ function checkCompletion(forceFinish = false) {
     if (elapsedSecs < testTimeLimitSeconds) {
       currentText += " " + (currentTextOriginal || currentText);
       const oldLen = currentChars.length;
-      currentChars = Array.from(currentText);
+      currentTextVersion++;
+      syncCurrentChars(true);
       appendExerciseSpans(oldLen, currentChars.length);
       updateVisualGuide();
       return;
@@ -1947,13 +2080,13 @@ function checkCompletion(forceFinish = false) {
     : {
         grossWpm: Math.round((totalKeystrokes / 5) / elapsedMins),
         netWpm: Math.max(0, Math.round(((totalKeystrokes / 5) - errorKeystrokes) / elapsedMins)),
-        accuracy: Math.max(0, Math.round((correctKeystrokes / Math.max(totalKeystrokes, 1)) * 100))
+        accuracy: Math.max(0, (correctKeystrokes / Math.max(totalKeystrokes, 1)) * 100)
       };
   const grossWpm = finalMetrics.grossWpm;
   const netWpm = finalMetrics.netWpm;
   const accuracy = finalMetrics.accuracy;
 
-  // Save session to user profile
+  // Save session to user profile (never store rounded accuracy)
   saveSessionResult(elapsedSecs, netWpm, grossWpm, accuracy);
 
   // Show summary modal
@@ -1970,6 +2103,7 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
   const titleEl = document.getElementById('exercise-title');
   const lessonTitle = titleEl ? titleEl.textContent.trim() : (isTest ? 'اختبار' : 'تمرين');
   const nowIso = new Date().toISOString();
+  const sessionLang = currentLanguage || 'arabic';
 
   const exerciseType = isTest
     ? { type: 'Test', number: lessonId || 0 }
@@ -1979,6 +2113,7 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
     exercise_type: exerciseType,
     lesson_id: lessonId,
     lesson_title: lessonTitle,
+    language: sessionLang,
     duration_secs: durationSecs,
     net_wpm: netWpm,
     gross_wpm: grossWpm,
@@ -2000,6 +2135,7 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
     payload: {
       lesson_id: lessonId,
       lesson_title: lessonTitle,
+      language: sessionLang,
       date_iso: nowIso,
       wpm: grossWpm,
       net_wpm: netWpm,
@@ -2021,9 +2157,10 @@ function showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy) {
   const mins = Math.floor(elapsedSecs / 60);
   const secs = Math.floor(elapsedSecs % 60);
   const timeStr = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  const displayAccuracy = Math.round(accuracy);
 
   document.getElementById('summary-time').textContent = timeStr;
-  document.getElementById('summary-acc').textContent = `${accuracy}%`;
+  document.getElementById('summary-acc').textContent = `${displayAccuracy}%`;
   document.getElementById('summary-net-wpm').textContent = `${netWpm} ك/د`;
   document.getElementById('summary-gross-wpm').textContent = `${grossWpm} ك/د`;
   document.getElementById('summary-correct').textContent = correctKeystrokes;
@@ -2045,7 +2182,7 @@ function showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy) {
 
   const btnCert = document.getElementById('btn-modal-certificate');
   const profile = getActiveProfile();
-  const targetWpm = (profile && profile.target_wpm) || 40;
+  const targetWpm = (profile && profile.target_wpm) || 30;
   const isLessonOrTest = (currentExerciseType === 'lesson' || currentExerciseType === 'test') && currentLessonId > 0;
   const passed = (window.CertificateCore && window.CertificateCore.isPassingSession)
     ? window.CertificateCore.isPassingSession({ net_wpm: netWpm, accuracy: accuracy }, targetWpm)
@@ -2057,7 +2194,8 @@ function showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy) {
     const achievements = window.CertificateCore.computeAchievements(
       (profile && profile.history) || [],
       targetWpm,
-      catalog
+      catalog,
+      currentLanguage || 'arabic'
     );
     summaryCertificateContext = window.CertificateCore.resolveSummaryCertificateRequests(
       achievements,
@@ -2156,6 +2294,7 @@ function startWeakKeysDrill(silentIfEmpty = false) {
 
   currentText = drill.drillText;
   currentTextOriginal = drill.drillText;
+  currentTextVersion++;
   resetExerciseState();
   renderExerciseText();
   updateVisualGuide();
@@ -2205,13 +2344,14 @@ function openCertificateModal(request, switcherOptions) {
   if (!effectiveRequest) return;
 
   const profile = getActiveProfile();
-  const targetWpm = (profile && profile.target_wpm) || 40;
+  const targetWpm = (profile && profile.target_wpm) || 30;
   const isEn = (currentLanguage === 'english');
   const catalog = buildCatalog(currentLanguage);
   const achievements = window.CertificateCore.computeAchievements(
     (profile && profile.history) || [],
     targetWpm,
-    catalog
+    catalog,
+    currentLanguage || 'arabic'
   );
 
   const cert = window.CertificateCore.certificateFor(achievements, effectiveRequest, catalog);
@@ -2226,17 +2366,28 @@ function openCertificateModal(request, switcherOptions) {
   if (titleEl) titleEl.textContent = cert.title;
 
   const subtitleEl = document.getElementById('cert-subtitle');
+  const targetLabel = cert.targetText || (isEn ? `Target: ${targetWpm} WPM` : `الهدف: ${targetWpm} ك/د`);
   if (subtitleEl) {
     if (cert.kind === 'course') {
-      subtitleEl.textContent = isEn ? 'Verified Completion of All 4 Touch Typing Stages' : 'إتمام المراحل التدريبية الأربع وفق السرعة والدقة المستهدفة';
+      subtitleEl.textContent = isEn
+        ? `Verified Completion of All 4 Touch Typing Stages (${targetLabel})`
+        : `إتمام المراحل التدريبية الأربع (${targetLabel})`;
     } else if (cert.kind === 'stage') {
-      subtitleEl.textContent = isEn ? 'Verified Stage Completion Record' : 'سجل إتمام المرحلة التدريبية بنجاح';
+      subtitleEl.textContent = isEn
+        ? `Verified Stage Completion Record (${targetLabel})`
+        : `سجل إتمام المرحلة التدريبية بنجاح (${targetLabel})`;
     } else if (cert.kind === 'test') {
-      subtitleEl.textContent = isEn ? 'Verified Speed & Accuracy Test Record' : 'سجل اجتياز اختبار السرعة والدقة';
+      subtitleEl.textContent = isEn
+        ? `Verified Speed & Accuracy Test Record (${targetLabel})`
+        : `سجل اجتياز اختبار السرعة والدقة (${targetLabel})`;
     } else if (cert.kind === 'achievements') {
-      subtitleEl.textContent = isEn ? 'Verified Trainee Progress & Achievements Summary' : 'ملخص الإنجازات التدريبية الموثقة من سجل المتدرب';
+      subtitleEl.textContent = isEn
+        ? `Verified Trainee Progress & Achievements Summary (${targetLabel})`
+        : `ملخص الإنجازات التدريبية الموثقة من سجل المتدرب (${targetLabel})`;
     } else {
-      subtitleEl.textContent = isEn ? 'Verified Lesson Pass Record' : 'سجل اجتياز الدرس التدريبي';
+      subtitleEl.textContent = isEn
+        ? `Verified Lesson Pass Record (${targetLabel})`
+        : `سجل اجتياز الدرس التدريبي (${targetLabel})`;
     }
   }
 
@@ -2262,7 +2413,7 @@ function openCertificateModal(request, switcherOptions) {
   const lblDate = document.getElementById('lbl-cert-date');
   if (lblWpm) lblWpm.textContent = isEn ? 'Best Passing Speed' : 'السرعة الصافية المحققة';
   if (lblAcc) lblAcc.textContent = isEn ? 'Passing Accuracy' : 'نسبة الدقة المحققة';
-  if (lblDate) lblDate.textContent = isEn ? 'First Pass Date' : 'تاريخ الاجتياز';
+  if (lblDate) lblDate.textContent = isEn ? 'Best Session Date' : 'تاريخ الجلسة الأفضل';
 
   const lblDept = document.getElementById('lbl-cert-dept');
   const lblSeal = document.getElementById('lbl-cert-seal');
@@ -2279,29 +2430,34 @@ function openCertificateModal(request, switcherOptions) {
 
   if (cert.kind === 'lesson' || cert.kind === 'test') {
     const r = cert.rows[0];
-    const dateDisp = formatCertDateDisplay(r.firstPassDate);
+    const best = r.best || { net_wpm: r.netWpm || 0, accuracy: r.accuracy || 0, date_iso: r.date || r.firstPassDate };
+    const bestDateDisp = formatCertDateDisplay(best.date_iso);
+    const firstDateDisp = formatCertDateDisplay(r.firstPassDate);
     if (praiseEl) {
+      const firstNote = firstDateDisp && firstDateDisp !== bestDateDisp
+        ? (isEn ? ` (first passed on ${firstDateDisp})` : ` (تاريخ أول اجتياز: ${firstDateDisp})`)
+        : '';
       if (cert.kind === 'lesson') {
         praiseEl.textContent = isEn
-          ? `Passed ${r.title} (${r.stageTitle}) achieving ${Math.round(r.bestNetWpm)} ${wpmUnit} (target: ${targetWpm} ${wpmUnit}) and ${Math.round(r.bestAccuracy * 10) / 10}% accuracy on ${dateDisp}.`
-          : `اجتاز ${r.title} (${r.stageTitle}) بسرعة صافية ${Math.round(r.bestNetWpm)} ${wpmUnit} (الهدف: ${targetWpm} ${wpmUnit}) ودقة ${Math.round(r.bestAccuracy * 10) / 10}% بتاريخ ${dateDisp}.`;
+          ? `Passed ${r.title} (${r.stageTitle}) achieving ${Math.round(best.net_wpm)} ${wpmUnit} (${targetLabel}) and ${Math.round(best.accuracy * 10) / 10}% accuracy on ${bestDateDisp}${firstNote}.`
+          : `اجتاز ${r.title} (${r.stageTitle}) بسرعة صافية ${Math.round(best.net_wpm)} ${wpmUnit} (${targetLabel}) ودقة ${Math.round(best.accuracy * 10) / 10}% بتاريخ ${bestDateDisp}${firstNote}.`;
       } else {
         praiseEl.textContent = isEn
-          ? `Passed ${r.title} achieving ${Math.round(r.bestNetWpm)} ${wpmUnit} (target: ${targetWpm} ${wpmUnit}) and ${Math.round(r.bestAccuracy * 10) / 10}% accuracy on ${dateDisp}.`
-          : `اجتاز ${r.title} بسرعة صافية ${Math.round(r.bestNetWpm)} ${wpmUnit} (الهدف: ${targetWpm} ${wpmUnit}) ودقة ${Math.round(r.bestAccuracy * 10) / 10}% بتاريخ ${dateDisp}.`;
+          ? `Passed ${r.title} achieving ${Math.round(best.net_wpm)} ${wpmUnit} (${targetLabel}) and ${Math.round(best.accuracy * 10) / 10}% accuracy on ${bestDateDisp}${firstNote}.`
+          : `اجتاز ${r.title} بسرعة صافية ${Math.round(best.net_wpm)} ${wpmUnit} (${targetLabel}) ودقة ${Math.round(best.accuracy * 10) / 10}% بتاريخ ${bestDateDisp}${firstNote}.`;
       }
     }
     if (metricsBand) metricsBand.style.display = 'grid';
-    if (wpmEl) wpmEl.textContent = `${Math.round(r.bestNetWpm)} ${wpmUnit}`;
-    if (accEl) accEl.textContent = `${Math.round(r.bestAccuracy * 10) / 10}%`;
-    if (dateEl) dateEl.textContent = dateDisp;
+    if (wpmEl) wpmEl.textContent = `${Math.round(best.net_wpm)} ${wpmUnit}`;
+    if (accEl) accEl.textContent = `${Math.round(best.accuracy * 10) / 10}%`;
+    if (dateEl) dateEl.textContent = bestDateDisp;
     if (rowsContainer) rowsContainer.innerHTML = '';
   } else if (cert.kind === 'stage') {
     const compDate = formatCertDateDisplay(cert.completedDate);
     if (praiseEl) {
       praiseEl.textContent = isEn
-        ? `Passed all ${cert.rows.length} lessons of this stage (target: ${targetWpm} ${wpmUnit}, minimum accuracy: 90%), completed on ${compDate}:`
-        : `أتم جميع دروس هذه المرحلة (${cert.rows.length} دروس) محققاً السرعة المستهدفة (${targetWpm} ${wpmUnit}) ودقة لا تقل عن 90% بتاريخ ${compDate}:`;
+        ? `Passed all ${cert.rows.length} lessons of this stage (${targetLabel}, minimum accuracy: 90%), completed on ${compDate}:`
+        : `أتم جميع دروس هذه المرحلة (${cert.rows.length} دروس — ${targetLabel}، ودقة لا تقل عن 90%) بتاريخ ${compDate}:`;
     }
     if (metricsBand) metricsBand.style.display = 'none';
     if (wpmEl) wpmEl.textContent = '';
@@ -2310,17 +2466,23 @@ function openCertificateModal(request, switcherOptions) {
 
     if (rowsContainer) {
       const thLesson = isEn ? 'Lesson' : 'الدرس';
-      const thWpm = isEn ? 'Best Passing Speed' : 'أفضل سرعة اجتياز';
-      const thAcc = isEn ? 'Best Accuracy' : 'أفضل دقة';
-      const thDate = isEn ? 'First Pass Date' : 'تاريخ أول اجتياز';
-      const rowsHtml = cert.rows.map(r => `
+      const thWpm = isEn ? 'Best Session Speed' : 'سرعة الجلسة الأفضل';
+      const thAcc = isEn ? 'Session Accuracy' : 'دقة الجلسة';
+      const thDate = isEn ? 'Session Date (First Pass)' : 'تاريخ الجلسة (أول اجتياز)';
+      const rowsHtml = cert.rows.map(r => {
+        const best = r.best || { net_wpm: r.netWpm || 0, accuracy: r.accuracy || 0, date_iso: r.date || r.firstPassDate };
+        const bestDate = formatCertDateDisplay(best.date_iso);
+        const firstDate = formatCertDateDisplay(r.firstPassDate);
+        const dateCell = (firstDate && firstDate !== bestDate) ? `${bestDate} (${firstDate})` : (bestDate || firstDate);
+        return `
         <tr>
           <td>${escapeCertHtml(r.title)}</td>
-          <td>${Math.round(r.bestNetWpm)} ${wpmUnit}</td>
-          <td>${Math.round(r.bestAccuracy * 10) / 10}%</td>
-          <td>${escapeCertHtml(formatCertDateDisplay(r.firstPassDate))}</td>
+          <td>${Math.round(best.net_wpm)} ${wpmUnit}</td>
+          <td>${Math.round(best.accuracy * 10) / 10}%</td>
+          <td>${escapeCertHtml(dateCell)}</td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
       rowsContainer.innerHTML = `
         <table class="cert-table">
           <thead>
@@ -2339,8 +2501,8 @@ function openCertificateModal(request, switcherOptions) {
     const compDate = formatCertDateDisplay(cert.completedDate);
     if (praiseEl) {
       praiseEl.textContent = isEn
-        ? `Completed all four stages of the Touch Typing curriculum (target: ${targetWpm} ${wpmUnit}, minimum accuracy: 90%) on ${compDate}:`
-        : `أتم بنجاح جميع المراحل الأربع لدورة الطباعة باللمس محققاً السرعة المستهدفة (${targetWpm} ${wpmUnit}) ودقة لا تقل عن 90% بتاريخ ${compDate}:`;
+        ? `Completed all four stages of the Touch Typing curriculum (${targetLabel}, minimum accuracy: 90%) on ${compDate}:`
+        : `أتم بنجاح جميع المراحل الأربع لدورة الطباعة باللمس (${targetLabel}، ودقة لا تقل عن 90%) بتاريخ ${compDate}:`;
     }
     if (metricsBand) metricsBand.style.display = 'none';
     if (wpmEl) wpmEl.textContent = '';
@@ -2376,8 +2538,8 @@ function openCertificateModal(request, switcherOptions) {
     const endDisp = formatCertDateDisplay(cert.lastSessionDate);
     if (praiseEl) {
       praiseEl.textContent = isEn
-        ? `Training Period: ${startDisp} → ${endDisp} | Target Speed: ${targetWpm} ${wpmUnit} (Min Accuracy: 90%)`
-        : `فترة التدريب: ${startDisp} ← ${endDisp} | السرعة المستهدفة: ${targetWpm} ${wpmUnit} (الحد الأدنى للدقة: 90%)`;
+        ? `Training Period: ${startDisp} → ${endDisp} | ${targetLabel} (Min Accuracy: 90%)`
+        : `فترة التدريب: ${startDisp} ← ${endDisp} | ${targetLabel} (الحد الأدنى للدقة: 90%)`;
     }
     if (metricsBand) metricsBand.style.display = 'none';
     if (wpmEl) wpmEl.textContent = '';
@@ -2391,8 +2553,9 @@ function openCertificateModal(request, switcherOptions) {
           : s.statusText;
         const lessonsListHtml = (s.lessons && s.lessons.length > 0)
           ? `<div class="cert-stage-lessons-list">` + s.lessons.map(l => {
-              const d = formatCertDateDisplay(l.firstPassDate);
-              return `<span class="cert-lesson-pill">${escapeCertHtml(l.title)}: ${Math.round(l.bestNetWpm)} ${wpmUnit} (${Math.round(l.bestAccuracy * 10) / 10}%) — ${escapeCertHtml(d)}</span>`;
+              const best = l.best || { net_wpm: l.netWpm || 0, accuracy: l.accuracy || 0, date_iso: l.date || l.firstPassDate };
+              const d = formatCertDateDisplay(best.date_iso || l.firstPassDate);
+              return `<span class="cert-lesson-pill">${escapeCertHtml(l.title)}: ${Math.round(best.net_wpm)} ${wpmUnit} (${Math.round(best.accuracy * 10) / 10}%) — ${escapeCertHtml(d)}</span>`;
             }).join('') + `</div>`
           : '';
         return `
@@ -2410,8 +2573,9 @@ function openCertificateModal(request, switcherOptions) {
       if (cert.tests && cert.tests.length > 0) {
         const testsHeader = isEn ? 'Passed Speed Tests' : 'اختبارات السرعة المجتازة';
         const testPills = cert.tests.map(t => {
-          const d = formatCertDateDisplay(t.firstPassDate);
-          return `<span class="cert-lesson-pill">${escapeCertHtml(t.title)}: ${Math.round(t.bestNetWpm)} ${wpmUnit} (${Math.round(t.bestAccuracy * 10) / 10}%) — ${escapeCertHtml(d)}</span>`;
+          const best = t.best || { net_wpm: t.netWpm || 0, accuracy: t.accuracy || 0, date_iso: t.date || t.firstPassDate };
+          const d = formatCertDateDisplay(best.date_iso || t.firstPassDate);
+          return `<span class="cert-lesson-pill">${escapeCertHtml(t.title)}: ${Math.round(best.net_wpm)} ${wpmUnit} (${Math.round(best.accuracy * 10) / 10}%) — ${escapeCertHtml(d)}</span>`;
         }).join('');
         testsHtml = `
           <div class="cert-ach-stage-block is-completed">
@@ -2832,7 +2996,9 @@ function resetMicrophoneRecording() {
 
 async function refreshDictationsList() {
   try {
-    const res = await fetch('/api/dictations');
+    const res = await fetch('/api/dictations', {
+      headers: getBrowserApiHeaders()
+    });
     if (res.ok) {
       storedDictations = await res.json();
       if (!Array.isArray(storedDictations)) storedDictations = [];
@@ -2883,6 +3049,7 @@ async function migrateLegacyDictations() {
 
         const res = await fetch('/api/dictations', {
           method: 'POST',
+          headers: getBrowserApiHeaders(),
           body: payload
         });
 
@@ -2979,6 +3146,7 @@ async function saveCustomDictation() {
     const payload = DictationCore.encodeDictationPayload({ title, text, language }, audioBytes);
     const response = await fetch('/api/dictations', {
       method: 'POST',
+      headers: getBrowserApiHeaders(),
       body: payload
     });
 
@@ -3025,7 +3193,8 @@ async function deleteCustomDictation(id) {
   if (!confirm('هل أنت متأكد من حذف هذا المقطع الصوتي؟')) return;
   try {
     const res = await fetch(`/api/dictations/${encodeURIComponent(id)}`, {
-      method: 'DELETE'
+      method: 'DELETE',
+      headers: getBrowserApiHeaders()
     });
     if (res.ok) {
       if (currentDictationId === id) {
@@ -3248,11 +3417,13 @@ function loadTest(num) {
   currentExerciseType = 'test';
   currentLessonId = num;
   const isAr = currentLanguage === 'arabic';
+  const tests = getCurriculumTests(currentLanguage);
+  const foundTest = (tests || []).find(t => t.id === num);
   const titleEl = document.getElementById('exercise-title');
   if (titleEl) {
-    titleEl.textContent = isAr 
+    titleEl.textContent = (foundTest && foundTest.title) || (isAr 
       ? `اختبار ${num}: تدريب قياس السرعة والدقة`
-      : `Test ${num}: Speed & Accuracy Assessment`;
+      : `Test ${num}: Speed & Accuracy Assessment`);
   }
   const pool = isAr ? ARABIC_TESTS : ENGLISH_TESTS;
   currentText = pool[num] || pool[1];
@@ -3339,7 +3510,9 @@ async function playDictationTrack(filePath, title) {
 
   let audioSrc = filePath;
   try {
-    const response = await fetch(filePath, abortSignal ? { signal: abortSignal } : undefined);
+    const fetchOpts = { headers: getBrowserApiHeaders() };
+    if (abortSignal) fetchOpts.signal = abortSignal;
+    const response = await fetch(filePath, fetchOpts);
     if (playToken !== dictationPlayToken) return;
     if (response.ok) {
       const blob = await response.blob();
@@ -3549,8 +3722,36 @@ function toggleSound() {
    Keyboard Input Event Listener
    ========================================================================== */
 
+let pendingKeypressCollector = null;
+let lastHandledKeydownCode = null;
+
+function flushPendingKeypressCollector() {
+  if (!pendingKeypressCollector) return;
+  const collector = pendingKeypressCollector;
+  pendingKeypressCollector = null;
+  if (collector.timer) {
+    clearTimeout(collector.timer);
+    collector.timer = null;
+  }
+  if (!collector.chars || collector.chars.length === 0) return;
+
+  const strokes = (window.TypingCore && typeof window.TypingCore.combineCollectedKeypressChars === 'function')
+    ? window.TypingCore.combineCollectedKeypressChars(collector.chars)
+    : (() => {
+        const joined = collector.chars.join('');
+        return ['لا', 'لآ', 'لإ', 'لأ'].includes(joined) ? [joined] : collector.chars.slice();
+      })();
+
+  for (const stroke of strokes) {
+    handleKeystroke(stroke, false);
+  }
+}
+
 function setupKeyboardListener() {
   window.addEventListener('keydown', (e) => {
+    flushPendingKeypressCollector();
+    lastHandledKeydownCode = null;
+
     // 1. If summary modal is open, intercept Enter, Space, and Escape
     const modalSummary = document.getElementById('modal-summary');
     if (modalSummary && modalSummary.style.display !== 'none') {
@@ -3654,6 +3855,21 @@ function setupKeyboardListener() {
       return;
     }
 
+    // 7. Windows Arabic 101 Lam-Alef key (KeyB) emits keydown key="Unidentified" followed by two keypress events ("ل" then "ا"/"آ"/"إ"/"أ").
+    // Do NOT call preventDefault on keydown here so the browser/WebView2 dispatches the subsequent keypress events.
+    const shouldCollect = (window.TypingCore && typeof window.TypingCore.shouldCollectKeypressForKeydown === 'function')
+      ? window.TypingCore.shouldCollectKeypressForKeydown(e)
+      : (e.key === 'Unidentified');
+
+    if (shouldCollect) {
+      pendingKeypressCollector = {
+        code: e.code || '',
+        chars: [],
+        timer: setTimeout(flushPendingKeypressCollector, 25)
+      };
+      return;
+    }
+
     const resolvedKey = resolveInputKeyForExercise(e);
 
     // Typing character: accept single code points or Lam-Alef ligatures
@@ -3662,20 +3878,74 @@ function setupKeyboardListener() {
       : ['لا', 'لآ', 'لإ', 'لأ'].includes(resolvedKey);
 
     if (Array.from(resolvedKey).length === 1 || isLamAlef) {
+      lastHandledKeydownCode = e.code || '__handled__';
       e.preventDefault();
       handleKeystroke(resolvedKey, false);
+    }
+  });
+
+  window.addEventListener('keypress', (e) => {
+    if (!pendingKeypressCollector) {
+      if (lastHandledKeydownCode) {
+        e.preventDefault();
+      }
+      return;
+    }
+    if (pendingKeypressCollector.code && e.code && e.code !== pendingKeypressCollector.code) {
+      flushPendingKeypressCollector();
+      return;
+    }
+    const ch = (typeof e.key === 'string' && e.key.length > 0 && e.key !== 'Unidentified')
+      ? e.key
+      : (typeof e.charCode === 'number' && e.charCode > 0 ? String.fromCodePoint(e.charCode) : '');
+    if (ch) {
+      e.preventDefault();
+      pendingKeypressCollector.chars.push(ch);
+      const combined = (window.TypingCore && typeof window.TypingCore.combineCollectedKeypressChars === 'function')
+        ? window.TypingCore.combineCollectedKeypressChars(pendingKeypressCollector.chars)
+        : [];
+      const lamAlefList = (window.TypingCore && window.TypingCore.LAM_ALEF_KEYS)
+        ? window.TypingCore.LAM_ALEF_KEYS
+        : ['لا', 'لآ', 'لإ', 'لأ'];
+      if (combined.length === 1 && lamAlefList.includes(combined[0])) {
+        flushPendingKeypressCollector();
+      }
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    lastHandledKeydownCode = null;
+    if (pendingKeypressCollector) {
+      if (!pendingKeypressCollector.code || !e.code || e.code === pendingKeypressCollector.code) {
+        flushPendingKeypressCollector();
+      }
     }
   });
 }
 
 function resolveInputKeyForExercise(e) {
   if (!e) return '';
+  syncCurrentChars();
+  const expected = (currentChars && cursor < currentChars.length) ? currentChars[cursor] : '';
+  const nextExpected = (currentChars && cursor + 1 < currentChars.length) ? currentChars[cursor + 1] : '';
+
+  if (window.TypingCore && typeof window.TypingCore.resolveInputKeyForExercise === 'function') {
+    return window.TypingCore.resolveInputKeyForExercise({
+      key: e.key || '',
+      code: e.code || '',
+      shiftKey: !!e.shiftKey,
+      currentLanguage,
+      expected,
+      nextExpected,
+      keyLabelsArabic: KEY_LABELS_ARABIC,
+      keyLabelsEnglish: KEY_LABELS_ENGLISH
+    });
+  }
+
   const rawKey = e.key || '';
   const code = e.code || '';
   if (rawKey === ' ' || code === 'Space') return ' ';
 
-  const expected = (currentChars && cursor < currentChars.length) ? currentChars[cursor] : '';
-  const nextExpected = (currentChars && cursor + 1 < currentChars.length) ? currentChars[cursor + 1] : '';
   const expectedPair = expected + nextExpected;
 
   const lamAlefList = (window.TypingCore && window.TypingCore.LAM_ALEF_KEYS)
@@ -3986,4 +4256,5 @@ function setupExerciseActionButtons() {
   bindClick('btn-inline-next', goToNextLesson);
   bindClick('btn-header-summary', reopenSummaryModal);
   bindClick('btn-inline-summary', reopenSummaryModal);
+  bindClick('btn-analytics-certificate', openAchievementsCertificateFromAnalytics);
 }

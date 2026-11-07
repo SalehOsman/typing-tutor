@@ -76,6 +76,47 @@
   - F11: Fixed duplicate display style in preview player container.
   - F12: Updated `tests/js_tests.rs` with `CARGO_MANIFEST_DIR`.
 
+## Quality Gate Verification (FEAT-18: Task 009)
+- **Test Suite**: 27 Rust test suites, 138/138 tests passing (100% green).
+- **Node.js Test Suite**: 71/71 unit tests in `tests/js/` passing (0 failed).
+- **Binary**: Standalone release executable at `target/release/typing-tutor.exe`.
+- **FEAT-18 Core Fixes Implemented**:
+  - **Single-Session Certificate Truthfulness**: Each passed lesson/test records `best: { net_wpm, accuracy, date_iso }` from one real session (highest `net_wpm`, tie -> higher `accuracy`, tie -> earlier `date_iso`) plus `firstPassDate`, never mixing speed and accuracy from two different sessions.
+  - **Session Language & Legacy Catalog Matching**: `SaveSessionResult` and `SessionRecord` persist `language` (`arabic` / `english`); `computeAchievements` filters by language and matches legacy records without `language` strictly by exact catalog `lesson_title`.
+  - **Browser-Mode Loopback Security**: Pure `check_request_allowed` enforces `Host`, `Origin`, 128-bit CSPRNG `X-TT-Token` header (and `/api/bye?t=<token>` for `sendBeacon`), and `Content-Type: application/json` on `POST /api/ipc`, with 64-header and 8 KiB header-line caps (`431`) in `serve_connection`.
+  - **Browser Mode Lifetime & Reload Grace Period**: 30-minute idle timeout (`1800`s) and 10-second `/api/bye` grace window cancelled by any subsequent request so F5 reload never kills the server.
+  - **Save Error Surfacing & Worker Coalescing**: `ProfilePersistenceWorker` coalesces rapid bursts into fewer disk writes and logs failures to `<data dir>/typing-tutor.log` while surfacing non-blocking UI error banners (`#save-error-banner`).
+  - **Unified Scoring & Windows Arabic 101 `KeyB` Ligature Support**: Default target WPM = `30` everywhere, unrounded accuracy `>= 90` pass comparison, target WPM printed on every certificate (`#cert-target-wpm`), and `Unidentified` `KeyB` + `keypress` (`"ل"` + `"ا"` / `"آ"` / `"إ"` / `"أ"`) combined into a single Lam-Alef ligature stroke.
+
+## How to try it (FEAT-18: Truthful Certificates, Language Filtering, Browser Security & Lam-Alef)
+
+> **IMPORTANT**: Always set `APPDATA` and `LOCALAPPDATA` to an isolated temp folder when running the desktop app to safeguard the real user profile.
+
+1. **Run the Full Release Build & Test Suite**:
+   ```powershell
+   cmd /c "cargo build --release && cargo test --all-targets"
+   node --test tests/js
+   ```
+   All 27 Rust test suites (138 tests) and all 71 Node.js unit tests will pass (100% green).
+
+2. **Launch in Universal Browser Mode with an Isolated Temp Profile**:
+   ```powershell
+   $tempAppDir = Join-Path $env:TEMP ("TypingTutor_TryIt_" + [System.Guid]::NewGuid().ToString())
+   New-Item -ItemType Directory -Force -Path $tempAppDir
+   $env:APPDATA = $tempAppDir
+   $env:LOCALAPPDATA = $tempAppDir
+   .\target\release\typing-tutor.exe --browser
+   ```
+   - Notice the browser launches at `http://127.0.0.1:<port>/index.html#t=<32-hex-token>`.
+   - Press **F5 (Reload)** in the browser: `pagehide` sends `/api/bye?t=<token>`, and the reloaded page immediately connects within the 10-second grace period, cancelling shutdown so the server stays up seamlessly.
+   - Try requesting `http://127.0.0.1:<port>/api/profile` in another tab without `X-TT-Token`: the server rejects it with HTTP `403 Forbidden` JSON error.
+
+3. **Verify Single-Session Certificate Numbers, Target WPM Line & Language Separation**:
+   - Pass Lesson 1 in Arabic (`الدرس 1: صف الارتكاز (أصابع اليدين)`), then open the certificate (`🏆 إصدار شهادة الإنجاز`).
+   - Verify the certificate displays `الهدف: 30 ك/د` (`#cert-target-wpm`) and shows `best.net_wpm`, `best.accuracy`, and `best.date_iso` from the same single session.
+   - Switch training language to **English** via the top-bar language toggle and pass **Lesson 2** in English (`Lesson 2: Home Row Extension`).
+   - Switch back to **Arabic** and open the Analytics / Achievements Certificate: verify that passing English Lesson 2 did **not** mark Arabic Stage 1 complete.
+
 ## Quality Gate Verification (FEAT-17: Task 008)
 - **Test Suite**: 27 Rust test suites, 129/129 tests passing (100% green).
 - **Node.js Test Suite**: 61/61 unit tests in `tests/js/` passing (including 12 new test suites in `tests/js/certificate_core.test.js`).
