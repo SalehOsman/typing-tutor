@@ -130,7 +130,7 @@
     "verification": "cargo build --release && cargo test --all-targets",
     "status": "passing",
     "evidence": "cargo build --release && cargo test --all-targets passed: 129 tests passed across 27 Rust suites (100% green) and 61/61 Node.js unit tests in tests/js passed. Standalone release executable built at target/release/typing-tutor.exe.",
-    "review": "accepted"
+    "review": "changes-requested"
   },
   {
     "id": "GAP-01",
