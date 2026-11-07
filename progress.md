@@ -529,3 +529,42 @@
   - `cargo clippy --all-targets`: 0 errors, 0 new warnings.
   - `cargo build --release`: Standalone release executable built cleanly.
   - Playwright live DOM evaluation: verified dropdown coordinates, font-family switches, and zero untranslated Arabic in modals under UI=en.
+
+## 2026-11-07 - FEAT-22 Fix Round 1: Runtime Inline Handlers, Default Trainee Name & Small Icon (Task 015)
+
+- **Completed FEAT-22 Fix Round 1 Resolutions (Task 015)**:
+  - **Finding 1 (Blocking) - Elimination of Runtime Inline Handlers & Container Event Delegation**:
+    - Eliminated all 11 instances of dynamic inline `onclick=` and `oninput=` attributes in `assets/ui/app.js`:
+      - Lessons dropdown: removed `oninput` and `onclick` from `.dropdown-search-input`, `onclick="loadLesson()"` from `.nav-dropdown-item[data-id]`, and `onclick="startWeakKeysDrill()"` from `#btn-weak-keys-drill`.
+      - Tests dropdown: removed `onclick="setTestDuration()"` from `.chip-btn[data-duration]` and `onclick="loadTest()"` from `.nav-dropdown-item[data-id]`.
+      - Dictations dropdown: removed `onclick="openSettingsModal()"` from empty-state button, replacing with `data-action="open-dictation-settings"`.
+      - Migration banner: removed `onclick="this.parentElement.remove()"`, replacing with `data-action="close-banner"` and explicit `addEventListener('click')`.
+    - Implemented container-level event delegation on persistent DOM parents (`#dropdown-lessons`, `#dropdown-tests`, `#dropdown-dictation`) in `setupEventListeners()`. Delegated listeners survive menu re-renders across UI language and training language switches.
+    - Added static scanner `test_static_scan_assets_ui_js_files_contain_no_inline_event_handlers` in `tests/js/i18n_keys.test.js` ensuring 0 `\son[a-z]+\s*=` attributes exist across all JS files under `assets/ui/`, with an injected handler error path test.
+    - Added VM click and delegation test `test_vm_scripts_loaded_together_dropdown_delegation_actions` in `tests/js/scripts_load_together.test.js` exercising clicks on lesson items, test items, duration chips, weak-keys drills, search input filtering, re-renders, and dictation empty-state button.
+  - **Finding 2 (Should-Fix) - Default Trainee Name Localization & Initials Avatar**:
+    - Updated `renderUserHeader`, `populateUsersDropdown`, and `openCertificateModal` in `assets/ui/app.js` and `renderTraineeCardHtml` in `assets/ui/dictation-core.js`:
+      - Identified default trainee via `isDefaultTraineeName` (`name === 'المتدرب' || name === 'Trainee'`).
+      - In English UI: displays `t('users.default_name')` ("Trainee") in header, trainee menu header, trainee rows, certificate title, and settings card list, with initials avatar computed from the displayed name ("T").
+      - In Arabic UI: displays "المتدرب" with initials "ا".
+      - Real user-entered names (e.g. "سارة أحمد", "John Doe") are never translated and retain their exact characters and initials ("سأ", "JD"). Stored profiles are never rewritten.
+      - Added regression tests in `tests/js/i18n_independence.test.js` verifying all surfaces and error paths.
+  - **Finding 3 (Should-Fix) - Localized Migration Notice Banner Close Label**:
+    - Replaced hardcoded "إغلاق" on `#dictation-migration-notice` with `t('common.close')`.
+    - Added regression test `test_migration_notice_banner_close_button_has_localized_t_label_and_no_inline_handler` in `tests/js/i18n_keys.test.js`.
+  - **Finding 4 (Should-Fix) - High-Contrast Simplified Icon Variant for 16/20/24 px**:
+    - In `generate_icon.ps1`, added `Render-KeyboardIconSmall` for sizes $\le 24$ px (16, 20, 24 px) rendering a high-contrast simplified keyboard variant:
+      - Vibrant blue squircle base tile (`#0078d4` gradient).
+      - Crisp light keyboard silhouette chassis (`#f8fafc`).
+      - Fewer, larger keys (3 keys per row, dark slate `#0f172a`, accent blue `#0284c7`, and amber spacebar `#f59e0b`) distinctly readable in the Windows title bar at 16×16.
+      - Larger sizes (32, 48, 64, 256) retain the full 5-row detailed keyboard design.
+    - Added comprehensive integration tests in `tests/window_icon_tests.rs` verifying 7 icon resolutions in `app.ico`, valid PNG headers, Tao window icon binding, and favicon link.
+    - Generated 100% scale title-bar screenshot (`titlebar-100pct-screenshot.png`).
+  - **Finding 5 (Note) - Reason for Replaced Print-Certificate Test Assertion**:
+    - *Explicit Rationale*: In `tests/ui_settings_and_features_tests.rs`, the assertion `html_content.contains("onclick=\"printCertificate()\"")` was replaced with `html_content.contains("id=\"btn-print-certificate\"")` and `js_content.contains("btn-print-certificate") && js_content.contains("printCertificate")`. Under the strict Content Security Policy (`script-src 'self'`), inline `onclick` attributes are blocked by the browser engine. The print certificate action was migrated from an inline `onclick` handler in `index.html` to an explicit element identifier `id="btn-print-certificate"` with an `addEventListener('click')` binding in `app.js`. The test assertion was updated to verify this secure, CSP-compliant DOM event architecture instead of the deprecated inline handler.
+- **Verification Summary**:
+  - `cargo build --release && cargo test --all-targets`: Passed 100% green (152 tests passed across 28 test suites, 0 failed).
+  - `node --test tests/js/*.test.js`: Passed 100% green (127 tests passed across 7 test suites, 0 failed).
+  - `cargo clippy --all-targets`: 0 errors, 15 pre-existing warnings (0 new warnings).
+  - Manual WebView2 CDP verification: 0 CSP violations, 0 console errors when exercising lesson click, test click, duration chip click, weak-keys drill, and dictation empty-state button.
+

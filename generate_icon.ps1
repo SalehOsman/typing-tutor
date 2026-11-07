@@ -210,6 +210,113 @@ function Render-KeyboardIcon([int]$targetSize) {
     return $bmp
 }
 
+# 2b. High-contrast simplified variant for small icon sizes (16, 20, 24 px)
+# Uses fewer, larger keys and a light keyboard silhouette on the vibrant blue tile
+function Render-KeyboardIconSmall([int]$targetSize) {
+    $bmp = New-Object System.Drawing.Bitmap($targetSize, $targetSize)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+    $g.Clear([System.Drawing.Color]::Transparent)
+
+    # 1. Squircle background (Blue tile)
+    $pad = [Math]::Max(1.0, [float]($targetSize * 0.0625))
+    $sqW = [float]($targetSize - (2 * $pad))
+    $sqRadius = [Math]::Max(2.0, [float]($targetSize * 0.20))
+    $sqD = $sqRadius * 2
+
+    $path = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $path.AddArc([float]$pad, [float]$pad, [float]$sqD, [float]$sqD, 180, 90)
+    $path.AddArc([float]($pad + $sqW - $sqD), [float]$pad, [float]$sqD, [float]$sqD, 270, 90)
+    $path.AddArc([float]($pad + $sqW - $sqD), [float]($pad + $sqW - $sqD), [float]$sqD, [float]$sqD, 0, 90)
+    $path.AddArc([float]$pad, [float]($pad + $sqW - $sqD), [float]$sqD, [float]$sqD, 90, 90)
+    $path.CloseFigure()
+
+    $rectF = New-Object System.Drawing.RectangleF([float]$pad, [float]$pad, [float]$sqW, [float]$sqW)
+    $bgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+        $rectF,
+        [System.Drawing.Color]::FromArgb(255, 12, 45, 105),
+        [System.Drawing.Color]::FromArgb(255, 0, 120, 212),
+        45.0
+    )
+    $g.FillPath($bgBrush, $path)
+
+    # 2. Light keyboard silhouette chassis
+    $cX = [float]($targetSize * 0.125)
+    $cY = [float]($targetSize * 0.20)
+    $cW = [float]($targetSize * 0.75)
+    $cH = [float]($targetSize * 0.60)
+    $cRad = [Math]::Max(1.5, [float]($targetSize * 0.10))
+    $cDia = $cRad * 2
+
+    $kbdPath = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $kbdPath.AddArc($cX, $cY, $cDia, $cDia, 180, 90)
+    $kbdPath.AddArc([float]($cX + $cW - $cDia), $cY, $cDia, $cDia, 270, 90)
+    $kbdPath.AddArc([float]($cX + $cW - $cDia), [float]($cY + $cH - $cDia), $cDia, $cDia, 0, 90)
+    $kbdPath.AddArc($cX, [float]($cY + $cH - $cDia), $cDia, $cDia, 90, 90)
+    $kbdPath.CloseFigure()
+
+    # White / high-contrast light chassis
+    $kbdBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 248, 250, 252))
+    $g.FillPath($kbdBrush, $kbdPath)
+
+    # Subtle 0.75px chassis contour
+    $kbdBorder = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(220, 226, 232, 240), 0.75)
+    $g.DrawPath($kbdBorder, $kbdPath)
+    $kbdBorder.Dispose()
+
+    # 3. High-contrast keys (3 rows, fewer & larger)
+    $brushDark = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 15, 23, 42))   # Dark slate
+    $brushAccent = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 2, 132, 199)) # Blue accent
+    $brushSpace = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 245, 158, 11)) # Amber accent
+
+    $innerX = [float]($cX + ($targetSize * 0.07))
+    $innerY = [float]($cY + ($targetSize * 0.08))
+    $innerW = [float]($cW - ($targetSize * 0.14))
+    $rowH = [float]($cH * 0.22)
+    $gapY = [float]($cH * 0.08)
+
+    # Row 1: 3 keys (Dark slate)
+    $r1Y = $innerY
+    $gapX = [float]($targetSize * 0.05)
+    $k1W = [float](($innerW - (2 * $gapX)) / 3.0)
+    for ($i = 0; $i -lt 3; $i++) {
+        $kx = [float]($innerX + ($i * ($k1W + $gapX)))
+        $g.FillRectangle($brushDark, [float]$kx, [float]$r1Y, [float]$k1W, [float]$rowH)
+    }
+
+    # Row 2: 3 keys (Accent blue - home row)
+    $r2Y = [float]($r1Y + $rowH + $gapY)
+    for ($i = 0; $i -lt 3; $i++) {
+        $kx = [float]($innerX + ($i * ($k1W + $gapX)))
+        $b = if ($i -eq 1) { $brushDark } else { $brushAccent }
+        $g.FillRectangle($b, [float]$kx, [float]$r2Y, [float]$k1W, [float]$rowH)
+    }
+
+    # Row 3: Spacebar row (Mod key + Spacebar + Mod key)
+    $r3Y = [float]($r2Y + $rowH + $gapY)
+    $modW = [float]($innerW * 0.20)
+    $spcW = [float]($innerW * 0.50)
+    $spcX = [float]($innerX + $modW + $gapX)
+    $mod2X = [float]($spcX + $spcW + $gapX)
+
+    $g.FillRectangle($brushDark, [float]$innerX, [float]$r3Y, [float]$modW, [float]$rowH)
+    $g.FillRectangle($brushSpace, [float]$spcX, [float]$r3Y, [float]$spcW, [float]$rowH)
+    $g.FillRectangle($brushDark, [float]$mod2X, [float]$r3Y, [float]$modW, [float]$rowH)
+
+    $brushDark.Dispose()
+    $brushAccent.Dispose()
+    $brushSpace.Dispose()
+    $kbdBrush.Dispose()
+    $bgBrush.Dispose()
+    $path.Dispose()
+    $kbdPath.Dispose()
+    $g.Dispose()
+
+    return $bmp
+}
+
 # 3. Save 256x256 PNG
 $bmp256 = Render-KeyboardIcon 256
 $bmp256.Save($pngPath, [System.Drawing.Imaging.ImageFormat]::Png)
@@ -220,7 +327,7 @@ $sizes = @(16, 20, 24, 32, 48, 64, 256)
 $pngImages = @()
 
 foreach ($sz in $sizes) {
-    $b = Render-KeyboardIcon $sz
+    $b = if ($sz -le 24) { Render-KeyboardIconSmall $sz } else { Render-KeyboardIcon $sz }
     $ms = New-Object System.IO.MemoryStream
     $b.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
     $pngImages += ,@($sz, $ms.ToArray())

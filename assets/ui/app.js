@@ -654,7 +654,7 @@ function renderUserHeader() {
   if (levelEl) levelEl.textContent = formatLevel(profile.level);
   if (avatarEl) {
     const initials = (window.TypingCore && typeof window.TypingCore.getInitials === 'function')
-      ? window.TypingCore.getInitials(profile.name)
+      ? window.TypingCore.getInitials(displayName)
       : (displayName ? displayName.charAt(0) : '?');
     avatarEl.textContent = initials;
   }
@@ -678,7 +678,7 @@ function populateUsersDropdown() {
     : activeProfile.name;
 
   const activeInitials = (window.TypingCore && typeof window.TypingCore.getInitials === 'function')
-    ? window.TypingCore.getInitials(activeProfile.name)
+    ? window.TypingCore.getInitials(activeDisplayName)
     : (activeDisplayName ? activeDisplayName.charAt(0) : '?');
 
   if (headerAvatar) headerAvatar.textContent = activeInitials;
@@ -709,13 +709,13 @@ function populateUsersDropdown() {
     row.setAttribute('tabindex', '0');
     row.setAttribute('data-user-name', p.name);
 
-    const rowInitials = (window.TypingCore && typeof window.TypingCore.getInitials === 'function')
-      ? window.TypingCore.getInitials(p.name)
-      : (p.name ? p.name.charAt(0) : '?');
-
     const displayName = (p.name === 'المتدرب' || p.name === 'Trainee')
       ? ((typeof t === 'function') ? t('users.default_name') : p.name)
       : p.name;
+
+    const rowInitials = (window.TypingCore && typeof window.TypingCore.getInitials === 'function')
+      ? window.TypingCore.getInitials(displayName)
+      : (displayName ? displayName.charAt(0) : '?');
 
     const sessions = (Array.isArray(p.history) ? p.history.length : 0);
     const speedDisplay = (sessions > 0 && p.best_net_wpm > 0)
@@ -1625,7 +1625,7 @@ function populateLessonsDropdown(lang) {
   let html = `
     <div class="dropdown-search-box">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="dropdown-search-icon"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-      <input type="text" class="dropdown-search-input" placeholder="${t('dropdown.search_lessons')}" oninput="filterDropdownItems('dropdown-lessons', this.value)" onclick="event.stopPropagation()">
+      <input type="text" class="dropdown-search-input" placeholder="${t('dropdown.search_lessons')}">
     </div>
   `;
 
@@ -1635,7 +1635,7 @@ function populateLessonsDropdown(lang) {
       const numFormatted = l.id < 10 ? `0${l.id}` : `${l.id}`;
       const isActive = currentLessonId === l.id;
       html += `
-        <div class="nav-dropdown-item ${isActive ? 'active' : ''}" data-id="${l.id}" onclick="loadLesson(${l.id})">
+        <div class="nav-dropdown-item ${isActive ? 'active' : ''}" data-id="${l.id}">
           <div style="display:flex; align-items:center; overflow:hidden; text-overflow:ellipsis;">
             <span class="lesson-badge">${numFormatted}</span>
             <span>${l.title}</span>
@@ -1648,7 +1648,7 @@ function populateLessonsDropdown(lang) {
 
   html += `<div class="dropdown-divider"></div>`;
   html += `
-    <div class="nav-dropdown-item action-item" id="btn-weak-keys-drill" onclick="startWeakKeysDrill()">
+    <div class="nav-dropdown-item action-item" id="btn-weak-keys-drill" data-action="weak-keys">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
       <span>${t('dropdown.weak_keys')}</span>
     </div>
@@ -1665,11 +1665,11 @@ function populateTestsDropdown(lang) {
     <div class="timer-selector-bar">
       <span class="timer-label">${t('tests.duration_label')}</span>
       <div class="timer-chips">
-        <button class="chip-btn ${testTimeLimitSeconds === 0 ? 'active' : ''}" id="chip-time-0" onclick="setTestDuration(0)">${t('tests.duration_open')}</button>
-        <button class="chip-btn ${testTimeLimitSeconds === 60 ? 'active' : ''}" id="chip-time-60" onclick="setTestDuration(60)">${t('tests.duration_1min')}</button>
-        <button class="chip-btn ${testTimeLimitSeconds === 120 ? 'active' : ''}" id="chip-time-120" onclick="setTestDuration(120)">${t('tests.duration_2min')}</button>
-        <button class="chip-btn ${testTimeLimitSeconds === 180 ? 'active' : ''}" id="chip-time-180" onclick="setTestDuration(180)">${t('tests.duration_3min')}</button>
-        <button class="chip-btn ${testTimeLimitSeconds === 300 ? 'active' : ''}" id="chip-time-300" onclick="setTestDuration(300)">${t('tests.duration_5min')}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 0 ? 'active' : ''}" id="chip-time-0" data-duration="0">${t('tests.duration_open')}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 60 ? 'active' : ''}" id="chip-time-60" data-duration="60">${t('tests.duration_1min')}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 120 ? 'active' : ''}" id="chip-time-120" data-duration="120">${t('tests.duration_2min')}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 180 ? 'active' : ''}" id="chip-time-180" data-duration="180">${t('tests.duration_3min')}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 300 ? 'active' : ''}" id="chip-time-300" data-duration="300">${t('tests.duration_5min')}</button>
       </div>
     </div>
     <div class="dropdown-divider"></div>
@@ -1681,7 +1681,7 @@ function populateTestsDropdown(lang) {
     const numFormatted = tItem.id < 10 ? `0${tItem.id}` : `${tItem.id}`;
     const isActive = (currentLessonId === tItem.id && document.getElementById('nav-tab-tests')?.classList.contains('active'));
     return `
-      <div class="nav-dropdown-item ${isActive ? 'active' : ''}" data-id="${tItem.id}" onclick="loadTest(${tItem.id})">
+      <div class="nav-dropdown-item ${isActive ? 'active' : ''}" data-id="${tItem.id}">
         <div style="display:flex; align-items:center;">
           <span class="lesson-badge">${numFormatted}</span>
           <span>${tItem.title}</span>
@@ -1759,7 +1759,7 @@ function populateDictationDropdown(lang) {
     dropdown.innerHTML = `
       <div style="padding: 12px; font-size: 13px; color: var(--text-secondary); text-align: center;">
         <p style="margin: 0 0 8px 0;">${emptyMsg}</p>
-        <button class="btn btn-primary btn-sm" onclick="openSettingsModal('dictations')">${btnText}</button>
+        <button class="btn btn-primary btn-sm" data-action="open-dictation-settings">${btnText}</button>
       </div>
     `;
     return;
@@ -2762,7 +2762,10 @@ function openCertificateModal(request, switcherOptions) {
   }
 
   const nameEl = document.getElementById('cert-trainee-name');
-  if (nameEl) nameEl.textContent = (profile && profile.name) || '';
+  const certTraineeDisplayName = (profile && (profile.name === 'المتدرب' || profile.name === 'Trainee'))
+    ? ((typeof t === 'function') ? t('users.default_name') : profile.name)
+    : ((profile && profile.name) || '');
+  if (nameEl) nameEl.textContent = certTraineeDisplayName;
 
   const praiseEl = document.getElementById('cert-praise');
   const metricsBand = document.getElementById('cert-metrics-band');
@@ -3178,8 +3181,14 @@ function showMigrationNotice(failedTitles) {
   const escapedTitles = failedTitles.map(t => (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(t) : t).join('، ');
   banner.innerHTML = `
     <div>⚠️ <strong>تنبيه استيراد البيانات القديمة:</strong> تعذر استيراد بعض المقاطع القديمة (${escapedTitles}). يمكنك إعادة رفعها كملفات صوتية مدعومة.</div>
-    <button class="btn btn-secondary btn-sm" style="padding: 2px 8px; font-size: 11px;" onclick="this.parentElement.remove()">إغلاق</button>
+    <button class="btn btn-secondary btn-sm" style="padding: 2px 8px; font-size: 11px;" data-action="close-banner">${t('common.close')}</button>
   `;
+  const closeBtn = banner.querySelector('[data-action="close-banner"]');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => {
+      banner.remove();
+    });
+  }
 }
 
 function switchDictationMode(mode) {
@@ -4661,7 +4670,84 @@ function setupEventListeners() {
   bindClick('nav-tab-dictation', (e) => { e.stopPropagation(); toggleDropdown('dropdown-dictation'); });
   bindClick('nav-tab-game', () => startWordsWar());
 
-  // Test duration timer chips
+  // Delegated listeners on persistent dropdown containers (survives dynamic repopulation & language switches)
+  const dropdownLessons = document.getElementById('dropdown-lessons');
+  if (dropdownLessons) {
+    dropdownLessons.addEventListener('click', (e) => {
+      if (e.target && e.target.closest('.dropdown-search-input')) {
+        e.stopPropagation();
+        return;
+      }
+      const weakBtn = e.target && e.target.closest('#btn-weak-keys-drill, [data-action="weak-keys"]');
+      if (weakBtn) {
+        startWeakKeysDrill();
+        closeAllDropdowns();
+        return;
+      }
+      const item = e.target && e.target.closest('.nav-dropdown-item[data-id]');
+      if (item) {
+        const id = parseInt(item.getAttribute('data-id'), 10);
+        if (!isNaN(id)) {
+          loadLesson(id);
+          closeAllDropdowns();
+        }
+        return;
+      }
+    });
+
+    dropdownLessons.addEventListener('input', (e) => {
+      if (e.target && e.target.classList.contains('dropdown-search-input')) {
+        filterDropdownItems('dropdown-lessons', e.target.value);
+      }
+    });
+  }
+
+  const dropdownTests = document.getElementById('dropdown-tests');
+  if (dropdownTests) {
+    dropdownTests.addEventListener('click', (e) => {
+      const chip = e.target && e.target.closest('.chip-btn');
+      if (chip) {
+        const durAttr = chip.getAttribute('data-duration') || chip.id.replace('chip-time-', '');
+        const dur = parseInt(durAttr, 10);
+        if (!isNaN(dur)) {
+          setTestDuration(dur);
+        }
+        return;
+      }
+      const item = e.target && e.target.closest('.nav-dropdown-item[data-id]');
+      if (item) {
+        const id = parseInt(item.getAttribute('data-id'), 10);
+        if (!isNaN(id)) {
+          loadTest(id);
+          closeAllDropdowns();
+        }
+        return;
+      }
+    });
+  }
+
+  const dropdownDictation = document.getElementById('dropdown-dictation');
+  if (dropdownDictation) {
+    dropdownDictation.addEventListener('click', (e) => {
+      const openSettingsBtn = e.target && e.target.closest('[data-action="open-dictation-settings"]');
+      if (openSettingsBtn) {
+        closeAllDropdowns();
+        openSettingsModal('dictations');
+        return;
+      }
+      const item = e.target && e.target.closest('.nav-dropdown-item[data-dictation-id]');
+      if (item) {
+        const id = item.getAttribute('data-dictation-id');
+        if (id) {
+          loadDictation(id);
+          closeAllDropdowns();
+        }
+        return;
+      }
+    });
+  }
+
+  // Test duration timer chips (static markup)
   document.querySelectorAll('.timer-chips .chip-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const durAttr = btn.getAttribute('data-duration') || (btn.dataset && btn.dataset.duration) || btn.id.replace('chip-time-', '');

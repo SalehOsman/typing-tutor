@@ -339,3 +339,70 @@ test('test_index_html_inline_event_handlers_error_path_detects_injected_handler'
   assert.equal(matches.length, 1, 'Error path must catch injected onclick handler');
   assert.equal(matches[0], 'onclick');
 });
+
+function scanJsForInlineHandlers(content, fileName = 'test.js') {
+  const lines = content.split('\n');
+  const violations = [];
+  const inlineAttrRegex = /\son[a-z]+\s*=/i;
+  lines.forEach((line, idx) => {
+    if (inlineAttrRegex.test(line)) {
+      violations.push({
+        file: fileName,
+        line: idx + 1,
+        text: line.trim()
+      });
+    }
+  });
+  return violations;
+}
+
+test('test_static_scan_assets_ui_js_files_contain_no_inline_event_handlers', () => {
+  const jsFiles = fs.readdirSync(uiDir).filter(f => f.endsWith('.js'));
+  assert.ok(jsFiles.length >= 4, `Expected at least 4 JS files in ${uiDir}, found: ${jsFiles.join(', ')}`);
+
+  const allViolations = [];
+  for (const jsFile of jsFiles) {
+    const fullPath = path.join(uiDir, jsFile);
+    const content = fs.readFileSync(fullPath, 'utf8');
+    const violations = scanJsForInlineHandlers(content, jsFile);
+    allViolations.push(...violations);
+  }
+
+  assert.deepStrictEqual(
+    allViolations,
+    [],
+    `Found ${allViolations.length} inline event handler(s) in assets/ui/*.js:\n` +
+      allViolations.map(v => `  ${v.file}:${v.line}: ${v.text}`).join('\n')
+  );
+});
+
+test('test_static_scan_error_path_detects_injected_inline_handler', () => {
+  const fakeJs = `
+    function renderButton() {
+      return '<button onclick="handleClick()">Click</button>';
+    }
+  `;
+  const violations = scanJsForInlineHandlers(fakeJs, 'fake.js');
+  assert.strictEqual(violations.length, 1, 'Scanner must detect injected inline handler');
+  assert.strictEqual(violations[0].file, 'fake.js');
+  assert.ok(violations[0].text.includes('onclick='));
+});
+
+test('test_migration_notice_banner_close_button_has_localized_t_label_and_no_inline_handler', () => {
+  const appJs = fs.readFileSync(appJsPath, 'utf8');
+  const bannerMatch = appJs.match(/function showMigrationNotice[\s\S]*?banner\.innerHTML\s*=\s*`([\s\S]*?)`/);
+  assert.ok(bannerMatch, 'showMigrationNotice function must exist in app.js');
+  const bannerMarkup = bannerMatch[1];
+
+  assert.doesNotMatch(bannerMarkup, /\son[a-z]+\s*=/i, 'Banner markup must not contain inline event handlers');
+  assert.ok(
+    bannerMarkup.includes("t('common.close')") || bannerMarkup.includes('t("common.close")'),
+    'Banner close button must use t("common.close")'
+  );
+  assert.ok(
+    bannerMarkup.includes('data-action="close-banner"'),
+    'Banner close button must have data-action="close-banner"'
+  );
+});
+
+

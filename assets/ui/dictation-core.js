@@ -193,9 +193,12 @@ function renderTraineeCardHtml(p, isActive, totalTrainees, customT, customFormat
     ? customFormatLevel
     : (typeof globalThis !== 'undefined' && typeof globalThis.formatLevel === 'function' ? globalThis.formatLevel : (x => x || 'مبتدئ'));
 
+  const isDefault = (p.name === 'المتدرب' || p.name === 'Trainee');
+  const displayName = isDefault ? (t('users.default_name') || p.name) : (p.name || '');
+
   const initials = (typeof globalThis !== 'undefined' && globalThis.TypingCore && typeof globalThis.TypingCore.getInitials === 'function')
-    ? globalThis.TypingCore.getInitials(p.name)
-    : (p.name ? Array.from(p.name)[0] : '?');
+    ? globalThis.TypingCore.getInitials(displayName)
+    : (displayName ? Array.from(displayName)[0] : '?');
 
   const levelStr = formatLvl(p.level || 'مبتدئ');
   const targetLabel = t('users.target_wpm_label') ? t('users.target_wpm_label').replace(/[:\(].*$/, '').trim() : 'الهدف';
@@ -210,7 +213,7 @@ function renderTraineeCardHtml(p, isActive, totalTrainees, customT, customFormat
         <div class="trainee-avatar-title">
           <div class="trainee-avatar-circle">${escapeHtml(initials)}</div>
           <div>
-            <div class="trainee-name-bold" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
+            <div class="trainee-name-bold" title="${escapeHtml(displayName)}">${escapeHtml(displayName)}</div>
             <div style="font-size: 11px; color: var(--text-secondary);">${escapeHtml(levelStr)} • ${escapeHtml(targetLabel)}: ${p.target_wpm || 30} ${escapeHtml(wpmUnit)}</div>
           </div>
         </div>

@@ -752,3 +752,82 @@ test('test_dialog_scanner_error_path_flags_injected_arabic', () => {
   assert.equal(arabicRegex.test(cleanSnippet), false);
   assert.equal(arabicRegex.test(dirtySnippet), true);
 });
+
+test('test_default_trainee_name_and_initials_localized_in_all_surfaces', () => {
+  const { sandbox } = createTestSandbox();
+
+  // Set English UI
+  sandbox.setUiLanguage('en', false);
+  sandbox.profileStore = {
+    active_user: 'المتدرب',
+    profiles: [
+      { name: 'المتدرب', level: 'مبتدئ', target_wpm: 30, history: [] },
+      { name: 'سارة أحمد', level: 'مبتدئ', target_wpm: 30, history: [] }
+    ]
+  };
+
+  // 1. Header user display under UI = en
+  sandbox.renderUserHeader();
+  const nameEl = sandbox.document.getElementById('user-display-name');
+  const avatarEl = sandbox.document.getElementById('user-avatar-initials');
+  assert.equal(nameEl.textContent, 'Trainee', 'Header name for default trainee must be translated to Trainee');
+  assert.equal(avatarEl.textContent, 'T', 'Header avatar for default trainee must be T under English UI');
+
+  // 2. Trainee dropdown header and list
+  sandbox.populateUsersDropdown();
+  const headerName = sandbox.document.getElementById('trainee-header-name');
+  const headerAvatar = sandbox.document.getElementById('trainee-header-avatar');
+  assert.equal(headerName.textContent, 'Trainee', 'Trainee menu header name must be Trainee');
+  assert.equal(headerAvatar.textContent, 'T', 'Trainee menu header avatar must be T');
+
+  // User-entered name (سارة أحمد) must NEVER be translated
+  sandbox.profileStore.active_user = 'سارة أحمد';
+  sandbox.renderUserHeader();
+  assert.equal(nameEl.textContent, 'سارة أحمد', 'User-entered Arabic name must not be translated in English UI');
+  assert.equal(avatarEl.textContent, 'سأ', 'User-entered Arabic name initials must be preserved');
+
+  // 3. Settings list cards via DictationCore.renderTraineeCardHtml
+  const defaultProfile = { name: 'المتدرب', level: 'مبتدئ', target_wpm: 30, history: [] };
+  const cardHtmlEn = sandbox.DictationCore.renderTraineeCardHtml(
+    defaultProfile,
+    true,
+    2,
+    sandbox.t,
+    sandbox.formatLevel
+  );
+  assert.ok(cardHtmlEn.includes('Trainee'), 'Settings card must display translated default name Trainee');
+  assert.ok(cardHtmlEn.includes('>T<'), 'Settings card avatar circle must display initials T for Trainee');
+  assert.ok(cardHtmlEn.includes('data-trainee-name="المتدرب"'), 'data-trainee-name attribute must preserve stored name');
+
+  // 4. Arabic UI
+  sandbox.setUiLanguage('ar', false);
+  sandbox.profileStore.active_user = 'المتدرب';
+  sandbox.renderUserHeader();
+  assert.equal(nameEl.textContent, 'المتدرب', 'Header name for default trainee must be المتدرب in Arabic UI');
+  assert.equal(avatarEl.textContent, 'ا', 'Header avatar for default trainee must be ا in Arabic UI');
+
+  const cardHtmlAr = sandbox.DictationCore.renderTraineeCardHtml(
+    defaultProfile,
+    true,
+    2,
+    sandbox.t,
+    sandbox.formatLevel
+  );
+  assert.ok(cardHtmlAr.includes('المتدرب'), 'Settings card must display المتدرب in Arabic UI');
+  assert.ok(cardHtmlAr.includes('>ا<'), 'Settings card avatar circle must display initials ا in Arabic UI');
+});
+
+test('test_trainee_card_error_path_handles_null_or_empty_profile_name', () => {
+  const { sandbox } = createTestSandbox();
+  const emptyProfile = { name: '', level: null, target_wpm: 30, history: [] };
+  const nullProfile = { name: null, level: undefined, target_wpm: null, history: null };
+
+  const html1 = sandbox.DictationCore.renderTraineeCardHtml(emptyProfile, false, 1, sandbox.t, sandbox.formatLevel);
+  assert.ok(html1.includes('trainee-card'));
+  assert.ok(html1.includes('>?<'));
+
+  const html2 = sandbox.DictationCore.renderTraineeCardHtml(nullProfile, false, 1, sandbox.t, sandbox.formatLevel);
+  assert.ok(html2.includes('trainee-card'));
+  assert.ok(html2.includes('>?<'));
+});
+
