@@ -2,6 +2,7 @@
 // 100% UTF-8 Arabic - Zero Mojibake - Full Windows 11 Fluent Support
 
 let currentText = "كمنت شسيب كمنت شسيب تنمك بيسش تنمك بيسش كمنتا شسيبلا طالب طالب طلب طلبكم بلاط طبل طب طلب الطبيب";
+let currentChars = Array.from(currentText);
 let cursor = 0;
 let totalKeystrokes = 0;
 let correctKeystrokes = 0;
@@ -46,12 +47,17 @@ function playSound(type) {
     gain.connect(audioCtx.destination);
 
     if (type === 'click') {
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(800, audioCtx.currentTime);
-      gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+      const profile = (window.TypingCore && window.TypingCore.getKeySoundProfile)
+        ? window.TypingCore.getKeySoundProfile(currentSoundType)
+        : null;
+      if (!profile) return;
+
+      osc.type = profile.waveform || 'triangle';
+      osc.frequency.setValueAtTime(profile.frequency || 800, audioCtx.currentTime);
+      gain.gain.setValueAtTime(profile.gain || 0.04, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (profile.duration || 0.04));
       osc.start();
-      osc.stop(audioCtx.currentTime + 0.04);
+      osc.stop(audioCtx.currentTime + (profile.duration || 0.04));
     } else if (type === 'error') {
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(160, audioCtx.currentTime);
@@ -663,6 +669,9 @@ const ARABIC_MAPPINGS = {
   'ؤ': { code: 'KeyC', hand: 'left', finger: 'middle' },
   'ر': { code: 'KeyV', hand: 'left', finger: 'index' },
   'لا': { code: 'KeyB', hand: 'left', finger: 'index' },
+  'لآ': { code: 'KeyB', hand: 'left', finger: 'index', shift: true },
+  'لإ': { code: 'KeyT', hand: 'left', finger: 'index', shift: true },
+  'لأ': { code: 'KeyG', hand: 'left', finger: 'index', shift: true },
   'ى': { code: 'KeyN', hand: 'right', finger: 'index' },
   'ة': { code: 'KeyM', hand: 'right', finger: 'index' },
   'و': { code: 'Comma', hand: 'right', finger: 'middle' },
@@ -1232,33 +1241,77 @@ function resetExerciseState() {
   updateStatsDisplay();
 }
 
-function renderExerciseText() {
+function renderExerciseText(forceRebuild = true) {
   const container = document.getElementById('text-display');
   if (!container) return;
 
-  container.innerHTML = '';
-  const chars = Array.from(currentText);
+  currentChars = Array.from(currentText || '');
 
-  chars.forEach((ch, idx) => {
-    const span = document.createElement('span');
-    span.className = 'char-box';
-    span.textContent = ch;
+  if (forceRebuild || container.children.length !== currentChars.length) {
+    container.innerHTML = '';
+    const fragment = document.createDocumentFragment();
+    for (let idx = 0; idx < currentChars.length; idx++) {
+      const span = document.createElement('span');
+      span.className = 'char-box';
+      span.textContent = currentChars[idx];
 
-    if (idx < cursor) {
-      span.classList.add('char-correct');
-    } else if (idx === cursor) {
-      span.classList.add('char-current');
-      if (pendingError) {
-        span.classList.add('char-error');
+      if (idx < cursor) {
+        span.classList.add('char-correct');
+      } else if (idx === cursor) {
+        span.classList.add('char-current');
+        if (pendingError) {
+          span.classList.add('char-error');
+        }
+      } else {
+        span.classList.add('char-pending');
       }
-    } else {
-      span.classList.add('char-pending');
-    }
 
-    container.appendChild(span);
-  });
+      fragment.appendChild(span);
+    }
+    container.appendChild(fragment);
+  }
 
   // Ensure active char is scrolled into view smoothly
+  const currentSpan = container.children[cursor];
+  if (currentSpan) {
+    currentSpan.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }
+}
+
+function appendExerciseSpans(oldLength, newLength) {
+  const container = document.getElementById('text-display');
+  if (!container) return;
+
+  const fragment = document.createDocumentFragment();
+  for (let idx = oldLength; idx < newLength; idx++) {
+    const span = document.createElement('span');
+    span.className = 'char-box char-pending';
+    span.textContent = currentChars[idx];
+    fragment.appendChild(span);
+  }
+  container.appendChild(fragment);
+}
+
+function applySpanClassUpdates(updates) {
+  const container = document.getElementById('text-display');
+  if (!container || !Array.isArray(updates)) return;
+
+  for (const item of updates) {
+    const span = container.children[item.index];
+    if (span) {
+      span.className = 'char-box';
+      if (item.state === 'correct') {
+        span.classList.add('char-correct');
+      } else if (item.state === 'current') {
+        span.classList.add('char-current');
+      } else if (item.state === 'error') {
+        span.classList.add('char-current', 'char-error');
+      } else if (item.state === 'pending') {
+        span.classList.add('char-pending');
+      }
+    }
+  }
+
   const currentSpan = container.children[cursor];
   if (currentSpan) {
     currentSpan.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
@@ -1285,11 +1338,27 @@ function updateVisualGuide() {
   if (badgeLeft) badgeLeft.textContent = '-';
   if (badgeRight) badgeRight.textContent = '-';
 
-  if (cursor >= currentText.length) return;
+  if (!currentChars || currentChars.length !== (currentText || '').length) {
+    currentChars = Array.from(currentText || '');
+  }
 
-  const targetChar = currentText[cursor];
+  if (cursor >= currentChars.length) return;
+
+  const targetChar = currentChars[cursor];
+  const nextChar = (cursor + 1 < currentChars.length) ? currentChars[cursor + 1] : '';
+  const pair = targetChar + nextChar;
+
   const map = currentLanguage === 'english' ? ENGLISH_MAPPINGS : ARABIC_MAPPINGS;
-  const info = map[targetChar] || map[targetChar.toLowerCase()] || { code: 'Space', hand: 'right', finger: 'thumb' };
+
+  // Highlight Lam-Alef pair if applicable in Arabic mode
+  let displayChar = targetChar;
+  let info = null;
+  if (currentLanguage === 'arabic' && map[pair]) {
+    info = map[pair];
+    displayChar = pair;
+  } else {
+    info = map[targetChar] || map[targetChar.toLowerCase()] || { code: 'Space', hand: 'right', finger: 'thumb' };
+  }
 
   // Highlight physical key
   if (info.code) {
@@ -1319,7 +1388,7 @@ function updateVisualGuide() {
 
   // Update finger badge label
   const fingerName = FINGER_NAMES_ARABIC[info.finger] || info.finger;
-  const labelText = `${fingerName} (${targetChar === ' ' ? 'مسافة' : targetChar})`;
+  const labelText = `${fingerName} (${displayChar === ' ' ? 'مسافة' : displayChar})`;
 
   if (info.hand === 'left') {
     if (badgeLeft) badgeLeft.textContent = labelText;
@@ -1333,12 +1402,18 @@ function updateVisualGuide() {
    ========================================================================== */
 
 function handleKeystroke(charEntered, isBackspace = false) {
-  if (cursor >= currentText.length) {
+  if (!currentChars || currentChars.length !== (currentText || '').length) {
+    currentChars = Array.from(currentText || '');
+  }
+
+  if (cursor >= currentChars.length) {
     if (testTimeLimitSeconds > 0) {
       const elapsedSecs = startTime ? Math.max((Date.now() - startTime) / 1000, 1) : 1;
       if (elapsedSecs < testTimeLimitSeconds) {
         currentText += " " + (currentTextOriginal || currentText);
-        renderExerciseText();
+        const oldLen = currentChars.length;
+        currentChars = Array.from(currentText);
+        appendExerciseSpans(oldLen, currentChars.length);
         updateVisualGuide();
       } else {
         return;
@@ -1355,57 +1430,113 @@ function handleKeystroke(charEntered, isBackspace = false) {
 
   if (isBackspace) {
     if (pendingError) {
+      const oldErr = pendingError;
       pendingError = false;
-      renderExerciseText();
+      const updates = (window.TypingCore && window.TypingCore.computeSpanUpdates)
+        ? window.TypingCore.computeSpanUpdates(cursor, cursor, oldErr, false)
+        : [{ index: cursor, state: 'current' }];
+      applySpanClassUpdates(updates);
       updateVisualGuide();
       playSound('click');
     }
     return;
   }
 
-  totalKeystrokes++;
-  const targetChar = currentText[cursor];
+  const match = (window.TypingCore && window.TypingCore.matchKeystroke)
+    ? window.TypingCore.matchKeystroke(currentChars, cursor, charEntered)
+    : (charEntered === currentChars[cursor] ? { status: 'correct', advance: 1 } : { status: 'error', advance: 0 });
+
+  if (match.status === 'ignored') {
+    return;
+  }
 
   if (pendingError) {
-    // Already in error state; must press backspace or type correct char
-    if (charEntered === targetChar) {
+    // Already in error state; must press backspace or type correct char/ligature
+    if (match.status === 'correct') {
+      const oldCursor = cursor;
+      const oldErr = pendingError;
       pendingError = false;
-      correctKeystrokes++;
-      cursor++;
+      cursor += match.advance;
+
+      if (window.TypingCore && window.TypingCore.applyKeystrokeStats) {
+        const stats = window.TypingCore.applyKeystrokeStats({ totalKeystrokes, correctKeystrokes, errorKeystrokes }, match);
+        totalKeystrokes = stats.totalKeystrokes;
+        correctKeystrokes = stats.correctKeystrokes;
+        errorKeystrokes = stats.errorKeystrokes;
+      } else {
+        totalKeystrokes += match.advance;
+        correctKeystrokes += match.advance;
+      }
+
       playSound('click');
-      renderExerciseText();
+      const updates = (window.TypingCore && window.TypingCore.computeSpanUpdates)
+        ? window.TypingCore.computeSpanUpdates(oldCursor, cursor, oldErr, false)
+        : [];
+      applySpanClassUpdates(updates);
       updateVisualGuide();
       checkCompletion();
     } else {
       errorKeystrokes++;
+      totalKeystrokes++;
       playSound('error');
     }
     updateStatsDisplay();
     return;
   }
 
-  if (charEntered === targetChar) {
-    correctKeystrokes++;
-    cursor++;
+  if (match.status === 'correct') {
+    const oldCursor = cursor;
+    cursor += match.advance;
+
+    if (window.TypingCore && window.TypingCore.applyKeystrokeStats) {
+      const stats = window.TypingCore.applyKeystrokeStats({ totalKeystrokes, correctKeystrokes, errorKeystrokes }, match);
+      totalKeystrokes = stats.totalKeystrokes;
+      correctKeystrokes = stats.correctKeystrokes;
+      errorKeystrokes = stats.errorKeystrokes;
+    } else {
+      totalKeystrokes += match.advance;
+      correctKeystrokes += match.advance;
+    }
+
     playSound('click');
 
     // Proactive buffer extension for timed tests: keep plenty of runway ahead!
-    if (testTimeLimitSeconds > 0 && (currentText.length - cursor) <= 60) {
+    if (testTimeLimitSeconds > 0 && (currentChars.length - cursor) <= 60) {
       const elapsedSecs = startTime ? Math.max((Date.now() - startTime) / 1000, 1) : 1;
       if (elapsedSecs < testTimeLimitSeconds) {
         currentText += " " + (currentTextOriginal || currentText);
+        const oldLen = currentChars.length;
+        currentChars = Array.from(currentText);
+        appendExerciseSpans(oldLen, currentChars.length);
       }
     }
 
-    renderExerciseText();
+    const updates = (window.TypingCore && window.TypingCore.computeSpanUpdates)
+      ? window.TypingCore.computeSpanUpdates(oldCursor, cursor, false, false)
+      : [];
+    applySpanClassUpdates(updates);
     updateVisualGuide();
     checkCompletion();
   } else {
-    errorKeystrokes++;
+    const oldCursor = cursor;
     pendingError = true;
-    recordUserMistake(targetChar);
+
+    if (window.TypingCore && window.TypingCore.applyKeystrokeStats) {
+      const stats = window.TypingCore.applyKeystrokeStats({ totalKeystrokes, correctKeystrokes, errorKeystrokes }, match);
+      totalKeystrokes = stats.totalKeystrokes;
+      correctKeystrokes = stats.correctKeystrokes;
+      errorKeystrokes = stats.errorKeystrokes;
+    } else {
+      errorKeystrokes++;
+      totalKeystrokes++;
+    }
+
+    recordUserMistake(currentChars[cursor]);
     playSound('error');
-    renderExerciseText();
+    const updates = (window.TypingCore && window.TypingCore.computeSpanUpdates)
+      ? window.TypingCore.computeSpanUpdates(oldCursor, cursor, false, true)
+      : [{ index: oldCursor, state: 'error' }];
+    applySpanClassUpdates(updates);
     updateVisualGuide();
   }
 
@@ -1542,14 +1673,20 @@ function updateStatsDisplay() {
 }
 
 function checkCompletion(forceFinish = false) {
-  if (!forceFinish && cursor < currentText.length) return;
+  if (!currentChars || currentChars.length !== (currentText || '').length) {
+    currentChars = Array.from(currentText || '');
+  }
+
+  if (!forceFinish && cursor < currentChars.length) return;
 
   // Timed test buffer loop: if time remains, seamlessly append text so user types continuously!
   if (!forceFinish && testTimeLimitSeconds > 0) {
     const elapsedSecs = startTime ? Math.max((Date.now() - startTime) / 1000, 1) : 1;
     if (elapsedSecs < testTimeLimitSeconds) {
       currentText += " " + (currentTextOriginal || currentText);
-      renderExerciseText();
+      const oldLen = currentChars.length;
+      currentChars = Array.from(currentText);
+      appendExerciseSpans(oldLen, currentChars.length);
       updateVisualGuide();
       return;
     }
@@ -2396,20 +2533,49 @@ function loadCustomDictation(id) {
 }
 
 /* ==========================================================================
-   Preferences Controls
+   Preferences Controls & Sound Synchronization
    ========================================================================== */
 
-function changeSoundType(val) {
-  currentSoundType = val;
-  if (val === 'mute') {
-    isSoundEnabled = false;
-  } else {
-    isSoundEnabled = true;
+function syncSoundUi() {
+  if (dictationAudio) {
+    dictationAudio.muted = !isSoundEnabled;
+  }
+  const select = document.getElementById('select-sound-type');
+  if (select) {
+    select.value = currentSoundType;
   }
   const btn = document.getElementById('btn-toggle-sound');
   if (btn) {
     btn.style.opacity = isSoundEnabled ? '1' : '0.5';
   }
+  const icon = document.getElementById('icon-sound');
+  if (icon) {
+    if (isSoundEnabled) {
+      icon.innerHTML = `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>`;
+    } else {
+      icon.innerHTML = `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>`;
+    }
+  }
+}
+
+function initSoundPreference() {
+  try {
+    const saved = localStorage.getItem('key_sound');
+    if (saved && ['mechanical', 'typewriter', 'soft', 'mute'].includes(saved)) {
+      currentSoundType = saved;
+      isSoundEnabled = (saved !== 'mute');
+    }
+  } catch (e) {}
+  syncSoundUi();
+}
+
+function changeSoundType(val) {
+  currentSoundType = val;
+  try {
+    localStorage.setItem('key_sound', val);
+  } catch (e) {}
+  isSoundEnabled = (val !== 'mute');
+  syncSoundUi();
 }
 
 function togglePaceRacerVisibility(visible) {
@@ -2770,16 +2936,15 @@ function adjustFontSize(delta) {
 
 function toggleSound() {
   isSoundEnabled = !isSoundEnabled;
-  if (dictationAudio) {
-    dictationAudio.muted = !isSoundEnabled;
-  }
-  const icon = document.getElementById('icon-sound');
-  if (!icon) return;
-  if (isSoundEnabled) {
-    icon.innerHTML = `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>`;
+  if (!isSoundEnabled) {
+    currentSoundType = 'mute';
   } else {
-    icon.innerHTML = `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>`;
+    currentSoundType = (currentSoundType === 'mute') ? 'mechanical' : currentSoundType;
   }
+  try {
+    localStorage.setItem('key_sound', currentSoundType);
+  } catch (e) {}
+  syncSoundUi();
 }
 
 /* ==========================================================================
@@ -2876,8 +3041,12 @@ function setupKeyboardListener() {
       return;
     }
 
-    // Normal typing character
-    if (e.key.length === 1) {
+    // Typing character: accept single code points or Lam-Alef ligatures
+    const isLamAlef = (window.TypingCore && window.TypingCore.LAM_ALEF_KEYS)
+      ? window.TypingCore.LAM_ALEF_KEYS.includes(e.key)
+      : ['لا', 'لآ', 'لإ', 'لأ'].includes(e.key);
+
+    if (Array.from(e.key).length === 1 || isLamAlef) {
       e.preventDefault();
       handleKeystroke(e.key, false);
     }
@@ -3115,6 +3284,7 @@ function endGame() {
 window.addEventListener('DOMContentLoaded', () => {
   initTheme();
   initProfileStore();
+  initSoundPreference();
   updateNavLabels('arabic');
   populateLessonsDropdown('arabic');
   populateTestsDropdown('arabic');

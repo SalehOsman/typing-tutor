@@ -39,3 +39,48 @@ fn test_ui_assets_integrity() {
     assert!(js_content.contains("startWordsWar"), "app.js must contain Words War arcade runner");
     assert!(js_content.contains("playSound"), "app.js must contain sound effects synthesizer");
 }
+
+#[test]
+fn test_ui_typing_core_and_print_styles_integrity() {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let typing_core_path = manifest_dir.join("assets").join("ui").join("typing-core.js");
+    let html_path = manifest_dir.join("assets").join("ui").join("index.html");
+    let css_path = manifest_dir.join("assets").join("ui").join("style.css");
+    let js_path = manifest_dir.join("assets").join("ui").join("app.js");
+
+    assert!(typing_core_path.exists(), "typing-core.js must exist");
+
+    let html_content = std::fs::read_to_string(&html_path).expect("Failed to read index.html");
+    assert!(
+        html_content.contains("src=\"typing-core.js\""),
+        "index.html must load typing-core.js"
+    );
+
+    let js_content = std::fs::read_to_string(&js_path).expect("Failed to read app.js");
+    assert!(
+        js_content.contains("matchKeystroke"),
+        "app.js must integrate matchKeystroke"
+    );
+    assert!(
+        js_content.contains("computeSpanUpdates"),
+        "app.js must integrate computeSpanUpdates"
+    );
+    assert!(
+        js_content.contains("getKeySoundProfile"),
+        "app.js must integrate getKeySoundProfile"
+    );
+    assert!(
+        js_content.contains("key_sound"),
+        "app.js must persist key_sound in localStorage"
+    );
+
+    let css_content = std::fs::read_to_string(&css_path).expect("Failed to read style.css");
+    assert!(
+        css_content.contains(".modal-overlay:not(#modal-certificate)"),
+        "style.css must isolate modal overlays in print"
+    );
+    assert!(
+        css_content.contains("#modal-certificate"),
+        "style.css must show certificate in print"
+    );
+}
