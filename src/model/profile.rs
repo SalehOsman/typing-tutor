@@ -6,14 +6,33 @@ use std::path::{Path, PathBuf};
 pub enum LoadStatus {
     LoadedValid,
     NotFound,
+    RecoveredFromBakOnly,
     Corrupted {
         quarantined_as: PathBuf,
+        recovered_from_bak: bool,
+    },
+    QuarantineFailed {
+        error: String,
         recovered_from_bak: bool,
     },
     TransientIoError {
         error: String,
         recovered_from_bak: bool,
     },
+}
+
+fn sweep_stale_temp_files(dir: &Path, file_name: &str) {
+    if let Ok(entries) = fs::read_dir(dir) {
+        let tmp_prefix = format!(".{}.tmp.", file_name);
+        let bak_tmp_prefix = format!(".{}.bak.tmp.", file_name);
+        for entry in entries.filter_map(|e| e.ok()) {
+            let name = entry.file_name();
+            let name_str = name.to_string_lossy();
+            if name_str.starts_with(&tmp_prefix) || name_str.starts_with(&bak_tmp_prefix) {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+    }
 }
 
 fn read_valid_store<P: AsRef<Path>>(path: P) -> Option<ProfileStore> {
@@ -234,7 +253,15 @@ impl ProfileStore {
             .unwrap_or("profiles.json");
         let bak_path = parent.join(format!("{}.bak", file_name));
 
+        // Sweep stale temporary files left behind by crashed processes
+        sweep_stale_temp_files(parent, file_name);
+
         if !path_ref.exists() {
+            // First check if a valid .bak exists
+            if let Some(bak_store) = read_valid_store(&bak_path) {
+                return (bak_store, LoadStatus::RecoveredFromBakOnly);
+            }
+
             // Check legacy profile.json in same parent folder if present
             let legacy_path = parent.join("profile.json");
             if legacy_path.exists() {
@@ -243,8 +270,9 @@ impl ProfileStore {
                         active_user: single_profile.name.clone(),
                         profiles: vec![single_profile],
                     };
-                    let _ = store.save_atomic(path_ref);
-                    let _ = fs::rename(&legacy_path, parent.join("profile.json.bak"));
+                    if store.save_atomic(path_ref).is_ok() {
+                        let _ = fs::rename(&legacy_path, parent.join("profile.json.bak"));
+                    }
                     return (store, LoadStatus::NotFound);
                 }
             }
@@ -267,24 +295,48 @@ impl ProfileStore {
                             parent.join(format!("{}.corrupted.{}.{}", file_name, unix_secs, suffix));
                         suffix += 1;
                     }
-                    let _ = fs::rename(path_ref, &quarantine_path);
+                    let rename_res = fs::rename(path_ref, &quarantine_path);
 
-                    if let Some(bak_store) = read_valid_store(&bak_path) {
-                        (
-                            bak_store,
-                            LoadStatus::Corrupted {
-                                quarantined_as: quarantine_path,
-                                recovered_from_bak: true,
-                            },
-                        )
-                    } else {
-                        (
-                            Self::new(),
-                            LoadStatus::Corrupted {
-                                quarantined_as: quarantine_path,
-                                recovered_from_bak: false,
-                            },
-                        )
+                    match rename_res {
+                        Ok(()) => {
+                            if let Some(bak_store) = read_valid_store(&bak_path) {
+                                (
+                                    bak_store,
+                                    LoadStatus::Corrupted {
+                                        quarantined_as: quarantine_path,
+                                        recovered_from_bak: true,
+                                    },
+                                )
+                            } else {
+                                (
+                                    Self::new(),
+                                    LoadStatus::Corrupted {
+                                        quarantined_as: quarantine_path,
+                                        recovered_from_bak: false,
+                                    },
+                                )
+                            }
+                        }
+                        Err(e) => {
+                            let err_msg = e.to_string();
+                            if let Some(bak_store) = read_valid_store(&bak_path) {
+                                (
+                                    bak_store,
+                                    LoadStatus::QuarantineFailed {
+                                        error: err_msg,
+                                        recovered_from_bak: true,
+                                    },
+                                )
+                            } else {
+                                (
+                                    Self::new(),
+                                    LoadStatus::QuarantineFailed {
+                                        error: err_msg,
+                                        recovered_from_bak: false,
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             },

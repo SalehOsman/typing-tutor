@@ -1,6 +1,6 @@
 use std::fs;
 use std::path::PathBuf;
-use typing_tutor::ui::window::resolve_asset;
+use typing_tutor::ui::window::{resolve_asset, resolve_asset_with_roots};
 
 fn unique_temp_dir(suffix: &str) -> PathBuf {
     let nanos = std::time::SystemTime::now()
@@ -99,3 +99,37 @@ fn test_asset_resolution_debug_mode_allows_disk_lookup() {
 
     let _ = fs::remove_dir_all(&temp_exe_dir);
 }
+
+#[test]
+fn test_asset_resolution_release_mode_embed_only_and_debug_mode_disk() {
+    let temp_root = unique_temp_dir("injected_root");
+    let test_file = temp_root.join("injected_only.html");
+    fs::write(&test_file, "<h1>Injected Only</h1>").unwrap();
+
+    // 1. Release mode with injected root returns None for file not in embedded set
+    let release_res = resolve_asset_with_roots("injected_only.html", false, &[&temp_root]);
+    assert!(
+        release_res.is_none(),
+        "Release mode must return None for file that exists only in injected disk root"
+    );
+
+    // 2. Debug mode with injected root returns Some
+    let debug_res = resolve_asset_with_roots("injected_only.html", true, &[&temp_root]);
+    assert!(
+        debug_res.is_some(),
+        "Debug mode must resolve file that exists in injected disk root"
+    );
+    let asset = debug_res.unwrap();
+    assert_eq!(asset.mime, "text/html; charset=utf-8");
+    assert_eq!(asset.bytes.as_ref(), b"<h1>Injected Only</h1>");
+
+    // 3. Per Reviewer Note 2: Release mode must not even read the roots
+    // Even with a root that does not exist or is unreadable, it returns None without panicking
+    let non_existent_root = temp_root.join("does_not_exist_dir_xyz");
+    let non_existent_res = resolve_asset_with_roots("injected_only.html", false, &[&non_existent_root]);
+    assert!(non_existent_res.is_none());
+
+    let _ = fs::remove_dir_all(&temp_root);
+}
+
+

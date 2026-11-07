@@ -102,7 +102,8 @@
     "description": "Atomic ProfileStore persistence with sync_all and .bak backup; corrupted profiles quarantined to .corrupted.<unix_seconds> with .bak fallback; transient I/O sharing error non-quarantine with session save gate; load_or_create refactored to load_or_default plus save; IPC SaveSessionResult stores real lesson_id, title, date_iso with null/0 fallback; embedded-only release asset resolution rejecting percent-encoded .. traversal; stderr logging for save errors and once-per-session blocked save warning.",
     "verification": "cargo build --release && cargo test --all-targets",
     "status": "passing",
-    "evidence": "cargo build --release && cargo test --all-targets passed: 68 tests passed across 23 suites (100% green). All 11 profile_store_tests, 4 ipc_profile_tests, and 4 asset_resolver_tests passed."
+    "evidence": "cargo build --release && cargo test --all-targets passed: 76 tests passed across 23 suites (100% green). All 18 profile_store_tests, 5 asset_resolver_tests, 4 ipc_profile_tests, and 16 storage_tests passed.",
+    "review": "changes-requested"
   },
   {
     "id": "GAP-01",

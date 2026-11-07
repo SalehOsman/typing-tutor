@@ -78,10 +78,10 @@ fn percent_decode(s: &str) -> Option<String> {
     String::from_utf8(bytes).ok()
 }
 
-pub fn resolve_asset(
+pub fn resolve_asset_with_roots(
     uri_path: &str,
     is_debug: bool,
-    exe_dir: Option<&Path>,
+    disk_roots: &[&Path],
 ) -> Option<ResolvedAsset> {
     // Percent-decode first
     let decoded = percent_decode(uri_path)?;
@@ -114,33 +114,10 @@ pub fn resolve_asset(
 
     // In debug mode ONLY, allow disk lookups for hot editing
     if is_debug {
-        // 1. Try local assets/ui
-        let local_path = PathBuf::from("assets").join("ui").join(target_file);
-        if local_path.is_file() {
-            if let Ok(bytes) = fs::read(&local_path) {
-                return Some(ResolvedAsset {
-                    bytes: Cow::Owned(bytes),
-                    mime,
-                });
-            }
-        }
-
-        // Fallback for direct assets folder (e.g. assets/audio)
-        let direct_assets_path = PathBuf::from("assets").join(target_file);
-        if direct_assets_path.is_file() {
-            if let Ok(bytes) = fs::read(&direct_assets_path) {
-                return Some(ResolvedAsset {
-                    bytes: Cow::Owned(bytes),
-                    mime,
-                });
-            }
-        }
-
-        // 2. Try next to exe
-        if let Some(parent) = exe_dir {
-            let exe_local = parent.join("assets").join("ui").join(target_file);
-            if exe_local.is_file() {
-                if let Ok(bytes) = fs::read(&exe_local) {
+        for root in disk_roots {
+            let candidate = root.join(target_file);
+            if candidate.is_file() {
+                if let Ok(bytes) = fs::read(&candidate) {
                     return Some(ResolvedAsset {
                         bytes: Cow::Owned(bytes),
                         mime,
@@ -151,6 +128,7 @@ pub fn resolve_asset(
     }
 
     // In release mode (and as fallback in debug mode), check embedded assets only
+    // Per Reviewer Note 2: Release mode must not even read the roots
     if let Some(asset) = EmbeddedAssets::get(target_file) {
         return Some(ResolvedAsset {
             bytes: Cow::from(asset.data),
@@ -159,6 +137,23 @@ pub fn resolve_asset(
     }
 
     None
+}
+
+pub fn resolve_asset(
+    uri_path: &str,
+    is_debug: bool,
+    exe_dir: Option<&Path>,
+) -> Option<ResolvedAsset> {
+    let local_ui = PathBuf::from("assets").join("ui");
+    let local_assets = PathBuf::from("assets");
+    let exe_ui = exe_dir.map(|p| p.join("assets").join("ui"));
+
+    let mut roots: Vec<&Path> = vec![&local_ui, &local_assets];
+    if let Some(ref p) = exe_ui {
+        roots.push(p);
+    }
+
+    resolve_asset_with_roots(uri_path, is_debug, &roots)
 }
 
 fn get_appdata_paths() -> (PathBuf, PathBuf, bool) {
@@ -222,11 +217,29 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
 
     let (initial_store, load_status) = ProfileStore::load_or_default_with_status(&profiles_path);
     let mut allow_save = initial_allow_save;
-    if matches!(load_status, LoadStatus::TransientIoError { .. }) {
-        allow_save = false;
-        eprintln!(
-            "Warning: profiles.json could not be read due to an I/O error. Saves blocked for this session to protect user data."
-        );
+    let mut blocked_reason: &'static str = if !initial_allow_save {
+        "migration from legacy profiles failed"
+    } else {
+        "unknown"
+    };
+
+    match &load_status {
+        LoadStatus::TransientIoError { .. } => {
+            allow_save = false;
+            blocked_reason = "profiles.json could not be read due to an I/O error";
+            eprintln!(
+                "Warning: profiles.json could not be read due to an I/O error. Saves blocked for this session to protect user data."
+            );
+        }
+        LoadStatus::QuarantineFailed { error, .. } => {
+            allow_save = false;
+            blocked_reason = "corrupted profiles.json quarantine failed";
+            eprintln!(
+                "Warning: profiles.json quarantine failed ({}). Saves blocked for this session to protect user data.",
+                error
+            );
+        }
+        _ => {}
     }
 
     let store_json = serde_json::to_string(&initial_store).unwrap_or_else(|_| "{}".to_string());
@@ -279,7 +292,8 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
                             }
                         } else if !blocked_logged_ipc.swap(true, Ordering::SeqCst) {
                             eprintln!(
-                                "Warning: Profile saving blocked because migration from legacy profiles failed or file is unreadable. Legacy data preserved."
+                                "Warning: Profile saving blocked for this session because {}. User data preserved.",
+                                blocked_reason
                             );
                         }
                     }

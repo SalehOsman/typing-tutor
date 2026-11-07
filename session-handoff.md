@@ -45,15 +45,17 @@
 
 ---
 
-## Quality Gate Verification (FEAT-13 Round 1 Fixes)
-- **Test Suite**: 22 test suites, 55/55 tests passing (100% green).
+## Quality Gate Verification (FEAT-14 Round 1 Fixes)
+- **Test Suite**: 23 test suites, 76/76 tests passing (100% green).
 - **Binary**: Standalone release executable at `target/release/typing-tutor.exe` (27.2 MB).
-- **Data Safety Fixes (FEAT-14 / GAP-03 / GAP-04)**:
-  - Atomic persistence with `sync_all` and `.bak` backup copy; no destination removal prior to rename.
-  - Corrupted file quarantine to `profiles.json.corrupted.<unix_seconds>` with `.1`, `.2` suffix on collision, and fallback restoration from `profiles.json.bak`.
-  - Transient I/O sharing errors (e.g. locks) distinguished from corruption: files preserved without quarantine, and session saves safely blocked.
-  - Real session records: exercises report real `lesson_id`, title, and ISO date; non-lesson drills store `lesson_id: None` and `number: 0` without corrupting completed lessons.
-  - Hardened asset resolution: release mode serves strictly from binary (`EmbeddedAssets`) without touching disk, rejecting percent-encoded `..` traversal (`%2e%2e`), backslashes, absolute paths, and drive letters.
+- **Data Safety Fixes (FEAT-14 Round 1 / F1-F8)**:
+  - F1: Quarantine `fs::rename` failure returns `LoadStatus::QuarantineFailed` and blocks session saves (with exact single-line stderr notice), preventing overwrite of un-quarantined corrupted data.
+  - F2: Missing `profiles.json` with valid `profiles.json.bak` returns `LoadStatus::RecoveredFromBakOnly`; subsequent save writes `profiles.json` without overwriting `.bak`.
+  - F3 & F4: `isTest` strictly tied to `currentExerciseType === 'test'` without DOM tab fallback; deleted dead `selectDictation` and `selectArticle`.
+  - F5: Same-path destination lock test verifies target bytes survive replace failure and no `.tmp` files are left.
+  - F6: Added comprehensive tests for TransientIoError with .bak recovery, save rewrite after quarantine, temp .bak cleanup on failure, meaningful disk `load_or_create`, and injected roots asset resolver isolation.
+  - F7: Sweeps stale `.profiles.json.tmp.*` and `.profiles.json.bak.tmp.*` files upon load.
+  - F8: Legacy same-folder `profile.json` renamed to `profile.json.bak` only if `save_atomic` succeeds.
 - **Rebranding Compliance**: Zero occurrences of legacy brand names across all code, UI, installer, and launchers (except migration constants in `src/storage.rs`).
 
 ## How to try it
@@ -64,25 +66,25 @@
    ```powershell
    cargo test --all-targets
    ```
-   All 23 test suites and 68 tests will pass (100% green).
+   All 23 test suites and 76 tests will pass (100% green).
 
 2. **Verify Profile Store & Data Safety Tests**:
    ```powershell
    cargo test --test profile_store_tests
    ```
-   All 11 atomic save, backup creation, corrupted quarantine, and I/O error tests will pass.
+   All 18 atomic save, backup creation, corrupted quarantine, quarantine failure, stale temp sweeping, and I/O error tests will pass.
 
-3. **Verify Real Session Records & IPC Tests**:
+3. **Verify Asset Resolver & Traversal Protection**:
+   ```powershell
+   cargo test --test asset_resolver_tests
+   ```
+   All 5 release isolation, percent-decoded traversal rejection, and debug/injected root tests will pass.
+
+4. **Verify Real Session Records & IPC Tests**:
    ```powershell
    cargo test --test ipc_profile_tests
    ```
    All 4 IPC session record tests (real lesson id, test id, null id with number 0) will pass.
-
-4. **Verify Asset Resolver & Traversal Protection**:
-   ```powershell
-   cargo test --test asset_resolver_tests
-   ```
-   All 4 release isolation, percent-decoded traversal rejection, and debug lookup tests will pass.
 
 5. **Run the Desktop GUI with Isolated Temp Profile**:
    ```powershell
@@ -98,7 +100,16 @@
    - Practicing an article, dictation, or weak-keys drill records the session with its real title and `lesson_id: null` / `number: 0`, leaving lesson curriculum tracking unpolluted.
    - History table displays the real date and title for all exercises.
 
-6. **Test Corrupted Profile Recovery**:
+6. **Test Missing Profiles.json with .bak Fallback (F2)**:
+   ```powershell
+   # Remove profiles.json, leaving only profiles.json.bak:
+   Remove-Item "$tempAppDir\TypingTutor\profiles.json"
+   # Launch the app again:
+   .\target\release\typing-tutor.exe
+   # Notice profiles load seamlessly from .bak (RecoveredFromBakOnly) without overwriting .bak!
+   ```
+
+7. **Test Corrupted Profile Recovery (F1)**:
    ```powershell
    # In the temp APPDATA directory, simulate profile corruption:
    Set-Content -Path "$tempAppDir\TypingTutor\profiles.json" -Value "NOT_VALID_JSON"

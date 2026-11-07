@@ -1545,7 +1545,7 @@ function checkCompletion(forceFinish = false) {
 function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
   const profile = getActiveProfile();
   const isLesson = currentExerciseType === 'lesson';
-  const isTest = currentExerciseType === 'test' || document.getElementById('nav-tab-tests')?.classList.contains('active') || false;
+  const isTest = currentExerciseType === 'test';
   const lessonId = (isLesson || isTest) ? (currentLessonId || null) : null;
   const titleEl = document.getElementById('exercise-title');
   const lessonTitle = titleEl ? titleEl.textContent.trim() : (isTest ? 'اختبار' : 'تمرين');
@@ -2341,33 +2341,7 @@ function selectLesson(type) {
   loadLesson(map[type] || 1);
 }
 
-function selectDictation(type) {
-  closeAllDropdowns();
-  const dictations = {
-    'common_words': "العلم نور والجهل ظلام والعمل عبادة والصبر مفتاح الفرج والاجتهاد طريق النجاح الدائم",
-    'wisdom': "قطرة المطر تحفر الحجر ليس بالعنف ولكن بالتكرار والدوام، ومن جد وجد ومن زرع حصد",
-    'literature': "أعز مكان في الدنى سرج سابح وخير جليس في الزمان كتاب، وبقدر الكد تكتسب المعالي"
-  };
-  currentText = dictations[type] || dictations['common_words'];
-  resetExerciseState();
-  renderExerciseText();
-  updateVisualGuide();
-  document.getElementById('exercise-title').textContent = "تمرين إملاء مكثف";
-}
 
-function selectArticle(type) {
-  closeAllDropdowns();
-  const articles = {
-    'technology': "شهد العالم في السنوات الأخيرة تطوراً هائلاً في تقنيات الذكاء الاصطناعي والحوسبة السحابية مما أحدث ثورة جذرية في معالجة البيانات وتطوير التطبيقات الذكية.",
-    'history': "يعود تاريخ نشأة الخط العربي إلى عصور ما قبل الإسلام وقد شهد قفزات نوعية في العصرين الأموي والعباسي حيث برع الخطاطون في ابتكار أساليب فنية بديعة كالكوفي والنسخ والثلث.",
-    'science': "تمثل دراسة الفلك والفيزياء الكونية إحدى أعظم المغامرات العلمية التي خاضتها البشرية لفهم نشأة المجرات وحركة الكواكب وأسرار الثقوب السوداء في الفضاء السحيق."
-  };
-  currentText = articles[type] || articles['technology'];
-  resetExerciseState();
-  renderExerciseText();
-  updateVisualGuide();
-  document.getElementById('exercise-title').textContent = "مقال تطبيقي شامل";
-}
 
 /* ==========================================================================
    Font & UI Settings
