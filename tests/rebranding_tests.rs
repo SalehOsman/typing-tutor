@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[test]
 fn test_rebranding_no_sakhr_in_ui() {
@@ -16,4 +16,75 @@ fn test_rebranding_no_sakhr_in_ui() {
     assert!(!main_rs.contains("Sakhr"), "main.rs must not contain Sakhr");
     assert!(!window_rs.contains("صخر"), "window.rs must not contain صخر");
     assert!(html.contains("مدرب الطباعة"), "index.html must contain مدرب الطباعة");
+    assert!(html.contains("Typing Tutor"), "index.html must contain Typing Tutor");
+    assert!(window_rs.contains("Typing Tutor"), "window.rs must contain Typing Tutor");
+}
+
+fn check_file_no_legacy(file_path: &Path) {
+    let filename = file_path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    if filename == "rebranding_tests.rs" {
+        return;
+    }
+    let is_storage_rs = filename == "storage.rs";
+    let content = fs::read_to_string(file_path).unwrap_or_default();
+
+    let legacy_brand_needle = format!("arabic{}", "typing");
+    let legacy_pascal_needle = format!("Arabic{}", "Typing");
+    let legacy_full_needle = format!("Arabic Typing {}", "Tutor");
+
+    for (line_num, line) in content.lines().enumerate() {
+        if is_storage_rs && line.contains("LEGACY") {
+            continue;
+        }
+        let lower = line.to_lowercase();
+        assert!(
+            !lower.contains(&legacy_brand_needle),
+            "Forbidden legacy brand in {} at line {}: {}",
+            file_path.display(),
+            line_num + 1,
+            line
+        );
+        assert!(
+            !line.contains(&legacy_pascal_needle),
+            "Forbidden legacy PascalCase brand in {} at line {}: {}",
+            file_path.display(),
+            line_num + 1,
+            line
+        );
+        assert!(
+            !line.contains(&legacy_full_needle),
+            "Forbidden legacy full brand in {} at line {}: {}",
+            file_path.display(),
+            line_num + 1,
+            line
+        );
+    }
+}
+
+fn scan_dir_no_legacy(dir: &Path) {
+    if let Ok(entries) = fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                scan_dir_no_legacy(&path);
+            } else if path.is_file() {
+                let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("");
+                if matches!(ext, "rs" | "html" | "js" | "css" | "toml" | "iss" | "bat") {
+                    check_file_no_legacy(&path);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn test_rebranding_no_legacy_brand_names() {
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    scan_dir_no_legacy(&manifest.join("src"));
+    scan_dir_no_legacy(&manifest.join("tests"));
+    scan_dir_no_legacy(&manifest.join("assets/ui"));
+    check_file_no_legacy(&manifest.join("Cargo.toml"));
+    check_file_no_legacy(&manifest.join("installer.iss"));
+    check_file_no_legacy(&manifest.join("run.bat"));
+    assert!(!manifest.join("تشغيل_مدرب_الطباعة.bat").exists());
 }

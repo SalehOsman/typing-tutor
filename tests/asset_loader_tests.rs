@@ -1,4 +1,4 @@
-use arabictyping::assets::loader::AssetRegistry;
+use typing_tutor::assets::loader::AssetRegistry;
 
 #[test]
 fn test_load_arabic_beginner_lesson_1() {

@@ -1,5 +1,5 @@
-use arabictyping::model::profile::ProfileStore;
-use arabictyping::ui::ipc::{handle_ipc_message, IpcRequest, IpcResponse};
+use typing_tutor::model::profile::ProfileStore;
+use typing_tutor::ui::ipc::{handle_ipc_message, IpcRequest, IpcResponse};
 
 #[test]
 fn test_user_ipc_requests() {
@@ -46,6 +46,9 @@ fn test_user_ipc_requests() {
 
     // 4. SaveSessionResult
     let save_req = IpcRequest::SaveSessionResult {
+        lesson_id: Some(1),
+        lesson_title: Some("الدرس الأول".to_string()),
+        date_iso: Some("2026-11-06T15:00:00Z".to_string()),
         wpm: 45.0,
         net_wpm: 42.0,
         accuracy: 97.0,

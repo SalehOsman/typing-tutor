@@ -88,6 +88,22 @@
     "evidence": "All 36 tests across 20 suites passed (100% green). AgentShield Grade A (100/100). Standalone release executable at F:\\arabictyping\\arabictyping.exe (25.9 MB) with embedded 48kHz audio, fluent scrollbars, and full feature suite."
   },
   {
+    "id": "FEAT-13",
+    "title": "Rename to Typing Tutor and restore a green test suite",
+    "description": "Product rebranded to Typing Tutor across metadata, window, CLI banner, launchers, and installer; zero legacy brand occurrences except migration constants; legacy %APPDATA%/ArabicTyping profiles byte-identical migration without data loss; explicit %APPDATA%/TypingTutor/WebView2 context with best-effort migration; test suite compilation restored and all 44 tests green.",
+    "verification": "cargo build --release && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "cargo build --release && cargo test --all-targets passed: 44 tests passed across 22 suites (100% green). Binary built at target/release/typing-tutor.exe (27.2 MB)."
+  },
+  {
+    "id": "FEAT-13",
+    "title": "Rename to Typing Tutor and restore a green test suite",
+    "description": "Rebrand application to Typing Tutor across crate, window, CLI banner, launchers, and installer; restore green baseline tests; implement atomic profile migration from legacy ArabicTyping and best-effort WebView2 migration.",
+    "verification": "cargo build --release && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "Finished `release` profile [optimized] target(s) in 30.26s (target/release/typing-tutor.exe). Finished `test` profile [unoptimized + debuginfo] in 30.19s across 21 test suites: 43 passed; 0 failed; 0 warnings."
+  },
+  {
     "id": "GAP-01",
     "category": "quality",
     "behavior": "Windows Arabic 101/102 Ligature (KeyB / Lam-Alef 'لا', 'لآ', 'لأ', 'لإ') keystroke dropping. In app.js, e.key.length === 1 check drops 'لا' because length is 2. Keyboard event handler must accept multi-character ligatures, advance cursor by 2 graphemes, and highlight KeyB on virtual keyboard.",

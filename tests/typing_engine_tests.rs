@@ -1,4 +1,4 @@
-use arabictyping::engine::session::{InputStatus, TypingSession};
+use typing_tutor::engine::session::{InputStatus, TypingSession};
 use std::time::Duration;
 
 #[test]

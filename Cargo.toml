@@ -1,8 +1,8 @@
 [package]
-name = "arabictyping"
+name = "typing-tutor"
 version = "0.1.0"
 edition = "2024"
-default-run = "arabictyping"
+default-run = "typing-tutor"
 
 [dependencies]
 rust-embed = "8.5"

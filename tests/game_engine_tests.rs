@@ -1,4 +1,4 @@
-use arabictyping::game::words_war::{GameInputResult, WordsWarGame};
+use typing_tutor::game::words_war::{GameInputResult, WordsWarGame};
 
 #[test]
 fn test_words_war_initialization() {

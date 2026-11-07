@@ -1,2 +1,2 @@
 @echo off
-start "" "%~dp0arabictyping.exe"
+start "" "%~dp0typing-tutor.exe"

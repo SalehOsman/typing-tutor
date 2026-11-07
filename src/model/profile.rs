@@ -12,10 +12,9 @@ pub enum ExerciseType {
     WordsWarGame { score: u32, level: u32 },
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SessionRecord {
     pub exercise_type: ExerciseType,
-    #[serde(alias = "timestamp")]
     pub date_iso: String,
     #[serde(default)]
     pub timestamp: Option<String>,
@@ -28,6 +27,51 @@ pub struct SessionRecord {
     pub net_wpm: f64,
     pub accuracy: f64,
     pub error_count: usize,
+}
+
+impl<'de> Deserialize<'de> for SessionRecord {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        struct RawRecord {
+            exercise_type: ExerciseType,
+            #[serde(default)]
+            date_iso: Option<String>,
+            #[serde(default)]
+            timestamp: Option<String>,
+            #[serde(default)]
+            lesson_id: Option<u32>,
+            #[serde(default)]
+            lesson_title: Option<String>,
+            duration_secs: f64,
+            gross_wpm: f64,
+            net_wpm: f64,
+            accuracy: f64,
+            error_count: usize,
+        }
+
+        let raw = RawRecord::deserialize(deserializer)?;
+        let date_iso = raw
+            .date_iso
+            .or_else(|| raw.timestamp.clone())
+            .unwrap_or_default();
+        let timestamp = raw.timestamp.or_else(|| Some(date_iso.clone()));
+
+        Ok(SessionRecord {
+            exercise_type: raw.exercise_type,
+            date_iso,
+            timestamp,
+            lesson_id: raw.lesson_id,
+            lesson_title: raw.lesson_title,
+            duration_secs: raw.duration_secs,
+            gross_wpm: raw.gross_wpm,
+            net_wpm: raw.net_wpm,
+            accuracy: raw.accuracy,
+            error_count: raw.error_count,
+        })
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

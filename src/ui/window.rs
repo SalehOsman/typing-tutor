@@ -1,4 +1,7 @@
 use crate::model::profile::ProfileStore;
+use crate::storage::{
+    copy_dir_all, prepare_data_dir, APP_DIR_NAME, LEGACY_WEBVIEW2_DIR_NAME, PROFILES_FILE_NAME,
+};
 use crate::ui::assets_embed::EmbeddedAssets;
 use crate::ui::ipc::{handle_ipc_message, IpcRequest};
 use std::borrow::Cow;
@@ -11,25 +14,55 @@ use tao::{
     event_loop::{ControlFlow, EventLoop},
     window::WindowBuilder,
 };
-use wry::WebViewBuilder;
+use wry::{WebContext, WebViewBuilder};
 
-fn get_appdata_profiles_path() -> PathBuf {
+fn get_appdata_paths() -> (PathBuf, PathBuf) {
     let base = env::var("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from("."));
-    let dir = base.join("ArabicTyping");
-    let _ = fs::create_dir_all(&dir);
-    dir.join("profiles.json")
+
+    let data_dir = match prepare_data_dir(&base) {
+        Ok(dir) => dir,
+        Err(e) => {
+            eprintln!("Error preparing data directory: {}", e);
+            base.join(APP_DIR_NAME)
+        }
+    };
+
+    let profiles_path = data_dir.join(PROFILES_FILE_NAME);
+    let webview2_dir = data_dir.join("WebView2");
+
+    // Best-effort migration of WebView2 data
+    if !webview2_dir.exists() {
+        if let Ok(exe) = env::current_exe() {
+            if let Some(exe_dir) = exe.parent() {
+                let legacy_wv2 = exe_dir.join(LEGACY_WEBVIEW2_DIR_NAME);
+                if legacy_wv2.exists() {
+                    if let Err(e) = copy_dir_all(&legacy_wv2, &webview2_dir) {
+                        eprintln!(
+                            "Warning: failed to migrate WebView2 data from {}: {}",
+                            legacy_wv2.display(),
+                            e
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    (profiles_path, webview2_dir)
 }
 
 pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
     let event_loop = EventLoop::new();
     let window = WindowBuilder::new()
-        .with_title("مدرب الطباعة - Arabic Typing Tutor")
+        .with_title("Typing Tutor")
         .with_inner_size(tao::dpi::LogicalSize::new(1240.0, 840.0))
         .build(&event_loop)?;
 
-    let profiles_path = get_appdata_profiles_path();
+    let (profiles_path, webview2_dir) = get_appdata_paths();
+    let mut web_context = WebContext::new(Some(webview2_dir));
+
     let initial_store = ProfileStore::load_or_create(&profiles_path);
     let store_json = serde_json::to_string(&initial_store).unwrap_or_else(|_| "{}".to_string());
     let init_script = format!("window.__INITIAL_PROFILE_STORE__ = {};", store_json);
@@ -38,7 +71,7 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
     let store_for_ipc = Arc::clone(&store_lock);
     let store_path_for_ipc = profiles_path.clone();
 
-    let _webview = WebViewBuilder::new()
+    let _webview = WebViewBuilder::new_with_web_context(&mut web_context)
         .with_custom_protocol("app".into(), move |_webview, req| {
             let path = req.uri().path();
             let clean_path = path.trim_start_matches('/');
@@ -147,7 +180,9 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
         })
         .build(&window)?;
 
+    let _web_context = web_context;
     event_loop.run(move |event, _, control_flow| {
+        let _ = (&_webview, &_web_context);
         *control_flow = ControlFlow::Wait;
 
         match event {

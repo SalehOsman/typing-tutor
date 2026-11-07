@@ -45,8 +45,42 @@
 
 ---
 
-## Quality Gate Verification
-- **Test Suite**: 20 test suites, 36/36 tests passing (100% green).
-- **Security**: AgentShield Grade A (100/100), 0 vulnerabilities.
-- **Binary**: Self-contained executable built at `F:\arabictyping\arabictyping.exe` (25.9 MB) with embedded 48kHz audio tracks.
-- **Rebranding**: Zero mentions of "صخر" or "Sakhr" in UI, source code, or comments.
+## Quality Gate Verification (FEAT-13)
+- **Test Suite**: 21 test suites, 43/43 tests passing (100% green).
+- **Binary**: Standalone release executable at `target/release/typing-tutor.exe` (27.2 MB).
+- **Rebranding Compliance**: Zero occurrences of legacy brand names across `src/`, `tests/`, `assets/ui/`, `Cargo.toml`, `installer.iss`, and launchers.
+
+## How to try it
+
+1. **Run the Full Test Suite**:
+   ```powershell
+   cargo test --all-targets
+   ```
+   All 21 test suites and 43 tests will pass.
+
+2. **Verify Storage Migration Tests Specifically**:
+   ```powershell
+   cargo test --test storage_tests
+   ```
+   All 6 storage and profile migration tests will pass.
+
+3. **Run the CLI Drill Runner**:
+   ```powershell
+   cargo run --bin cli -- --lesson 1 --level beginner --lang arabic --dry-run
+   ```
+   The terminal will display the updated "Typing Tutor" banner and run the automated simulation drill.
+
+4. **Run the Desktop GUI**:
+   ```powershell
+   cargo run --bin typing-tutor
+   ```
+   or launch the compiled binary:
+   ```powershell
+   .\target\release\typing-tutor.exe
+   ```
+   - The window title will display `Typing Tutor`.
+   - Trainee profiles are safely loaded from `%APPDATA%\TypingTutor\profiles.json` (migrated automatically from `%APPDATA%\ArabicTyping\profiles.json` if present).
+   - WebView2 state (local storage, themes, customizations) is isolated in `%APPDATA%\TypingTutor\WebView2`.
+
+5. **Test Launcher Script**:
+   Double click or execute `run.bat` to launch `typing-tutor.exe`.

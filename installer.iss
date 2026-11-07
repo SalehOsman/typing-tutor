@@ -1,23 +1,23 @@
 ; Script generated for Inno Setup 6+
-; مدرب الطباعة (Arabic Typing Tutor) - Windows 11 Fluent Installer
+; Typing Tutor - Windows 11 Fluent Installer
 
-#define MyAppName "مدرب الطباعة"
-#define MyAppEnglishName "Arabic Typing Tutor"
+#define MyAppName "Typing Tutor"
+#define MyAppEnglishName "Typing Tutor"
 #define MyAppVersion "1.0.0"
-#define MyAppPublisher "Arabic Typing Team"
-#define MyAppExeName "arabictyping.exe"
+#define MyAppPublisher "Typing Tutor Contributors"
+#define MyAppExeName "typing-tutor.exe"
 
 [Setup]
-AppId={{9F82A4D1-5C68-469E-8A51-512E27AC3578}
+AppId={{1C553011-EED2-4F8F-81D1-072EE96F83A8}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
-AppVerName={#MyAppName} ({#MyAppEnglishName}) {#MyAppVersion}
+AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={autopf}\ArabicTyping
+DefaultDirName={autopf}\TypingTutor
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 OutputDir=dist
-OutputBaseFilename=ArabicTyping_Setup
+OutputBaseFilename=TypingTutor-Setup
 SetupIconFile=assets\ui\app.ico
 Compression=lzma2/ultra64
 SolidCompression=yes
@@ -33,7 +33,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "arabictyping.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "typing-tutor.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "assets\ui\app.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]

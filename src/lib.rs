@@ -4,3 +4,4 @@ pub mod assets;
 pub mod game;
 pub mod audio;
 pub mod ui;
+pub mod storage;
