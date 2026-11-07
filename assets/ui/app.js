@@ -2140,7 +2140,7 @@ function resetMicrophoneRecording() {
 
 async function refreshDictationsList() {
   try {
-    const res = await fetch('app://localhost/api/dictations');
+    const res = await fetch('/api/dictations');
     if (res.ok) {
       storedDictations = await res.json();
       if (!Array.isArray(storedDictations)) storedDictations = [];
@@ -2189,7 +2189,7 @@ async function migrateLegacyDictations() {
           legacy_id: item.legacy_id
         }, audioBytes);
 
-        const res = await fetch('app://localhost/api/dictations', {
+        const res = await fetch('/api/dictations', {
           method: 'POST',
           body: payload
         });
@@ -2285,7 +2285,7 @@ async function saveCustomDictation() {
 
   try {
     const payload = DictationCore.encodeDictationPayload({ title, text, language }, audioBytes);
-    const response = await fetch('app://localhost/api/dictations', {
+    const response = await fetch('/api/dictations', {
       method: 'POST',
       body: payload
     });
@@ -2332,7 +2332,7 @@ async function saveCustomDictation() {
 async function deleteCustomDictation(id) {
   if (!confirm('هل أنت متأكد من حذف هذا المقطع الصوتي؟')) return;
   try {
-    const res = await fetch(`app://localhost/api/dictations/${encodeURIComponent(id)}`, {
+    const res = await fetch(`/api/dictations/${encodeURIComponent(id)}`, {
       method: 'DELETE'
     });
     if (res.ok) {
@@ -2655,7 +2655,7 @@ function toggleDictationAudio() {
   if (!dictationAudio) {
     const dict = storedDictations.find(d => d.id === currentDictationId) || storedDictations[0];
     if (dict) {
-      playDictationTrack(`app://localhost/api/dictations/${encodeURIComponent(dict.id)}/audio`, dict.title);
+      playDictationTrack(`/api/dictations/${encodeURIComponent(dict.id)}/audio`, dict.title);
     }
     return;
   }
@@ -2670,7 +2670,7 @@ function replayDictationAudio() {
   if (!dictationAudio) {
     const dict = storedDictations.find(d => d.id === currentDictationId) || storedDictations[0];
     if (dict) {
-      playDictationTrack(`app://localhost/api/dictations/${encodeURIComponent(dict.id)}/audio`, dict.title);
+      playDictationTrack(`/api/dictations/${encodeURIComponent(dict.id)}/audio`, dict.title);
     }
     return;
   }
@@ -2722,7 +2722,7 @@ function loadDictation(id) {
   resetExerciseState();
   renderExerciseText();
   updateVisualGuide();
-  playDictationTrack(`app://localhost/api/dictations/${encodeURIComponent(dict.id)}/audio`, dict.title);
+  playDictationTrack(`/api/dictations/${encodeURIComponent(dict.id)}/audio`, dict.title);
 }
 
 function speakText(text) {
