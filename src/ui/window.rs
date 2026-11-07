@@ -532,6 +532,7 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
             }
         })
         .with_url("app://localhost/index.html")
+        .with_autoplay(true)
         .with_initialization_script(&init_script)
         .with_ipc_handler(move |req: wry::http::Request<String>| {
             let msg = req.body();

@@ -10,4 +10,26 @@ fn test_embedded_assets_load() {
     assert!(js.is_some(), "app.js must be embedded");
     let typing_core = EmbeddedAssets::get("typing-core.js");
     assert!(typing_core.is_some(), "typing-core.js must be embedded");
+    let cert_core = EmbeddedAssets::get("certificate-core.js");
+    assert!(cert_core.is_some(), "certificate-core.js must be embedded");
+    assert!(
+        EmbeddedAssets::get("sounds/mechanical.wav").is_some(),
+        "sounds/mechanical.wav must be embedded"
+    );
+    assert!(
+        EmbeddedAssets::get("sounds/typewriter.wav").is_some(),
+        "sounds/typewriter.wav must be embedded"
+    );
+    assert!(
+        EmbeddedAssets::get("sounds/soft.wav").is_some(),
+        "sounds/soft.wav must be embedded"
+    );
+    assert!(
+        EmbeddedAssets::get("sounds/error.wav").is_some(),
+        "sounds/error.wav must be embedded"
+    );
+    assert!(
+        EmbeddedAssets::get("sounds/success.wav").is_some(),
+        "sounds/success.wav must be embedded"
+    );
 }

@@ -613,8 +613,11 @@
           </div>
         </div>
       </div>
-      <div class="modal-footer">
-        <button class="btn btn-primary" onclick="closeAnalyticsModal()">إغلاق</button>
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+        <button class="btn btn-gold" id="btn-analytics-certificate" onclick="openAchievementsCertificateFromAnalytics()" disabled>
+          <span id="lbl-analytics-certificate">لم تُسجَّل إنجازات بعد</span>
+        </button>
+        <button class="btn btn-primary" id="btn-analytics-close" onclick="closeAnalyticsModal()">إغلاق</button>
       </div>
     </div>
   </div>
@@ -841,53 +844,49 @@
                   <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
                 </svg>
               </div>
-              <h1 class="cert-main-title">شهادة إتقان واجتياز دورة الطباعة باللمس</h1>
-              <p class="cert-subtitle">Certificate of Touch Typing Mastery & Speed Achievement</p>
+              <h1 class="cert-main-title" id="cert-main-title"></h1>
+              <p class="cert-subtitle" id="cert-subtitle"></p>
             </div>
 
             <div class="cert-body">
-              <p class="cert-attest">يشهد برنامج مدرب الطباعة بأن المتدرب المتميز:</p>
-              <h2 class="cert-trainee-name" id="cert-trainee-name">المتدرب</h2>
-              <p class="cert-praise">
-                قد أتم بنجاح متطلبات التدريب العملي المكثف واجتاز اختبار السرعة والدقة المعتمد، مظهراً كفاءة استثنائية وتحكماً تاماً في موضع الأصابع والطباعة السريعة باللمس دون النظر إلى لوحة المفاتيح.
-              </p>
+              <p class="cert-attest" id="cert-attest"></p>
+              <h2 class="cert-trainee-name" id="cert-trainee-name"></h2>
+              <p class="cert-praise" id="cert-praise"></p>
 
-              <div class="cert-metrics-band">
+              <div class="cert-metrics-band" id="cert-metrics-band" style="display: none;">
                 <div class="cert-metric-card">
-                  <span class="cm-lbl">السرعة الصافية المحققة</span>
-                  <span class="cm-val" id="cert-net-wpm">45 ك/د</span>
+                  <span class="cm-lbl" id="lbl-cert-net-wpm">السرعة الصافية</span>
+                  <span class="cm-val" id="cert-net-wpm"></span>
                 </div>
                 <div class="cert-metric-card">
-                  <span class="cm-lbl">نسبة الدقة والإتقان</span>
-                  <span class="cm-val" id="cert-accuracy">98%</span>
+                  <span class="cm-lbl" id="lbl-cert-accuracy">نسبة الدقة</span>
+                  <span class="cm-val" id="cert-accuracy"></span>
                 </div>
                 <div class="cert-metric-card">
-                  <span class="cm-lbl">التقدير العام</span>
-                  <span class="cm-val cm-grade" id="cert-grade">ممتاز مع مرتبة الشرف</span>
-                </div>
-                <div class="cert-metric-card">
-                  <span class="cm-lbl">تاريخ الإصدار</span>
-                  <span class="cm-val" id="cert-date">2026-11-06</span>
+                  <span class="cm-lbl" id="lbl-cert-date">التاريخ</span>
+                  <span class="cm-val" id="cert-date"></span>
                 </div>
               </div>
+
+              <div class="cert-rows-container" id="cert-rows-container"></div>
             </div>
 
             <div class="cert-footer">
               <div class="cert-sign-col">
-                <span class="sign-line">مدرب الطباعة الآلي</span>
-                <span class="sign-title">قسم التقييم والتطوير المستمر</span>
+                <span class="sign-line" id="lbl-cert-issuer">Typing Tutor</span>
+                <span class="sign-title" id="lbl-cert-dept">سجل الأداء الفعلي الموثق</span>
               </div>
               <div class="cert-seal">
                 <div class="seal-inner">
                   <svg viewBox="0 0 24 24" fill="currentColor">
                     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
                   </svg>
-                  <span>معتمد</span>
+                  <span id="lbl-cert-seal">موثق</span>
                 </div>
               </div>
               <div class="cert-sign-col">
-                <span class="sign-line">رقم الاعتماد الرقمي</span>
-                <span class="sign-title" id="cert-serial-num">ATT-2026-9842</span>
+                <span class="sign-line" id="lbl-cert-serial">رقم التوثيق</span>
+                <span class="sign-title" id="cert-serial-num"></span>
               </div>
             </div>
           </div>
@@ -895,17 +894,19 @@
       </div>
 
       <div class="cert-actions-bar">
-        <button class="btn btn-primary btn-lg" onclick="printCertificate()">
+        <div class="cert-switcher-bar" id="cert-switcher-bar" style="display: none;"></div>
+        <button class="btn btn-primary btn-lg" id="btn-print-certificate" onclick="printCertificate()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-          <span>طباعة الشهادة أو حفظ كـ PDF (Ctrl+P)</span>
+          <span id="lbl-btn-print-cert">طباعة الشهادة أو حفظ كـ PDF (Ctrl+P)</span>
         </button>
-        <button class="btn btn-secondary btn-lg" onclick="closeCertificateModal()">إغلاق (Esc)</button>
+        <button class="btn btn-secondary btn-lg" id="btn-close-certificate" onclick="closeCertificateModal()">إغلاق (Esc)</button>
       </div>
     </div>
   </div>
 
   <script src="typing-core.js"></script>
   <script src="dictation-core.js"></script>
+  <script src="certificate-core.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

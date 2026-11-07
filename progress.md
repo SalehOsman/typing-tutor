@@ -320,6 +320,26 @@
   - `node --test tests/js`: 49 passed, 0 failed (including 32 new unit and static tests in `tests/js/typing_core.test.js`).
   - Standalone release binary built: `target/release/typing-tutor.exe`.
 
+## FEAT-17: Truthful Certificates (Lesson, Stage, Course, Test) & Achievements Certificate (Task 008) (2026-11-07)
+- **Pure Certificate & Achievements Engine (`assets/ui/certificate-core.js`)**:
+  - Implemented `isPassingSession(session, targetWpm)` enforcing the single pass rule (`session.net_wpm >= targetWpm && session.accuracy >= 90`) everywhere.
+  - Implemented `computeAchievements(history, targetWpm, catalog)` computing `lessons`, `stages`, `tests`, `courseCompleted`, `courseCompletedDate`, `firstSessionDate`, and `lastSessionDate` strictly from `record.exercise_type` (`Lesson` or `Test` with valid `number > 0` present in `catalog`).
+  - Records without a recognizable `exercise_type` (or free practice, articles, dictations, weak-keys drills with `number: 0`, or games) never count toward lessons or tests.
+  - Stage completion date equals the `firstPassDate` of the last missing lesson in that stage to be passed; course completion date equals the latest stage `completedDate` when all 4 stages are completed.
+  - Implemented `certificateFor(achievements, request, catalog)` supporting `{ kind: 'lesson' | 'stage' | 'course' | 'test' | 'achievements', id? }`, returning `null` whenever the requested certificate is not earned.
+  - Implemented `resolveSummaryCertificateRequests(achievements, sessionContext)` selecting the highest earned certificate (`course` > `stage` > `lesson`, or `test`) after a passing lesson/test and returning switcher options for narrower certificates.
+- **UI & Profile Integration (`assets/ui/app.js`, `assets/ui/index.html`, `assets/ui/style.css`)**:
+  - Extracted curriculum catalog builders (`getCurriculumStages`, `getCurriculumTests`, `buildCatalog`) so dropdowns and certificates share a single bilingual source of truth.
+  - Updated `saveSessionResult` to include `exercise_type: { type: isTest ? 'Test' : 'Lesson', number: lessonId || 0 }` on the in-memory `profile.history` record so live sessions match Rust's serialized `SessionRecord` schema immediately without requiring an app restart.
+  - Updated `showSummaryModal` to use `CertificateCore.isPassingSession` and show `#btn-modal-certificate` only when the session passed and was a `lesson` or `test`.
+  - Refactored `openCertificateModal(request, switcherOptions)` with zero fallback values and zero unmeasured claims, rendering truthful titles, tables, and a switcher bar (`#cert-switcher-bar`) for navigating between Course, Stage, and Lesson certificates earned in that session.
+  - Added `#btn-analytics-certificate` («إصدار شهادة الإنجازات» / `"Issue Achievements Certificate"`) in `#modal-analytics`, disabled with «لم تُسجَّل إنجازات بعد» when no passes exist, and opening the comprehensive `achievements` certificate when passes exist (showing completed stages with `✔` and date, passed lessons grouped by stage, unfinished stages with neutral «اجتاز X من Y دروس» wording, passed tests, and training period `firstSessionDate → lastSessionDate`).
+- **Verification & Health**:
+  - `cargo build --release && cargo test --all-targets` passed 100% green (129 tests across 27 Rust test suites).
+  - `node --test tests/js`: 61 passed, 0 failed (including 12 new unit test suites in `tests/js/certificate_core.test.js`).
+  - Standalone release binary built: `target/release/typing-tutor.exe`.
+
+
 
 
 

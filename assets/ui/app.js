@@ -16,8 +16,20 @@ let currentLessonId = 1;
 let currentExerciseType = 'lesson';
 let currentFontSize = 24;
 
-// Audio Context for sound effects with AutoPlay resume handling
+// Audio Context & Preloaded WAV Sample Buffers for Authentic Keyboard Sounds
 let audioCtx = null;
+const SOUND_SAMPLE_URLS = {
+  mechanical: 'sounds/mechanical.wav',
+  mechanical_space: 'sounds/mechanical_space.wav',
+  typewriter: 'sounds/typewriter.wav',
+  typewriter_space: 'sounds/typewriter_space.wav',
+  soft: 'sounds/soft.wav',
+  error: 'sounds/error.wav',
+  success: 'sounds/success.wav'
+};
+const audioBuffers = {};
+const audioElementCache = {};
+let soundSamplesLoading = false;
 
 // Audio Dictation Player State
 let dictationAudio = null;
@@ -27,54 +39,135 @@ let currentDictationId = null;
 function initAudio() {
   if (!audioCtx) {
     try {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        audioCtx = new Ctx();
+      }
     } catch (e) {}
   }
-  if (audioCtx && audioCtx.state === 'suspended') {
-    audioCtx.resume();
+  if (!soundSamplesLoading) {
+    preloadSoundSamples();
   }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    try {
+      return audioCtx.resume();
+    } catch (e) {}
+  }
+  return Promise.resolve();
 }
 
-function playSound(type) {
+function preloadSoundSamples() {
+  if (soundSamplesLoading || typeof fetch === 'undefined') return;
+  soundSamplesLoading = true;
+
+  Object.entries(SOUND_SAMPLE_URLS).forEach(([key, url]) => {
+    try {
+      if (typeof Audio !== 'undefined' && !audioElementCache[url]) {
+        const el = new Audio(url);
+        el.preload = 'auto';
+        audioElementCache[url] = el;
+      }
+    } catch (_) {}
+
+    fetch(url)
+      .then(res => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('HTTP ' + res.status))))
+      .then(buf => {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.decodeAudioData) {
+          return new Promise((resolve, reject) => {
+            audioCtx.decodeAudioData(buf, resolve, reject);
+          });
+        }
+        return null;
+      })
+      .then(decoded => {
+        if (decoded) {
+          audioBuffers[url] = decoded;
+        }
+      })
+      .catch(() => {});
+  });
+}
+
+function resolveSoundSampleRequest(type, isSpaceKey = false) {
+  if (type === 'click') {
+    const profile = (window.TypingCore && window.TypingCore.getKeySoundProfile)
+      ? window.TypingCore.getKeySoundProfile(currentSoundType)
+      : {
+          type: 'mechanical',
+          sampleUrl: SOUND_SAMPLE_URLS.mechanical,
+          spaceSampleUrl: SOUND_SAMPLE_URLS.mechanical_space,
+          gain: 0.80
+        };
+    if (!profile) return null;
+    const url = (isSpaceKey && profile.spaceSampleUrl)
+      ? profile.spaceSampleUrl
+      : (profile.sampleUrl || SOUND_SAMPLE_URLS.mechanical);
+    // Subtle natural pitch variation (0.97 - 1.03) so rapid typing feels organic
+    const rate = 0.97 + Math.random() * 0.06;
+    return { url, gain: profile.gain || 0.80, rate };
+  }
+  if (type === 'error') {
+    return { url: SOUND_SAMPLE_URLS.error, gain: 0.85, rate: 1.0 };
+  }
+  if (type === 'success' || type === 'level') {
+    return { url: SOUND_SAMPLE_URLS.success, gain: 0.80, rate: type === 'level' ? 1.08 : 1.0 };
+  }
+  return null;
+}
+
+function playSound(type, isSpaceKey = false) {
   if (!isSoundEnabled) return;
-  initAudio();
-  if (!audioCtx) return;
+  const resumePromise = initAudio();
+  const req = resolveSoundSampleRequest(type, isSpaceKey);
+  if (!req) return;
 
-  try {
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
+  const triggerSample = () => {
+    if (!isSoundEnabled) return;
 
-    if (type === 'click') {
-      const profile = (window.TypingCore && window.TypingCore.getKeySoundProfile)
-        ? window.TypingCore.getKeySoundProfile(currentSoundType)
-        : null;
-      if (!profile) return;
-
-      osc.type = profile.waveform || 'triangle';
-      osc.frequency.setValueAtTime(profile.frequency || 800, audioCtx.currentTime);
-      gain.gain.setValueAtTime(profile.gain || 0.04, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (profile.duration || 0.04));
-      osc.start();
-      osc.stop(audioCtx.currentTime + (profile.duration || 0.04));
-    } else if (type === 'error') {
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(160, audioCtx.currentTime);
-      gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.12);
-    } else if (type === 'success') {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
-      osc.frequency.exponentialRampToValueAtTime(659.25, audioCtx.currentTime + 0.08); // E5
-      gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.2);
+    // 1. Zero-latency decoded AudioBuffer playback via WebAudio
+    const decodedBuffer = audioBuffers[req.url];
+    if (audioCtx && decodedBuffer) {
+      try {
+        const source = audioCtx.createBufferSource();
+        const gainNode = audioCtx.createGain();
+        source.buffer = decodedBuffer;
+        source.playbackRate.value = req.rate || 1.0;
+        gainNode.gain.value = req.gain || 0.80;
+        source.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        source.onended = () => {
+          try {
+            source.disconnect();
+            gainNode.disconnect();
+          } catch (_) {}
+        };
+        source.start(0);
+        return;
+      } catch (_) {}
     }
-  } catch (e) {}
+
+    // 2. Immediate HTMLAudioElement WAV sample fallback (if buffer still decoding)
+    try {
+      if (typeof Audio !== 'undefined') {
+        const baseAudio = audioElementCache[req.url];
+        const player = baseAudio ? baseAudio.cloneNode() : new Audio(req.url);
+        player.volume = Math.min(1, Math.max(0, req.gain || 0.80));
+        player.playbackRate = req.rate || 1.0;
+        const p = player.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch (_) {}
+  };
+
+  if (audioCtx && audioCtx.state === 'suspended' && resumePromise && typeof resumePromise.then === 'function') {
+    resumePromise.then(triggerSample).catch(triggerSample);
+  } else {
+    triggerSample();
+  }
 }
 
 /* ==========================================================================
@@ -378,9 +471,40 @@ function openAnalyticsModal() {
 
   renderAnalyticsChart(profile);
   renderSessionsTable(profile);
+  updateAnalyticsCertificateButton(profile);
 
   const modal = document.getElementById('modal-analytics');
   if (modal) modal.style.display = 'flex';
+}
+
+function updateAnalyticsCertificateButton(profile) {
+  const btn = document.getElementById('btn-analytics-certificate');
+  const lbl = document.getElementById('lbl-analytics-certificate') || btn;
+  if (!btn) return;
+
+  const isEn = (currentLanguage === 'english');
+  const targetWpm = (profile && profile.target_wpm) || 40;
+  const catalog = buildCatalog(currentLanguage);
+  const achievements = (window.CertificateCore && window.CertificateCore.computeAchievements)
+    ? window.CertificateCore.computeAchievements((profile && profile.history) || [], targetWpm, catalog)
+    : null;
+
+  const hasPasses = Boolean(
+    achievements &&
+    ((achievements.lessons && achievements.lessons.length > 0) ||
+     (achievements.tests && achievements.tests.length > 0))
+  );
+
+  btn.disabled = !hasPasses;
+  if (hasPasses) {
+    lbl.textContent = isEn ? '🏆 Issue Achievements Certificate' : '🏆 إصدار شهادة الإنجازات';
+  } else {
+    lbl.textContent = isEn ? 'No achievements recorded yet' : 'لم تُسجَّل إنجازات بعد';
+  }
+}
+
+function openAchievementsCertificateFromAnalytics() {
+  openCertificateModal({ kind: 'achievements' }, null);
 }
 
 function closeAnalyticsModal() {
@@ -871,12 +995,9 @@ function updateActiveDropdownItem(dropdownId, activeId) {
   });
 }
 
-function populateLessonsDropdown(lang) {
-  const dropdown = document.getElementById('dropdown-lessons');
-  if (!dropdown) return;
+function getCurriculumStages(lang) {
   const isEn = (lang === 'english');
-
-  const stages = isEn ? [
+  return isEn ? [
     {
       title: "Stage 1: Home Row Fundamentals",
       lessons: [
@@ -947,6 +1068,41 @@ function populateLessonsDropdown(lang) {
       ]
     }
   ];
+}
+
+function getCurriculumTests(lang) {
+  const isEn = (lang === 'english');
+  return isEn ? [
+    { id: 1, title: "Test 1: Home Row Speed & Foundations" },
+    { id: 2, title: "Test 2: Full Alphabet Fluency & Prose" },
+    { id: 3, title: "Test 3: Rhythm, Accuracy & Expression" },
+    { id: 4, title: "Test 4: Professional Typing & Analysis" },
+    { id: 5, title: "Test 5: Diacritics, Punctuation & Quotes" },
+    { id: 6, title: "Test 6: Numbers, Data & Final Assessment" }
+  ] : [
+    { id: 1, title: "اختبار 1: الارتكاز والأساسيات" },
+    { id: 2, title: "اختبار 2: الحروف المشتركة وبناء الجمل" },
+    { id: 3, title: "اختبار 3: الكلمات المتقدمة وبلاغة التعبير" },
+    { id: 4, title: "اختبار 4: الجمل الطويلة والتحليل الأدبي" },
+    { id: 5, title: "اختبار 5: التشكيل الدقيق والرموز والهمزات" },
+    { id: 6, title: "اختبار 6: الأرقام والبيانات والحسابات التجارية" }
+  ];
+}
+
+function buildCatalog(lang) {
+  const resolvedLang = lang === 'english' ? 'english' : 'arabic';
+  return {
+    lang: resolvedLang,
+    stages: getCurriculumStages(resolvedLang),
+    tests: getCurriculumTests(resolvedLang)
+  };
+}
+
+function populateLessonsDropdown(lang) {
+  const dropdown = document.getElementById('dropdown-lessons');
+  if (!dropdown) return;
+  const isEn = (lang === 'english');
+  const stages = getCurriculumStages(lang);
 
   let html = `
     <div class="dropdown-search-box">
@@ -1002,21 +1158,7 @@ function populateTestsDropdown(lang) {
     <div class="dropdown-divider"></div>
   `;
 
-  const tests = isEn ? [
-    { id: 1, title: "Test 1: Home Row Speed & Foundations" },
-    { id: 2, title: "Test 2: Full Alphabet Fluency & Prose" },
-    { id: 3, title: "Test 3: Rhythm, Accuracy & Expression" },
-    { id: 4, title: "Test 4: Professional Typing & Analysis" },
-    { id: 5, title: "Test 5: Diacritics, Punctuation & Quotes" },
-    { id: 6, title: "Test 6: Numbers, Data & Final Assessment" }
-  ] : [
-    { id: 1, title: "اختبار 1: الارتكاز والأساسيات" },
-    { id: 2, title: "اختبار 2: الحروف المشتركة وبناء الجمل" },
-    { id: 3, title: "اختبار 3: الكلمات المتقدمة وبلاغة التعبير" },
-    { id: 4, title: "اختبار 4: الجمل الطويلة والتحليل الأدبي" },
-    { id: 5, title: "اختبار 5: التشكيل الدقيق والرموز والهمزات" },
-    { id: 6, title: "اختبار 6: الأرقام والبيانات والحسابات التجارية" }
-  ];
+  const tests = getCurriculumTests(lang);
 
   dropdown.innerHTML = timerHtml + tests.map(t => {
     const numFormatted = t.id < 10 ? `0${t.id}` : `${t.id}`;
@@ -1237,6 +1379,16 @@ function resetExerciseState() {
   if (timerInterval) {
     clearInterval(timerInterval);
     timerInterval = null;
+  }
+  if (
+    typeof document !== 'undefined' &&
+    document.activeElement &&
+    document.activeElement !== document.body &&
+    typeof document.activeElement.blur === 'function'
+  ) {
+    try {
+      document.activeElement.blur();
+    } catch (_) {}
   }
   updateStatsDisplay();
 }
@@ -1468,7 +1620,7 @@ function handleKeystroke(charEntered, isBackspace = false) {
         correctKeystrokes += match.advance;
       }
 
-      playSound('click');
+      playSound('click', charEntered === ' ');
       const updates = (window.TypingCore && window.TypingCore.computeSpanUpdates)
         ? window.TypingCore.computeSpanUpdates(oldCursor, cursor, oldErr, false)
         : [];
@@ -1498,7 +1650,7 @@ function handleKeystroke(charEntered, isBackspace = false) {
       correctKeystrokes += match.advance;
     }
 
-    playSound('click');
+    playSound('click', charEntered === ' ');
 
     // Proactive buffer extension for timed tests: keep plenty of runway ahead!
     if (testTimeLimitSeconds > 0 && (currentChars.length - cursor) <= 60) {
@@ -1544,7 +1696,6 @@ function handleKeystroke(charEntered, isBackspace = false) {
 }
 
 let testTimeLimitSeconds = 0;
-let lastCompletedResult = null;
 let currentSoundType = 'mechanical';
 let isPaceRacerVisible = true;
 let isAutoNextEnabled = true;
@@ -1717,6 +1868,8 @@ function checkCompletion(forceFinish = false) {
   showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy);
 }
 
+let summaryCertificateContext = null;
+
 function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
   const profile = getActiveProfile();
   const isLesson = currentExerciseType === 'lesson';
@@ -1726,7 +1879,12 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
   const lessonTitle = titleEl ? titleEl.textContent.trim() : (isTest ? 'اختبار' : 'تمرين');
   const nowIso = new Date().toISOString();
 
+  const exerciseType = isTest
+    ? { type: 'Test', number: lessonId || 0 }
+    : { type: 'Lesson', number: lessonId || 0 };
+
   const session = {
+    exercise_type: exerciseType,
     lesson_id: lessonId,
     lesson_title: lessonTitle,
     duration_secs: durationSecs,
@@ -1793,20 +1951,36 @@ function showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy) {
   document.getElementById('summary-rating').textContent = rating;
   document.getElementById('summary-tip').textContent = tip;
 
-  lastCompletedResult = {
-    netWpm,
-    grossWpm,
-    accuracy,
-    durationSecs: elapsedSecs,
-    date: new Date().toISOString().split('T')[0],
-    rating: rating
-  };
-
   const btnCert = document.getElementById('btn-modal-certificate');
   const profile = getActiveProfile();
-  const targetWpm = (profile && profile.target_wpm) || 30;
+  const targetWpm = (profile && profile.target_wpm) || 40;
+  const isLessonOrTest = (currentExerciseType === 'lesson' || currentExerciseType === 'test') && currentLessonId > 0;
+  const passed = (window.CertificateCore && window.CertificateCore.isPassingSession)
+    ? window.CertificateCore.isPassingSession({ net_wpm: netWpm, accuracy: accuracy }, targetWpm)
+    : (netWpm >= targetWpm && accuracy >= 90);
+
+  summaryCertificateContext = null;
+  if (isLessonOrTest && passed && window.CertificateCore) {
+    const catalog = buildCatalog(currentLanguage);
+    const achievements = window.CertificateCore.computeAchievements(
+      (profile && profile.history) || [],
+      targetWpm,
+      catalog
+    );
+    summaryCertificateContext = window.CertificateCore.resolveSummaryCertificateRequests(
+      achievements,
+      { exerciseType: currentExerciseType, id: currentLessonId, passed: true }
+    );
+  }
+
   if (btnCert) {
-    if (netWpm >= targetWpm && accuracy >= 90) {
+    const spanEl = btnCert.querySelector('span');
+    if (spanEl) {
+      spanEl.textContent = (currentLanguage === 'english')
+        ? '🏆 Issue Achievement Certificate'
+        : '🏆 إصدار شهادة الإنجاز';
+    }
+    if (summaryCertificateContext && summaryCertificateContext.defaultRequest) {
       btnCert.style.display = 'inline-flex';
     } else {
       btnCert.style.display = 'none';
@@ -1870,31 +2044,293 @@ function startWeakKeysDrill() {
 }
 
 /* ==========================================================================
-   Achievement Certificate Modal
+   Achievement Certificate Modal (Truthful, Evidence-Based)
    ========================================================================== */
 
-function openCertificateModal() {
-  const profile = getActiveProfile();
+function formatCertDateDisplay(isoStr) {
+  if (!isoStr || typeof isoStr !== 'string') return '';
+  return isoStr.split('T')[0];
+}
+
+function escapeCertHtml(str) {
+  if (window.DictationCore && window.DictationCore.escapeHtml) {
+    return window.DictationCore.escapeHtml(String(str ?? ''));
+  }
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getSwitcherLabel(req, isEn) {
+  if (!req) return '';
+  if (req.kind === 'course') return isEn ? 'Course Certificate' : 'شهادة إتمام الدورة';
+  if (req.kind === 'stage') return isEn ? `Stage ${req.id + 1} Certificate` : `شهادة المرحلة ${req.id + 1}`;
+  if (req.kind === 'lesson') return isEn ? `Lesson ${req.id} Certificate` : `شهادة الدرس ${req.id}`;
+  if (req.kind === 'test') return isEn ? `Speed Test ${req.id} Certificate` : `شهادة الاختبار ${req.id}`;
+  return isEn ? 'Achievements Certificate' : 'شهادة الإنجازات';
+}
+
+function openCertificateModal(request, switcherOptions) {
+  if (!window.CertificateCore) return;
   const certModal = document.getElementById('modal-certificate');
   if (!certModal) return;
 
-  const result = lastCompletedResult || {
-    netWpm: 45,
-    accuracy: 98,
-    date: new Date().toISOString().split('T')[0],
-    rating: 'ممتاز مع مرتبة الشرف'
-  };
+  const effectiveRequest = request || (summaryCertificateContext && summaryCertificateContext.defaultRequest) || null;
+  const effectiveOptions = switcherOptions !== undefined
+    ? switcherOptions
+    : (request ? null : (summaryCertificateContext && summaryCertificateContext.options));
+
+  if (!effectiveRequest) return;
+
+  const profile = getActiveProfile();
+  const targetWpm = (profile && profile.target_wpm) || 40;
+  const isEn = (currentLanguage === 'english');
+  const catalog = buildCatalog(currentLanguage);
+  const achievements = window.CertificateCore.computeAchievements(
+    (profile && profile.history) || [],
+    targetWpm,
+    catalog
+  );
+
+  const cert = window.CertificateCore.certificateFor(achievements, effectiveRequest, catalog);
+  if (!cert) return;
+
+  const paperEl = document.getElementById('certificate-printable-area');
+  if (paperEl) {
+    paperEl.dir = isEn ? 'ltr' : 'rtl';
+  }
+
+  const titleEl = document.getElementById('cert-main-title');
+  if (titleEl) titleEl.textContent = cert.title;
+
+  const subtitleEl = document.getElementById('cert-subtitle');
+  if (subtitleEl) {
+    if (cert.kind === 'course') {
+      subtitleEl.textContent = isEn ? 'Verified Completion of All 4 Touch Typing Stages' : 'إتمام المراحل التدريبية الأربع وفق السرعة والدقة المستهدفة';
+    } else if (cert.kind === 'stage') {
+      subtitleEl.textContent = isEn ? 'Verified Stage Completion Record' : 'سجل إتمام المرحلة التدريبية بنجاح';
+    } else if (cert.kind === 'test') {
+      subtitleEl.textContent = isEn ? 'Verified Speed & Accuracy Test Record' : 'سجل اجتياز اختبار السرعة والدقة';
+    } else if (cert.kind === 'achievements') {
+      subtitleEl.textContent = isEn ? 'Verified Trainee Progress & Achievements Summary' : 'ملخص الإنجازات التدريبية الموثقة من سجل المتدرب';
+    } else {
+      subtitleEl.textContent = isEn ? 'Verified Lesson Pass Record' : 'سجل اجتياز الدرس التدريبي';
+    }
+  }
+
+  const attestEl = document.getElementById('cert-attest');
+  if (attestEl) {
+    attestEl.textContent = isEn
+      ? 'Typing Tutor certifies from recorded session data that:'
+      : 'يشهد برنامج مدرب الطباعة بناءً على سجل الجلسات الفعلي بأن المتدرب:';
+  }
 
   const nameEl = document.getElementById('cert-trainee-name');
-  if (nameEl) nameEl.textContent = profile.name;
+  if (nameEl) nameEl.textContent = (profile && profile.name) || '';
+
+  const praiseEl = document.getElementById('cert-praise');
+  const metricsBand = document.getElementById('cert-metrics-band');
+  const rowsContainer = document.getElementById('cert-rows-container');
   const wpmEl = document.getElementById('cert-net-wpm');
-  if (wpmEl) wpmEl.textContent = `${Math.round(result.netWpm)} ك/د`;
   const accEl = document.getElementById('cert-accuracy');
-  if (accEl) accEl.textContent = `${result.accuracy}%`;
   const dateEl = document.getElementById('cert-date');
-  if (dateEl) dateEl.textContent = result.date || new Date().toISOString().split('T')[0];
-  const gradeEl = document.getElementById('cert-grade');
-  if (gradeEl) gradeEl.textContent = result.rating || 'ممتاز مع مرتبة الشرف';
+
+  const lblWpm = document.getElementById('lbl-cert-net-wpm');
+  const lblAcc = document.getElementById('lbl-cert-accuracy');
+  const lblDate = document.getElementById('lbl-cert-date');
+  if (lblWpm) lblWpm.textContent = isEn ? 'Best Passing Speed' : 'السرعة الصافية المحققة';
+  if (lblAcc) lblAcc.textContent = isEn ? 'Passing Accuracy' : 'نسبة الدقة المحققة';
+  if (lblDate) lblDate.textContent = isEn ? 'First Pass Date' : 'تاريخ الاجتياز';
+
+  const lblDept = document.getElementById('lbl-cert-dept');
+  const lblSeal = document.getElementById('lbl-cert-seal');
+  const lblSerial = document.getElementById('lbl-cert-serial');
+  const lblPrintBtn = document.getElementById('lbl-btn-print-cert');
+  const btnCloseCert = document.getElementById('btn-close-certificate');
+  if (lblDept) lblDept.textContent = isEn ? 'Verified Session Record' : 'سجل الأداء الفعلي الموثق';
+  if (lblSeal) lblSeal.textContent = isEn ? 'Verified' : 'موثق';
+  if (lblSerial) lblSerial.textContent = isEn ? 'Certificate Serial' : 'رقم التوثيق';
+  if (lblPrintBtn) lblPrintBtn.textContent = isEn ? 'Print Certificate or Save as PDF (Ctrl+P)' : 'طباعة الشهادة أو حفظ كـ PDF (Ctrl+P)';
+  if (btnCloseCert) btnCloseCert.textContent = isEn ? 'Close (Esc)' : 'إغلاق (Esc)';
+
+  const wpmUnit = isEn ? 'WPM' : 'ك/د';
+
+  if (cert.kind === 'lesson' || cert.kind === 'test') {
+    const r = cert.rows[0];
+    const dateDisp = formatCertDateDisplay(r.firstPassDate);
+    if (praiseEl) {
+      if (cert.kind === 'lesson') {
+        praiseEl.textContent = isEn
+          ? `Passed ${r.title} (${r.stageTitle}) achieving ${Math.round(r.bestNetWpm)} ${wpmUnit} (target: ${targetWpm} ${wpmUnit}) and ${Math.round(r.bestAccuracy * 10) / 10}% accuracy on ${dateDisp}.`
+          : `اجتاز ${r.title} (${r.stageTitle}) بسرعة صافية ${Math.round(r.bestNetWpm)} ${wpmUnit} (الهدف: ${targetWpm} ${wpmUnit}) ودقة ${Math.round(r.bestAccuracy * 10) / 10}% بتاريخ ${dateDisp}.`;
+      } else {
+        praiseEl.textContent = isEn
+          ? `Passed ${r.title} achieving ${Math.round(r.bestNetWpm)} ${wpmUnit} (target: ${targetWpm} ${wpmUnit}) and ${Math.round(r.bestAccuracy * 10) / 10}% accuracy on ${dateDisp}.`
+          : `اجتاز ${r.title} بسرعة صافية ${Math.round(r.bestNetWpm)} ${wpmUnit} (الهدف: ${targetWpm} ${wpmUnit}) ودقة ${Math.round(r.bestAccuracy * 10) / 10}% بتاريخ ${dateDisp}.`;
+      }
+    }
+    if (metricsBand) metricsBand.style.display = 'grid';
+    if (wpmEl) wpmEl.textContent = `${Math.round(r.bestNetWpm)} ${wpmUnit}`;
+    if (accEl) accEl.textContent = `${Math.round(r.bestAccuracy * 10) / 10}%`;
+    if (dateEl) dateEl.textContent = dateDisp;
+    if (rowsContainer) rowsContainer.innerHTML = '';
+  } else if (cert.kind === 'stage') {
+    const compDate = formatCertDateDisplay(cert.completedDate);
+    if (praiseEl) {
+      praiseEl.textContent = isEn
+        ? `Passed all ${cert.rows.length} lessons of this stage (target: ${targetWpm} ${wpmUnit}, minimum accuracy: 90%), completed on ${compDate}:`
+        : `أتم جميع دروس هذه المرحلة (${cert.rows.length} دروس) محققاً السرعة المستهدفة (${targetWpm} ${wpmUnit}) ودقة لا تقل عن 90% بتاريخ ${compDate}:`;
+    }
+    if (metricsBand) metricsBand.style.display = 'none';
+    if (wpmEl) wpmEl.textContent = '';
+    if (accEl) accEl.textContent = '';
+    if (dateEl) dateEl.textContent = compDate;
+
+    if (rowsContainer) {
+      const thLesson = isEn ? 'Lesson' : 'الدرس';
+      const thWpm = isEn ? 'Best Passing Speed' : 'أفضل سرعة اجتياز';
+      const thAcc = isEn ? 'Best Accuracy' : 'أفضل دقة';
+      const thDate = isEn ? 'First Pass Date' : 'تاريخ أول اجتياز';
+      const rowsHtml = cert.rows.map(r => `
+        <tr>
+          <td>${escapeCertHtml(r.title)}</td>
+          <td>${Math.round(r.bestNetWpm)} ${wpmUnit}</td>
+          <td>${Math.round(r.bestAccuracy * 10) / 10}%</td>
+          <td>${escapeCertHtml(formatCertDateDisplay(r.firstPassDate))}</td>
+        </tr>
+      `).join('');
+      rowsContainer.innerHTML = `
+        <table class="cert-table">
+          <thead>
+            <tr>
+              <th>${thLesson}</th>
+              <th>${thWpm}</th>
+              <th>${thAcc}</th>
+              <th>${thDate}</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+    }
+  } else if (cert.kind === 'course') {
+    const compDate = formatCertDateDisplay(cert.completedDate);
+    if (praiseEl) {
+      praiseEl.textContent = isEn
+        ? `Completed all four stages of the Touch Typing curriculum (target: ${targetWpm} ${wpmUnit}, minimum accuracy: 90%) on ${compDate}:`
+        : `أتم بنجاح جميع المراحل الأربع لدورة الطباعة باللمس محققاً السرعة المستهدفة (${targetWpm} ${wpmUnit}) ودقة لا تقل عن 90% بتاريخ ${compDate}:`;
+    }
+    if (metricsBand) metricsBand.style.display = 'none';
+    if (wpmEl) wpmEl.textContent = '';
+    if (accEl) accEl.textContent = '';
+    if (dateEl) dateEl.textContent = compDate;
+
+    if (rowsContainer) {
+      const thStage = isEn ? 'Stage' : 'المرحلة';
+      const thLessons = isEn ? 'Lessons Passed' : 'الدروس المجتازة';
+      const thDate = isEn ? 'Completion Date' : 'تاريخ الإتمام';
+      const rowsHtml = cert.rows.map(r => `
+        <tr>
+          <td>✔ ${escapeCertHtml(r.title)}</td>
+          <td>${r.passed} / ${r.total}</td>
+          <td>${escapeCertHtml(formatCertDateDisplay(r.completedDate))}</td>
+        </tr>
+      `).join('');
+      rowsContainer.innerHTML = `
+        <table class="cert-table">
+          <thead>
+            <tr>
+              <th>${thStage}</th>
+              <th>${thLessons}</th>
+              <th>${thDate}</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+    }
+  } else if (cert.kind === 'achievements') {
+    const startDisp = formatCertDateDisplay(cert.firstSessionDate);
+    const endDisp = formatCertDateDisplay(cert.lastSessionDate);
+    if (praiseEl) {
+      praiseEl.textContent = isEn
+        ? `Training Period: ${startDisp} → ${endDisp} | Target Speed: ${targetWpm} ${wpmUnit} (Min Accuracy: 90%)`
+        : `فترة التدريب: ${startDisp} ← ${endDisp} | السرعة المستهدفة: ${targetWpm} ${wpmUnit} (الحد الأدنى للدقة: 90%)`;
+    }
+    if (metricsBand) metricsBand.style.display = 'none';
+    if (wpmEl) wpmEl.textContent = '';
+    if (accEl) accEl.textContent = '';
+    if (dateEl) dateEl.textContent = endDisp;
+
+    if (rowsContainer) {
+      const stagesHtml = (cert.stages || []).map(s => {
+        const badgeText = s.completed
+          ? (isEn ? `✔ Completed (${formatCertDateDisplay(s.completedDate)})` : `✔ مكتملة (${formatCertDateDisplay(s.completedDate)})`)
+          : s.statusText;
+        const lessonsListHtml = (s.lessons && s.lessons.length > 0)
+          ? `<div class="cert-stage-lessons-list">` + s.lessons.map(l => {
+              const d = formatCertDateDisplay(l.firstPassDate);
+              return `<span class="cert-lesson-pill">${escapeCertHtml(l.title)}: ${Math.round(l.bestNetWpm)} ${wpmUnit} (${Math.round(l.bestAccuracy * 10) / 10}%) — ${escapeCertHtml(d)}</span>`;
+            }).join('') + `</div>`
+          : '';
+        return `
+          <div class="cert-ach-stage-block ${s.completed ? 'is-completed' : 'is-unfinished'}">
+            <div class="cert-ach-stage-header">
+              <strong>${escapeCertHtml(s.title)}</strong>
+              <span class="cert-ach-stage-status">${escapeCertHtml(badgeText)}</span>
+            </div>
+            ${lessonsListHtml}
+          </div>
+        `;
+      }).join('');
+
+      let testsHtml = '';
+      if (cert.tests && cert.tests.length > 0) {
+        const testsHeader = isEn ? 'Passed Speed Tests' : 'اختبارات السرعة المجتازة';
+        const testPills = cert.tests.map(t => {
+          const d = formatCertDateDisplay(t.firstPassDate);
+          return `<span class="cert-lesson-pill">${escapeCertHtml(t.title)}: ${Math.round(t.bestNetWpm)} ${wpmUnit} (${Math.round(t.bestAccuracy * 10) / 10}%) — ${escapeCertHtml(d)}</span>`;
+        }).join('');
+        testsHtml = `
+          <div class="cert-ach-stage-block is-completed">
+            <div class="cert-ach-stage-header">
+              <strong>${testsHeader}</strong>
+              <span class="cert-ach-stage-status">✔ ${cert.tests.length}</span>
+            </div>
+            <div class="cert-stage-lessons-list">${testPills}</div>
+          </div>
+        `;
+      }
+
+      rowsContainer.innerHTML = `<div class="cert-achievements-grid">${stagesHtml}${testsHtml}</div>`;
+    }
+  }
+
+  // Render switcher bar if multiple options exist for this session
+  const switcherBar = document.getElementById('cert-switcher-bar');
+  if (switcherBar) {
+    if (Array.isArray(effectiveOptions) && effectiveOptions.length > 1) {
+      switcherBar.innerHTML = '';
+      effectiveOptions.forEach(opt => {
+        const btn = document.createElement('button');
+        const isCurrent = (opt.kind === effectiveRequest.kind && (opt.id === undefined || opt.id === effectiveRequest.id));
+        btn.className = `btn btn-sm ${isCurrent ? 'btn-gold' : 'btn-secondary'} cert-switch-btn`;
+        btn.textContent = getSwitcherLabel(opt, isEn);
+        btn.addEventListener('click', () => {
+          openCertificateModal(opt, effectiveOptions);
+        });
+        switcherBar.appendChild(btn);
+      });
+      switcherBar.style.display = 'flex';
+    } else {
+      switcherBar.innerHTML = '';
+      switcherBar.style.display = 'none';
+    }
+  }
+
   const serialEl = document.getElementById('cert-serial-num');
   if (serialEl) serialEl.textContent = `ATT-${Date.now().toString().slice(-6)}`;
 
@@ -2576,6 +3012,9 @@ function changeSoundType(val) {
   } catch (e) {}
   isSoundEnabled = (val !== 'mute');
   syncSoundUi();
+  if (isSoundEnabled) {
+    playSound('click');
+  }
 }
 
 function togglePaceRacerVisibility(visible) {
@@ -2945,6 +3384,9 @@ function toggleSound() {
     localStorage.setItem('key_sound', currentSoundType);
   } catch (e) {}
   syncSoundUi();
+  if (isSoundEnabled) {
+    playSound('click');
+  }
 }
 
 /* ==========================================================================
@@ -3041,19 +3483,78 @@ function setupKeyboardListener() {
       return;
     }
 
+    const resolvedKey = resolveInputKeyForExercise(e);
+
     // Typing character: accept single code points or Lam-Alef ligatures
     const isLamAlef = (window.TypingCore && window.TypingCore.LAM_ALEF_KEYS)
-      ? window.TypingCore.LAM_ALEF_KEYS.includes(e.key)
-      : ['لا', 'لآ', 'لإ', 'لأ'].includes(e.key);
+      ? window.TypingCore.LAM_ALEF_KEYS.includes(resolvedKey)
+      : ['لا', 'لآ', 'لإ', 'لأ'].includes(resolvedKey);
 
-    if (Array.from(e.key).length === 1 || isLamAlef) {
+    if (Array.from(resolvedKey).length === 1 || isLamAlef) {
       e.preventDefault();
-      handleKeystroke(e.key, false);
+      handleKeystroke(resolvedKey, false);
     }
   });
 }
 
+function resolveInputKeyForExercise(e) {
+  if (!e) return '';
+  const rawKey = e.key || '';
+  const code = e.code || '';
+  if (rawKey === ' ' || code === 'Space') return ' ';
+
+  const expected = (currentChars && cursor < currentChars.length) ? currentChars[cursor] : '';
+  const nextExpected = (currentChars && cursor + 1 < currentChars.length) ? currentChars[cursor + 1] : '';
+  const expectedPair = expected + nextExpected;
+
+  const lamAlefList = (window.TypingCore && window.TypingCore.LAM_ALEF_KEYS)
+    ? window.TypingCore.LAM_ALEF_KEYS
+    : ['لا', 'لآ', 'لإ', 'لأ'];
+
+  if (rawKey === expected || (lamAlefList.includes(rawKey) && rawKey === expectedPair)) {
+    return rawKey;
+  }
+
+  const isArabicChar = (str) => /[\u0600-\u06FF]/.test(str);
+  const isAsciiPrintable = (str) => str.length === 1 && str >= ' ' && str <= '~';
+
+  // If the exercise is in English (or expects an ASCII char) but the OS keyboard layout is set to Arabic:
+  // map the physical key code (e.code + e.shiftKey) to the English QWERTY character.
+  if ((currentLanguage === 'english' || isAsciiPrintable(expected)) && isArabicChar(rawKey)) {
+    const enLabels = KEY_LABELS_ENGLISH[code];
+    if (enLabels) {
+      if (code.startsWith('Key')) {
+        return e.shiftKey ? enLabels[0].toUpperCase() : enLabels[0].toLowerCase();
+      }
+      return e.shiftKey ? (enLabels[1] || enLabels[0]) : enLabels[0];
+    }
+  }
+
+  // If the exercise is in Arabic (and expects an Arabic char) but the OS keyboard layout is set to English:
+  // map the physical key code (e.code + e.shiftKey) to the Arabic keyboard character.
+  if (currentLanguage === 'arabic' && isArabicChar(expected) && isAsciiPrintable(rawKey)) {
+    const arLabels = KEY_LABELS_ARABIC[code];
+    if (arLabels) {
+      return e.shiftKey ? (arLabels[1] || arLabels[0]) : arLabels[0];
+    }
+  }
+
+  // Eastern Arabic numerals (٠-٩) vs Western digits (0-9) on physical Digit0..Digit9 keys
+  if (!e.shiftKey && code.startsWith('Digit')) {
+    const arLabels = KEY_LABELS_ARABIC[code];
+    const enLabels = KEY_LABELS_ENGLISH[code];
+    if (arLabels && arLabels[0] === expected) return expected;
+    if (enLabels && enLabels[0] === expected) return expected;
+  }
+
+  return rawKey;
+}
+
 function setupGlobalClickHandlers() {
+  window.addEventListener('pointerdown', () => {
+    initAudio();
+  }, { passive: true });
+
   window.addEventListener('click', (e) => {
     if (!e.target.closest('.dropdown-wrapper')) {
       closeAllDropdowns();
@@ -3285,6 +3786,7 @@ window.addEventListener('DOMContentLoaded', () => {
   initTheme();
   initProfileStore();
   initSoundPreference();
+  preloadSoundSamples();
   updateNavLabels('arabic');
   populateLessonsDropdown('arabic');
   populateTestsDropdown('arabic');

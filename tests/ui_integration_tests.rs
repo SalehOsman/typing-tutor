@@ -84,3 +84,49 @@ fn test_ui_typing_core_and_print_styles_integrity() {
         "style.css must show certificate in print"
     );
 }
+
+#[test]
+fn test_ui_certificate_core_and_truthful_certificates_integrity() {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let cert_core_path = manifest_dir.join("assets").join("ui").join("certificate-core.js");
+    let html_path = manifest_dir.join("assets").join("ui").join("index.html");
+    let js_path = manifest_dir.join("assets").join("ui").join("app.js");
+
+    assert!(cert_core_path.exists(), "certificate-core.js must exist");
+
+    let html_content = std::fs::read_to_string(&html_path).expect("Failed to read index.html");
+    assert!(
+        html_content.contains("src=\"certificate-core.js\""),
+        "index.html must load certificate-core.js"
+    );
+    assert!(
+        html_content.contains("id=\"btn-analytics-certificate\""),
+        "index.html must include achievements certificate button in analytics modal"
+    );
+    assert!(
+        !html_content.contains("ممتاز مع مرتبة الشرف"),
+        "index.html must not contain invented fallback grade"
+    );
+    assert!(
+        !html_content.contains("تحكماً تاماً في موضع الأصابع"),
+        "index.html must not contain unmeasured claims"
+    );
+
+    let js_content = std::fs::read_to_string(&js_path).expect("Failed to read app.js");
+    assert!(
+        js_content.contains("isPassingSession"),
+        "app.js must use isPassingSession"
+    );
+    assert!(
+        js_content.contains("computeAchievements"),
+        "app.js must use computeAchievements"
+    );
+    assert!(
+        js_content.contains("certificateFor"),
+        "app.js must use certificateFor"
+    );
+    assert!(
+        !js_content.contains("ممتاز مع مرتبة الشرف"),
+        "app.js must not contain invented fallback grade"
+    );
+}
