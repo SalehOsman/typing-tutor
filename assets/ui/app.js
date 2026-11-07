@@ -27,54 +27,97 @@ let currentDictationId = null;
 function initAudio() {
   if (!audioCtx) {
     try {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        audioCtx = new Ctx();
+      }
     } catch (e) {}
   }
   if (audioCtx && audioCtx.state === 'suspended') {
-    audioCtx.resume();
+    try {
+      return audioCtx.resume();
+    } catch (e) {}
   }
+  return Promise.resolve();
 }
 
 function playSound(type) {
   if (!isSoundEnabled) return;
-  initAudio();
+  const resumePromise = initAudio();
   if (!audioCtx) return;
 
-  try {
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
+  const triggerTone = () => {
+    if (!audioCtx || !isSoundEnabled) return;
+    try {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.onended = () => {
+        try {
+          osc.disconnect();
+          gain.disconnect();
+        } catch (_) {}
+      };
 
-    if (type === 'click') {
-      const profile = (window.TypingCore && window.TypingCore.getKeySoundProfile)
-        ? window.TypingCore.getKeySoundProfile(currentSoundType)
-        : null;
-      if (!profile) return;
+      if (type === 'click') {
+        const profile = (window.TypingCore && window.TypingCore.getKeySoundProfile)
+          ? window.TypingCore.getKeySoundProfile(currentSoundType)
+          : { type: 'mechanical', waveform: 'triangle', frequency: 800, gain: 0.35, duration: 0.055 };
+        if (!profile) {
+          try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+          return;
+        }
 
-      osc.type = profile.waveform || 'triangle';
-      osc.frequency.setValueAtTime(profile.frequency || 800, audioCtx.currentTime);
-      gain.gain.setValueAtTime(profile.gain || 0.04, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (profile.duration || 0.04));
-      osc.start();
-      osc.stop(audioCtx.currentTime + (profile.duration || 0.04));
-    } else if (type === 'error') {
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(160, audioCtx.currentTime);
-      gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.12);
-    } else if (type === 'success') {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
-      osc.frequency.exponentialRampToValueAtTime(659.25, audioCtx.currentTime + 0.08); // E5
-      gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.2);
-    }
-  } catch (e) {}
+        const dur = profile.duration || 0.055;
+        const peakGain = profile.gain || 0.35;
+        const baseFreq = profile.frequency || 800;
+
+        osc.type = profile.waveform || 'triangle';
+        osc.frequency.setValueAtTime(baseFreq * 1.15, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(80, baseFreq * 0.72), now + dur);
+
+        gain.gain.setValueAtTime(peakGain, now);
+        gain.gain.setValueAtTime(peakGain * 0.85, now + dur * 0.35);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        osc.start(now);
+        osc.stop(now + dur);
+      } else if (type === 'error') {
+        const dur = 0.18;
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.setValueAtTime(175, now + 0.07);
+        gain.gain.setValueAtTime(0.38, now);
+        gain.gain.setValueAtTime(0.32, now + 0.10);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.start(now);
+        osc.stop(now + dur);
+      } else if (type === 'success' || type === 'level') {
+        const dur = 0.24;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now); // C5
+        osc.frequency.exponentialRampToValueAtTime(659.25, now + 0.09); // E5
+        if (type === 'level') {
+          osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.16); // G5
+        }
+        gain.gain.setValueAtTime(0.30, now);
+        gain.gain.setValueAtTime(0.25, now + 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.start(now);
+        osc.stop(now + dur);
+      } else {
+        try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+      }
+    } catch (e) {}
+  };
+
+  if (audioCtx.state === 'suspended' && resumePromise && typeof resumePromise.then === 'function') {
+    resumePromise.then(triggerTone).catch(() => {});
+  } else {
+    triggerTone();
+  }
 }
 
 /* ==========================================================================
@@ -1286,6 +1329,16 @@ function resetExerciseState() {
   if (timerInterval) {
     clearInterval(timerInterval);
     timerInterval = null;
+  }
+  if (
+    typeof document !== 'undefined' &&
+    document.activeElement &&
+    document.activeElement !== document.body &&
+    typeof document.activeElement.blur === 'function'
+  ) {
+    try {
+      document.activeElement.blur();
+    } catch (_) {}
   }
   updateStatsDisplay();
 }
@@ -2909,6 +2962,9 @@ function changeSoundType(val) {
   } catch (e) {}
   isSoundEnabled = (val !== 'mute');
   syncSoundUi();
+  if (isSoundEnabled) {
+    playSound('click');
+  }
 }
 
 function togglePaceRacerVisibility(visible) {
@@ -3278,6 +3334,9 @@ function toggleSound() {
     localStorage.setItem('key_sound', currentSoundType);
   } catch (e) {}
   syncSoundUi();
+  if (isSoundEnabled) {
+    playSound('click');
+  }
 }
 
 /* ==========================================================================
@@ -3374,19 +3433,78 @@ function setupKeyboardListener() {
       return;
     }
 
+    const resolvedKey = resolveInputKeyForExercise(e);
+
     // Typing character: accept single code points or Lam-Alef ligatures
     const isLamAlef = (window.TypingCore && window.TypingCore.LAM_ALEF_KEYS)
-      ? window.TypingCore.LAM_ALEF_KEYS.includes(e.key)
-      : ['لا', 'لآ', 'لإ', 'لأ'].includes(e.key);
+      ? window.TypingCore.LAM_ALEF_KEYS.includes(resolvedKey)
+      : ['لا', 'لآ', 'لإ', 'لأ'].includes(resolvedKey);
 
-    if (Array.from(e.key).length === 1 || isLamAlef) {
+    if (Array.from(resolvedKey).length === 1 || isLamAlef) {
       e.preventDefault();
-      handleKeystroke(e.key, false);
+      handleKeystroke(resolvedKey, false);
     }
   });
 }
 
+function resolveInputKeyForExercise(e) {
+  if (!e) return '';
+  const rawKey = e.key || '';
+  const code = e.code || '';
+  if (rawKey === ' ' || code === 'Space') return ' ';
+
+  const expected = (currentChars && cursor < currentChars.length) ? currentChars[cursor] : '';
+  const nextExpected = (currentChars && cursor + 1 < currentChars.length) ? currentChars[cursor + 1] : '';
+  const expectedPair = expected + nextExpected;
+
+  const lamAlefList = (window.TypingCore && window.TypingCore.LAM_ALEF_KEYS)
+    ? window.TypingCore.LAM_ALEF_KEYS
+    : ['لا', 'لآ', 'لإ', 'لأ'];
+
+  if (rawKey === expected || (lamAlefList.includes(rawKey) && rawKey === expectedPair)) {
+    return rawKey;
+  }
+
+  const isArabicChar = (str) => /[\u0600-\u06FF]/.test(str);
+  const isAsciiPrintable = (str) => str.length === 1 && str >= ' ' && str <= '~';
+
+  // If the exercise is in English (or expects an ASCII char) but the OS keyboard layout is set to Arabic:
+  // map the physical key code (e.code + e.shiftKey) to the English QWERTY character.
+  if ((currentLanguage === 'english' || isAsciiPrintable(expected)) && isArabicChar(rawKey)) {
+    const enLabels = KEY_LABELS_ENGLISH[code];
+    if (enLabels) {
+      if (code.startsWith('Key')) {
+        return e.shiftKey ? enLabels[0].toUpperCase() : enLabels[0].toLowerCase();
+      }
+      return e.shiftKey ? (enLabels[1] || enLabels[0]) : enLabels[0];
+    }
+  }
+
+  // If the exercise is in Arabic (and expects an Arabic char) but the OS keyboard layout is set to English:
+  // map the physical key code (e.code + e.shiftKey) to the Arabic keyboard character.
+  if (currentLanguage === 'arabic' && isArabicChar(expected) && isAsciiPrintable(rawKey)) {
+    const arLabels = KEY_LABELS_ARABIC[code];
+    if (arLabels) {
+      return e.shiftKey ? (arLabels[1] || arLabels[0]) : arLabels[0];
+    }
+  }
+
+  // Eastern Arabic numerals (٠-٩) vs Western digits (0-9) on physical Digit0..Digit9 keys
+  if (!e.shiftKey && code.startsWith('Digit')) {
+    const arLabels = KEY_LABELS_ARABIC[code];
+    const enLabels = KEY_LABELS_ENGLISH[code];
+    if (arLabels && arLabels[0] === expected) return expected;
+    if (enLabels && enLabels[0] === expected) return expected;
+  }
+
+  return rawKey;
+}
+
 function setupGlobalClickHandlers() {
+  window.addEventListener('pointerdown', () => {
+    initAudio();
+  }, { passive: true });
+
   window.addEventListener('click', (e) => {
     if (!e.target.closest('.dropdown-wrapper')) {
       closeAllDropdowns();

@@ -164,10 +164,10 @@ function getKeySoundProfile(type) {
     return {
       type: 'typewriter',
       waveform: 'square',
-      frequency: 1400,
-      gain: 0.05,
-      duration: 0.03,
-      envelope: { attack: 0.001, decay: 0.03, sustain: 0, release: 0.001 }
+      frequency: 1200,
+      gain: 0.30,
+      duration: 0.05,
+      envelope: { attack: 0.001, decay: 0.05, sustain: 0.8, release: 0.005 }
     };
   }
 
@@ -175,10 +175,10 @@ function getKeySoundProfile(type) {
     return {
       type: 'soft',
       waveform: 'sine',
-      frequency: 450,
-      gain: 0.035,
-      duration: 0.05,
-      envelope: { attack: 0.003, decay: 0.05, sustain: 0, release: 0.002 }
+      frequency: 520,
+      gain: 0.32,
+      duration: 0.06,
+      envelope: { attack: 0.002, decay: 0.06, sustain: 0.85, release: 0.005 }
     };
   }
 
@@ -187,9 +187,9 @@ function getKeySoundProfile(type) {
     type: 'mechanical',
     waveform: 'triangle',
     frequency: 800,
-    gain: 0.04,
-    duration: 0.04,
-    envelope: { attack: 0.001, decay: 0.04, sustain: 0, release: 0.001 }
+    gain: 0.35,
+    duration: 0.055,
+    envelope: { attack: 0.001, decay: 0.055, sustain: 0.85, release: 0.005 }
   };
 }
 

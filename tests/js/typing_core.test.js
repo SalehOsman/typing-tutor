@@ -300,8 +300,8 @@ test('test_get_key_sound_profile_mechanical: returns mechanical sound profile', 
   assert.ok(profile !== null && typeof profile === 'object');
   assert.strictEqual(profile.waveform, 'triangle');
   assert.ok(profile.frequency > 500 && profile.frequency < 1200);
-  assert.ok(profile.duration > 0);
-  assert.ok(profile.gain > 0);
+  assert.ok(profile.duration >= 0.04);
+  assert.ok(profile.gain >= 0.25, `Expected audible mechanical gain >= 0.25, got ${profile.gain}`);
 });
 
 test('test_get_key_sound_profile_typewriter: returns distinct typewriter sound profile', () => {
@@ -310,6 +310,7 @@ test('test_get_key_sound_profile_typewriter: returns distinct typewriter sound p
   assert.strictEqual(profile.waveform, 'square');
   assert.notStrictEqual(profile.frequency, getKeySoundProfile('mechanical').frequency);
   assert.notStrictEqual(profile.waveform, getKeySoundProfile('mechanical').waveform);
+  assert.ok(profile.gain >= 0.25, `Expected audible typewriter gain >= 0.25, got ${profile.gain}`);
 });
 
 test('test_get_key_sound_profile_soft: returns soft sound profile with sine waveform', () => {
@@ -317,6 +318,7 @@ test('test_get_key_sound_profile_soft: returns soft sound profile with sine wave
   assert.ok(profile !== null && typeof profile === 'object');
   assert.strictEqual(profile.waveform, 'sine');
   assert.ok(profile.frequency < 600);
+  assert.ok(profile.gain >= 0.25, `Expected audible soft gain >= 0.25, got ${profile.gain}`);
 });
 
 test('test_get_key_sound_profile_mute: returns null for mute', () => {

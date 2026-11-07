@@ -822,27 +822,45 @@ html[dir="ltr"][data-theme="dark"] .nav-dropdown-item.active {
   transition: font-family 0.2s ease;
 }
 
+.char-correct,
 .char-typed {
   color: var(--correct-color);
 }
 
 .char-pending {
-  color: #7f8c8d;
+  color: #64748b;
 }
 
+[data-theme="dark"] .char-pending {
+  color: #94a3b8;
+}
+
+.char-current,
 .char-caret {
   position: relative;
-  background-color: rgba(0, 120, 212, 0.15);
-  color: var(--primary-color);
-  font-weight: bold;
-  border-bottom: 3px solid var(--primary-color);
-  padding: 0 1px;
+  background-color: rgba(229, 57, 53, 0.14);
+  color: #e53935 !important;
+  font-weight: 700;
+  border-bottom: 3px solid #e53935;
+  border-radius: 3px;
+  padding: 0 2px;
 }
 
+[data-theme="dark"] .char-current,
+[data-theme="dark"] .char-caret {
+  background-color: rgba(255, 82, 82, 0.22);
+  color: #ff5252 !important;
+  border-bottom-color: #ff5252;
+}
+
+.char-current.char-error,
+.char-error,
 .char-caret.error {
-  background-color: rgba(216, 59, 1, 0.18);
-  color: var(--error-color);
-  border-bottom: 3px solid var(--error-color);
+  background-color: #c62828 !important;
+  color: #ffffff !important;
+  border-bottom: 3px solid #8e0000;
+  border-radius: 3px;
+  padding: 0 2px;
 }
 
 /* Visual Guide Section: Hands + Keyboard (Strict LTR Physical Order) */
@@ -2934,10 +2952,16 @@ html[dir="ltr"][data-theme="dark"] .nav-dropdown-item.active {
 }
 
 @media print {
+  html,
   body {
+    width: 297mm !important;
+    height: 210mm !important;
     background: #ffffff !important;
     margin: 0 !important;
     padding: 0 !important;
+    overflow: hidden !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   .win-frame,
   .fluent-titlebar,
@@ -2952,18 +2976,64 @@ html[dir="ltr"][data-theme="dark"] .nav-dropdown-item.active {
   }
   #modal-certificate {
     display: block !important;
-    position: static !important;
-    background: transparent !important;
-    padding: 0 !important;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    background: #ffffff !important;
+    padding: 6mm !important;
     margin: 0 !important;
+    width: 297mm !important;
+    height: 210mm !important;
+    box-sizing: border-box !important;
+  }
+  .certificate-modal-wrapper {
     width: 100% !important;
+    max-width: 100% !important;
     height: 100% !important;
+    max-height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
   }
   .certificate-paper {
     box-shadow: none !important;
+    border-radius: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    flex: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
     page-break-inside: avoid;
     break-inside: avoid;
+  }
+  .cert-border-outer {
+    width: 100% !important;
+    height: 100% !important;
+    flex: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    box-sizing: border-box !important;
+  }
+  .cert-border-inner {
+    width: 100% !important;
+    height: 100% !important;
+    flex: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    box-sizing: border-box !important;
+    padding: 10mm 16mm !important;
+  }
+  .cert-praise,
+  .cert-metrics-band,
+  .cert-rows-container {
+    max-width: 92% !important;
+    width: 100% !important;
   }
 }
