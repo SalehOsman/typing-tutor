@@ -594,6 +594,45 @@ function formatAccuracy(acc) {
   return Math.round(num);
 }
 
+/**
+ * Extracts trainee initials according to FEAT-22 / Requirement C specifications:
+ * - Trims input string and splits on whitespace.
+ * - Extracts first character (Unicode code point) of each of the first two words.
+ * - Latin letters are upper-cased.
+ * - One word -> returns its single first character.
+ * - Empty, blank, non-string -> returns "?".
+ *
+ * Examples:
+ * - "Saleh Osman" -> "SO"
+ * - "سارة أحمد علي" -> "سأ"
+ * - "  maria  " -> "M"
+ * - "" -> "?"
+ * @param {string} name
+ * @returns {string}
+ */
+function getInitials(name) {
+  if (typeof name !== 'string') return '?';
+  const trimmed = name.trim();
+  if (!trimmed) return '?';
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '?';
+
+  function initialOf(w) {
+    const chars = Array.from(w);
+    if (chars.length === 0) return '';
+    const ch = chars[0];
+    return /[a-zA-Z]/.test(ch) ? ch.toUpperCase() : ch;
+  }
+
+  if (words.length === 1) {
+    return initialOf(words[0]) || '?';
+  }
+  const i1 = initialOf(words[0]);
+  const i2 = initialOf(words[1]);
+  const res = i1 + i2;
+  return res || '?';
+}
+
 const TypingCoreApi = {
   LAM_ALEF_KEYS,
   KEY_LABELS_ENGLISH,
@@ -613,7 +652,8 @@ const TypingCoreApi = {
   buildWeakKeysDrill,
   calculateTypingMetrics,
   formatWpm,
-  formatAccuracy
+  formatAccuracy,
+  getInitials
 };
 
 if (typeof module !== 'undefined' && module.exports) {

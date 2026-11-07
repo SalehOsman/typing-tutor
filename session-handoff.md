@@ -1,5 +1,53 @@
 # Session Handoff - مدرب الطباعة (Arabic Typing Tutor)
 
+## Quality Gate Verification (FEAT-22: Task 014 — Bilingual UI Part 2)
+- **Branch**: `feature/FEAT-22` (active; never merged to main)
+- **Node.js Test Suite**: 120/120 tests passing (100% green) across all 7 suites in `tests/js/`.
+- **Rust Test Suite**: 147/147 tests passing (100% green) across all 27 test suites (`cargo test --all-targets`).
+- **Release Binary**: Standalone optimized executable built cleanly at `target/release/typing-tutor.exe`.
+- **Clippy**: 0 errors, 0 new warnings on `cargo clippy --all-targets`.
+- **Playwright DOM Check**: Dropdowns within window bounds in RTL and LTR, UI fonts switch correctly, exercise fonts switch correctly, zero Arabic interface strings under UI=en.
+- **Key Accomplishments in FEAT-22**:
+  1. **Mirrored Layout & CSS Logical Properties**:
+     - Converted physical properties to `inset-inline-start/end`, `margin-inline-start/end`, `padding-inline-start/end`, `border-inline-start/end`, `text-align: start`, `inset: 0`.
+     - Directional icons flip via `html[dir="ltr"] .directional-flip, html[dir="ltr"] #btn-modal-next svg { transform: scaleX(-1); }`.
+     - Dropdowns (`#dropdown-users`, `#dropdown-lessons`, etc.) stay completely within window boundaries in both RTL and LTR.
+     - Static regression test in `tests/js/layout_mirror.test.js` enforces allow-list.
+  2. **Fonts System**:
+     - UI font follows UI language: Arabic uses `Cairo, Almarai`, English uses `"Segoe UI Variable", "Segoe UI", system-ui, sans-serif`.
+     - Exercise font follows training language: Arabic exercises use Cairo/Amiri/Almarai/Tajawal; English exercises use Segoe UI Variable/Segoe UI/Consolas.
+     - Saved separately in `localStorage` under `font_ar` and `font_en` with error fallback.
+  3. **Trainee Menu Modernization**:
+     - Profile header with circular initials avatar (`TypingCore.getInitials(name)`), full name with ellipsis, level chip, and "Target X WPM · Best Y WPM" (using "—" for 0 sessions).
+     - Trainee list with initials avatar, level chip, speed column ("—" for 0), active row checkmark (`✓`).
+     - 4 unclipped actions in exact order: Add trainee, Manage trainees, Performance log, Analytics.
+     - Full keyboard navigation (Escape, ArrowUp/Down, Enter).
+  4. **Strict CSP & Complete Dialog Localization**:
+     - Dropped `'unsafe-inline'` from `script-src` in CSP meta tag.
+     - Removed 100% of inline `on*="..."` event handler attributes across `assets/ui/index.html`. All actions wired via `addEventListener`.
+     - Localized all remaining interface strings across Settings modal, Custom Article/Dictation modal, Analytics modal, Summary modal, and Certificate modal.
+     - Extended held-out test `tests/js/i18n_independence.test.js` verified zero Arabic interface text outside user names and exercise previews under UI=en.
+  5. **Modern Fluent App Icon**:
+     - Fluent keyboard vector at `assets/icon/keyboard-icon.svg`.
+     - Multi-resolution `assets/ui/app.ico` and `assets/ui/app.png` generated via `generate_icon.ps1`.
+     - Bound Tao window icon from resource 1 (`tao::platform::windows::IconExtWindows::from_resource(1, None)`).
+     - Favicon `<link rel="icon" href="app.png">` in `assets/ui/index.html`.
+
+### How to Try It
+```powershell
+# 1. Run Node.js test suites
+node --test tests/js/*.test.js
+
+# 2. Run Rust test suites
+cargo test --all-targets
+
+# 3. Build and launch release app
+cargo build --release
+.\target\release\typing-tutor.exe
+```
+
+---
+
 ## Quality Gate Verification (FEAT-19 Fix Round 1: Task 013)
 - **Branch**: `feature/FEAT-19`
 - **Node.js Test Suite**: 107/107 tests passing (100% green) across all 6 suites in `tests/js/`.

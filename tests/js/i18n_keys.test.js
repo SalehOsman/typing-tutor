@@ -283,3 +283,59 @@ test('test_index_html_unkeyed_arabic_error_path_detects_injected_offenders', () 
   assert.equal(offenders[2].type, 'title');
   assert.equal(offenders[2].value, 'زر بدون مفتاح');
 });
+
+test('test_index_html_csp_script_src_no_unsafe_inline', () => {
+  const html = fs.readFileSync(indexHtmlPath, 'utf8');
+  const cspMatch = html.match(/<meta\s+http-equiv=["']Content-Security-Policy["']\s+content="([^"]+)"/i);
+  assert.ok(cspMatch, 'index.html must have a Content-Security-Policy meta tag');
+  const csp = cspMatch[1];
+
+  // Extract script-src directive
+  const scriptSrcMatch = csp.match(/script-src\s+([^;]+)/i);
+  assert.ok(scriptSrcMatch, 'CSP must contain script-src directive');
+  const scriptSrc = scriptSrcMatch[1];
+
+  assert.ok(scriptSrc.includes("'self'"), "script-src must include 'self'");
+  assert.ok(
+    !scriptSrc.includes("'unsafe-inline'"),
+    "script-src must NOT contain 'unsafe-inline' for secure execution"
+  );
+
+  // style-src must retain 'unsafe-inline' because index.html and dynamic elements use inline style attributes (e.g. style="display: none;")
+  const styleSrcMatch = csp.match(/style-src\s+([^;]+)/i);
+  assert.ok(styleSrcMatch, 'CSP must contain style-src directive');
+  assert.ok(
+    styleSrcMatch[1].includes("'unsafe-inline'"),
+    "style-src must retain 'unsafe-inline' for inline display:none attributes"
+  );
+});
+
+test('test_index_html_zero_inline_event_handlers', () => {
+  const html = fs.readFileSync(indexHtmlPath, 'utf8');
+  const inlineHandlerRegex = /\s(on[a-z]+)=["'][^"']*["']/gi;
+  const matches = [];
+  let m;
+  while ((m = inlineHandlerRegex.exec(html)) !== null) {
+    const line = html.substring(0, m.index).split('\n').length;
+    matches.push({ line, attr: m[1], match: m[0].trim() });
+  }
+
+  assert.deepStrictEqual(
+    matches,
+    [],
+    `Found ${matches.length} inline event handler(s) in index.html: ` +
+      matches.map(x => `Line ${x.line}: ${x.match}`).join(', ')
+  );
+});
+
+test('test_index_html_inline_event_handlers_error_path_detects_injected_handler', () => {
+  const testHtml = '<button id="btn-test" onclick="handleClick()">Click</button>';
+  const inlineHandlerRegex = /\s(on[a-z]+)=["'][^"']*["']/gi;
+  const matches = [];
+  let m;
+  while ((m = inlineHandlerRegex.exec(testHtml)) !== null) {
+    matches.push(m[1].toLowerCase());
+  }
+  assert.equal(matches.length, 1, 'Error path must catch injected onclick handler');
+  assert.equal(matches[0], 'onclick');
+});

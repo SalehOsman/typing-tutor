@@ -130,14 +130,24 @@ function encodeDictationPayload(metadata, audioBytes) {
   return payload;
 }
 
+function getTranslator(customT) {
+  if (typeof customT === 'function') return customT;
+  if (typeof globalThis !== 'undefined' && typeof globalThis.t === 'function') return globalThis.t;
+  if (typeof window !== 'undefined' && typeof window.t === 'function') return window.t;
+  return (k) => k;
+}
+
 function renderDictationDropdownItemHtml(item, idx, isEn) {
   const prefix = isEn ? `Track ${idx + 1}` : `مقطع ${idx + 1}`;
   return `<div class="nav-dropdown-item" data-dictation-id="${escapeHtml(item.id)}"><span>${prefix}: ${escapeHtml(item.title)}</span></div>`;
 }
 
-function renderCustomDictationRowHtml(d) {
-  const langLabel = d.language === 'english' ? 'English' : 'عربي';
+function renderCustomDictationRowHtml(d, customT) {
+  const t = getTranslator(customT);
+  const langLabel = d.language === 'english' ? 'English' : (t('common.lang_ar') || 'عربي');
   const sizeKb = ((d.size_bytes || 0) / 1024).toFixed(1);
+  const practiceLabel = t('common.practice') || 'تدرب الآن';
+  const deleteLabel = t('common.delete') || 'حذف';
   return `
     <div class="custom-item-row">
       <div>
@@ -145,54 +155,76 @@ function renderCustomDictationRowHtml(d) {
         <span class="custom-item-meta">(${langLabel} - ${sizeKb} KB)</span>
       </div>
       <div style="display: flex; gap: 6px;">
-        <button class="btn btn-primary btn-sm btn-practice-dictation" data-dictation-id="${escapeHtml(d.id)}">تدرب الآن</button>
-        <button class="btn btn-secondary btn-sm btn-delete-dictation" data-dictation-id="${escapeHtml(d.id)}">حذف</button>
+        <button class="btn btn-primary btn-sm btn-practice-dictation" data-dictation-id="${escapeHtml(d.id)}">${escapeHtml(practiceLabel)}</button>
+        <button class="btn btn-secondary btn-sm btn-delete-dictation" data-dictation-id="${escapeHtml(d.id)}">${escapeHtml(deleteLabel)}</button>
       </div>
     </div>
   `;
 }
 
-function renderCustomArticleRowHtml(a) {
+function renderCustomArticleRowHtml(a, customT) {
+  const t = getTranslator(customT);
+  const deleteLabel = t('common.delete') || 'حذف';
   return `
     <div class="custom-item-row">
       <div>
         <span class="custom-item-title">${escapeHtml(a.title)}</span>
         <span class="custom-item-meta">(${escapeHtml(a.category)})</span>
       </div>
-      <button class="btn btn-secondary btn-sm btn-delete-custom-article" data-article-id="${escapeHtml(a.id)}">حذف</button>
+      <button class="btn btn-secondary btn-sm btn-delete-custom-article" data-article-id="${escapeHtml(a.id)}">${escapeHtml(deleteLabel)}</button>
     </div>
   `;
 }
 
-function renderTraineeCardHtml(p, isActive, totalTrainees) {
+function renderTraineeCardHtml(p, isActive, totalTrainees, customT, customFormatLevel) {
+  const t = getTranslator(customT);
   const totalSessions = (p.history || []).length;
-  const bestWpm = Math.round(p.best_net_wpm || 0);
+  const bestWpmNum = Math.round(p.best_net_wpm || 0);
+  const wpmUnit = t('stats.wpm_unit') || 'ك/د';
+  const bestWpmStr = totalSessions > 0 ? `${bestWpmNum} ${wpmUnit}` : (t('users.stats_none') || '—');
+  const switchLabel = t('trainees.switch_btn') || 'اختيار المتدرب';
   const switchBtn = !isActive
-    ? `<button class="btn btn-secondary btn-sm btn-switch-trainee" data-trainee-name="${escapeHtml(p.name)}">تبديل للمتدرب</button>`
+    ? `<button class="btn btn-secondary btn-sm btn-switch-trainee" data-trainee-name="${escapeHtml(p.name)}">${escapeHtml(switchLabel)}</button>`
     : '';
-  const delDisabled = totalTrainees <= 1 ? 'disabled title="لا يمكن حذف المتدرب الوحيد في النظام"' : '';
+  const cannotDelTitle = t('trainees.cannot_delete_only') || 'لا يمكن حذف المتدرب الوحيد في النظام';
+  const delDisabled = totalTrainees <= 1 ? `disabled title="${escapeHtml(cannotDelTitle)}"` : '';
+
+  const formatLvl = typeof customFormatLevel === 'function'
+    ? customFormatLevel
+    : (typeof globalThis !== 'undefined' && typeof globalThis.formatLevel === 'function' ? globalThis.formatLevel : (x => x || 'مبتدئ'));
+
+  const initials = (typeof globalThis !== 'undefined' && globalThis.TypingCore && typeof globalThis.TypingCore.getInitials === 'function')
+    ? globalThis.TypingCore.getInitials(p.name)
+    : (p.name ? Array.from(p.name)[0] : '?');
+
+  const levelStr = formatLvl(p.level || 'مبتدئ');
+  const targetLabel = t('users.target_wpm_label') ? t('users.target_wpm_label').replace(/[:\(].*$/, '').trim() : 'الهدف';
+  const activePillLabel = t('trainees.active_pill') || 'المتدرب الحالي';
+  const sessionsLabel = t('trainees.sessions_label') || 'الجلسات:';
+  const bestSpeedLabel = t('trainees.best_speed_label') || 'أعلى سرعة:';
+  const deleteBtnLabel = t('trainees.delete_btn') || 'حذف المتدرب';
 
   return `
     <div class="trainee-card ${isActive ? 'active-trainee-card' : ''}">
       <div class="trainee-card-head">
         <div class="trainee-avatar-title">
-          <div class="trainee-avatar-circle">👤</div>
+          <div class="trainee-avatar-circle">${escapeHtml(initials)}</div>
           <div>
-            <div class="trainee-name-bold">${escapeHtml(p.name)}</div>
-            <div style="font-size: 11px; color: var(--text-secondary);">${escapeHtml(p.level || 'مبتدئ')} • الهدف: ${p.target_wpm || 40} ك/د</div>
+            <div class="trainee-name-bold" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
+            <div style="font-size: 11px; color: var(--text-secondary);">${escapeHtml(levelStr)} • ${escapeHtml(targetLabel)}: ${p.target_wpm || 30} ${escapeHtml(wpmUnit)}</div>
           </div>
         </div>
-        ${isActive ? '<span class="trainee-active-pill">المتدرب النشط</span>' : ''}
+        ${isActive ? `<span class="trainee-active-pill">${escapeHtml(activePillLabel)}</span>` : ''}
       </div>
       <div class="trainee-stats-row">
-        <span>الجلسات: <strong>${totalSessions}</strong></span>
-        <span>أفضل سرعة: <strong>${bestWpm} ك/د</strong></span>
+        <span>${escapeHtml(sessionsLabel)} <strong>${totalSessions}</strong></span>
+        <span>${escapeHtml(bestSpeedLabel)} <strong>${escapeHtml(bestWpmStr)}</strong></span>
       </div>
       <div class="trainee-actions-bar">
         ${switchBtn}
         <button class="btn-delete-trainee" ${delDisabled} data-trainee-name="${escapeHtml(p.name)}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 12px; height: 12px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-          <span>حذف المتدرب</span>
+          <span>${escapeHtml(deleteBtnLabel)}</span>
         </button>
       </div>
     </div>

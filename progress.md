@@ -496,3 +496,36 @@
   - `cargo test --all-targets`: 147 passed, 0 failed across 27 Rust suites.
   - `cargo clippy --all-targets`: 0 errors, 15 pre-existing warnings (0 new warnings).
   - `cargo build --release`: Built standalone release binary cleanly.
+
+## 2026-11-07 - FEAT-22: Bilingual UI Part 2 — Mirrored Layout, English Fonts, Trainee Menu, Remaining Dialogs, App Icon (Task 014)
+
+- **Completed FEAT-22 Implementation (Task 014)**:
+  - **A. Mirrored Layout & Logical Properties**:
+    - Converted physical CSS properties across `assets/ui/style.css` to CSS logical properties (`inset-inline-start/end`, `margin-inline-start/end`, `padding-inline-start/end`, `border-inline-start/end`, `text-align: start`, `inset: 0`).
+    - Added directional SVG flipping in LTR (`html[dir="ltr"] .directional-flip, html[dir="ltr"] #btn-modal-next svg { transform: scaleX(-1); }`).
+    - Ensured dropdown menus (`#dropdown-users`, `#dropdown-lessons`, etc.) stay strictly within window boundaries in both RTL and LTR via `inset-inline-start: auto; inset-inline-end: 0;` and flex alignment.
+    - Verified with static scanner `tests/js/layout_mirror.test.js` enforcing zero unauthorized physical directional properties.
+  - **B. Fonts System**:
+    - Separated UI font (`--font-ui`: `Cairo, Almarai...` for Arabic, `"Segoe UI Variable", "Segoe UI", system-ui, sans-serif` for English) from exercise font (`--font-exercise`).
+    - Separated exercise font storage in `localStorage`: `font_ar` (Cairo, Amiri, Almarai, Tajawal) and `font_en` (Segoe UI Variable, Segoe UI, Consolas) with try/catch fallback on corrupted data.
+    - Font picker in Settings Preferences dynamically adapts options based on active training language.
+  - **C. Trainee Menu**:
+    - Header featuring circular initials avatar (`TypingCore.getInitials(name)`), full name with ellipsis, level chip, and dynamic stats ("Target X WPM · Best Y WPM", using em-dash "—" for 0 sessions).
+    - Trainee list with initials avatar, level chip, speed column ("—" for 0 sessions), and active checkmark (`✓`).
+    - Four unclipped action items in exact order: Add trainee, Manage trainees, Performance log, Analytics.
+    - Full keyboard navigation (Escape to close, Arrows to navigate, Enter to select).
+  - **D. Dynamic Translations, CSP & Zero Inline Handlers**:
+    - Dropped `'unsafe-inline'` from `script-src` in CSP meta tag (`default-src 'self' app:; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' app:; img-src 'self' data:; media-src 'self' blob: app:; connect-src 'self' app:;`).
+    - Removed 100% of inline `on*="..."` event handler attributes from `assets/ui/index.html`. Wired all buttons, selects, and dialogs via `addEventListener` in `setupEventListeners()` in `app.js`.
+    - Localized all remaining interface strings across Settings modal, Custom Article/Dictation modal, Analytics modal, Summary modal, and Certificate modal.
+    - Extended held-out test `tests/js/i18n_independence.test.js` opened all dialogs under UI=en and verified zero Arabic interface text outside trainee names and exercise preview text.
+  - **F. Modern Fluent App Icon**:
+    - Generated multi-resolution `assets/ui/app.ico` (16, 20, 24, 32, 48, 64, 256) and `assets/ui/app.png` from SVG vector `assets/icon/keyboard-icon.svg` via `generate_icon.ps1`.
+    - Bound Tao window icon from PE resource 1 in `src/ui/window.rs` (`tao::platform::windows::IconExtWindows::from_resource(1, None)`).
+    - Added `<link rel="icon" href="app.png">` in `assets/ui/index.html`.
+- **Verification Summary**:
+  - `node --test tests/js/*.test.js`: 120/120 tests passed across 7 test suites (0 failed).
+  - `cargo test --all-targets`: 147 passed, 0 failed across 27 Rust suites.
+  - `cargo clippy --all-targets`: 0 errors, 0 new warnings.
+  - `cargo build --release`: Standalone release executable built cleanly.
+  - Playwright live DOM evaluation: verified dropdown coordinates, font-family switches, and zero untranslated Arabic in modals under UI=en.

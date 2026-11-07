@@ -38,7 +38,8 @@ fn test_ui_settings_and_features_dom_elements() {
     assert!(html_content.contains("id=\"cert-trainee-name\""), "Certificate trainee name must exist");
     assert!(html_content.contains("id=\"cert-net-wpm\""), "Certificate Net WPM must exist");
     assert!(html_content.contains("id=\"cert-accuracy\""), "Certificate accuracy must exist");
-    assert!(html_content.contains("onclick=\"printCertificate()\""), "Print certificate action must exist");
+    assert!(html_content.contains("id=\"btn-print-certificate\""), "Print certificate action must exist");
+    assert!(js_content.contains("btn-print-certificate") && js_content.contains("printCertificate"), "Print certificate button must be bound in app.js");
 
     // 5. JavaScript functions verification
     assert!(js_content.contains("function confirmDeleteTrainee"), "confirmDeleteTrainee must exist in app.js");
