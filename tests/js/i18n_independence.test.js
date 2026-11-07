@@ -90,7 +90,25 @@ function createTestSandbox() {
     };
     Object.defineProperty(el, 'innerHTML', {
       get() { return this._innerHTML || ''; },
-      set(val) { this._innerHTML = String(val || ''); }
+      set(val) {
+        this._innerHTML = String(val || '');
+        children.length = 0;
+        if (this._innerHTML) {
+          const itemRegex = /<([a-zA-Z0-9_-]+)([^>]*)>([\s\S]*?)<\/\1>|<([a-zA-Z0-9_-]+)([^>]*)\/>/g;
+          let m;
+          while ((m = itemRegex.exec(this._innerHTML)) !== null) {
+            const tag = m[1] || m[4];
+            const childEl = makeElement(tag);
+            childEl.innerHTML = m[3] || '';
+            const idMatch = (m[2] || m[5] || '').match(/id=["']([^"']+)["']/);
+            if (idMatch) {
+              childEl.id = idMatch[1];
+              elementsById.set(childEl.id, childEl);
+            }
+            children.push(childEl);
+          }
+        }
+      }
     });
     return el;
   }
@@ -111,7 +129,10 @@ function createTestSandbox() {
     'lbl-completed-bar-msg', 'lbl-inline-repeat', 'lbl-inline-summary', 'lbl-inline-next',
     'nav-tab-lessons', 'nav-tab-tests', 'nav-tab-articles', 'nav-tab-dictation', 'nav-tab-game',
     'stat-best-wpm', 'stat-avg-wpm', 'stat-avg-accuracy', 'stat-total-time',
-    'analytics-student-name', 'analytics-target-badge', 'tbody-user-sessions'
+    'analytics-student-name', 'analytics-target-badge', 'tbody-user-sessions',
+    'left-hand-card', 'right-hand-card', 'badge-left-finger', 'badge-right-finger',
+    'hand-l-pinky', 'hand-l-ring', 'hand-l-middle', 'hand-l-index', 'hand-l-thumb',
+    'hand-r-thumb', 'hand-r-index', 'hand-r-middle', 'hand-r-ring', 'hand-r-pinky'
   ];
 
   for (const id of knownIds) {
@@ -164,6 +185,31 @@ function createTestSandbox() {
       return null;
     },
     querySelectorAll: (sel) => {
+      const allEls = [];
+      function collect(el) {
+        allEls.push(el);
+        if (el.children) {
+          for (const c of el.children) collect(c);
+        }
+      }
+      for (const el of elementsById.values()) {
+        collect(el);
+      }
+      if (sel === '[data-i18n]') {
+        return allEls.filter(el => el.getAttribute && el.getAttribute('data-i18n'));
+      }
+      if (sel === '[data-i18n-title]') {
+        return allEls.filter(el => el.getAttribute && el.getAttribute('data-i18n-title'));
+      }
+      if (sel === '[data-i18n-placeholder]') {
+        return allEls.filter(el => el.getAttribute && el.getAttribute('data-i18n-placeholder'));
+      }
+      if (sel === '[data-i18n-aria-label]') {
+        return allEls.filter(el => el.getAttribute && el.getAttribute('data-i18n-aria-label'));
+      }
+      if (sel === '.key.active, .key.shift-active' || sel === '.finger-col.active, .finger-col.shift-active') {
+        return [];
+      }
       return [];
     }
   };
@@ -372,4 +418,112 @@ test('test_physical_layout_direction_invariant', () => {
     /\.guide-section\s*\{[^}]*direction:\s*ltr\s*!important/i.test(styleCss),
     'style.css must enforce direction: ltr !important on guide-section'
   );
+});
+
+test('test_main_screen_has_zero_arabic_text_when_ui_english', () => {
+  const { sandbox, elementsById } = createTestSandbox();
+
+  // Set UI language to English
+  sandbox.setUiLanguage('en', true);
+
+  // Assert dropdowns are populated and non-empty after init in English UI (Reviewer Note 2)
+  const lessonsDropdown = elementsById.get('dropdown-lessons');
+  const testsDropdown = elementsById.get('dropdown-tests');
+  assert.ok(lessonsDropdown.children.length > 0, 'dropdown-lessons must be populated with items after init');
+  assert.ok(testsDropdown.children.length > 0, 'dropdown-tests must be populated with items after init');
+
+  // Verify dropdowns in Arabic UI as well
+  sandbox.setUiLanguage('ar', false);
+  assert.ok(lessonsDropdown.children.length > 0, 'dropdown-lessons must be populated in Arabic UI');
+  assert.ok(testsDropdown.children.length > 0, 'dropdown-tests must be populated in Arabic UI');
+
+  // Switch back to English UI for main screen inspection
+  sandbox.setUiLanguage('en', false);
+
+  const arabicRegex = /[\u0600-\u06FF]/;
+  const mainScreenIds = [
+    'exercise-title',
+    'exercise-instruction',
+    'val-time',
+    'val-acc',
+    'val-net-wpm',
+    'val-gross-wpm',
+    'val-correct',
+    'val-errors',
+    'val-rating',
+    'user-display-level',
+    'pace-target-text',
+    'pace-delta-badge',
+    'badge-left-finger',
+    'badge-right-finger'
+  ];
+
+  const offenders = [];
+  for (const id of mainScreenIds) {
+    const el = elementsById.get(id);
+    if (!el) continue;
+    // For finger badges, strip the training exercise character in parentheses: e.g. "Pinky (ك)" -> "Pinky"
+    const textToCheck = (id === 'badge-left-finger' || id === 'badge-right-finger')
+      ? (el.textContent || '').replace(/\([^)]*\)/, '').trim()
+      : (el.textContent || '');
+    if (textToCheck && arabicRegex.test(textToCheck)) {
+      offenders.push(`Element #${id} has Arabic text: "${el.textContent}"`);
+    }
+    if (el.title && arabicRegex.test(el.title)) {
+      offenders.push(`Element #${id} has Arabic title: "${el.title}"`);
+    }
+  }
+
+  assert.deepStrictEqual(
+    offenders,
+    [],
+    `Main screen contains Arabic text when UI is English:\n${offenders.join('\n')}`
+  );
+
+  // When training language is ALSO English, even the finger badge character has zero Arabic
+  sandbox.toggleLanguage();
+  sandbox.updateVisualGuide();
+  const badgeRightEn = elementsById.get('badge-right-finger').textContent;
+  const badgeLeftEn = elementsById.get('badge-left-finger').textContent;
+  assert.ok(!arabicRegex.test(badgeRightEn), `badge-right-finger must contain zero Arabic when training in English: "${badgeRightEn}"`);
+  assert.ok(!arabicRegex.test(badgeLeftEn), `badge-left-finger must contain zero Arabic when training in English: "${badgeLeftEn}"`);
+});
+
+test('test_main_screen_error_path_flags_untranslated_arabic_node', () => {
+  const arabicRegex = /[\u0600-\u06FF]/;
+  const mockElements = [
+    { id: 'clean-el', textContent: 'Speed: 30 WPM' },
+    { id: 'arabic-el', textContent: 'الدرس 1: تمرين تفاعلي' }
+  ];
+
+  const detected = mockElements.filter(el => arabicRegex.test(el.textContent));
+  assert.equal(detected.length, 1);
+  assert.equal(detected[0].id, 'arabic-el');
+});
+
+test('test_finger_badge_and_level_translations_in_both_languages', () => {
+  const { sandbox, elementsById } = createTestSandbox();
+
+  // Test formatLevel
+  assert.equal(typeof sandbox.formatLevel, 'function', 'formatLevel must be exported as a function');
+
+  // English UI
+  sandbox.setUiLanguage('en', false);
+  assert.equal(sandbox.formatLevel('مبتدئ'), 'Beginner');
+  assert.equal(sandbox.formatLevel('متوسط'), 'Intermediate');
+  assert.equal(sandbox.formatLevel('متقدم'), 'Advanced');
+  assert.equal(sandbox.formatLevel('Beginner'), 'Beginner');
+  assert.equal(sandbox.formatLevel('Intermediate'), 'Intermediate');
+  assert.equal(sandbox.formatLevel('Advanced'), 'Advanced');
+  assert.equal(sandbox.formatLevel('Custom Level'), 'Custom Level', 'Unknown level must be shown as stored');
+
+  // Arabic UI
+  sandbox.setUiLanguage('ar', false);
+  assert.equal(sandbox.formatLevel('مبتدئ'), 'مبتدئ');
+  assert.equal(sandbox.formatLevel('متوسط'), 'متوسط');
+  assert.equal(sandbox.formatLevel('متقدم'), 'متقدم');
+  assert.equal(sandbox.formatLevel('Beginner'), 'مبتدئ');
+  assert.equal(sandbox.formatLevel('Intermediate'), 'متوسط');
+  assert.equal(sandbox.formatLevel('Advanced'), 'متقدم');
+  assert.equal(sandbox.formatLevel('Custom Level'), 'Custom Level', 'Unknown level must be shown as stored');
 });

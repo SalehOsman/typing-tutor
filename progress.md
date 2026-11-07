@@ -469,3 +469,30 @@
   - `cargo test --all-targets`: 147 passed, 0 failed across 27 Rust suites.
   - `cargo build --release`: Built standalone release binary cleanly.
   - `cargo clippy --all-targets`: 0 errors, 0 new warnings introduced.
+
+## 2026-11-07 - FEAT-19 Fix Round 1: Bilingual UI Main Screen & Index.html Translation Parity (Task 013)
+
+- **Completed FEAT-19 Review Fixes (Task 013)**:
+  - **Main Screen Complete English Translation (Finding 1)**:
+    - Updated window title bar: `titlebar.title` = "Typing Tutor" (en) / "مدرب الطباعة" (ar), `app.title` = "Typing Tutor" (en) / "مدرب الطباعة" (ar).
+    - Default exercise title and instructions dynamically translated via `updateExerciseHeader()` called on startup, exercise switch, and UI language changes (`exercise.default_title`, `exercise.default_instruction`).
+    - Hand guide finger names, hand tags, dock finger labels, titles, and initial badges translated dynamically in both directions via `updateVisualGuide()`.
+    - Active finger badge translated (`guide.active_finger_badge`, `guide.finger_space_label`, and localized finger name), verified to display English finger name even when training in Arabic (e.g. "Pinky (ك)").
+    - Trainee user level name translation helper `formatLevel(level)`: maps `"مبتدئ"` -> `"Beginner"`, `"متوسط"` -> `"Intermediate"`, `"متقدم"` -> `"Advanced"` (and reverse when UI=ar) across header badges and user dropdown items without altering underlying stored profile strings (Reviewer Note 1).
+  - **Elimination of Unkeyed Arabic in `index.html` (Finding 2)**:
+    - Deleted 27 stale static dropdown markup entries in `#dropdown-lessons` (14 items), `#dropdown-tests` (6 items), and `#dropdown-articles` (7 items) that were duplicates of dynamic JS population.
+    - Verified dynamic population on init in both UI=ar and UI=en leaves dropdowns non-empty and localized (Reviewer Note 2).
+    - Added `data-i18n*` attributes (`data-i18n`, `data-i18n-title`, `data-i18n-placeholder`, `data-i18n-aria-label`) across all remaining 104 Arabic text nodes and attributes outside `#keyboard-view` and `#text-display`.
+    - Static scanner in `tests/js/i18n_keys.test.js` reduced unkeyed Arabic offenders from 131 to exactly 0. Added regression test and error-path injection test.
+  - **Key Parity & Native Language Options (Finding 3)**:
+    - Expanded `assets/ui/i18n/ar.json` and `assets/ui/i18n/en.json` by 94 new keys to 272 keys total, maintaining strict 100% key parity and zero empty values.
+    - Configured `settings.preferences.ui_language_title` = "Interface language:" (en) / "لغة الواجهة:" (ar).
+    - Configured native UI language selector option names: "العربية" (`ui_lang_ar`) and "English" (`ui_lang_en`), ensuring only the native Arabic option contains Arabic characters when UI=en.
+  - **Real WebView2 Runtime Verification (Reviewer Note 3)**:
+    - Launched `target/release/typing-tutor.exe` in real WebView2 mode with clean isolated temporary `%APPDATA%` and `%LOCALAPPDATA%`.
+    - Connected via Chrome DevTools Protocol (CDP port 9333): switched UI language to English, traversed all DOM containers on main screen and Settings Preferences, confirming 0 unkeyed/unexpected Arabic text nodes.
+- **Verification Summary**:
+  - `node --test tests/js/*.test.js`: 107/107 tests passed across 6 test suites (0 failed).
+  - `cargo test --all-targets`: 147 passed, 0 failed across 27 Rust suites.
+  - `cargo clippy --all-targets`: 0 errors, 15 pre-existing warnings (0 new warnings).
+  - `cargo build --release`: Built standalone release binary cleanly.

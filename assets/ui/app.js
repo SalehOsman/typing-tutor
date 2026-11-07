@@ -224,6 +224,7 @@ function setUiLanguage(lang, persist = true) {
 
     applyUiTranslations();
     if (typeof updateNavLabels === 'function') updateNavLabels();
+    if (typeof updateExerciseHeader === 'function') updateExerciseHeader();
     if (typeof populateLessonsDropdown === 'function') populateLessonsDropdown(currentLanguage);
     if (typeof populateTestsDropdown === 'function') populateTestsDropdown(currentLanguage);
     if (typeof populateArticlesDropdown === 'function') populateArticlesDropdown(currentLanguage);
@@ -231,6 +232,7 @@ function setUiLanguage(lang, persist = true) {
     if (typeof updateTrainingLangToggleTooltip === 'function') updateTrainingLangToggleTooltip();
     if (typeof renderUserHeader === 'function') renderUserHeader();
     if (typeof updateStatsDisplay === 'function') updateStatsDisplay();
+    if (typeof updateVisualGuide === 'function') updateVisualGuide();
   }
 }
 
@@ -283,6 +285,50 @@ function formatAccuracyDisplay(val) {
   }
   const n = Number(val);
   return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : 0;
+}
+
+function formatLevel(level) {
+  if (!level) return (typeof t === 'function') ? t('level.beginner') : 'مبتدئ';
+  const str = String(level).trim();
+  const normalized = str.toLowerCase();
+  if (normalized === 'مبتدئ' || normalized === 'beginner') {
+    return (typeof t === 'function') ? t('level.beginner') : str;
+  }
+  if (normalized === 'متوسط' || normalized === 'intermediate') {
+    return (typeof t === 'function') ? t('level.intermediate') : str;
+  }
+  if (normalized === 'متقدم' || normalized === 'advanced') {
+    return (typeof t === 'function') ? t('level.advanced') : str;
+  }
+  return str;
+}
+
+function updateExerciseHeader() {
+  if (typeof document === 'undefined') return;
+  const titleEl = document.getElementById('exercise-title');
+  if (!titleEl) return;
+  if (currentExerciseType === 'lesson') {
+    const num = currentLessonId || 1;
+    const stages = getCurriculumStages(currentLanguage);
+    let catalogTitle = null;
+    for (const stg of stages) {
+      const found = (stg.lessons || []).find(l => l.id === num);
+      if (found && found.title) {
+        catalogTitle = found.title;
+        break;
+      }
+    }
+    titleEl.textContent = catalogTitle || (currentUiLanguage === 'ar'
+      ? `الدرس ${num}: تمرين تفاعلي مكثف`
+      : `Lesson ${num}: Interactive Speed Drill`);
+  } else if (currentExerciseType === 'test') {
+    const num = currentTestId || 1;
+    const tests = getCurriculumTests(currentLanguage);
+    const found = tests.find(t => t.id === num);
+    titleEl.textContent = (found && found.title) ? found.title : (currentUiLanguage === 'ar'
+      ? `اختبار ${num}: اختبار سرعة ودقة الطباعة`
+      : `Test ${num}: Speed & Accuracy Test`);
+  }
 }
 
 let saveErrorBannerTimer = null;
@@ -591,8 +637,14 @@ function renderUserHeader() {
   const profile = getActiveProfile();
   const nameEl = document.getElementById('user-display-name');
   const levelEl = document.getElementById('user-display-level');
-  if (nameEl) nameEl.textContent = profile.name;
-  if (levelEl) levelEl.textContent = profile.level;
+  if (nameEl) {
+    if (profile.name === 'المتدرب' || profile.name === 'Trainee') {
+      nameEl.textContent = (typeof t === 'function') ? t('users.default_name') : profile.name;
+    } else {
+      nameEl.textContent = profile.name;
+    }
+  }
+  if (levelEl) levelEl.textContent = formatLevel(profile.level);
   populateUsersDropdown();
 }
 
@@ -613,10 +665,10 @@ function populateUsersDropdown() {
     const left = document.createElement('div');
     left.className = 'user-item-meta';
     const strongEl = document.createElement('strong');
-    strongEl.textContent = p.name;
+    strongEl.textContent = (p.name === 'المتدرب' || p.name === 'Trainee') ? t('users.default_name') : p.name;
     const subEl = document.createElement('span');
     subEl.className = 'user-sub';
-    subEl.textContent = ` ${p.level} • ${formatWpmDisplay(p.best_net_wpm)} ${t('stats.wpm_unit')}`;
+    subEl.textContent = ` ${formatLevel(p.level)} • ${formatWpmDisplay(p.best_net_wpm)} ${t('stats.wpm_unit')}`;
     left.appendChild(strongEl);
     left.appendChild(subEl);
 
@@ -1963,8 +2015,15 @@ function updateVisualGuide() {
   }
 
   // Update finger badge label
-  const fingerName = FINGER_NAMES_ARABIC[info.finger] || info.finger;
-  const labelText = `${fingerName} (${displayChar === ' ' ? 'مسافة' : displayChar})`;
+  const fingerKey = 'guide.finger_' + info.finger;
+  const fingerName = (typeof t === 'function' && t(fingerKey) !== fingerKey)
+    ? t(fingerKey)
+    : (FINGER_NAMES_ARABIC[info.finger] || info.finger);
+  const spaceLabel = (typeof t === 'function' && t('guide.space') !== 'guide.space')
+    ? t('guide.space')
+    : (currentUiLanguage === 'ar' ? 'مسافة' : 'Space');
+  const charLabel = (displayChar === ' ') ? spaceLabel : displayChar;
+  const labelText = `${fingerName} (${charLabel})`;
 
   if (info.hand === 'left') {
     if (badgeLeft) badgeLeft.textContent = labelText;
@@ -4388,6 +4447,8 @@ if (typeof window !== 'undefined') {
   window.updateTrainingLangToggleTooltip = updateTrainingLangToggleTooltip;
   window.toggleLanguage = toggleLanguage;
   window.showSummaryModal = showSummaryModal;
+  window.formatLevel = formatLevel;
+  window.updateExerciseHeader = updateExerciseHeader;
   try {
     Object.defineProperty(window, 'currentUiLanguage', {
       get: () => currentUiLanguage,

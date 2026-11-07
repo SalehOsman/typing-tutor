@@ -18,15 +18,15 @@
           <path d="M8 12h.01"></path><path d="M12 12h.01"></path><path d="M16 12h.01"></path>
           <path d="M7 16h10"></path>
         </svg>
-        <span data-i18n="titlebar.title">مدرب الطباعة - Typing Tutor</span>
+        <span data-i18n="titlebar.title">مدرب الطباعة</span>
       </div>
 
       <!-- User Profile Pill & Dropdown -->
       <div class="dropdown-wrapper">
         <button class="user-pill" id="user-profile-pill" onclick="toggleDropdown('dropdown-users')" title="إدارة المتدربين والملف الشخصي" data-i18n-title="header.user_profile">
           <span class="user-avatar">👤</span>
-          <span class="user-name" id="user-display-name">المتدرب</span>
-          <span class="user-level-tag" id="user-display-level">مبتدئ</span>
+          <span class="user-name" id="user-display-name" data-i18n="users.default_name">المتدرب</span>
+          <span class="user-level-tag" id="user-display-level" data-i18n="level.beginner">مبتدئ</span>
           <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
         <div class="nav-dropdown user-dropdown" id="dropdown-users">
@@ -61,24 +61,10 @@
             <span data-i18n="nav.lessons">الدروس</span>
           </button>
           <div class="nav-dropdown" id="dropdown-lessons">
-            <div class="nav-dropdown-item" onclick="loadLesson(1)"><span>الدرس 1: صف الارتكاز (كمنت شسيب)</span></div>
-            <div class="nav-dropdown-item" onclick="loadLesson(2)"><span>الدرس 2: صف الارتكاز ومفتاح عالي</span></div>
-            <div class="nav-dropdown-item" onclick="loadLesson(3)"><span>الدرس 3: الصف الثالث (الحروف العليا)</span></div>
-            <div class="nav-dropdown-item" onclick="loadLesson(4)"><span>الدرس 4: الصف الأول (الحروف السفلى)</span></div>
-            <div class="nav-dropdown-item" onclick="loadLesson(5)"><span>الدرس 5: الصف الأول ومفتاح عالي</span></div>
-            <div class="nav-dropdown-item" onclick="loadLesson(6)"><span>الدرس 6: الصف الرابع (الأرقام)</span></div>
-            <div class="nav-dropdown-item" onclick="loadLesson(7)"><span>الدرس 7: الصف الرابع ومفتاح عالي</span></div>
-            <div class="nav-dropdown-item" onclick="loadLesson(8)"><span>الدرس 8: علامات التشكيل</span></div>
-            <div class="nav-dropdown-item" onclick="loadLesson(9)"><span>الدرس 9: تدريب الخنصر</span></div>
-            <div class="nav-dropdown-item" onclick="loadLesson(10)"><span>الدرس 10: تدريب السبابة والوسطى</span></div>
-            <div class="nav-dropdown-item" onclick="loadLesson(11)"><span>الدرس 11: تدريب شامل</span></div>
-            <div class="nav-dropdown-item" onclick="loadLesson(12)"><span>الدرس 12: تدريب السرعة العالية</span></div>
-            <div class="nav-dropdown-item" onclick="loadLesson(13)"><span>الدرس 13: الأقواس ورموز البرمجة</span></div>
-            <div class="nav-dropdown-item" onclick="loadLesson(14)"><span>الدرس 14: العمليات الرياضية والترقيم</span></div>
             <div class="dropdown-divider"></div>
             <div class="nav-dropdown-item action-item" id="btn-weak-keys-drill" onclick="startWeakKeysDrill()">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
-              <span>🎯 تمرين نقاط الضعف الذكي...</span>
+              <span data-i18n="dropdown.weak_keys">🎯 تمرين نقاط الضعف الذكي...</span>
             </div>
           </div>
         </div>
@@ -101,12 +87,6 @@
               </div>
             </div>
             <div class="dropdown-divider"></div>
-            <div class="nav-dropdown-item" onclick="loadTest(1)"><span>اختبار 1: المستوى الابتدائي</span></div>
-            <div class="nav-dropdown-item" onclick="loadTest(2)"><span>اختبار 2: تدريب الارتكاز</span></div>
-            <div class="nav-dropdown-item" onclick="loadTest(3)"><span>اختبار 3: الصفوف الثلاثة</span></div>
-            <div class="nav-dropdown-item" onclick="loadTest(4)"><span>اختبار 4: الكلمات والجمل</span></div>
-            <div class="nav-dropdown-item" onclick="loadTest(5)"><span>اختبار 5: الأرقام والرموز</span></div>
-            <div class="nav-dropdown-item" onclick="loadTest(6)"><span>اختبار 6: السرعة المتقدمة</span></div>
           </div>
         </div>
 
@@ -117,13 +97,7 @@
             <span data-i18n="nav.articles">المقالات</span>
           </button>
           <div class="nav-dropdown" id="dropdown-articles">
-            <div class="nav-dropdown-item" onclick="loadArticle('history', 1)"><span>تاريخ: صلاح الدين الأيوبي</span></div>
-            <div class="nav-dropdown-item" onclick="loadArticle('history', 2)"><span>تاريخ: أفلاطون والفلسفة</span></div>
-            <div class="nav-dropdown-item" onclick="loadArticle('literat', 0)"><span>أدب: فن المقامة والبيان</span></div>
-            <div class="nav-dropdown-item" onclick="loadArticle('literat', 1)"><span>أدب: شوقي وحافظ إبراهيم</span></div>
-            <div class="nav-dropdown-item" onclick="loadArticle('science', 0)"><span>علوم: الليزر وتطبيقاته</span></div>
-            <div class="nav-dropdown-item" onclick="loadArticle('science', 1)"><span>علوم: الذكاء الاصطناعي</span></div>
-            <div class="nav-dropdown-item" onclick="loadArticle('sports', 0)"><span>رياضة: الألعاب الأولمبية</span></div>
+            <!-- Dynamically populated categories and articles -->
           </div>
         </div>
 
@@ -150,10 +124,10 @@
         <div class="control-group">
           <span class="control-label" data-i18n="header.font_label">الخط:</span>
           <select id="font-family-select" class="font-select" onchange="changeFont(this.value)">
-            <option value="Cairo" selected>Cairo (كايرو)</option>
-            <option value="Amiri">Amiri (أميري)</option>
-            <option value="Almarai">Almarai (المراعي)</option>
-            <option value="Tajawal">Tajawal (تجوال)</option>
+            <option value="Cairo" data-i18n="fonts.cairo" selected>Cairo (كايرو)</option>
+            <option value="Amiri" data-i18n="fonts.amiri">Amiri (أميري)</option>
+            <option value="Almarai" data-i18n="fonts.almarai">Almarai (المراعي)</option>
+            <option value="Tajawal" data-i18n="fonts.tajawal">Tajawal (تجوال)</option>
           </select>
         </div>
 
@@ -192,11 +166,11 @@
       </div>
       <div class="stat-card">
         <span class="stat-card-title" data-i18n="stats.net_wpm">السرعة الصافية</span>
-        <span class="stat-card-value" id="val-net-wpm">0 ك/د</span>
+        <span class="stat-card-value" id="val-net-wpm" data-i18n="stats.default_wpm">0 ك/د</span>
       </div>
       <div class="stat-card">
         <span class="stat-card-title" data-i18n="stats.gross_wpm">السرعة الإجمالية</span>
-        <span class="stat-card-value" id="val-gross-wpm">0 ك/د</span>
+        <span class="stat-card-value" id="val-gross-wpm" data-i18n="stats.default_wpm">0 ك/د</span>
       </div>
       <div class="stat-card">
         <span class="stat-card-title" data-i18n="stats.correct">الصحيح</span>
@@ -208,7 +182,7 @@
       </div>
       <div class="stat-card">
         <span class="stat-card-title" data-i18n="stats.rating">التقييم</span>
-        <span class="stat-card-value" id="val-rating" style="color: var(--primary-color);">مستعد</span>
+        <span class="stat-card-value" id="val-rating" data-i18n="stats.rating_ready" style="color: var(--primary-color);">مستعد</span>
       </div>
     </div>
 
@@ -219,7 +193,7 @@
         <div class="pace-info">
           <span class="pace-icon">⚡</span>
           <span class="pace-label" data-i18n="pace.label">مؤشر السرعة التفاعلي:</span>
-          <span class="pace-target-tag" id="pace-target-text">الهدف: 30 ك/د</span>
+          <span class="pace-target-tag" id="pace-target-text" data-i18n="pace.target_default">الهدف: 30 ك/د</span>
         </div>
         <div class="pace-track-wrapper">
           <div class="pace-track-bar">
@@ -228,18 +202,18 @@
               <span class="marker-tag" data-i18n="pace.target_marker">الهدف</span>
             </div>
             <div class="pace-marker user-marker" id="pace-user-marker" style="left: 0%;" title="سرعتك الصافية الآن" data-i18n-title="pace.user_marker_title">
-              <span class="marker-tag" id="pace-user-marker-val">0 ك/د</span>
+              <span class="marker-tag" id="pace-user-marker-val" data-i18n="stats.default_wpm">0 ك/د</span>
             </div>
           </div>
         </div>
-        <div class="pace-badge pace-badge-neutral" id="pace-delta-badge">جاري القياس...</div>
+        <div class="pace-badge pace-badge-neutral" id="pace-delta-badge" data-i18n="pace.measuring">جاري القياس...</div>
       </div>
 
       <!-- Exercise Card -->
       <section class="exercise-card">
         <div class="exercise-header">
           <div class="exercise-header-info">
-            <div class="exercise-title" id="exercise-title">الدرس 1: تمرين تفاعلي</div>
+            <div class="exercise-title" id="exercise-title" data-i18n="curriculum.default_exercise_title">الدرس 1: صف الارتكاز (أصابع اليدين)</div>
             <div class="exercise-instruction" id="exercise-instruction" data-i18n="nav.instruction_default">انظر إلى الحرف المستهدف والمفتاح المضاء وضع أصابعك في مواضعها الصحيحة</div>
           </div>
           <div class="exercise-header-actions">
@@ -275,7 +249,7 @@
             <button class="dictation-btn dictation-btn-primary" id="btn-dictation-toggle" onclick="toggleDictationAudio()" title="إيقاف / تشغيل الصوت" data-i18n-title="audio_player.pause_title">
               <svg id="icon-dictation-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display: none;"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
               <svg id="icon-dictation-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
-              <span id="label-dictation-toggle">إيقاف مؤقت</span>
+              <span id="label-dictation-toggle" data-i18n="audio_player.pause_label">إيقاف مؤقت</span>
             </button>
           </div>
         </div>
@@ -307,34 +281,34 @@
         <!-- Left Hand Card (اليد اليسرى - Left Hand on the Left) -->
         <div class="hand-card hand-left-card" id="left-hand-card" dir="ltr">
           <div class="hand-card-header">
-            <span class="hand-card-title">اليد اليسرى</span>
-            <span class="hand-tag tag-left">(L) يسار</span>
+            <span class="hand-card-title" data-i18n="guide.hand_left">اليد اليسرى</span>
+            <span class="hand-tag tag-left" data-i18n="guide.tag_left">(L) يسار</span>
           </div>
           <div class="finger-dock svg-hand-left" dir="ltr">
-            <div class="finger-col pinky" id="hand-l-pinky" title="خنصر أيسر">
+            <div class="finger-col pinky" id="hand-l-pinky" title="خنصر أيسر" data-i18n-title="guide.l_pinky_title">
               <div class="finger-dot"></div>
               <div class="finger-pillar"></div>
-              <span class="finger-col-label">خنصر</span>
+              <span class="finger-col-label" data-i18n="guide.pinky">خنصر</span>
             </div>
-            <div class="finger-col ring" id="hand-l-ring" title="بنصر أيسر">
+            <div class="finger-col ring" id="hand-l-ring" title="بنصر أيسر" data-i18n-title="guide.l_ring_title">
               <div class="finger-dot"></div>
               <div class="finger-pillar"></div>
-              <span class="finger-col-label">بنصر</span>
+              <span class="finger-col-label" data-i18n="guide.ring">بنصر</span>
             </div>
-            <div class="finger-col middle" id="hand-l-middle" title="وسطى أيسر">
+            <div class="finger-col middle" id="hand-l-middle" title="وسطى أيسر" data-i18n-title="guide.l_middle_title">
               <div class="finger-dot"></div>
               <div class="finger-pillar"></div>
-              <span class="finger-col-label">وسطى</span>
+              <span class="finger-col-label" data-i18n="guide.middle">وسطى</span>
             </div>
-            <div class="finger-col index" id="hand-l-index" title="سبابة أيسر">
+            <div class="finger-col index" id="hand-l-index" title="سبابة أيسر" data-i18n-title="guide.l_index_title">
               <div class="finger-dot"></div>
               <div class="finger-pillar"></div>
-              <span class="finger-col-label">سبابة</span>
+              <span class="finger-col-label" data-i18n="guide.index">سبابة</span>
             </div>
-            <div class="finger-col thumb" id="hand-l-thumb" title="إبهام أيسر">
+            <div class="finger-col thumb" id="hand-l-thumb" title="إبهام أيسر" data-i18n-title="guide.l_thumb_title">
               <div class="finger-dot"></div>
               <div class="finger-pillar"></div>
-              <span class="finger-col-label">إبهام</span>
+              <span class="finger-col-label" data-i18n="guide.thumb">إبهام</span>
             </div>
           </div>
           <div class="hand-palm-base"></div>
@@ -421,38 +395,38 @@
         <!-- Right Hand Card (اليد اليمنى - Right Hand on the Right) -->
         <div class="hand-card hand-right-card" id="right-hand-card" dir="ltr">
           <div class="hand-card-header">
-            <span class="hand-card-title">اليد اليمنى</span>
-            <span class="hand-tag tag-right">(R) يمين</span>
+            <span class="hand-card-title" data-i18n="guide.hand_right">اليد اليمنى</span>
+            <span class="hand-tag tag-right" data-i18n="guide.tag_right">(R) يمين</span>
           </div>
           <div class="finger-dock svg-hand-right" dir="ltr">
-            <div class="finger-col thumb" id="hand-r-thumb" title="إبهام أيمن">
+            <div class="finger-col thumb" id="hand-r-thumb" title="إبهام أيمن" data-i18n-title="guide.r_thumb_title">
               <div class="finger-dot"></div>
               <div class="finger-pillar"></div>
-              <span class="finger-col-label">إبهام</span>
+              <span class="finger-col-label" data-i18n="guide.thumb">إبهام</span>
             </div>
-            <div class="finger-col index" id="hand-r-index" title="سبابة أيمن">
+            <div class="finger-col index" id="hand-r-index" title="سبابة أيمن" data-i18n-title="guide.r_index_title">
               <div class="finger-dot"></div>
               <div class="finger-pillar"></div>
-              <span class="finger-col-label">سبابة</span>
+              <span class="finger-col-label" data-i18n="guide.index">سبابة</span>
             </div>
-            <div class="finger-col middle" id="hand-r-middle" title="وسطى أيمن">
+            <div class="finger-col middle" id="hand-r-middle" title="وسطى أيمن" data-i18n-title="guide.r_middle_title">
               <div class="finger-dot"></div>
               <div class="finger-pillar"></div>
-              <span class="finger-col-label">وسطى</span>
+              <span class="finger-col-label" data-i18n="guide.middle">وسطى</span>
             </div>
-            <div class="finger-col ring" id="hand-r-ring" title="بنصر أيمن">
+            <div class="finger-col ring" id="hand-r-ring" title="بنصر أيمن" data-i18n-title="guide.r_ring_title">
               <div class="finger-dot"></div>
               <div class="finger-pillar"></div>
-              <span class="finger-col-label">بنصر</span>
+              <span class="finger-col-label" data-i18n="guide.ring">بنصر</span>
             </div>
-            <div class="finger-col pinky" id="hand-r-pinky" title="خنصر أيمن">
+            <div class="finger-col pinky" id="hand-r-pinky" title="خنصر أيمن" data-i18n-title="guide.r_pinky_title">
               <div class="finger-dot"></div>
               <div class="finger-pillar"></div>
-              <span class="finger-col-label">خنصر</span>
+              <span class="finger-col-label" data-i18n="guide.pinky">خنصر</span>
             </div>
           </div>
           <div class="hand-palm-base"></div>
-          <div class="finger-badge" id="badge-right-finger">خنصر أيمن</div>
+          <div class="finger-badge" id="badge-right-finger" data-i18n="guide.initial_badge_right">خنصر أيمن</div>
         </div>
       </section>
     </main>
@@ -460,16 +434,16 @@
     <!-- Words War Game Overlay Container -->
     <div id="game-container" class="game-view game-screen" style="display: none;">
       <div class="game-hud">
-        <div class="hud-item">النقاط: <span id="game-score">0</span></div>
-        <div class="hud-item">الموجة: <span id="game-wave">1</span></div>
-        <div class="hud-item">الأرواح: <span id="game-lives">❤️❤️❤️</span></div>
-        <button class="btn btn-outline btn-sm" onclick="exitGameMode()">إنهاء اللعبة والعودة</button>
+        <div class="hud-item"><span data-i18n="game.score_label">النقاط:</span> <span id="game-score">0</span></div>
+        <div class="hud-item"><span data-i18n="game.wave_label">الموجة:</span> <span id="game-wave">1</span></div>
+        <div class="hud-item"><span data-i18n="game.lives_label">الأرواح:</span> <span id="game-lives">❤️❤️❤️</span></div>
+        <button class="btn btn-outline btn-sm" onclick="exitGameMode()" data-i18n="game.btn_exit">إنهاء اللعبة والعودة</button>
       </div>
       <div id="game-canvas-area" class="game-battleground">
         <!-- Animated Falling Words -->
       </div>
       <div class="game-input-bar">
-        <input type="text" id="game-word-input" placeholder="اكتب الكلمة الساقطة هنا ثم اضغط Space أو Enter..." autocomplete="off">
+        <input type="text" id="game-word-input" placeholder="اكتب الكلمة الساقطة هنا ثم اضغط Space أو Enter..." data-i18n-placeholder="game.input_placeholder" autocomplete="off">
       </div>
     </div>
   </div>
@@ -478,66 +452,66 @@
   <div class="modal-overlay summary-modal" id="modal-summary" style="display: none;">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 id="modal-summary-title">ملخص أداء المتدرب - مدرب الطباعة</h3>
+        <h3 id="modal-summary-title" data-i18n="summary.title">ملخص أداء المتدرب</h3>
       </div>
       <div class="modal-body">
         <div class="modal-grid">
           <div class="modal-stat">
-            <span class="lbl">الوقت الفعلي:</span>
+            <span class="lbl" data-i18n="stats.time_colon">الوقت الفعلي:</span>
             <span class="val" id="summary-time">00:00</span>
           </div>
           <div class="modal-stat">
-            <span class="lbl">نسبة الدقة:</span>
+            <span class="lbl" data-i18n="stats.accuracy_colon">نسبة الدقة:</span>
             <span class="val" id="summary-acc">100%</span>
           </div>
           <div class="modal-stat">
-            <span class="lbl">السرعة الصافية:</span>
-            <span class="val" id="summary-net-wpm">0 ك/د</span>
+            <span class="lbl" data-i18n="stats.net_wpm_colon">السرعة الصافية:</span>
+            <span class="val" id="summary-net-wpm" data-i18n="stats.default_wpm">0 ك/د</span>
           </div>
           <div class="modal-stat">
-            <span class="lbl">السرعة الإجمالية:</span>
-            <span class="val" id="summary-gross-wpm">0 ك/د</span>
+            <span class="lbl" data-i18n="stats.gross_wpm_colon">السرعة الإجمالية:</span>
+            <span class="val" id="summary-gross-wpm" data-i18n="stats.default_wpm">0 ك/د</span>
           </div>
           <div class="modal-stat">
-            <span class="lbl">الضربات الصحيحة:</span>
+            <span class="lbl" data-i18n="stats.correct_colon">الضربات الصحيحة:</span>
             <span class="val" id="summary-correct" style="color: var(--correct-color);">0</span>
           </div>
           <div class="modal-stat">
-            <span class="lbl">الأخطاء:</span>
+            <span class="lbl" data-i18n="stats.errors_colon">الأخطاء:</span>
             <span class="val" id="summary-errors" style="color: var(--error-color);">0</span>
           </div>
           <div class="modal-stat">
-            <span class="lbl">الضربات الكلية:</span>
+            <span class="lbl" data-i18n="stats.total_strokes_colon">الضربات الكلية:</span>
             <span class="val" id="summary-total">0</span>
           </div>
           <div class="modal-stat">
-            <span class="lbl">التقييم العام:</span>
-            <span class="val" id="summary-rating" style="color: var(--primary-color);">ممتاز</span>
+            <span class="lbl" data-i18n="stats.rating_colon">التقييم العام:</span>
+            <span class="val" id="summary-rating" data-i18n="stats.rating_excellent" style="color: var(--primary-color);">ممتاز</span>
           </div>
         </div>
-        <div class="summary-tip" id="summary-tip">أداء متميز ورائع! استمر في التمرين لزيادة سرعتك وثبات أصابعك.</div>
+        <div class="summary-tip" id="summary-tip" data-i18n="summary.tip_default">أداء متميز ورائع! استمر في التمرين لزيادة سرعتك وثبات أصابعك.</div>
       </div>
       <div class="modal-footer action-footer">
         <button class="btn btn-secondary" id="btn-modal-repeat" onclick="repeatCurrentLesson()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path></svg>
-          <span>إعادة الدرس</span>
+          <span data-i18n="summary.btn_repeat">إعادة الدرس</span>
           <span class="kbd-badge">Space ␣</span>
         </button>
         <button class="btn btn-primary" id="btn-modal-next" onclick="goToNextLesson()">
-          <span>الانتقال للدرس التالي</span>
+          <span data-i18n="summary.btn_next">الانتقال للدرس التالي</span>
           <span class="kbd-badge">Enter ↵</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </button>
-        <button class="btn btn-accent" id="btn-modal-weak-keys" onclick="startWeakKeysDrillFromSummary()" title="تدريب مخصص يركز على الأحرف التي أخطأت فيها">
+        <button class="btn btn-accent" id="btn-modal-weak-keys" onclick="startWeakKeysDrillFromSummary()" title="تدريب مخصص يركز على الأحرف التي أخطأت فيها" data-i18n-title="summary.btn_weak_keys_title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
-          <span>🎯 تمرين نقاط الضعف</span>
+          <span data-i18n="summary.btn_weak_keys">🎯 تمرين نقاط الضعف</span>
         </button>
-        <button class="btn btn-gold" id="btn-modal-certificate" onclick="openCertificateModal()" style="display: none;" title="إصدار وطباعة شهادة إنجاز معتمدة">
+        <button class="btn btn-gold" id="btn-modal-certificate" onclick="openCertificateModal()" style="display: none;" title="إصدار وطباعة شهادة إنجاز معتمدة" data-i18n-title="summary.btn_certificate_title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>
-          <span>🏆 إصدار شهادة الإنجاز</span>
+          <span data-i18n="summary.btn_certificate">🏆 إصدار شهادة الإنجاز</span>
         </button>
         <button class="btn btn-outline" id="btn-modal-close" onclick="closeSummaryModal()">
-          <span>إغلاق (Esc)</span>
+          <span data-i18n="common.close_esc">إغلاق (Esc)</span>
         </button>
       </div>
     </div>
@@ -547,31 +521,31 @@
   <div class="modal-overlay" id="modal-add-user" style="display: none;">
     <div class="modal-card modal-card-sm">
       <div class="modal-header">
-        <h3>إضافة متدرب جديد</h3>
+        <h3 data-i18n="users.add_modal_title">إضافة متدرب جديد</h3>
         <button class="modal-close-icon" onclick="closeAddUserModal()">&times;</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label for="input-user-name">اسم المتدرب:</label>
-          <input type="text" id="input-user-name" placeholder="مثال: أحمد، سارة..." autocomplete="off">
+          <label for="input-user-name" data-i18n="users.name_label">اسم المتدرب:</label>
+          <input type="text" id="input-user-name" placeholder="مثال: أحمد، سارة..." data-i18n-placeholder="users.name_placeholder" autocomplete="off">
         </div>
         <div class="form-group">
-          <label for="select-user-level">المستوى المبدئي:</label>
+          <label for="select-user-level" data-i18n="users.initial_level_label">المستوى المبدئي:</label>
           <select id="select-user-level">
-            <option value="مبتدئ">مبتدئ (تأسيس صف الارتكاز)</option>
-            <option value="متوسط">متوسط (تطوير السرعة والنصوص)</option>
-            <option value="متقدم">متقدم (احتراف وإتقان شامل)</option>
+            <option value="مبتدئ" data-i18n="level.beginner_desc">مبتدئ (تأسيس صف الارتكاز)</option>
+            <option value="متوسط" data-i18n="level.intermediate_desc">متوسط (تطوير السرعة والنصوص)</option>
+            <option value="متقدم" data-i18n="level.advanced_desc">متقدم (احتراف وإتقان شامل)</option>
           </select>
         </div>
         <div class="form-group">
-          <label for="input-target-wpm">الهدف المرجو (كلمة/دقيقة):</label>
+          <label for="input-target-wpm" data-i18n="users.target_wpm_label">الهدف المرجو (كلمة/دقيقة):</label>
           <input type="number" id="input-target-wpm" value="30" min="15" max="150">
         </div>
         <div class="form-error-msg" id="add-user-error" style="display: none;"></div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="closeAddUserModal()">إلغاء</button>
-        <button class="btn btn-primary" id="btn-save-user" onclick="submitAddNewUser()">إنشاء وحفظ المتدرب</button>
+        <button class="btn btn-secondary" onclick="closeAddUserModal()" data-i18n="common.cancel">إلغاء</button>
+        <button class="btn btn-primary" id="btn-save-user" onclick="submitAddNewUser()" data-i18n="users.btn_create">إنشاء وحفظ المتدرب</button>
       </div>
     </div>
   </div>
@@ -583,9 +557,9 @@
         <div class="analytics-header-ribbon">
           <div class="ribbon-title">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
-            <span>سجل أداء وتطور المتدرب: <strong id="analytics-student-name">المتدرب</strong></span>
+            <span><span data-i18n="analytics.title_prefix">سجل أداء وتطور المتدرب:</span> <strong id="analytics-student-name" data-i18n="users.default_name">المتدرب</strong></span>
           </div>
-          <span class="analytics-target-badge" id="analytics-target-badge">الهدف: 30 ك/د</span>
+          <span class="analytics-target-badge" id="analytics-target-badge" data-i18n="pace.target_default">الهدف: 30 ك/د</span>
         </div>
         <button class="modal-close-icon" onclick="closeAnalyticsModal()">&times;</button>
       </div>
@@ -593,28 +567,28 @@
         <!-- Analytics Top Stat Cards -->
         <div class="analytics-stats-grid">
           <div class="astat-card">
-            <span class="astat-label">أفضل سرعة صافية</span>
-            <span class="astat-val" id="stat-best-wpm">0 ك/د</span>
+            <span class="astat-label" data-i18n="analytics.best_net_wpm">أفضل سرعة صافية</span>
+            <span class="astat-val" id="stat-best-wpm" data-i18n="stats.default_wpm">0 ك/د</span>
           </div>
           <div class="astat-card">
-            <span class="astat-label">متوسط السرعة</span>
-            <span class="astat-val" id="stat-avg-wpm">0 ك/د</span>
+            <span class="astat-label" data-i18n="analytics.avg_wpm">متوسط السرعة</span>
+            <span class="astat-val" id="stat-avg-wpm" data-i18n="stats.default_wpm">0 ك/د</span>
           </div>
           <div class="astat-card">
-            <span class="astat-label">متوسط الدقة</span>
+            <span class="astat-label" data-i18n="analytics.avg_accuracy">متوسط الدقة</span>
             <span class="astat-val" id="stat-avg-accuracy">100%</span>
           </div>
           <div class="astat-card">
-            <span class="astat-label">إجمالي وقت التدريب</span>
-            <span class="astat-val" id="stat-total-time">0 دقيقة</span>
+            <span class="astat-label" data-i18n="analytics.total_practice_time">إجمالي وقت التدريب</span>
+            <span class="astat-val" id="stat-total-time" data-i18n="stats.default_time_mins">0 دقيقة</span>
           </div>
         </div>
 
         <!-- Pure Responsive Vector SVG Progress Chart -->
         <div class="chart-container-card" id="analytics-chart-container">
           <div class="chart-header">
-            <h4>منحنى التطور والسرعة يوماً بعد يوم (Net WPM Progress)</h4>
-            <span class="chart-subtitle">رسم بياني يوضح تقدمك المستمر في سرعة ودقة الطباعة</span>
+            <h4 data-i18n="analytics.chart_title">منحنى التطور والسرعة يوماً بعد يوم (Net WPM Progress)</h4>
+            <span class="chart-subtitle" data-i18n="analytics.chart_subtitle">رسم بياني يوضح تقدمك المستمر في سرعة ودقة الطباعة</span>
           </div>
           <div class="chart-svg-wrapper" id="analytics-chart-wrapper">
             <!-- Dynamically populated SVG Chart -->
@@ -623,16 +597,16 @@
 
         <!-- Session History Table -->
         <div class="history-table-card">
-          <h4>سجل الجلسات الأخيرة</h4>
+          <h4 data-i18n="analytics.recent_sessions">سجل الجلسات الأخيرة</h4>
           <div class="history-table-scroll">
             <table class="fluent-table" id="analytics-history-table">
               <thead>
                 <tr>
-                  <th>التاريخ والوقت</th>
-                  <th>الدرس / التمرين</th>
-                  <th>السرعة الصافية</th>
-                  <th>نسبة الدقة</th>
-                  <th>الوقت الفعلي</th>
+                  <th data-i18n="analytics.th_date">التاريخ والوقت</th>
+                  <th data-i18n="analytics.th_exercise">الدرس / التمرين</th>
+                  <th data-i18n="analytics.th_net_wpm">السرعة الصافية</th>
+                  <th data-i18n="analytics.th_accuracy">نسبة الدقة</th>
+                  <th data-i18n="analytics.th_time">الوقت الفعلي</th>
                 </tr>
               </thead>
               <tbody id="tbody-user-sessions">
@@ -644,9 +618,9 @@
       </div>
       <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
         <button class="btn btn-gold" id="btn-analytics-certificate" disabled>
-          <span id="lbl-analytics-certificate">لم تُسجَّل إنجازات بعد</span>
+          <span id="lbl-analytics-certificate" data-i18n="analytics.no_achievements">لم تُسجَّل إنجازات بعد</span>
         </button>
-        <button class="btn btn-primary" id="btn-analytics-close" onclick="closeAnalyticsModal()">إغلاق</button>
+        <button class="btn btn-primary" id="btn-analytics-close" onclick="closeAnalyticsModal()" data-i18n="common.close">إغلاق</button>
       </div>
     </div>
   </div>
@@ -767,7 +741,7 @@
             <!-- Mode 1: File Upload -->
             <div id="dictation-upload-panel" class="dictation-panel">
               <div class="form-group">
-                <label for="input-custom-dictation-file">ملف الصوت (MP3, WAV, OGG, WebM - الحد الأقصى 20MB):</label>
+                <label for="input-custom-dictation-file" data-i18n="settings.dictations_audio_file_label">ملف الصوت (MP3, WAV, OGG, WebM - الحد الأقصى 20MB):</label>
                 <input type="file" id="input-custom-dictation-file" accept="audio/mpeg,audio/wav,audio/ogg,audio/webm">
               </div>
             </div>
@@ -859,7 +833,7 @@
               </div>
               <select id="select-ui-language" class="pref-select" onchange="setUiLanguage(this.value)">
                 <option value="ar" data-i18n="settings.preferences.ui_lang_ar">العربية (Arabic)</option>
-                <option value="en" data-i18n="settings.preferences.ui_lang_en">English (الإنجليزية)</option>
+                <option value="en" data-i18n="settings.preferences.ui_lang_en">English</option>
               </select>
             </div>
           </div>
@@ -896,15 +870,15 @@
 
               <div class="cert-metrics-band" id="cert-metrics-band" style="display: none;">
                 <div class="cert-metric-card">
-                  <span class="cm-lbl" id="lbl-cert-net-wpm">السرعة الصافية</span>
+                  <span class="cm-lbl" id="lbl-cert-net-wpm" data-i18n="cert.net_wpm">السرعة الصافية</span>
                   <span class="cm-val" id="cert-net-wpm"></span>
                 </div>
                 <div class="cert-metric-card">
-                  <span class="cm-lbl" id="lbl-cert-accuracy">نسبة الدقة</span>
+                  <span class="cm-lbl" id="lbl-cert-accuracy" data-i18n="cert.accuracy">نسبة الدقة</span>
                   <span class="cm-val" id="cert-accuracy"></span>
                 </div>
                 <div class="cert-metric-card">
-                  <span class="cm-lbl" id="lbl-cert-date">التاريخ</span>
+                  <span class="cm-lbl" id="lbl-cert-date" data-i18n="cert.date">التاريخ</span>
                   <span class="cm-val" id="cert-date"></span>
                 </div>
               </div>
@@ -915,18 +889,18 @@
             <div class="cert-footer">
               <div class="cert-sign-col">
                 <span class="sign-line" id="lbl-cert-issuer">Typing Tutor</span>
-                <span class="sign-title" id="lbl-cert-dept">سجل الأداء الفعلي الموثق</span>
+                <span class="sign-title" id="lbl-cert-dept" data-i18n="cert.dept">سجل الأداء الفعلي الموثق</span>
               </div>
               <div class="cert-seal">
                 <div class="seal-inner">
                   <svg viewBox="0 0 24 24" fill="currentColor">
                     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
                   </svg>
-                  <span id="lbl-cert-seal">موثق</span>
+                  <span id="lbl-cert-seal" data-i18n="cert.seal">موثق</span>
                 </div>
               </div>
               <div class="cert-sign-col">
-                <span class="sign-line" id="lbl-cert-serial">رقم التوثيق</span>
+                <span class="sign-line" id="lbl-cert-serial" data-i18n="cert.serial">رقم التوثيق</span>
                 <span class="sign-title" id="cert-serial-num"></span>
               </div>
             </div>
@@ -938,9 +912,9 @@
         <div class="cert-switcher-bar" id="cert-switcher-bar" style="display: none;"></div>
         <button class="btn btn-primary btn-lg" id="btn-print-certificate" onclick="printCertificate()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-          <span id="lbl-btn-print-cert">طباعة الشهادة أو حفظ كـ PDF (Ctrl+P)</span>
+          <span id="lbl-btn-print-cert" data-i18n="cert.btn_print">طباعة الشهادة أو حفظ كـ PDF (Ctrl+P)</span>
         </button>
-        <button class="btn btn-secondary btn-lg" id="btn-close-certificate" onclick="closeCertificateModal()">إغلاق (Esc)</button>
+        <button class="btn btn-secondary btn-lg" id="btn-close-certificate" onclick="closeCertificateModal()" data-i18n="common.close_esc">إغلاق (Esc)</button>
       </div>
     </div>
   </div>

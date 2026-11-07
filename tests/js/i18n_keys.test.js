@@ -130,3 +130,156 @@ test('test_app_js_t_calls_exist_in_dictionaries', () => {
   assert.deepStrictEqual(missingInAr, [], `Keys in app.js missing from ar.json: ${missingInAr.join(', ')}`);
   assert.deepStrictEqual(missingInEn, [], `Keys in app.js missing from en.json: ${missingInEn.join(', ')}`);
 });
+
+function findArabicOffenders(htmlContent) {
+  const arabicRegex = /[\u0600-\u06FF]/;
+  const offenders = [];
+
+  const cleanHtml = htmlContent.replace(/<!--[\s\S]*?-->/g, (match) => ' '.repeat(match.length));
+  const tagRegex = /<(\/)?([a-zA-Z0-9_-]+)((?:\s+[^>]*?)?)(\/?)>|([^<]+)/g;
+
+  const stack = [];
+  let match;
+
+  while ((match = tagRegex.exec(cleanHtml)) !== null) {
+    const [, isClosing, tagName, attrString, isSelfClosing, textNode] = match;
+
+    if (textNode) {
+      if (arabicRegex.test(textNode)) {
+        const trimmed = textNode.trim();
+        if (trimmed.length > 0) {
+          const inIgnored = stack.some(item => item.id === 'keyboard-view' || item.id === 'text-display');
+          if (!inIgnored) {
+            const parent = stack[stack.length - 1];
+            if (!parent || !parent.hasDataI18n) {
+              offenders.push({
+                type: 'text',
+                text: trimmed,
+                parentTag: parent ? parent.tag : null,
+                parentId: parent ? parent.id : null,
+                line: cleanHtml.substring(0, match.index).split('\n').length
+              });
+            }
+          }
+        }
+      }
+    } else if (tagName) {
+      const lowerTag = tagName.toLowerCase();
+      if (isClosing) {
+        for (let i = stack.length - 1; i >= 0; i--) {
+          if (stack[i].tag === lowerTag) {
+            stack.splice(i);
+            break;
+          }
+        }
+      } else {
+        const attrs = {};
+        const attrRegex = /([a-zA-Z0-9_-]+)(?:=("[^"]*"|'[^']*'|[^\s>]+))?/g;
+        let attrMatch;
+        while ((attrMatch = attrRegex.exec(attrString || '')) !== null) {
+          const attrName = attrMatch[1].toLowerCase();
+          let attrVal = attrMatch[2] || '';
+          if ((attrVal.startsWith('"') && attrVal.endsWith('"')) || (attrVal.startsWith("'") && attrVal.endsWith("'"))) {
+            attrVal = attrVal.slice(1, -1);
+          }
+          attrs[attrName] = attrVal;
+        }
+
+        const id = attrs['id'] || null;
+        const hasDataI18n = Boolean(attrs['data-i18n']);
+        const hasDataI18nTitle = Boolean(attrs['data-i18n-title']);
+        const hasDataI18nPlaceholder = Boolean(attrs['data-i18n-placeholder']);
+        const hasDataI18nAriaLabel = Boolean(attrs['data-i18n-aria-label']);
+
+        const inIgnored = stack.some(item => item.id === 'keyboard-view' || item.id === 'text-display') || id === 'keyboard-view' || id === 'text-display';
+
+        if (!inIgnored) {
+          if (attrs['title'] && arabicRegex.test(attrs['title']) && !hasDataI18nTitle) {
+            offenders.push({
+              type: 'title',
+              value: attrs['title'],
+              tag: lowerTag,
+              id,
+              line: cleanHtml.substring(0, match.index).split('\n').length
+            });
+          }
+          if (attrs['placeholder'] && arabicRegex.test(attrs['placeholder']) && !hasDataI18nPlaceholder) {
+            offenders.push({
+              type: 'placeholder',
+              value: attrs['placeholder'],
+              tag: lowerTag,
+              id,
+              line: cleanHtml.substring(0, match.index).split('\n').length
+            });
+          }
+          if (attrs['aria-label'] && arabicRegex.test(attrs['aria-label']) && !hasDataI18nAriaLabel) {
+            offenders.push({
+              type: 'aria-label',
+              value: attrs['aria-label'],
+              tag: lowerTag,
+              id,
+              line: cleanHtml.substring(0, match.index).split('\n').length
+            });
+          }
+        }
+
+        const isVoid = ['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr'].includes(lowerTag);
+        if (!isClosing && !isSelfClosing && !isVoid) {
+          stack.push({
+            tag: lowerTag,
+            id,
+            hasDataI18n
+          });
+        }
+      }
+    }
+  }
+
+  return offenders;
+}
+
+test('test_i18n_dictionaries_titlebar_and_settings_title_parity', () => {
+  const ar = JSON.parse(fs.readFileSync(arJsonPath, 'utf8'));
+  const en = JSON.parse(fs.readFileSync(enJsonPath, 'utf8'));
+
+  assert.equal(en['app.title'], 'Typing Tutor', 'en.json app.title must be "Typing Tutor"');
+  assert.equal(en['titlebar.title'], 'Typing Tutor', 'en.json titlebar.title must be "Typing Tutor"');
+  assert.equal(en['settings.preferences.ui_language_title'], 'Interface language:', 'en.json ui_language_title must be "Interface language:"');
+
+  assert.equal(ar['app.title'], 'مدرب الطباعة', 'ar.json app.title must be "مدرب الطباعة"');
+  assert.equal(ar['titlebar.title'], 'مدرب الطباعة', 'ar.json titlebar.title must be "مدرب الطباعة"');
+  assert.equal(ar['settings.preferences.ui_language_title'], 'لغة الواجهة:', 'ar.json ui_language_title must be "لغة الواجهة:"');
+});
+
+test('test_index_html_no_unkeyed_arabic_text_or_attributes', () => {
+  const html = fs.readFileSync(indexHtmlPath, 'utf8');
+  const offenders = findArabicOffenders(html);
+
+  const formatted = offenders.map(o => `Line ${o.line} [${o.type}] parent=<${o.parentTag || o.tag} id="${o.parentId || o.id || ''}">: "${o.text || o.value}"`);
+  assert.deepStrictEqual(
+    offenders,
+    [],
+    `Found ${offenders.length} unkeyed Arabic nodes/attributes in index.html outside #keyboard-view and #text-display:\n` + formatted.join('\n')
+  );
+});
+
+test('test_index_html_unkeyed_arabic_error_path_detects_injected_offenders', () => {
+  const testHtml = `
+    <div>
+      <span data-i18n="valid.key">نص مترجم</span>
+      <span>نص غير مترجم بدون مفتاح</span>
+      <input type="text" placeholder="اكتب هنا" />
+      <button title="زر بدون مفتاح"></button>
+      <div id="keyboard-view"><span>كيبورد عربي مستثنى</span></div>
+      <div id="text-display"><span>نص التدريب مستثنى</span></div>
+    </div>
+  `;
+  const offenders = findArabicOffenders(testHtml);
+  assert.equal(offenders.length, 3, 'Scanner must detect 3 unkeyed offenders');
+  assert.equal(offenders[0].type, 'text');
+  assert.equal(offenders[0].text, 'نص غير مترجم بدون مفتاح');
+  assert.equal(offenders[1].type, 'placeholder');
+  assert.equal(offenders[1].value, 'اكتب هنا');
+  assert.equal(offenders[2].type, 'title');
+  assert.equal(offenders[2].value, 'زر بدون مفتاح');
+});
