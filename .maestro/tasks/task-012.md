@@ -4,7 +4,7 @@
 - Project root: `F:\arabictyping`
 - Methodology: `standard` (rules: `.maestro/EXECUTOR_RULES.md`)
 - Kind: feature
-- Base: `main` after FEAT-19 (task-011) is merged. Work on branch `feature/FEAT-21`. Never commit on `main`, never merge.
+- Base: `main` at ffb5bf2 (FEAT-22 merged). Work on branch `feature/FEAT-21`. Never commit on `main`, never merge.
 
 ## Behaviour
 1. The app ships two **sample dictations** (one Arabic, one English) supplied by the project owner,
@@ -39,6 +39,32 @@
       the rate on load, on replay and after pause/resume.
 - [ ] The choice is saved in `localStorage` key `dictation_speed` (try/catch) and restored at
       startup; an invalid stored value falls back to `1`.
+
+### B2. User-reported bugs (fix in this feature)
+- [ ] **Enter for line breaks.** Multi-line texts (articles, dictations) contain line breaks, but
+      `matchKeystroke` treats `Enter` as a control key, so the cursor stops at the end of the line and
+      cannot continue. Required:
+  - New pure helper `TypingCore.normalizeExerciseText(text)`: `\r\n` and `\r` → `\n`, trailing
+    spaces before a `\n` removed, more than one consecutive `\n` collapsed to one, leading/trailing
+    whitespace of the whole text trimmed. Every exercise text (lesson, test, article, custom article,
+    dictation, sample, weak-keys drill) goes through it when loaded.
+  - `matchKeystroke(chars, cursor, 'Enter')` → `correct`/1 when `chars[cursor] === '\n'`, `error`/0
+    otherwise; any other control key stays `ignored`. Stats count a newline like a character.
+  - The text display shows line breaks as real line breaks with a visible "↵" marker on the current
+    newline; the visual guide highlights the Enter key (right pinky) when the next char is `\n`.
+- [ ] **Repeat reloads the wrong exercise.** `repeatCurrentLesson` checks which nav tab looks active
+      before `currentExerciseType`, so after a dictation, choosing an article and pressing Repeat
+      reloads the dictation text under the article title. Required: decide only from the current
+      exercise state (`currentExerciseType` + its id: lesson/test id, article key, custom id, dictation
+      id, sample id, weak-keys drill), never from tab CSS classes; Repeat reloads exactly the same
+      exercise. Put the decision in a pure function `TypingCore.resolveRepeatTarget(state)` → e.g.
+      `{ kind: 'article', key: … }` and test every kind, including "dictation then article then Repeat".
+- [ ] **Native browser dialogs.** app.js uses `alert()` (≈ lines 763, 2643, 4578) and `confirm()`
+      (≈ 769, 3069, 3568): they show "app.localhost says", ignore the app design, and the weak-keys
+      "no mistakes yet" message is Arabic even in the English UI. Replace all six with one in-app
+      dialog component (message + OK, or message + Confirm/Cancel; Esc = cancel, Enter = confirm,
+      focus trapped, mirrored in RTL/LTR) whose texts come from `t()`. Add a static test that no
+      `alert(` / `confirm(` / `prompt(` call remains in `assets/ui/*.js`.
 
 ### C. Pure functions (in `dictation-core.js`; held-out tests use these names)
 ```js
