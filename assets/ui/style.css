@@ -918,6 +918,7 @@ html[dir="ltr"][data-theme="dark"] .nav-dropdown-item.active {
   direction: ltr !important;
 }
 
+#keyboard-view,
 .keyboard-card {
   direction: ltr !important;
 }

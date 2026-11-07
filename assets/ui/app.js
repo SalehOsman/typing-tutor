@@ -67,6 +67,270 @@ function getBrowserApiHeaders(extraHeaders = {}) {
   return headers;
 }
 
+/* ==========================================================================
+   Internationalization (i18n) Engine
+   ========================================================================== */
+
+let currentUiLanguage = 'ar';
+let i18nDictionaries = { ar: null, en: null };
+let activeTranslator = null;
+
+if (typeof window !== 'undefined' && window.I18nDictionaries) {
+  if (window.I18nDictionaries.ar) i18nDictionaries.ar = window.I18nDictionaries.ar;
+  if (window.I18nDictionaries.en) i18nDictionaries.en = window.I18nDictionaries.en;
+  if (window.I18nCore && typeof window.I18nCore.createTranslator === 'function') {
+    activeTranslator = window.I18nCore.createTranslator(
+      i18nDictionaries[currentUiLanguage],
+      i18nDictionaries['ar']
+    );
+  }
+}
+
+function t(key, params) {
+  if (activeTranslator) {
+    return activeTranslator(key, params);
+  }
+  const dict = i18nDictionaries[currentUiLanguage] || i18nDictionaries['ar'];
+  if (dict && dict[key]) {
+    let str = dict[key];
+    if (params && typeof params === 'object') {
+      for (const [k, v] of Object.entries(params)) {
+        str = str.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
+      }
+    }
+    return str;
+  }
+  return key;
+}
+
+async function loadI18nDictionaries() {
+  if (typeof window !== 'undefined' && window.I18nDictionaries) {
+    if (window.I18nDictionaries.ar) i18nDictionaries.ar = window.I18nDictionaries.ar;
+    if (window.I18nDictionaries.en) i18nDictionaries.en = window.I18nDictionaries.en;
+  }
+
+  const fetchDict = async (lang) => {
+    try {
+      let url = `i18n/${lang}.json`;
+      if (typeof window !== 'undefined' && window.location && window.location.href) {
+        try {
+          url = new URL(`i18n/${lang}.json`, window.location.href).href;
+        } catch (_) {}
+      }
+      if (typeof fetch === 'function') {
+        const res = await fetch(url, { headers: getBrowserApiHeaders() });
+        if (res && res.ok) {
+          const data = await res.json();
+          if (data && typeof data === 'object' && !Array.isArray(data)) {
+            return data;
+          }
+        }
+      }
+    } catch (_) {}
+    return null;
+  };
+
+  const [ar, en] = await Promise.all([
+    (i18nDictionaries.ar && Object.keys(i18nDictionaries.ar).length > 0) ? Promise.resolve(i18nDictionaries.ar) : fetchDict('ar'),
+    (i18nDictionaries.en && Object.keys(i18nDictionaries.en).length > 0) ? Promise.resolve(i18nDictionaries.en) : fetchDict('en')
+  ]);
+
+  if (ar) i18nDictionaries.ar = ar;
+  if (en) i18nDictionaries.en = en;
+
+  if (window.I18nCore && typeof window.I18nCore.createTranslator === 'function') {
+    activeTranslator = window.I18nCore.createTranslator(
+      i18nDictionaries[currentUiLanguage],
+      i18nDictionaries['ar']
+    );
+  }
+}
+
+function applyUiTranslations() {
+  if (typeof document === 'undefined') return;
+
+  // Text content: data-i18n
+  if (typeof document.querySelectorAll === 'function') {
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      if (key) {
+        el.textContent = t(key);
+      }
+    });
+
+    // Title: data-i18n-title
+    document.querySelectorAll('[data-i18n-title]').forEach(el => {
+      const key = el.getAttribute('data-i18n-title');
+      if (key) {
+        el.setAttribute('title', t(key));
+      }
+    });
+
+    // Placeholder: data-i18n-placeholder
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+      const key = el.getAttribute('data-i18n-placeholder');
+      if (key) {
+        el.setAttribute('placeholder', t(key));
+      }
+    });
+
+    // Aria label: data-i18n-aria-label
+    document.querySelectorAll('[data-i18n-aria-label]').forEach(el => {
+      const key = el.getAttribute('data-i18n-aria-label');
+      if (key) {
+        el.setAttribute('aria-label', t(key));
+      }
+    });
+  }
+
+  // Document title
+  if (document.title !== undefined && t('app.title')) {
+    document.title = t('app.title');
+  }
+}
+
+function setUiLanguage(lang, persist = true) {
+  if (lang !== 'ar' && lang !== 'en') return;
+  currentUiLanguage = lang;
+  if (persist) {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('ui_language', lang);
+      }
+    } catch (_) {}
+  }
+
+  if (typeof window !== 'undefined' && window.I18nCore && typeof window.I18nCore.createTranslator === 'function') {
+    activeTranslator = window.I18nCore.createTranslator(
+      i18nDictionaries[currentUiLanguage],
+      i18nDictionaries['ar']
+    );
+  }
+
+  if (typeof document !== 'undefined') {
+    if (document.documentElement) {
+      document.documentElement.lang = currentUiLanguage;
+      document.documentElement.dir = (currentUiLanguage === 'ar') ? 'rtl' : 'ltr';
+      if (typeof document.documentElement.setAttribute === 'function') {
+        document.documentElement.setAttribute('lang', currentUiLanguage);
+        document.documentElement.setAttribute('dir', (currentUiLanguage === 'ar') ? 'rtl' : 'ltr');
+      }
+    }
+
+    const sel = document.getElementById('select-ui-language');
+    if (sel && sel.value !== currentUiLanguage) {
+      sel.value = currentUiLanguage;
+    }
+
+    applyUiTranslations();
+    if (typeof updateNavLabels === 'function') updateNavLabels();
+    if (typeof updateExerciseHeader === 'function') updateExerciseHeader();
+    if (typeof populateLessonsDropdown === 'function') populateLessonsDropdown(currentLanguage);
+    if (typeof populateTestsDropdown === 'function') populateTestsDropdown(currentLanguage);
+    if (typeof populateArticlesDropdown === 'function') populateArticlesDropdown(currentLanguage);
+    if (typeof populateDictationDropdown === 'function') populateDictationDropdown(currentLanguage);
+    if (typeof updateTrainingLangToggleTooltip === 'function') updateTrainingLangToggleTooltip();
+    if (typeof renderUserHeader === 'function') renderUserHeader();
+    if (typeof updateStatsDisplay === 'function') updateStatsDisplay();
+    if (typeof updateVisualGuide === 'function') updateVisualGuide();
+  }
+}
+
+async function initI18n() {
+  let storedLang = null;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      storedLang = localStorage.getItem('ui_language');
+    }
+  } catch (_) {}
+
+  if (storedLang === 'ar' || storedLang === 'en') {
+    currentUiLanguage = storedLang;
+  } else if (typeof window !== 'undefined' && window.I18nCore && typeof window.I18nCore.detectDefaultLanguage === 'function') {
+    const navLangs = (typeof navigator !== 'undefined' && navigator.languages) ? navigator.languages : [];
+    currentUiLanguage = window.I18nCore.detectDefaultLanguage(navLangs);
+  } else {
+    currentUiLanguage = 'ar';
+  }
+
+  setUiLanguage(currentUiLanguage, false);
+
+  try {
+    await loadI18nDictionaries();
+    setUiLanguage(currentUiLanguage, false);
+  } catch (_) {}
+
+  if (typeof document !== 'undefined') {
+    const sel = document.getElementById('select-ui-language');
+    if (sel) {
+      sel.value = currentUiLanguage;
+      sel.addEventListener('change', (e) => {
+        setUiLanguage(e.target.value, true);
+      });
+    }
+  }
+}
+
+function formatWpmDisplay(val) {
+  if (typeof window !== 'undefined' && window.TypingCore && typeof window.TypingCore.formatWpm === 'function') {
+    return window.TypingCore.formatWpm(val);
+  }
+  const n = Number(val);
+  return (Number.isFinite(n) && n > 0) ? Math.round(n) : 0;
+}
+
+function formatAccuracyDisplay(val) {
+  if (typeof window !== 'undefined' && window.TypingCore && typeof window.TypingCore.formatAccuracy === 'function') {
+    return window.TypingCore.formatAccuracy(val);
+  }
+  const n = Number(val);
+  return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : 0;
+}
+
+function formatLevel(level) {
+  if (!level) return (typeof t === 'function') ? t('level.beginner') : 'مبتدئ';
+  const str = String(level).trim();
+  const normalized = str.toLowerCase();
+  if (normalized === 'مبتدئ' || normalized === 'beginner') {
+    return (typeof t === 'function') ? t('level.beginner') : str;
+  }
+  if (normalized === 'متوسط' || normalized === 'intermediate') {
+    return (typeof t === 'function') ? t('level.intermediate') : str;
+  }
+  if (normalized === 'متقدم' || normalized === 'advanced') {
+    return (typeof t === 'function') ? t('level.advanced') : str;
+  }
+  return str;
+}
+
+function updateExerciseHeader() {
+  if (typeof document === 'undefined') return;
+  const titleEl = document.getElementById('exercise-title');
+  if (!titleEl) return;
+  if (currentExerciseType === 'lesson') {
+    const num = currentLessonId || 1;
+    const stages = getCurriculumStages(currentLanguage);
+    let catalogTitle = null;
+    for (const stg of stages) {
+      const found = (stg.lessons || []).find(l => l.id === num);
+      if (found && found.title) {
+        catalogTitle = found.title;
+        break;
+      }
+    }
+    titleEl.textContent = catalogTitle || (currentUiLanguage === 'ar'
+      ? `الدرس ${num}: تمرين تفاعلي مكثف`
+      : `Lesson ${num}: Interactive Speed Drill`);
+  } else if (currentExerciseType === 'test') {
+    const num = currentTestId || 1;
+    const tests = getCurriculumTests(currentLanguage);
+    const found = tests.find(t => t.id === num);
+    titleEl.textContent = (found && found.title) ? found.title : (currentUiLanguage === 'ar'
+      ? `اختبار ${num}: اختبار سرعة ودقة الطباعة`
+      : `Test ${num}: Speed & Accuracy Test`);
+  }
+}
+
 let saveErrorBannerTimer = null;
 
 function showSaveErrorBanner(message) {
@@ -94,7 +358,7 @@ function showSaveErrorBanner(message) {
     ].join(';');
     document.body.appendChild(banner);
   }
-  const isEn = (currentLanguage === 'english');
+  const isEn = (currentUiLanguage === 'en');
   const prefix = isEn ? '⚠️ Could not save profile data: ' : '⚠️ تعذر حفظ بيانات المتدرب: ';
   banner.textContent = prefix + (message || (isEn ? 'Disk write failed.' : 'فشل الحفظ على القرص.'));
   banner.style.display = 'block';
@@ -373,8 +637,14 @@ function renderUserHeader() {
   const profile = getActiveProfile();
   const nameEl = document.getElementById('user-display-name');
   const levelEl = document.getElementById('user-display-level');
-  if (nameEl) nameEl.textContent = profile.name;
-  if (levelEl) levelEl.textContent = profile.level;
+  if (nameEl) {
+    if (profile.name === 'المتدرب' || profile.name === 'Trainee') {
+      nameEl.textContent = (typeof t === 'function') ? t('users.default_name') : profile.name;
+    } else {
+      nameEl.textContent = profile.name;
+    }
+  }
+  if (levelEl) levelEl.textContent = formatLevel(profile.level);
   populateUsersDropdown();
 }
 
@@ -395,10 +665,10 @@ function populateUsersDropdown() {
     const left = document.createElement('div');
     left.className = 'user-item-meta';
     const strongEl = document.createElement('strong');
-    strongEl.textContent = p.name;
+    strongEl.textContent = (p.name === 'المتدرب' || p.name === 'Trainee') ? t('users.default_name') : p.name;
     const subEl = document.createElement('span');
     subEl.className = 'user-sub';
-    subEl.textContent = ` ${p.level} • ${p.best_net_wpm || 0} ك/د`;
+    subEl.textContent = ` ${formatLevel(p.level)} • ${formatWpmDisplay(p.best_net_wpm)} ${t('stats.wpm_unit')}`;
     left.appendChild(strongEl);
     left.appendChild(subEl);
 
@@ -604,10 +874,10 @@ function openAnalyticsModal() {
   const profile = getActiveProfile();
 
   document.getElementById('analytics-student-name').textContent = profile.name;
-  document.getElementById('analytics-target-badge').textContent = `الهدف: ${profile.target_wpm || 30} ك/د`;
+  document.getElementById('analytics-target-badge').textContent = `الهدف: ${formatWpmDisplay(profile.target_wpm || 30)} ${t('stats.wpm_unit')}`;
 
   // Aggregate stats
-  const bestWpm = Math.round(profile.best_net_wpm || 0);
+  const bestWpm = formatWpmDisplay(profile.best_net_wpm);
   const totalMins = Math.round((profile.total_practice_time_secs || 0) / 60);
 
   let avgWpm = 0;
@@ -615,12 +885,12 @@ function openAnalyticsModal() {
   if (profile.history && profile.history.length > 0) {
     const sumWpm = profile.history.reduce((acc, h) => acc + (h.net_wpm || 0), 0);
     const sumAcc = profile.history.reduce((acc, h) => acc + (h.accuracy || 100), 0);
-    avgWpm = Math.round(sumWpm / profile.history.length);
-    avgAcc = Math.round(sumAcc / profile.history.length);
+    avgWpm = formatWpmDisplay(sumWpm / profile.history.length);
+    avgAcc = formatAccuracyDisplay(sumAcc / profile.history.length);
   }
 
-  document.getElementById('stat-best-wpm').textContent = `${bestWpm} ك/د`;
-  document.getElementById('stat-avg-wpm').textContent = `${avgWpm} ك/د`;
+  document.getElementById('stat-best-wpm').textContent = `${bestWpm} ${t('stats.wpm_unit')}`;
+  document.getElementById('stat-avg-wpm').textContent = `${avgWpm} ${t('stats.wpm_unit')}`;
   document.getElementById('stat-avg-accuracy').textContent = `${avgAcc}%`;
   document.getElementById('stat-total-time').textContent = `${totalMins} دقيقة`;
 
@@ -775,8 +1045,8 @@ function renderSessionsTable(profile) {
       <tr>
         <td>${escDate}</td>
         <td>${escTitle}</td>
-        <td style="font-weight:700; color:#0078d4;">${Math.round(h.net_wpm || 0)} ك/د</td>
-        <td style="color:${(h.accuracy || 100) >= 95 ? '#107c41' : '#d83b01'}; font-weight:600;">${Math.round(h.accuracy || 100)}%</td>
+        <td style="font-weight:700; color:#0078d4;">${formatWpmDisplay(h.net_wpm)} ${t('stats.wpm_unit')}</td>
+        <td style="color:${(h.accuracy || 100) >= 95 ? '#107c41' : '#d83b01'}; font-weight:600;">${formatAccuracyDisplay(h.accuracy)}%</td>
         <td>${timeStr}</td>
       </tr>
     `;
@@ -1068,53 +1338,48 @@ function updateKeyboardForLanguage(lang) {
 }
 
 function updateNavLabels(lang) {
-  const isEn = (lang === 'english');
   const tabLessons = document.querySelector('#nav-tab-lessons span');
-  if (tabLessons) tabLessons.textContent = isEn ? 'Lessons' : 'الدروس';
+  if (tabLessons) tabLessons.textContent = t('nav.lessons');
 
   const tabTests = document.querySelector('#nav-tab-tests span');
-  if (tabTests) tabTests.textContent = isEn ? 'Tests' : 'الاختبارات';
+  if (tabTests) tabTests.textContent = t('nav.tests');
 
   const tabArticles = document.querySelector('#nav-tab-articles span');
-  if (tabArticles) tabArticles.textContent = isEn ? 'Articles' : 'المقالات';
+  if (tabArticles) tabArticles.textContent = t('nav.articles');
 
   const tabDictation = document.querySelector('#nav-tab-dictation span');
-  if (tabDictation) tabDictation.textContent = isEn ? 'Audio Dictation' : 'الإملاء الصوتي';
+  if (tabDictation) tabDictation.textContent = t('nav.dictation');
 
   const tabGame = document.querySelector('#nav-tab-game span');
-  if (tabGame) tabGame.textContent = isEn ? 'Words War' : 'حرب الكلمات';
+  if (tabGame) tabGame.textContent = t('nav.game');
 
   const exInst = document.getElementById('exercise-instruction');
   if (exInst) {
-    exInst.textContent = isEn
-      ? 'Start typing directly on your keyboard to launch the timer and measure your accuracy'
-      : 'ابدأ بالكتابة مباشرة على لوحة المفاتيح لتشغيل المؤقت وحساب سرعتك ودقتك';
+    exInst.textContent = t('nav.instruction');
   }
 
   const lblHeaderRepeat = document.getElementById('lbl-header-repeat');
-  if (lblHeaderRepeat) lblHeaderRepeat.textContent = isEn ? 'Repeat' : 'إعادة';
+  if (lblHeaderRepeat) lblHeaderRepeat.textContent = t('header.repeat');
 
   const lblHeaderSummary = document.getElementById('lbl-header-summary');
-  if (lblHeaderSummary) lblHeaderSummary.textContent = isEn ? 'Result' : 'النتيجة';
+  if (lblHeaderSummary) lblHeaderSummary.textContent = t('header.result');
 
   const lblHeaderNext = document.getElementById('lbl-header-next');
-  if (lblHeaderNext) lblHeaderNext.textContent = isEn ? 'Next' : 'التالي';
+  if (lblHeaderNext) lblHeaderNext.textContent = t('header.next');
 
   const lblCompletedMsg = document.getElementById('lbl-completed-bar-msg');
   if (lblCompletedMsg) {
-    lblCompletedMsg.textContent = isEn
-      ? 'Exercise completed! Choose your next step:'
-      : 'انتهى التمرين بنجاح! يمكنك اختيار خطوتك التالية:';
+    lblCompletedMsg.textContent = t('completed_bar.msg');
   }
 
   const lblInlineRepeat = document.getElementById('lbl-inline-repeat');
-  if (lblInlineRepeat) lblInlineRepeat.textContent = isEn ? 'Repeat Lesson (Space)' : 'إعادة التمرين (المسافة)';
+  if (lblInlineRepeat) lblInlineRepeat.textContent = t('completed_bar.repeat');
 
   const lblInlineSummary = document.getElementById('lbl-inline-summary');
-  if (lblInlineSummary) lblInlineSummary.textContent = isEn ? 'View Result & Certificate' : 'عرض النتيجة والشهادة';
+  if (lblInlineSummary) lblInlineSummary.textContent = t('completed_bar.summary');
 
   const lblInlineNext = document.getElementById('lbl-inline-next');
-  if (lblInlineNext) lblInlineNext.textContent = isEn ? 'Next Lesson (Enter)' : 'التمرين التالي (Enter)';
+  if (lblInlineNext) lblInlineNext.textContent = t('completed_bar.next');
 }
 
 function filterDropdownItems(dropdownId, query) {
@@ -1157,96 +1422,108 @@ function updateActiveDropdownItem(dropdownId, activeId) {
 }
 
 function getCurriculumStages(lang) {
-  const isEn = (lang === 'english');
-  return isEn ? [
+  const isTrainingEn = (lang === 'english');
+  const langKey = isTrainingEn ? 'english' : 'arabic';
+  const resolveTitle = (key, fallback) => {
+    const val = t(key);
+    return (val && val !== key) ? val : fallback;
+  };
+
+  return isTrainingEn ? [
     {
-      title: "Stage 1: Home Row Fundamentals",
+      title: resolveTitle(`curriculum.${langKey}.stage.1.title`, "Stage 1: Home Row Fundamentals"),
       lessons: [
-        { id: 1, title: "Lesson 1: Home Row (Basic Keys)" },
-        { id: 2, title: "Lesson 2: Home Row Extension" }
+        { id: 1, title: resolveTitle(`curriculum.${langKey}.lesson.1.title`, "Lesson 1: Home Row (Basic Keys)") },
+        { id: 2, title: resolveTitle(`curriculum.${langKey}.lesson.2.title`, "Lesson 2: Home Row Extension") }
       ]
     },
     {
-      title: "Stage 2: Top & Bottom Rows Expansion",
+      title: resolveTitle(`curriculum.${langKey}.stage.2.title`, "Stage 2: Top & Bottom Rows Expansion"),
       lessons: [
-        { id: 3, title: "Lesson 3: Top Row (Upper Characters)" },
-        { id: 4, title: "Lesson 4: Bottom Row (Lower Characters)" },
-        { id: 5, title: "Lesson 5: All Rows Combined" },
-        { id: 6, title: "Lesson 6: Shift Keys & Capital Letters" },
-        { id: 7, title: "Lesson 7: Punctuation & Symbols" }
+        { id: 3, title: resolveTitle(`curriculum.${langKey}.lesson.3.title`, "Lesson 3: Top Row (Upper Characters)") },
+        { id: 4, title: resolveTitle(`curriculum.${langKey}.lesson.4.title`, "Lesson 4: Bottom Row (Lower Characters)") },
+        { id: 5, title: resolveTitle(`curriculum.${langKey}.lesson.5.title`, "Lesson 5: All Rows Combined") },
+        { id: 6, title: resolveTitle(`curriculum.${langKey}.lesson.6.title`, "Lesson 6: Shift Keys & Capital Letters") },
+        { id: 7, title: resolveTitle(`curriculum.${langKey}.lesson.7.title`, "Lesson 7: Punctuation & Symbols") }
       ]
     },
     {
-      title: "Stage 3: Numbers & Vocabulary Fluency",
+      title: resolveTitle(`curriculum.${langKey}.stage.3.title`, "Stage 3: Numbers & Vocabulary Fluency"),
       lessons: [
-        { id: 8, title: "Lesson 8: Number Row Practice" },
-        { id: 9, title: "Lesson 9: Short Words Fluency" },
-        { id: 10, title: "Lesson 10: Sentence Building" }
+        { id: 8, title: resolveTitle(`curriculum.${langKey}.lesson.8.title`, "Lesson 8: Number Row Practice") },
+        { id: 9, title: resolveTitle(`curriculum.${langKey}.lesson.9.title`, "Lesson 9: Short Words Fluency") },
+        { id: 10, title: resolveTitle(`curriculum.${langKey}.lesson.10.title`, "Lesson 10: Sentence Building") }
       ]
     },
     {
-      title: "Stage 4: Advanced Speed & Developer Symbols",
+      title: resolveTitle(`curriculum.${langKey}.stage.4.title`, "Stage 4: Advanced Speed & Developer Symbols"),
       lessons: [
-        { id: 11, title: "Lesson 11: Speed Drills" },
-        { id: 12, title: "Lesson 12: Comprehensive Review" },
-        { id: 13, title: "Lesson 13: Brackets & Code Symbols" },
-        { id: 14, title: "Lesson 14: Math Operators & Advanced Symbols" }
+        { id: 11, title: resolveTitle(`curriculum.${langKey}.lesson.11.title`, "Lesson 11: Speed Drills") },
+        { id: 12, title: resolveTitle(`curriculum.${langKey}.lesson.12.title`, "Lesson 12: Comprehensive Review") },
+        { id: 13, title: resolveTitle(`curriculum.${langKey}.lesson.13.title`, "Lesson 13: Brackets & Code Symbols") },
+        { id: 14, title: resolveTitle(`curriculum.${langKey}.lesson.14.title`, "Lesson 14: Math Operators & Advanced Symbols") }
       ]
     }
   ] : [
     {
-      title: "المرحلة الأولى: صف الارتكاز (الأساسيات)",
+      title: resolveTitle(`curriculum.${langKey}.stage.1.title`, "المرحلة الأولى: صف الارتكاز (الأساسيات)"),
       lessons: [
-        { id: 1, title: "الدرس 1: صف الارتكاز (أصابع اليدين)" },
-        { id: 2, title: "الدرس 2: صف الارتكاز مضافاً لحرفي الألف واللام" }
+        { id: 1, title: resolveTitle(`curriculum.${langKey}.lesson.1.title`, "الدرس 1: صف الارتكاز (أصابع اليدين)") },
+        { id: 2, title: resolveTitle(`curriculum.${langKey}.lesson.2.title`, "الدرس 2: صف الارتكاز مضافاً لحرفي الألف واللام") }
       ]
     },
     {
-      title: "المرحلة الثانية: الصفان العلوي والسفلي (توسيع النطاق)",
+      title: resolveTitle(`curriculum.${langKey}.stage.2.title`, "المرحلة الثانية: الصفان العلوي والسفلي (توسيع النطاق)"),
       lessons: [
-        { id: 3, title: "الدرس 3: الصف العلوي (السبابة والوسطى)" },
-        { id: 4, title: "الدرس 4: الصف السفلي (السبابة والوسطى)" },
-        { id: 5, title: "الدرس 5: الصفان العلوي والسفلي معاً" },
-        { id: 6, title: "الدرس 6: الصف العلوي (الخنصران)" },
-        { id: 7, title: "الدرس 7: الصف السفلي كاملاً وجميع الصفوف" }
+        { id: 3, title: resolveTitle(`curriculum.${langKey}.lesson.3.title`, "الدرس 3: الصف العلوي (السبابة والوسطى)") },
+        { id: 4, title: resolveTitle(`curriculum.${langKey}.lesson.4.title`, "الدرس 4: الصف السفلي (السبابة والوسطى)") },
+        { id: 5, title: resolveTitle(`curriculum.${langKey}.lesson.5.title`, "الدرس 5: الصفان العلوي والسفلي معاً") },
+        { id: 6, title: resolveTitle(`curriculum.${langKey}.lesson.6.title`, "الدرس 6: الصف العلوي (الخنصران)") },
+        { id: 7, title: resolveTitle(`curriculum.${langKey}.lesson.7.title`, "الدرس 7: الصف السفلي كاملاً وجميع الصفوف") }
       ]
     },
     {
-      title: "المرحلة الثالثة: الحركات والترقيم والأرقام",
+      title: resolveTitle(`curriculum.${langKey}.stage.3.title`, "المرحلة الثالثة: الحركات والترقيم والأرقام"),
       lessons: [
-        { id: 8, title: "الدرس 8: الحركات والتنوين" },
-        { id: 9, title: "الدرس 9: علامات الترقيم" },
-        { id: 10, title: "الدرس 10: تدريب الأرقام والرموز" }
+        { id: 8, title: resolveTitle(`curriculum.${langKey}.lesson.8.title`, "الدرس 8: الحركات والتنوين") },
+        { id: 9, title: resolveTitle(`curriculum.${langKey}.lesson.9.title`, "الدرس 9: علامات الترقيم") },
+        { id: 10, title: resolveTitle(`curriculum.${langKey}.lesson.10.title`, "الدرس 10: تدريب الأرقام والرموز") }
       ]
     },
     {
-      title: "المرحلة الرابعة: الطلاقة الشاملة ورموز البرمجة",
+      title: resolveTitle(`curriculum.${langKey}.stage.4.title`, "المرحلة الرابعة: الطلاقة الشاملة ورموز البرمجة"),
       lessons: [
-        { id: 11, title: "الدرس 11: تدريب شامل" },
-        { id: 12, title: "الدرس 12: تدريب السرعة العالية" },
-        { id: 13, title: "الدرس 13: الأقواس ورموز البرمجة" },
-        { id: 14, title: "الدرس 14: العمليات الرياضية والترقيم" }
+        { id: 11, title: resolveTitle(`curriculum.${langKey}.lesson.11.title`, "الدرس 11: تدريب شامل") },
+        { id: 12, title: resolveTitle(`curriculum.${langKey}.lesson.12.title`, "الدرس 12: تدريب السرعة العالية") },
+        { id: 13, title: resolveTitle(`curriculum.${langKey}.lesson.13.title`, "الدرس 13: الأقواس ورموز البرمجة") },
+        { id: 14, title: resolveTitle(`curriculum.${langKey}.lesson.14.title`, "الدرس 14: العمليات الرياضية والترقيم") }
       ]
     }
   ];
 }
 
 function getCurriculumTests(lang) {
-  const isEn = (lang === 'english');
-  return isEn ? [
-    { id: 1, title: "Test 1: Home Row Speed & Foundations" },
-    { id: 2, title: "Test 2: Full Alphabet Fluency & Prose" },
-    { id: 3, title: "Test 3: Rhythm, Accuracy & Expression" },
-    { id: 4, title: "Test 4: Professional Typing & Analysis" },
-    { id: 5, title: "Test 5: Diacritics, Punctuation & Quotes" },
-    { id: 6, title: "Test 6: Numbers, Data & Final Assessment" }
+  const isTrainingEn = (lang === 'english');
+  const langKey = isTrainingEn ? 'english' : 'arabic';
+  const resolveTitle = (key, fallback) => {
+    const val = t(key);
+    return (val && val !== key) ? val : fallback;
+  };
+
+  return isTrainingEn ? [
+    { id: 1, title: resolveTitle(`curriculum.${langKey}.test.1.title`, "Test 1: Home Row Speed & Foundations") },
+    { id: 2, title: resolveTitle(`curriculum.${langKey}.test.2.title`, "Test 2: Full Alphabet Fluency & Prose") },
+    { id: 3, title: resolveTitle(`curriculum.${langKey}.test.3.title`, "Test 3: Rhythm, Accuracy & Expression") },
+    { id: 4, title: resolveTitle(`curriculum.${langKey}.test.4.title`, "Test 4: Professional Typing & Analysis") },
+    { id: 5, title: resolveTitle(`curriculum.${langKey}.test.5.title`, "Test 5: Diacritics, Punctuation & Quotes") },
+    { id: 6, title: resolveTitle(`curriculum.${langKey}.test.6.title`, "Test 6: Numbers, Data & Final Assessment") }
   ] : [
-    { id: 1, title: "اختبار 1: الارتكاز والأساسيات" },
-    { id: 2, title: "اختبار 2: الحروف المشتركة وبناء الجمل" },
-    { id: 3, title: "اختبار 3: الكلمات المتقدمة وبلاغة التعبير" },
-    { id: 4, title: "اختبار 4: الجمل الطويلة والتحليل الأدبي" },
-    { id: 5, title: "اختبار 5: التشكيل الدقيق والرموز والهمزات" },
-    { id: 6, title: "اختبار 6: الأرقام والبيانات والحسابات التجارية" }
+    { id: 1, title: resolveTitle(`curriculum.${langKey}.test.1.title`, "اختبار 1: الارتكاز والأساسيات") },
+    { id: 2, title: resolveTitle(`curriculum.${langKey}.test.2.title`, "اختبار 2: الحروف المشتركة وبناء الجمل") },
+    { id: 3, title: resolveTitle(`curriculum.${langKey}.test.3.title`, "اختبار 3: الكلمات المتقدمة وبلاغة التعبير") },
+    { id: 4, title: resolveTitle(`curriculum.${langKey}.test.4.title`, "اختبار 4: الجمل الطويلة والتحليل الأدبي") },
+    { id: 5, title: resolveTitle(`curriculum.${langKey}.test.5.title`, "اختبار 5: التشكيل الدقيق والرموز والهمزات") },
+    { id: 6, title: resolveTitle(`curriculum.${langKey}.test.6.title`, "اختبار 6: الأرقام والبيانات والحسابات التجارية") }
   ];
 }
 
@@ -1262,13 +1539,12 @@ function buildCatalog(lang) {
 function populateLessonsDropdown(lang) {
   const dropdown = document.getElementById('dropdown-lessons');
   if (!dropdown) return;
-  const isEn = (lang === 'english');
   const stages = getCurriculumStages(lang);
 
   let html = `
     <div class="dropdown-search-box">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="dropdown-search-icon"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-      <input type="text" class="dropdown-search-input" placeholder="${isEn ? 'Search lessons...' : 'بحث في الدروس...'}" oninput="filterDropdownItems('dropdown-lessons', this.value)" onclick="event.stopPropagation()">
+      <input type="text" class="dropdown-search-input" placeholder="${t('dropdown.search_lessons')}" oninput="filterDropdownItems('dropdown-lessons', this.value)" onclick="event.stopPropagation()">
     </div>
   `;
 
@@ -1293,7 +1569,7 @@ function populateLessonsDropdown(lang) {
   html += `
     <div class="nav-dropdown-item action-item" id="btn-weak-keys-drill" onclick="startWeakKeysDrill()">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
-      <span>${isEn ? '🎯 Smart Weak-Keys Drill...' : '🎯 تمرين نقاط الضعف الذكي...'}</span>
+      <span>${t('dropdown.weak_keys')}</span>
     </div>
   `;
 
@@ -1303,17 +1579,16 @@ function populateLessonsDropdown(lang) {
 function populateTestsDropdown(lang) {
   const dropdown = document.getElementById('dropdown-tests');
   if (!dropdown) return;
-  const isEn = (lang === 'english');
 
   let timerHtml = `
     <div class="timer-selector-bar">
-      <span class="timer-label">${isEn ? '⏱️ Test Duration:' : '⏱️ مدة الاختبار الموقوت:'}</span>
+      <span class="timer-label">${t('tests.duration_label')}</span>
       <div class="timer-chips">
-        <button class="chip-btn ${testTimeLimitSeconds === 0 ? 'active' : ''}" id="chip-time-0" onclick="setTestDuration(0)">${isEn ? 'Open' : 'مفتوح'}</button>
-        <button class="chip-btn ${testTimeLimitSeconds === 60 ? 'active' : ''}" id="chip-time-60" onclick="setTestDuration(60)">${isEn ? '1 Min' : '1 دقيقة'}</button>
-        <button class="chip-btn ${testTimeLimitSeconds === 120 ? 'active' : ''}" id="chip-time-120" onclick="setTestDuration(120)">${isEn ? '2 Min' : '2 دقيقة'}</button>
-        <button class="chip-btn ${testTimeLimitSeconds === 180 ? 'active' : ''}" id="chip-time-180" onclick="setTestDuration(180)">${isEn ? '3 Min' : '3 دقائق'}</button>
-        <button class="chip-btn ${testTimeLimitSeconds === 300 ? 'active' : ''}" id="chip-time-300" onclick="setTestDuration(300)">${isEn ? '5 Min' : '5 دقائق'}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 0 ? 'active' : ''}" id="chip-time-0" onclick="setTestDuration(0)">${t('tests.duration_open')}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 60 ? 'active' : ''}" id="chip-time-60" onclick="setTestDuration(60)">${t('tests.duration_1min')}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 120 ? 'active' : ''}" id="chip-time-120" onclick="setTestDuration(120)">${t('tests.duration_2min')}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 180 ? 'active' : ''}" id="chip-time-180" onclick="setTestDuration(180)">${t('tests.duration_3min')}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 300 ? 'active' : ''}" id="chip-time-300" onclick="setTestDuration(300)">${t('tests.duration_5min')}</button>
       </div>
     </div>
     <div class="dropdown-divider"></div>
@@ -1321,14 +1596,14 @@ function populateTestsDropdown(lang) {
 
   const tests = getCurriculumTests(lang);
 
-  dropdown.innerHTML = timerHtml + tests.map(t => {
-    const numFormatted = t.id < 10 ? `0${t.id}` : `${t.id}`;
-    const isActive = (currentLessonId === t.id && document.getElementById('nav-tab-tests')?.classList.contains('active'));
+  dropdown.innerHTML = timerHtml + tests.map(tItem => {
+    const numFormatted = tItem.id < 10 ? `0${tItem.id}` : `${tItem.id}`;
+    const isActive = (currentLessonId === tItem.id && document.getElementById('nav-tab-tests')?.classList.contains('active'));
     return `
-      <div class="nav-dropdown-item ${isActive ? 'active' : ''}" data-id="${t.id}" onclick="loadTest(${t.id})">
+      <div class="nav-dropdown-item ${isActive ? 'active' : ''}" data-id="${tItem.id}" onclick="loadTest(${tItem.id})">
         <div style="display:flex; align-items:center;">
           <span class="lesson-badge">${numFormatted}</span>
-          <span>${t.title}</span>
+          <span>${tItem.title}</span>
         </div>
         <svg class="item-check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
       </div>
@@ -1339,13 +1614,22 @@ function populateTestsDropdown(lang) {
 function populateArticlesDropdown(lang) {
   const dropdown = document.getElementById('dropdown-articles');
   if (!dropdown) return;
-  const isEn = (lang === 'english');
-  const articlesMap = isEn ? ENGLISH_ARTICLES : ARABIC_ARTICLES;
+  const isTrainingEn = (lang === 'english');
+  const articlesMap = isTrainingEn ? ENGLISH_ARTICLES : ARABIC_ARTICLES;
+
+  const catKeyMap = {
+    history: t('category.history'),
+    literat: t('category.literat'),
+    science: t('category.science'),
+    sports: t('category.sports'),
+    general: t('category.general')
+  };
 
   let html = '';
   for (const [catKey, catItems] of Object.entries(articlesMap)) {
     for (const [idx, item] of Object.entries(catItems)) {
-      const escCat = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(item.category) : item.category;
+      const catLabel = catKeyMap[catKey] || item.category;
+      const escCat = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(catLabel) : catLabel;
       const escTitle = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(item.title) : item.title;
       const escKey = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(catKey) : catKey;
       html += `<div class="nav-dropdown-item btn-load-article" data-cat-key="${escKey}" data-cat-idx="${idx}"><span>${escCat}: ${escTitle}</span></div>`;
@@ -1355,11 +1639,11 @@ function populateArticlesDropdown(lang) {
   // Append custom user articles
   const customArticles = getCustomArticles();
   if (customArticles.length > 0) {
-    html += `<div class="dropdown-divider"></div><div class="user-dropdown-header">${isEn ? 'Custom Articles' : 'المقالات المخصصة'}</div>`;
+    html += `<div class="dropdown-divider"></div><div class="user-dropdown-header">${t('articles.custom_header')}</div>`;
     customArticles.forEach(item => {
       const escTitle = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(item.title) : item.title;
       const escId = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(item.id) : item.id;
-      html += `<div class="nav-dropdown-item btn-load-custom-article" data-article-id="${escId}"><span>✨ [${isEn ? 'Custom' : 'مخصص'}] ${escTitle}</span></div>`;
+      html += `<div class="nav-dropdown-item btn-load-custom-article" data-article-id="${escId}"><span>✨ [${t('articles.custom_badge')}] ${escTitle}</span></div>`;
     });
   }
 
@@ -1384,14 +1668,13 @@ function populateArticlesDropdown(lang) {
 function populateDictationDropdown(lang) {
   const dropdown = document.getElementById('dropdown-dictation');
   if (!dropdown) return;
-  const isEn = (lang === 'english');
   const filtered = window.DictationCore
     ? DictationCore.filterDictationsByLanguage(storedDictations, lang)
     : storedDictations.filter(d => (d.language || '').toLowerCase() === lang);
 
   if (filtered.length === 0) {
-    const emptyMsg = isEn ? 'No audio dictations added yet.' : 'لا توجد مقاطع إملاء صوتي مضافة حالياً.';
-    const btnText = isEn ? '+ Add Audio Dictation' : '+ إضافة إملاء صوتي';
+    const emptyMsg = t('dictation.empty_msg');
+    const btnText = t('dictation.add_btn');
     dropdown.innerHTML = `
       <div style="padding: 12px; font-size: 13px; color: var(--text-secondary); text-align: center;">
         <p style="margin: 0 0 8px 0;">${emptyMsg}</p>
@@ -1403,13 +1686,9 @@ function populateDictationDropdown(lang) {
 
   let html = '';
   filtered.forEach((item, idx) => {
-    if (window.DictationCore && DictationCore.renderDictationDropdownItemHtml) {
-      html += DictationCore.renderDictationDropdownItemHtml(item, idx, isEn);
-    } else {
-      const prefix = isEn ? `Track ${idx + 1}` : `مقطع ${idx + 1}`;
-      const titleEsc = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(item.title) : item.title;
-      html += `<div class="nav-dropdown-item" data-dictation-id="${item.id}"><span>${prefix}: ${titleEsc}</span></div>`;
-    }
+    const prefix = t('dictation.track_prefix', { num: idx + 1 });
+    const titleEsc = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(item.title) : item.title;
+    html += `<div class="nav-dropdown-item" data-dictation-id="${item.id}"><span>${prefix}: ${titleEsc}</span></div>`;
   });
 
   dropdown.innerHTML = html;
@@ -1422,19 +1701,24 @@ function populateDictationDropdown(lang) {
   });
 }
 
+function updateTrainingLangToggleTooltip() {
+  const btn = document.getElementById('btn-toggle-lang');
+  if (btn) {
+    btn.title = (currentLanguage === "arabic")
+      ? t('tooltip.switch_training_to_en')
+      : t('tooltip.switch_training_to_ar');
+  }
+}
+
 function toggleLanguage() {
   currentLanguage = (currentLanguage === "arabic") ? "english" : "arabic";
   updateKeyboardForLanguage(currentLanguage);
-  updateNavLabels(currentLanguage);
+  updateNavLabels();
   populateLessonsDropdown(currentLanguage);
   populateTestsDropdown(currentLanguage);
   populateArticlesDropdown(currentLanguage);
   populateDictationDropdown(currentLanguage);
-
-  const btn = document.getElementById('btn-toggle-lang');
-  if (btn) {
-    btn.title = (currentLanguage === "arabic") ? "التبديل إلى الإنجليزية" : "Switch to Arabic";
-  }
+  updateTrainingLangToggleTooltip();
 
   // Reload the appropriate active mode in the newly selected language
   if (document.getElementById('nav-tab-articles')?.classList.contains('active')) {
@@ -1731,8 +2015,15 @@ function updateVisualGuide() {
   }
 
   // Update finger badge label
-  const fingerName = FINGER_NAMES_ARABIC[info.finger] || info.finger;
-  const labelText = `${fingerName} (${displayChar === ' ' ? 'مسافة' : displayChar})`;
+  const fingerKey = 'guide.finger_' + info.finger;
+  const fingerName = (typeof t === 'function' && t(fingerKey) !== fingerKey)
+    ? t(fingerKey)
+    : (FINGER_NAMES_ARABIC[info.finger] || info.finger);
+  const spaceLabel = (typeof t === 'function' && t('guide.space') !== 'guide.space')
+    ? t('guide.space')
+    : (currentUiLanguage === 'ar' ? 'مسافة' : 'Space');
+  const charLabel = (displayChar === ' ') ? spaceLabel : displayChar;
+  const labelText = `${fingerName} (${charLabel})`;
 
   if (info.hand === 'left') {
     if (badgeLeft) badgeLeft.textContent = labelText;
@@ -1921,7 +2212,7 @@ function updatePaceRacer(liveNetWpm, elapsedSecs) {
   const profile = getActiveProfile();
   const targetWpm = (profile && profile.target_wpm) || 30;
   const targetEl = document.getElementById('pace-target-text');
-  if (targetEl) targetEl.textContent = `الهدف: ${targetWpm} ك/د`;
+  if (targetEl) targetEl.textContent = t('pace.target_label', { wpm: formatWpmDisplay(targetWpm), unit: t('stats.wpm_unit') });
 
   const badge = document.getElementById('pace-delta-badge');
   const userMarker = document.getElementById('pace-user-marker');
@@ -1933,8 +2224,8 @@ function updatePaceRacer(liveNetWpm, elapsedSecs) {
 
   if (!startTime || elapsedSecs < 3) {
     badge.className = 'pace-badge pace-badge-neutral';
-    badge.textContent = 'جاري القياس...';
-    if (userLabel) userLabel.textContent = '0 ك/د';
+    badge.textContent = t('pace.measuring');
+    if (userLabel) userLabel.textContent = `0 ${t('stats.wpm_unit')}`;
     userMarker.style.left = '0%';
     if (trackFill) trackFill.style.width = '0%';
     if (ghostMarker) ghostMarker.style.left = '50%';
@@ -1948,15 +2239,15 @@ function updatePaceRacer(liveNetWpm, elapsedSecs) {
   if (ghostMarker) ghostMarker.style.left = `${ghostPct}%`;
   userMarker.style.left = `${userPct}%`;
   if (trackFill) trackFill.style.width = `${userPct}%`;
-  if (userLabel) userLabel.textContent = `${Math.round(liveNetWpm)} ك/د`;
+  if (userLabel) userLabel.textContent = `${formatWpmDisplay(liveNetWpm)} ${t('stats.wpm_unit')}`;
 
   const delta = Math.round(liveNetWpm - targetWpm);
   if (delta >= 0) {
     badge.className = 'pace-badge pace-badge-ahead';
-    badge.textContent = `متقدم بـ +${delta} ك/د 🚀`;
+    badge.textContent = t('pace.ahead', { delta: formatWpmDisplay(delta), unit: t('stats.wpm_unit') });
   } else {
     badge.className = 'pace-badge pace-badge-behind';
-    badge.textContent = `متأخر بـ ${delta} ك/د ⏱️`;
+    badge.textContent = t('pace.behind', { delta: formatWpmDisplay(Math.abs(delta)), unit: t('stats.wpm_unit') });
   }
 }
 
@@ -1993,15 +2284,17 @@ function updateStatsDisplay() {
   const grossWpm = metrics.grossWpm;
   const netWpm = metrics.netWpm;
   const accuracy = metrics.accuracy;
-  const displayAccuracy = Math.round(accuracy);
+  const displayNetWpm = formatWpmDisplay(netWpm);
+  const displayGrossWpm = formatWpmDisplay(grossWpm);
+  const displayAccuracy = formatAccuracyDisplay(accuracy);
 
   // Rating
-  let rating = 'مستعد';
+  let rating = t('stats.rating_ready');
   if (cursor > 0) {
-    if (accuracy >= 98 && netWpm >= 45) rating = 'ممتاز جداً 🌟';
-    else if (accuracy >= 95 && netWpm >= 30) rating = 'جيد جداً ✨';
-    else if (accuracy >= 90) rating = 'جيد 👍';
-    else rating = 'يحتاج تمرين 🔄';
+    if (accuracy >= 98 && netWpm >= 45) rating = t('stats.rating_excellent');
+    else if (accuracy >= 95 && netWpm >= 30) rating = t('stats.rating_very_good');
+    else if (accuracy >= 90) rating = t('stats.rating_good');
+    else rating = t('stats.rating_needs_practice');
   }
 
   const elTime = document.getElementById('val-time');
@@ -2014,8 +2307,8 @@ function updateStatsDisplay() {
 
   if (elTime) elTime.textContent = timeStr;
   if (elAcc) elAcc.textContent = `${displayAccuracy}%`;
-  if (elNet) elNet.textContent = `${netWpm} ك/د`;
-  if (elGross) elGross.textContent = `${grossWpm} ك/د`;
+  if (elNet) elNet.textContent = `${displayNetWpm} ${t('stats.wpm_unit')}`;
+  if (elGross) elGross.textContent = `${displayGrossWpm} ${t('stats.wpm_unit')}`;
   if (elCorrect) elCorrect.textContent = correctKeystrokes;
   if (elErrors) elErrors.textContent = errorKeystrokes;
   if (elRating) elRating.textContent = rating;
@@ -2139,12 +2432,14 @@ function showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy) {
   const mins = Math.floor(elapsedSecs / 60);
   const secs = Math.floor(elapsedSecs % 60);
   const timeStr = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  const displayAccuracy = Math.round(accuracy);
+  const displayNetWpm = formatWpmDisplay(netWpm);
+  const displayGrossWpm = formatWpmDisplay(grossWpm);
+  const displayAccuracy = formatAccuracyDisplay(accuracy);
 
   document.getElementById('summary-time').textContent = timeStr;
   document.getElementById('summary-acc').textContent = `${displayAccuracy}%`;
-  document.getElementById('summary-net-wpm').textContent = `${netWpm} ك/د`;
-  document.getElementById('summary-gross-wpm').textContent = `${grossWpm} ك/د`;
+  document.getElementById('summary-net-wpm').textContent = `${displayNetWpm} ${t('stats.wpm_unit')}`;
+  document.getElementById('summary-gross-wpm').textContent = `${displayGrossWpm} ${t('stats.wpm_unit')}`;
   document.getElementById('summary-correct').textContent = correctKeystrokes;
   document.getElementById('summary-errors').textContent = errorKeystrokes;
   document.getElementById('summary-total').textContent = totalKeystrokes;
@@ -2188,7 +2483,7 @@ function showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy) {
   if (btnCert) {
     const spanEl = btnCert.querySelector('span');
     if (spanEl) {
-      spanEl.textContent = (currentLanguage === 'english')
+      spanEl.textContent = (currentUiLanguage === 'en')
         ? '🏆 Issue Achievement Certificate'
         : '🏆 إصدار شهادة الإنجاز';
     }
@@ -4090,13 +4385,13 @@ function spawnGameWord(canvas, canvasWidth) {
 function updateGameLives() {
   let hearts = '';
   for (let i = 0; i < gameLives; i++) hearts += '❤️';
-  document.getElementById('game-lives').textContent = hearts || ((currentLanguage === 'english') ? '💀 Out of Lives' : '💀 انتهت المحاولات');
+  document.getElementById('game-lives').textContent = hearts || ((currentUiLanguage === 'en') ? '💀 Out of Lives' : '💀 انتهت المحاولات');
 }
 
 function endGame() {
   if (gameInterval) clearInterval(gameInterval);
   gameInterval = null;
-  const isEn = (currentLanguage === 'english');
+  const isEn = (currentUiLanguage === 'en');
   const msg = isEn
     ? `Game Over! Your total score: ${gameScore}`
     : `انتهت اللعبة! مجموع نقاطك: ${gameScore}`;
@@ -4115,11 +4410,7 @@ window.addEventListener('DOMContentLoaded', () => {
   initProfileStore();
   initSoundPreference();
   preloadSoundSamples();
-  updateNavLabels('arabic');
-  populateLessonsDropdown('arabic');
-  populateTestsDropdown('arabic');
-  populateArticlesDropdown('arabic');
-  populateDictationDropdown('arabic');
+  initI18n();
   refreshDictationsList();
   migrateLegacyDictations().then(() => {
     refreshDictationsList();
@@ -4144,4 +4435,30 @@ function setupExerciseActionButtons() {
   bindClick('btn-header-summary', reopenSummaryModal);
   bindClick('btn-inline-summary', reopenSummaryModal);
   bindClick('btn-analytics-certificate', openAchievementsCertificateFromAnalytics);
+}
+
+if (typeof window !== 'undefined') {
+  window.setUiLanguage = setUiLanguage;
+  window.initI18n = initI18n;
+  window.t = t;
+  window.applyUiTranslations = applyUiTranslations;
+  window.loadI18nDictionaries = loadI18nDictionaries;
+  window.updateNavLabels = updateNavLabels;
+  window.updateTrainingLangToggleTooltip = updateTrainingLangToggleTooltip;
+  window.toggleLanguage = toggleLanguage;
+  window.showSummaryModal = showSummaryModal;
+  window.formatLevel = formatLevel;
+  window.updateExerciseHeader = updateExerciseHeader;
+  try {
+    Object.defineProperty(window, 'currentUiLanguage', {
+      get: () => currentUiLanguage,
+      set: (v) => { currentUiLanguage = v; },
+      configurable: true
+    });
+    Object.defineProperty(window, 'currentLanguage', {
+      get: () => currentLanguage,
+      set: (v) => { currentLanguage = v; },
+      configurable: true
+    });
+  } catch (_) {}
 }

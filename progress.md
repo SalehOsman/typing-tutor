@@ -436,3 +436,63 @@
 
 
 
+
+
+## 2026-11-07 - FEAT-19: Bilingual UI Part 1 (i18n core, UI language setting, direction, main screen and menus)
+
+- **Completed FEAT-19 (Task 011)**:
+  - **i18n Core Module (`assets/ui/i18n-core.js`)**:
+    - Created lightweight IIFE module exporting `I18nCore.createTranslator(primaryDict, fallbackDict)` and `I18nCore.detectDefaultLanguage(navigatorLanguages)`.
+    - Supports `{param}` placeholder substitution while retaining unbound placeholders.
+    - Accurately detects Arabic variants (`ar`, `ar-SA`, `ar-EG`) and defaults unknown/empty lists to `'en'`.
+    - Unit tests in `tests/js/i18n_core.test.js` (9/9 pass).
+  - **Bilingual Dictionaries (`assets/ui/i18n/ar.json` and `assets/ui/i18n/en.json`)**:
+    - Extracted 104 flat key-value pairs covering titlebar, navigation tabs, dropdown search/actions, timer selectors, custom article headers, dictation empty states, pace racer, stats bar, and all 4 stages, 14 lessons, and 6 tests for both Arabic and English curriculums.
+    - Verified strict 1:1 key parity and non-empty values in `tests/js/i18n_keys.test.js`.
+    - Embedded into binary release via `rust-embed` and tested in `tests/embedded_assets_tests.rs`.
+  - **UI Language Setting & Live Direction Updating**:
+    - Added UI language selector (`#select-ui-language`) under Settings Preferences.
+    - Preserves user choice in `localStorage.getItem('ui_language')` with fallback to `detectDefaultLanguage`.
+    - Changes `<html lang>` and `<html dir>` (`ar` -> `rtl`, `en` -> `ltr`) immediately without requiring app reload.
+    - Preserved strict LTR physical keyboard and hands invariance (`#keyboard-view`, `.keyboard-card`, `.kbd-row`, `.guide-section` maintain `dir="ltr"` and `direction: ltr !important`).
+  - **Decoupled Training Language from UI Language**:
+    - Refactored `updateNavLabels()`, `populateLessonsDropdown()`, `populateTestsDropdown()`, `populateArticlesDropdown()`, and `populateDictationDropdown()` in `assets/ui/app.js` to draw interface labels exclusively from the active UI language via `t()`.
+    - Training language toggle tooltip dynamically adapts to both active training language and active UI language (`updateTrainingLangToggleTooltip()`).
+    - Verified complete UI/training independence in `tests/js/i18n_independence.test.js`.
+  - **Requirement E (Reviewer Checkpoint Fix - Unrounded Float Display Regression)**:
+    - Added centralized formatting helpers `formatWpm(x)` and `formatAccuracy(x)` in `assets/ui/typing-core.js`.
+    - Applied formatting helpers across all UI display sites: stats bar (`#val-net-wpm`, `#val-gross-wpm`, `#val-acc`), modal summary (`#summary-net-wpm`, `#summary-gross-wpm`, `#summary-acc`), user header/trainee dropdown (`best_net_wpm`), analytics modal badges/tables, and interactive pace racer.
+    - Preserved unrounded float math for session metrics and pass gating (`CertificateCore.isPassingSession({ net_wpm: 29.5, accuracy: 89.5 }, 30) === false`), preventing cheat passes on fractional thresholds.
+    - Unit tests in `tests/js/typing_core.test.js` and `tests/js/i18n_independence.test.js`.
+- **Verification Summary**:
+  - `node --test tests/js/*.test.js`: 101/101 tests passed across 6 test suites (0 failed).
+  - `cargo test --all-targets`: 147 passed, 0 failed across 27 Rust suites.
+  - `cargo build --release`: Built standalone release binary cleanly.
+  - `cargo clippy --all-targets`: 0 errors, 0 new warnings introduced.
+
+## 2026-11-07 - FEAT-19 Fix Round 1: Bilingual UI Main Screen & Index.html Translation Parity (Task 013)
+
+- **Completed FEAT-19 Review Fixes (Task 013)**:
+  - **Main Screen Complete English Translation (Finding 1)**:
+    - Updated window title bar: `titlebar.title` = "Typing Tutor" (en) / "مدرب الطباعة" (ar), `app.title` = "Typing Tutor" (en) / "مدرب الطباعة" (ar).
+    - Default exercise title and instructions dynamically translated via `updateExerciseHeader()` called on startup, exercise switch, and UI language changes (`exercise.default_title`, `exercise.default_instruction`).
+    - Hand guide finger names, hand tags, dock finger labels, titles, and initial badges translated dynamically in both directions via `updateVisualGuide()`.
+    - Active finger badge translated (`guide.active_finger_badge`, `guide.finger_space_label`, and localized finger name), verified to display English finger name even when training in Arabic (e.g. "Pinky (ك)").
+    - Trainee user level name translation helper `formatLevel(level)`: maps `"مبتدئ"` -> `"Beginner"`, `"متوسط"` -> `"Intermediate"`, `"متقدم"` -> `"Advanced"` (and reverse when UI=ar) across header badges and user dropdown items without altering underlying stored profile strings (Reviewer Note 1).
+  - **Elimination of Unkeyed Arabic in `index.html` (Finding 2)**:
+    - Deleted 27 stale static dropdown markup entries in `#dropdown-lessons` (14 items), `#dropdown-tests` (6 items), and `#dropdown-articles` (7 items) that were duplicates of dynamic JS population.
+    - Verified dynamic population on init in both UI=ar and UI=en leaves dropdowns non-empty and localized (Reviewer Note 2).
+    - Added `data-i18n*` attributes (`data-i18n`, `data-i18n-title`, `data-i18n-placeholder`, `data-i18n-aria-label`) across all remaining 104 Arabic text nodes and attributes outside `#keyboard-view` and `#text-display`.
+    - Static scanner in `tests/js/i18n_keys.test.js` reduced unkeyed Arabic offenders from 131 to exactly 0. Added regression test and error-path injection test.
+  - **Key Parity & Native Language Options (Finding 3)**:
+    - Expanded `assets/ui/i18n/ar.json` and `assets/ui/i18n/en.json` by 94 new keys to 272 keys total, maintaining strict 100% key parity and zero empty values.
+    - Configured `settings.preferences.ui_language_title` = "Interface language:" (en) / "لغة الواجهة:" (ar).
+    - Configured native UI language selector option names: "العربية" (`ui_lang_ar`) and "English" (`ui_lang_en`), ensuring only the native Arabic option contains Arabic characters when UI=en.
+  - **Real WebView2 Runtime Verification (Reviewer Note 3)**:
+    - Launched `target/release/typing-tutor.exe` in real WebView2 mode with clean isolated temporary `%APPDATA%` and `%LOCALAPPDATA%`.
+    - Connected via Chrome DevTools Protocol (CDP port 9333): switched UI language to English, traversed all DOM containers on main screen and Settings Preferences, confirming 0 unkeyed/unexpected Arabic text nodes.
+- **Verification Summary**:
+  - `node --test tests/js/*.test.js`: 107/107 tests passed across 6 test suites (0 failed).
+  - `cargo test --all-targets`: 147 passed, 0 failed across 27 Rust suites.
+  - `cargo clippy --all-targets`: 0 errors, 15 pre-existing warnings (0 new warnings).
+  - `cargo build --release`: Built standalone release binary cleanly.

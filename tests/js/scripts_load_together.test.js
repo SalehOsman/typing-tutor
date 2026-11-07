@@ -289,13 +289,15 @@ test('test_all_index_html_scripts_load_in_single_vm_context_without_collision', 
     'typing-core.js',
     'dictation-core.js',
     'certificate-core.js',
+    'i18n-core.js',
     'app.js'
   ]);
 
-  // All three core API objects must exist on window
+  // All four core API objects must exist on window
   assert.ok(sandbox.window.TypingCore, 'window.TypingCore must be defined');
   assert.ok(sandbox.window.DictationCore, 'window.DictationCore must be defined');
   assert.ok(sandbox.window.CertificateCore, 'window.CertificateCore must be defined');
+  assert.ok(sandbox.window.I18nCore, 'window.I18nCore must be defined');
 
   // Core app.js functions and cursor owner functions must exist and be callable
   assert.equal(typeof sandbox.handleKeystroke, 'function', 'handleKeystroke must exist');

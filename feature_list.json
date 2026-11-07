@@ -142,6 +142,15 @@
     "review": "accepted"
   },
   {
+    "id": "FEAT-19",
+    "title": "Bilingual UI part 1 — i18n core, UI-language setting, direction, main screen and menus",
+    "description": "Decoupled UI language from training language. Pure i18n-core.js module (createTranslator, detectDefaultLanguage) with flat ar.json/en.json dictionaries (104 parity keys embedded in binary). Settings Preferences UI language selector with immediate live update without reload (<html lang/dir>, static data-i18n*, nav labels, curriculum and custom menus, stats bar, pace racer, tooltips). Strict LTR physical keyboard and hands preservation. Requirement E: formatWpm and formatAccuracy display integer helpers while scoring/pass gating remains unrounded float math.",
+    "verification": "cargo build --release && cargo test --all-targets && node --test tests/js/*.test.js",
+    "status": "passing",
+    "evidence": "cargo build --release && cargo test --all-targets passed: 147 Rust tests passed across 27 test suites (0 failed) including embedded_assets_tests for i18n-core.js and ar.json/en.json. node --test tests/js/*.test.js passed: 107/107 tests passed across 6 test suites (0 failed) including i18n_core, i18n_keys (272 keys parity, 0 unkeyed Arabic nodes/attributes in index.html), i18n_independence (main screen zero-Arabic in UI=en, dynamic dropdown population in ar/en), and typing_core rounding tests. Real WebView2 CDP check confirmed 0 unkeyed/unexpected Arabic strings on main screen in UI=en.",
+    "review": "accepted"
+  },
+  {
     "id": "GAP-01",
     "category": "quality",
     "behavior": "Windows Arabic 101/102 Ligature (KeyB / Lam-Alef 'لا', 'لآ', 'لأ', 'لإ') keystroke dropping. In app.js, e.key.length === 1 check drops 'لا' because length is 2. Keyboard event handler must accept multi-character ligatures, advance cursor by 2 graphemes, and highlight KeyB on virtual keyboard.",
