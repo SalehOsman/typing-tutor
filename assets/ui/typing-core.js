@@ -199,13 +199,93 @@ function getKeySoundProfile(type) {
   };
 }
 
+/**
+ * Checks whether a recorded mistake character belongs to the specified language.
+ * Prevents mixing Arabic and English characters in Weak Keys Adaptive Drills.
+ * @param {string} ch
+ * @param {string} lang - 'arabic' | 'english'
+ * @returns {boolean}
+ */
+function isCharForLanguage(ch, lang) {
+  if (!ch || typeof ch !== 'string') return false;
+  const trimmed = ch.trim();
+  if (!trimmed) return false;
+
+  if (lang === 'english') {
+    return /^[\x21-\x7E]+$/.test(trimmed) && !/[\u0600-\u06FF]/.test(trimmed);
+  }
+  // Default: 'arabic'
+  return /[\u0600-\u06FF]/.test(trimmed) && !/[a-zA-Z]/.test(trimmed);
+}
+
+/**
+ * Filters and sorts recorded mistakes strictly for the active language.
+ * @param {Record<string, number>} mistakes
+ * @param {string} lang - 'arabic' | 'english'
+ * @returns {Array<string>}
+ */
+function filterWeakKeysByLanguage(mistakes, lang) {
+  if (!mistakes || typeof mistakes !== 'object') return [];
+  const targetLang = lang === 'english' ? 'english' : 'arabic';
+  return Object.entries(mistakes)
+    .filter(([ch, count]) => typeof count === 'number' && count > 0 && isCharForLanguage(ch, targetLang))
+    .sort((a, b) => b[1] - a[1])
+    .map(entry => entry[0]);
+}
+
+/**
+ * Builds a pure, single-language Weak Keys Adaptive Drill from a trainee's mistakes map.
+ * Returns null if the trainee has no recorded mistakes in the requested language.
+ * @param {Record<string, number>} mistakes
+ * @param {string} lang - 'arabic' | 'english'
+ * @returns {{ weakKeys: Array<string>, drillChars: Array<string>, drillText: string, title: string } | null}
+ */
+function buildWeakKeysDrill(mistakes, lang) {
+  const isEn = (lang === 'english');
+  const sortedChars = filterWeakKeysByLanguage(mistakes, isEn ? 'english' : 'arabic');
+  if (sortedChars.length === 0) return null;
+
+  const weakKeys = sortedChars.slice(0, 5);
+  const fallbackPool = isEn
+    ? ['e', 'r', 't', 'a', 's', 'd', 'f', 'j']
+    : ['ب', 'ي', 'س', 'ش', 'ت', 'ن', 'م', 'ك'];
+
+  const drillChars = [...weakKeys.slice(0, 4)];
+  for (const fb of fallbackPool) {
+    if (drillChars.length >= 4) break;
+    if (!drillChars.includes(fb)) {
+      drillChars.push(fb);
+    }
+  }
+
+  const [c1, c2, c3, c4] = drillChars;
+  const drillText =
+    `${c1}${c2}${c3} ${c1}${c3}${c2} ${c2}${c1}${c3} ${c3}${c2}${c1} ${c4}${c1}${c2} ` +
+    `${c1}${c1} ${c2}${c2} ${c3}${c3} ${c4}${c4} ${c1}${c2} ${c2}${c3} ${c3}${c4} ` +
+    `${c3}${c1}${c4} ${c2}${c4}${c1} ${c4}${c3}${c2} ${c1}${c4}${c2} ${c3}${c1}${c2}`;
+
+  const title = isEn
+    ? `Weak Keys Adaptive Drill: Focus on (${weakKeys.join(', ')})`
+    : `تمرين نقاط الضعف الذكي: التركيز على الحروف (${weakKeys.join('، ')})`;
+
+  return {
+    weakKeys,
+    drillChars,
+    drillText,
+    title
+  };
+}
+
 const TypingCoreApi = {
   LAM_ALEF_KEYS,
   matchKeystroke,
   applyKeystrokeStats,
   computeSpanUpdates,
   createAppendedSpanIndices,
-  getKeySoundProfile
+  getKeySoundProfile,
+  isCharForLanguage,
+  filterWeakKeysByLanguage,
+  buildWeakKeysDrill
 };
 
 if (typeof module !== 'undefined' && module.exports) {

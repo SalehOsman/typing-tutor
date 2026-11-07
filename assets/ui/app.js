@@ -1328,6 +1328,10 @@ function toggleLanguage() {
     loadTest(currentLessonId || 1);
   } else if (document.getElementById('nav-tab-game')?.classList.contains('active')) {
     startGameMode();
+  } else if (currentExerciseType === 'weak-keys') {
+    if (!startWeakKeysDrill(true)) {
+      loadLesson(currentLessonId || 1);
+    }
   } else {
     loadLesson(currentLessonId || 1);
   }
@@ -2044,9 +2048,9 @@ function startWeakKeysDrillFromSummary() {
   startWeakKeysDrill();
 }
 
-function startWeakKeysDrill() {
+function startWeakKeysDrill(silentIfEmpty = false) {
   closeAllDropdowns();
-  currentExerciseType = 'weak-keys';
+  const isEn = (currentLanguage === 'english');
   const user = (profileStore && profileStore.active_user) || 'default';
   const storageKey = 'user_mistakes_' + user;
   let mistakes = {};
@@ -2055,40 +2059,67 @@ function startWeakKeysDrill() {
     if (raw) mistakes = JSON.parse(raw);
   } catch (e) {}
 
-  const sortedChars = Object.entries(mistakes)
-    .sort((a, b) => b[1] - a[1])
-    .map(entry => entry[0]);
+  let drill = null;
+  if (window.TypingCore && typeof window.TypingCore.buildWeakKeysDrill === 'function') {
+    drill = window.TypingCore.buildWeakKeysDrill(mistakes, currentLanguage);
+  } else {
+    const sortedChars = Object.entries(mistakes)
+      .filter(([ch, count]) => {
+        if (typeof count !== 'number' || count <= 0 || !ch) return false;
+        return isEn
+          ? (/^[\x21-\x7E]+$/.test(ch) && !/[\u0600-\u06FF]/.test(ch))
+          : (/[\u0600-\u06FF]/.test(ch) && !/[a-zA-Z]/.test(ch));
+      })
+      .sort((a, b) => b[1] - a[1])
+      .map(entry => entry[0]);
 
-  if (sortedChars.length === 0) {
-    alert("لا توجد أخطاء مسجلة بعد لهذا المتدرب! تدرب على بعض الدروس وسيقوم النظام بتحليل نقاط ضعفك تلقائياً.");
-    return;
+    if (sortedChars.length > 0) {
+      const weakKeys = sortedChars.slice(0, 5);
+      const fallbackPool = isEn
+        ? ['e', 'r', 't', 'a', 's', 'd', 'f', 'j']
+        : ['ب', 'ي', 'س', 'ش', 'ت', 'ن', 'م', 'ك'];
+      const drillChars = [...weakKeys.slice(0, 4)];
+      for (const fb of fallbackPool) {
+        if (drillChars.length >= 4) break;
+        if (!drillChars.includes(fb)) drillChars.push(fb);
+      }
+      const [c1, c2, c3, c4] = drillChars;
+      drill = {
+        weakKeys,
+        drillChars,
+        drillText: `${c1}${c2}${c3} ${c1}${c3}${c2} ${c2}${c1}${c3} ${c3}${c2}${c1} ${c4}${c1}${c2} ` +
+                   `${c1}${c1} ${c2}${c2} ${c3}${c3} ${c4}${c4} ${c1}${c2} ${c2}${c3} ${c3}${c4} ` +
+                   `${c3}${c1}${c4} ${c2}${c4}${c1} ${c4}${c3}${c2} ${c1}${c4}${c2} ${c3}${c1}${c2}`,
+        title: isEn
+          ? `Weak Keys Adaptive Drill: Focus on (${weakKeys.join(', ')})`
+          : `تمرين نقاط الضعف الذكي: التركيز على الحروف (${weakKeys.join('، ')})`
+      };
+    }
   }
 
-  // Pick top 3-5 weak keys
-  const weakKeys = sortedChars.slice(0, 5);
-  const isEn = (currentLanguage === 'english');
+  if (!drill) {
+    if (!silentIfEmpty) {
+      alert(
+        isEn
+          ? "No mistakes recorded yet in English for this trainee! Practice some English lessons first and the system will automatically analyze your weak keys."
+          : "لا توجد أخطاء مسجلة بعد في اللغة العربية لهذا المتدرب! تدرب على بعض الدروس العربية أولاً وسيقوم النظام بتحليل نقاط ضعفك تلقائياً."
+      );
+    }
+    return false;
+  }
 
-  const c1 = weakKeys[0] || (isEn ? 'e' : 'ب');
-  const c2 = weakKeys[1] || (isEn ? 'r' : 'ي');
-  const c3 = weakKeys[2] || (isEn ? 't' : 'س');
-  const c4 = weakKeys[3] || (isEn ? 'a' : 'ش');
-
-  const drillText = `${c1}${c2}${c3} ${c1}${c3}${c2} ${c2}${c1}${c3} ${c3}${c2}${c1} ${c4}${c1}${c2} ` +
-                    `${c1}${c1} ${c2}${c2} ${c3}${c3} ${c4}${c4} ${c1}${c2} ${c2}${c3} ${c3}${c4} ` +
-                    `${c3}${c1}${c4} ${c2}${c4}${c1} ${c4}${c3}${c2} ${c1}${c4}${c2} ${c3}${c1}${c2}`;
-
+  currentExerciseType = 'weak-keys';
   const titleEl = document.getElementById('exercise-title');
   if (titleEl) {
-    titleEl.textContent = isEn 
-      ? `Weak Keys Adaptive Drill: Focus on (${weakKeys.join(', ')})`
-      : `تمرين نقاط الضعف الذكي: التركيز على الحروف (${weakKeys.join('، ')})`;
+    titleEl.textContent = drill.title;
   }
 
-  currentText = drillText;
-  currentTextOriginal = drillText;
+  currentText = drill.drillText;
+  currentTextOriginal = drill.drillText;
   resetExerciseState();
   renderExerciseText();
   updateVisualGuide();
+  return true;
 }
 
 /* ==========================================================================

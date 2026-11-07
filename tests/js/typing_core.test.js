@@ -9,6 +9,8 @@ const {
   computeSpanUpdates,
   createAppendedSpanIndices,
   getKeySoundProfile,
+  filterWeakKeysByLanguage,
+  buildWeakKeysDrill,
   LAM_ALEF_KEYS
 } = require('../../assets/ui/typing-core.js');
 
@@ -379,4 +381,32 @@ test('test_print_css_page_landscape_setup: verifies @page specifies landscape or
     /@page\s*\{[^}]*size:\s*A4\s+landscape/i,
     'style.css must define @page { size: A4 landscape; }'
   );
+});
+
+/* ==========================================================================
+   F. Weak Keys Adaptive Drill Language Separation Tests
+   ========================================================================== */
+
+test('test_weak_keys_drill_separates_arabic_and_english_mistakes', () => {
+  const mixedMistakes = { 'ي': 5, 's': 4, 'l': 3, 'a': 2 };
+
+  const arDrill = buildWeakKeysDrill(mixedMistakes, 'arabic');
+  assert.ok(arDrill, 'Arabic drill should be generated when Arabic mistake exists');
+  assert.deepStrictEqual(arDrill.weakKeys, ['ي']);
+  assert.doesNotMatch(arDrill.drillText, /[a-zA-Z]/, 'Arabic drill text must never contain English letters');
+  assert.strictEqual(arDrill.title, 'تمرين نقاط الضعف الذكي: التركيز على الحروف (ي)');
+  assert.strictEqual(new Set(arDrill.drillChars).size, 4, 'Must pad to 4 distinct Arabic characters');
+
+  const enDrill = buildWeakKeysDrill(mixedMistakes, 'english');
+  assert.ok(enDrill, 'English drill should be generated when English mistakes exist');
+  assert.deepStrictEqual(enDrill.weakKeys, ['s', 'l', 'a']);
+  assert.doesNotMatch(enDrill.drillText, /[\u0600-\u06FF]/, 'English drill text must never contain Arabic letters');
+  assert.strictEqual(enDrill.title, 'Weak Keys Adaptive Drill: Focus on (s, l, a)');
+  assert.strictEqual(new Set(enDrill.drillChars).size, 4, 'Must pad to 4 distinct English characters');
+});
+
+test('test_weak_keys_drill_returns_null_when_no_mistakes_for_target_language', () => {
+  const onlyEnglishMistakes = { 's': 4, 'l': 3 };
+  assert.strictEqual(buildWeakKeysDrill(onlyEnglishMistakes, 'arabic'), null);
+  assert.deepStrictEqual(filterWeakKeysByLanguage(onlyEnglishMistakes, 'arabic'), []);
 });
