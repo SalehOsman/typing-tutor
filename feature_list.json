@@ -167,7 +167,7 @@
     "verification": "cargo build --release && cargo test --all-targets && node --test tests/js/*.test.js",
     "status": "passing",
     "evidence": "Task 016 (Round 1 Fixes): cargo build --release && cargo test --all-targets passed: 153 Rust tests passed across 28 test suites (0 failed). node --test tests/js/*.test.js passed: 159/159 tests passed across 8 test suites (0 failed) including 12 new tests for speed string boundary conversion, in-app dialog display/z-index/focus-trap/opener-restoration/e2e deletion, and Words War & editable element listener gating. cargo clippy --all-targets: 0 errors, 0 new warnings. Real WebView2 CDP manual verification confirmed: 1) speed 0.75 converts from string, persists, and sets audio.playbackRate=0.75 with preservesPitch=true; 2) #modal-app-dialog renders with display:flex and z-index:10050 above other modals, confirms custom article deletion; 3) Words War input receives 'abc' while exercise typing with button focus works; 4) multi-line article with Enter key progression completes successfully.",
-    "review": "changes-requested"
+    "review": "accepted"
   },
   {
     "id": "GAP-01",
