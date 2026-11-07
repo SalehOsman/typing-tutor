@@ -1,5 +1,46 @@
 # Session Handoff - مدرب الطباعة (Arabic Typing Tutor)
 
+## Quality Gate Verification (FEAT-23: Header Font Picker Readable in Dark Mode)
+- **Branch**: `feature/FEAT-23` (active; never merged to main)
+- **Node.js Test Suite**: 164/164 tests passing (100% green) across all 9 suites in `tests/js/` (5 new tests in `font_picker_theme.test.js`).
+- **Rust Test Suite**: 158/158 tests passing (100% green) across all 29 test suites (`cargo test --all-targets`).
+- **Release Binary**: Standalone optimized executable built cleanly at `target/release/typing-tutor.exe`.
+- **Clippy**: 0 errors, 15 pre-existing warnings (0 new warnings) on `cargo clippy --all-targets`.
+- **Real App Verification**: Real WebView2 CDP manual verification with temp APPDATA/LOCALAPPDATA:
+  1. Font option background in light mode: `rgba(255, 255, 255, 0.85)` / text: `rgb(31, 31, 31)`
+  2. Font option background in dark mode: `rgba(32, 32, 32, 0.9)` / text: `rgb(240, 240, 240)`
+  3. Closed control in header remains transparent: `rgba(0, 0, 0, 0)`
+  4. Native `color-scheme` correctly set per `[data-theme]`: `light` and `dark`
+  5. Other selects (`.pref-select`, `.dictation-speed-select`, `.form-group select`), inputs, and scrollbars retain their appearance in light mode with 0 regressions.
+  6. Screenshot captured in dark mode at `C:\Users\saleh\.gemini\antigravity\brain\a841424f-2696-4bbf-a763-a0602144cbb0\font-picker-dark-mode.png`.
+
+### How to Try It
+```powershell
+# 1. Run all Node.js unit and integration tests
+node --test tests/js/*.test.js
+
+# 2. Run all Rust unit and integration tests
+cargo test --all-targets
+
+# 3. Launch release binary with isolated clean AppData
+$env:APPDATA = "$env:TEMP\TypingTutor_Test_AppData"
+$env:LOCALAPPDATA = "$env:TEMP\TypingTutor_Test_LocalAppData"
+.\target\release\typing-tutor.exe
+```
+
+In the GUI:
+1. **Dark Mode Font Picker Popup**:
+   - Click the Moon icon in the header (or Settings -> Preferences) to switch to Dark Mode.
+   - Click the Font Picker dropdown (`#font-family-select`) in the header (labelled "الخط:" / "Font:").
+   - Notice the dropdown options list now displays on a dark themed background (`rgba(32, 32, 32, 0.9)`) with clear, legible white text (`#f0f0f0`), completely eliminating the white-on-white invisible text issue.
+   - The closed font picker in the header continues to display with its seamless transparent background.
+2. **Light Mode Verification**:
+   - Toggle back to Light Mode (Sun icon).
+   - Click the Font Picker dropdown: options display on a crisp light background (`rgba(255, 255, 255, 0.85)`) with dark text (`#1f1f1f`).
+   - Notice all other dropdowns (such as the 6 `.pref-select` controls in Settings) and text inputs continue to display with their expected light styling.
+
+---
+
 ## Quality Gate Verification (FEAT-21: Task 016 Round 1 Fixes — Speed Control, Visible Dialogs, Game Input)
 - **Branch**: `feature/FEAT-21` (active; never merged to main)
 - **Node.js Test Suite**: 159/159 tests passing (100% green) across all 8 suites in `tests/js/` (12 new tests added for Task 016).
