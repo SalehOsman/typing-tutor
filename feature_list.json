@@ -94,7 +94,7 @@
     "verification": "cargo build --release && cargo test --all-targets",
     "status": "passing",
     "evidence": "cargo build --release && cargo test --all-targets passed: 55 tests passed across 22 suites (100% green). Binary built at target/release/typing-tutor.exe (27.2 MB).",
-    "review": "changes-requested"
+    "review": "accepted"
   },
   {
     "id": "GAP-01",
