@@ -5,3 +5,4 @@ pub mod game;
 pub mod audio;
 pub mod ui;
 pub mod storage;
+pub mod dictations;

@@ -21,7 +21,7 @@ let audioCtx = null;
 // Audio Dictation Player State
 let dictationAudio = null;
 let dictationBlobUrl = null;
-let currentDictationId = 'ARBDICT1';
+let currentDictationId = null;
 
 function initAudio() {
   if (!audioCtx) {
@@ -611,24 +611,6 @@ const ENGLISH_ARTICLES = {
 
 const ARTICLES = ARABIC_ARTICLES;
 
-const ARABIC_DICTATIONS = {
-  'ARBDICT1': { title: "السياحة الدولية", file: "audio/ARBDICT1.WAV", text: "احتلت السياحة مكانها على المستوى الدولي، وأصبحت من سمات العصر البارزة وزاد الإقبال عليها باعتبارها وسيلة للتعرف على ثقافات الشعوب وتاريخها العريق والتمتع بالطبيعة الساحرة." },
-  'ARBDICT2': { title: "الرياضة والصحة", file: "audio/ARBDICT2.WAV", text: "يلجأ الإنسان إلى ممارسة الرياضة والاهتمام بالتغذية السليمة للحفاظ على صحته ونشاطه البدني والذهني على مدار العام وفق عادات يومية تمنحه القوة والحيوية المتجددة." },
-  'ARBDICT3': { title: "المعرفة والقراءة", file: "audio/ARBDICT3.WAV", text: "الحاسب الآلي والكتب من أهم وسائل المعرفة الحديثة التي تساعد في تنمية الفكر وتوسيع المدارك وتوفير الوقت والجهد في اكتساب العلوم وبناء الحضارة الإنسانية." },
-  'ARBDICT4': { title: "الحضارة والتاريخ", file: "audio/ARBDICT4.WAV", text: "تحتفل الأمم بذكرى حضاراتها وتاريخها المجيد اعترافاً بفضل الأجداد وتضحياتهم النبيلة في تنشئة الأجيال وبناء مجتمع مترابط متماسك يسوده الود والتقدير." },
-  'ARBDICT5': { title: "التكنولوجيا الحديثة", file: "audio/ARBDICT5.WAV", text: "في اليوم الرابع من تشرين الأول عام ألف وتسعمائة وسبعة وخمسين أطلق الاتحاد السوفيتي أول قمر صناعي معلناً تدشين عصر الفضاء وبدء مرحلة جديدة من الاستكشافات العلمية الرائدة." }
-};
-
-const ENGLISH_DICTATIONS = {
-  'ENGDICT1': { title: "Digital Innovation", file: "audio/ENGDICT1.WAV", text: "Digital innovation has transformed modern society, enabling instant global communication, advanced computational power, and endless opportunities for creative collaboration and economic development." },
-  'ENGDICT2': { title: "Health and Vitality", file: "audio/ENGDICT2.WAV", text: "Regular physical exercise and balanced nutrition are essential pillars for maintaining long-term physical wellness, mental clarity, and sustained vitality throughout daily life." },
-  'ENGDICT3': { title: "Knowledge and Reading", file: "audio/ENGDICT3.WAV", text: "Computers and literature represent two fundamental pillars of modern intellect, empowering inquisitive minds to explore scientific frontiers and expand creative horizons efficiently." },
-  'ENGDICT4': { title: "History and Civilization", file: "audio/ENGDICT4.WAV", text: "Throughout history, civilizations have flourished by embracing continuous learning, preserving cultural wisdom, and building united communities grounded in mutual respect and noble aspirations." },
-  'ENGDICT5': { title: "Modern Technology", file: "audio/ENGDICT5.WAV", text: "In October nineteen fifty-seven, the launch of the first artificial satellite inaugurated the space age, embarking humanity upon an unprecedented epoch of astronomical exploration." }
-};
-
-const DICTATIONS = ARABIC_DICTATIONS;
-
 const ARABIC_MAPPINGS = {
   'ذ': { code: 'Backquote', hand: 'left', finger: 'pinky' },
   '١': { code: 'Digit1', hand: 'left', finger: 'pinky' },
@@ -1062,24 +1044,27 @@ function populateDictationDropdown(lang) {
   const dropdown = document.getElementById('dropdown-dictation');
   if (!dropdown) return;
   const isEn = (lang === 'english');
-  const dictMap = isEn ? ENGLISH_DICTATIONS : ARABIC_DICTATIONS;
+  const filtered = window.DictationCore
+    ? DictationCore.filterDictationsByLanguage(storedDictations, lang)
+    : storedDictations.filter(d => (d.language || '').toLowerCase() === lang);
+
+  if (filtered.length === 0) {
+    const emptyMsg = isEn ? 'No audio dictations added yet.' : 'لا توجد مقاطع إملاء صوتي مضافة حالياً.';
+    const btnText = isEn ? '+ Add Audio Dictation' : '+ إضافة إملاء صوتي';
+    dropdown.innerHTML = `
+      <div style="padding: 12px; font-size: 13px; color: var(--text-secondary); text-align: center;">
+        <p style="margin: 0 0 8px 0;">${emptyMsg}</p>
+        <button class="btn btn-primary btn-sm" onclick="openSettings('dictations')">${btnText}</button>
+      </div>
+    `;
+    return;
+  }
 
   let html = '';
-  let counter = 1;
-  for (const [id, item] of Object.entries(dictMap)) {
-    const prefix = isEn ? `Track ${counter}` : `مقطع ${counter}`;
-    html += `<div class="nav-dropdown-item" onclick="loadDictation('${id}')"><span>${prefix}: ${item.title}</span></div>`;
-    counter++;
-  }
-
-  // Append custom user audio dictations
-  const customDictations = getCustomDictations();
-  if (customDictations.length > 0) {
-    html += `<div class="dropdown-divider"></div><div class="user-dropdown-header">${isEn ? 'Custom Dictations' : 'الإملاء الصوتي المخصص'}</div>`;
-    customDictations.forEach(item => {
-      html += `<div class="nav-dropdown-item" onclick="loadCustomDictation('${item.id}')"><span>✨ [${isEn ? 'Custom' : 'مخصص'}] ${item.title}</span></div>`;
-    });
-  }
+  filtered.forEach((item, idx) => {
+    const prefix = isEn ? `Track ${idx + 1}` : `مقطع ${idx + 1}`;
+    html += `<div class="nav-dropdown-item" onclick="loadDictation('${item.id}')"><span>${prefix}: ${item.title}</span></div>`;
+  });
 
   dropdown.innerHTML = html;
 }
@@ -1102,7 +1087,19 @@ function toggleLanguage() {
   if (document.getElementById('nav-tab-articles')?.classList.contains('active')) {
     loadArticle('history', 1);
   } else if (document.getElementById('nav-tab-dictation')?.classList.contains('active')) {
-    loadDictation(currentLanguage === 'english' ? 'ENGDICT1' : 'ARBDICT1');
+    const filtered = window.DictationCore
+      ? DictationCore.filterDictationsByLanguage(storedDictations, currentLanguage)
+      : storedDictations.filter(d => (d.language || '').toLowerCase() === currentLanguage);
+    if (filtered.length > 0) {
+      loadDictation(filtered[0].id);
+    } else {
+      stopDictationAudio();
+      currentDictationId = null;
+      currentText = '';
+      currentTextOriginal = '';
+      resetExerciseState();
+      renderExerciseText();
+    }
   } else if (document.getElementById('nav-tab-tests')?.classList.contains('active')) {
     loadTest(currentLessonId || 1);
   } else if (document.getElementById('nav-tab-game')?.classList.contains('active')) {
@@ -1853,72 +1850,278 @@ function loadCustomArticle(id) {
   updateVisualGuide();
 }
 
+let storedDictations = [];
+let currentDictationMode = 'upload';
+let mediaRecorder = null;
+let recordAudioChunks = [];
+let recordedAudioBlob = null;
+let recordTimerInterval = null;
+let recordStartTime = null;
+const MAX_RECORD_SECONDS = 600; // 10 minutes
+
 function getCustomDictations() {
-  try {
-    const raw = localStorage.getItem('custom_dictations');
-    return raw ? JSON.parse(raw) : [];
-  } catch (e) {
-    return [];
+  return storedDictations;
+}
+
+function switchDictationMode(mode) {
+  currentDictationMode = mode;
+  const btnUpload = document.getElementById('btn-mode-upload');
+  const btnRecord = document.getElementById('btn-mode-record');
+  const panelUpload = document.getElementById('dictation-upload-panel');
+  const panelRecord = document.getElementById('dictation-record-panel');
+
+  if (mode === 'record') {
+    if (btnRecord) btnRecord.classList.add('active');
+    if (btnUpload) btnUpload.classList.remove('active');
+    if (panelRecord) panelRecord.style.display = 'block';
+    if (panelUpload) panelUpload.style.display = 'none';
+  } else {
+    if (btnUpload) btnUpload.classList.add('active');
+    if (btnRecord) btnRecord.classList.remove('active');
+    if (panelUpload) panelUpload.style.display = 'block';
+    if (panelRecord) panelRecord.style.display = 'none';
   }
 }
 
-function saveCustomDictation() {
+async function startMicrophoneRecording() {
+  const errEl = document.getElementById('dictation-mic-error');
+  if (errEl) {
+    errEl.style.display = 'none';
+    errEl.textContent = '';
+  }
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (errEl) {
+      errEl.style.display = 'block';
+      errEl.textContent = 'الميكروفون غير متوفر أو غير مدعوم في هذا النظام. يمكنك استخدام ميزة رفع ملف صوتي بدلاً من ذلك.';
+    }
+    return;
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    recordAudioChunks = [];
+    recordedAudioBlob = null;
+
+    let mimeType = '';
+    if (typeof MediaRecorder !== 'undefined') {
+      if (MediaRecorder.isTypeSupported('audio/webm')) mimeType = 'audio/webm';
+      else if (MediaRecorder.isTypeSupported('audio/ogg')) mimeType = 'audio/ogg';
+    }
+
+    mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) {
+        recordAudioChunks.push(e.data);
+      }
+    };
+
+    mediaRecorder.onstop = () => {
+      const type = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
+      recordedAudioBlob = new Blob(recordAudioChunks, { type });
+      const previewContainer = document.getElementById('dictation-record-preview-container');
+      const audioPreview = document.getElementById('dictation-record-audio-preview');
+      if (audioPreview) {
+        audioPreview.src = URL.createObjectURL(recordedAudioBlob);
+      }
+      if (previewContainer) previewContainer.style.display = 'flex';
+
+      const btnStart = document.getElementById('btn-record-dictation-start');
+      const btnStop = document.getElementById('btn-record-dictation-stop');
+      if (btnStart) btnStart.style.display = 'inline-flex';
+      if (btnStop) btnStop.style.display = 'none';
+    };
+
+    mediaRecorder.start(250);
+    recordStartTime = Date.now();
+
+    const btnStart = document.getElementById('btn-record-dictation-start');
+    const btnStop = document.getElementById('btn-record-dictation-stop');
+    const previewContainer = document.getElementById('dictation-record-preview-container');
+    if (btnStart) btnStart.style.display = 'none';
+    if (btnStop) btnStop.style.display = 'inline-flex';
+    if (previewContainer) previewContainer.style.display = 'none';
+
+    const timerEl = document.getElementById('dictation-record-timer');
+    if (recordTimerInterval) clearInterval(recordTimerInterval);
+    recordTimerInterval = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - recordStartTime) / 1000);
+      const m = String(Math.floor(elapsed / 60)).padStart(2, '0');
+      const s = String(elapsed % 60).padStart(2, '0');
+      if (timerEl) timerEl.textContent = `${m}:${s} / 10:00`;
+
+      if (elapsed >= MAX_RECORD_SECONDS) {
+        stopMicrophoneRecording();
+      }
+    }, 500);
+
+  } catch (err) {
+    console.warn("Microphone access error:", err);
+    if (errEl) {
+      errEl.style.display = 'block';
+      errEl.textContent = 'تعذر الوصول إلى الميكروفون (تم رفض الإذن أو لا يوجد ميكروفون متصل). يمكنك رفع ملف صوتي بدلاً من ذلك.';
+    }
+  }
+}
+
+function stopMicrophoneRecording() {
+  if (recordTimerInterval) {
+    clearInterval(recordTimerInterval);
+    recordTimerInterval = null;
+  }
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    try {
+      mediaRecorder.stop();
+      if (mediaRecorder.stream) {
+        mediaRecorder.stream.getTracks().forEach(track => track.stop());
+      }
+    } catch (_) {}
+  }
+  const btnStart = document.getElementById('btn-record-dictation-start');
+  const btnStop = document.getElementById('btn-record-dictation-stop');
+  if (btnStart) btnStart.style.display = 'inline-flex';
+  if (btnStop) btnStop.style.display = 'none';
+}
+
+function resetMicrophoneRecording() {
+  stopMicrophoneRecording();
+  recordedAudioBlob = null;
+  recordAudioChunks = [];
+  const previewContainer = document.getElementById('dictation-record-preview-container');
+  const audioPreview = document.getElementById('dictation-record-audio-preview');
+  if (audioPreview) audioPreview.src = '';
+  if (previewContainer) previewContainer.style.display = 'none';
+  const timerEl = document.getElementById('dictation-record-timer');
+  if (timerEl) timerEl.textContent = '00:00 / 10:00';
+}
+
+async function refreshDictationsList() {
+  try {
+    const res = await fetch('app://localhost/api/dictations');
+    if (res.ok) {
+      storedDictations = await res.json();
+      if (!Array.isArray(storedDictations)) storedDictations = [];
+    }
+  } catch (e) {
+    console.warn("Failed to fetch dictations from backend:", e);
+  }
+  populateDictationDropdown(currentLanguage);
+  renderCustomDictationsList();
+}
+
+async function migrateLegacyDictations() {
+  try {
+    const raw = localStorage.getItem('custom_dictations');
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return;
+
+    const pending = window.DictationCore ? DictationCore.getPendingMigrations(parsed) : [];
+    let remaining = [...parsed];
+
+    for (const item of pending) {
+      if (!item.audioDataUrl) {
+        remaining = window.DictationCore ? DictationCore.removeMigratedDictation(remaining, item.id) : remaining.filter(d => d.id !== item.id);
+        continue;
+      }
+      try {
+        const audioBytes = DictationCore.decodeDataUrlToUint8Array(item.audioDataUrl);
+        if (audioBytes.length === 0) {
+          remaining = DictationCore.removeMigratedDictation(remaining, item.id);
+          continue;
+        }
+        const payload = DictationCore.encodeDictationPayload({
+          title: item.title,
+          text: item.text,
+          language: item.language,
+          legacy_id: item.legacy_id
+        }, audioBytes);
+
+        const res = await fetch('app://localhost/api/dictations', {
+          method: 'POST',
+          body: payload
+        });
+
+        if (res.ok) {
+          remaining = DictationCore.removeMigratedDictation(remaining, item.id);
+          localStorage.setItem('custom_dictations', JSON.stringify(remaining));
+        }
+      } catch (err) {
+        console.warn("Migration error for item:", item.id, err);
+      }
+    }
+
+    if (remaining.length === 0) {
+      localStorage.removeItem('custom_dictations');
+    } else {
+      localStorage.setItem('custom_dictations', JSON.stringify(remaining));
+    }
+  } catch (e) {
+    console.warn("Legacy dictations migration exception:", e);
+  }
+}
+
+async function saveCustomDictation() {
   const titleEl = document.getElementById('input-custom-dictation-title');
+  const langEl = document.getElementById('select-custom-dictation-lang');
   const fileEl = document.getElementById('input-custom-dictation-file');
   const textEl = document.getElementById('textarea-custom-dictation-text');
   const feedback = document.getElementById('dictation-feedback');
 
   const title = (titleEl ? titleEl.value : '').trim();
   const text = (textEl ? textEl.value : '').trim();
-  const file = fileEl && fileEl.files && fileEl.files[0];
+  const language = (langEl ? langEl.value : currentLanguage) || currentLanguage;
 
-  if (!title || title.length < 2) {
-    if (feedback) {
-      feedback.className = 'form-feedback error';
-      feedback.textContent = 'يرجى إدخال عنوان للإملاء الصوتي.';
-    }
-    return;
-  }
-  if (!file) {
-    if (feedback) {
-      feedback.className = 'form-feedback error';
-      feedback.textContent = 'يرجى اختيار ملف صوتي (MP3 أو WAV أو OGG).';
-    }
-    return;
-  }
-  if (file.size > 1.5 * 1024 * 1024) {
-    if (feedback) {
-      feedback.className = 'form-feedback error';
-      feedback.textContent = 'حجم الملف الصوتي كبير جداً (الحد الأقصى 1.5 ميجابايت).';
-    }
-    return;
-  }
-  if (!text || text.length < 10) {
-    if (feedback) {
-      feedback.className = 'form-feedback error';
-      feedback.textContent = 'يرجى إدخال النص المطابق للمقطع الصوتي.';
-    }
-    return;
-  }
+  let audioBytes = null;
 
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    const audioDataUrl = e.target.result;
-    const dictations = getCustomDictations();
-    const newDict = {
-      id: 'c_dict_' + Date.now(),
-      title: title,
-      audioDataUrl: audioDataUrl,
-      text: text,
-      createdAt: new Date().toISOString()
-    };
-    dictations.unshift(newDict);
-    try {
-      localStorage.setItem('custom_dictations', JSON.stringify(dictations));
-    } catch (err) {
+  if (currentDictationMode === 'record') {
+    if (!recordedAudioBlob || recordedAudioBlob.size === 0) {
       if (feedback) {
         feedback.className = 'form-feedback error';
-        feedback.textContent = 'تعذر الحفظ: تجاوزت سعة الذاكرة المتاحة.';
+        feedback.textContent = 'يرجى تسجيل مقطع صوتي أولاً.';
+      }
+      return;
+    }
+    const arrayBuffer = await recordedAudioBlob.arrayBuffer();
+    audioBytes = new Uint8Array(arrayBuffer);
+  } else {
+    const file = fileEl && fileEl.files && fileEl.files[0];
+    if (!file) {
+      if (feedback) {
+        feedback.className = 'form-feedback error';
+        feedback.textContent = 'يرجى اختيار ملف صوتي (MP3 أو WAV أو OGG أو WebM).';
+      }
+      return;
+    }
+    const arrayBuffer = await file.arrayBuffer();
+    audioBytes = new Uint8Array(arrayBuffer);
+  }
+
+  const validation = window.DictationCore
+    ? DictationCore.validateDictationInput({ title, text, language, sizeBytes: audioBytes.length })
+    : { valid: true };
+
+  if (!validation.valid) {
+    if (feedback) {
+      feedback.className = 'form-feedback error';
+      feedback.textContent = validation.error;
+    }
+    return;
+  }
+
+  try {
+    const payload = DictationCore.encodeDictationPayload({ title, text, language }, audioBytes);
+    const response = await fetch('app://localhost/api/dictations', {
+      method: 'POST',
+      body: payload
+    });
+
+    if (!response.ok) {
+      const errJson = await response.json().catch(() => ({}));
+      if (feedback) {
+        feedback.className = 'form-feedback error';
+        feedback.textContent = errJson.error || 'تعذر حفظ الإملاء الصوتي.';
       }
       return;
     }
@@ -1926,67 +2129,65 @@ function saveCustomDictation() {
     if (titleEl) titleEl.value = '';
     if (fileEl) fileEl.value = '';
     if (textEl) textEl.value = '';
+    resetMicrophoneRecording();
+
     if (feedback) {
       feedback.className = 'form-feedback success';
-      feedback.textContent = 'تم حفظ الإملاء الصوتي بنجاح وإضافته إلى القائمة!';
+      feedback.textContent = 'تم حفظ الإملاء الصوتي بنجاح على القرص!';
       setTimeout(() => { if (feedback) feedback.textContent = ''; }, 3000);
     }
 
-    renderCustomDictationsList();
-    populateDictationDropdown(currentLanguage);
-  };
-  reader.readAsDataURL(file);
+    await refreshDictationsList();
+  } catch (err) {
+    console.error("Save dictation error:", err);
+    if (feedback) {
+      feedback.className = 'form-feedback error';
+      feedback.textContent = 'حدث خطأ أثناء إرسال البيانات إلى الخادم.';
+    }
+  }
 }
 
-function deleteCustomDictation(id) {
-  if (!confirm('هل أنت متأكد من حذف هذا المقطع الصوتي المخصص؟')) return;
-  let dictations = getCustomDictations();
-  dictations = dictations.filter(d => d.id !== id);
+async function deleteCustomDictation(id) {
+  if (!confirm('هل أنت متأكد من حذف هذا المقطع الصوتي؟')) return;
   try {
-    localStorage.setItem('custom_dictations', JSON.stringify(dictations));
-  } catch (e) {}
-  renderCustomDictationsList();
-  populateDictationDropdown(currentLanguage);
+    const res = await fetch(`app://localhost/api/dictations/${encodeURIComponent(id)}`, {
+      method: 'DELETE'
+    });
+    if (res.ok) {
+      if (currentDictationId === id) {
+        stopDictationAudio();
+      }
+      await refreshDictationsList();
+    }
+  } catch (e) {
+    console.error("Delete dictation error:", e);
+  }
 }
 
 function renderCustomDictationsList() {
   const container = document.getElementById('custom-dictations-list');
   if (!container) return;
-  const dictations = getCustomDictations();
-  if (dictations.length === 0) {
-    container.innerHTML = '<div style="font-size: 12px; color: var(--text-secondary); padding: 8px;">لا توجد مقاطع إملاء صوتي مخصصة حالياً.</div>';
+  if (!storedDictations || storedDictations.length === 0) {
+    container.innerHTML = '<div style="font-size: 12px; color: var(--text-secondary); padding: 8px;">لا توجد مقاطع إملاء صوتي محفوظة حالياً.</div>';
     return;
   }
 
-  container.innerHTML = dictations.map(d => `
+  container.innerHTML = storedDictations.map(d => `
     <div class="custom-item-row">
       <div>
         <span class="custom-item-title">${d.title}</span>
-        <span class="custom-item-meta">(إملاء صوتي مخصص)</span>
+        <span class="custom-item-meta">(${d.language === 'english' ? 'English' : 'عربي'} - ${(d.size_bytes / 1024).toFixed(1)} KB)</span>
       </div>
-      <button class="btn btn-secondary btn-sm" onclick="deleteCustomDictation('${d.id}')">حذف</button>
+      <div style="display: flex; gap: 6px;">
+        <button class="btn btn-primary btn-sm" onclick="loadDictation('${d.id}')">تدرب الآن</button>
+        <button class="btn btn-secondary btn-sm" onclick="deleteCustomDictation('${d.id}')">حذف</button>
+      </div>
     </div>
   `).join('');
 }
 
 function loadCustomDictation(id) {
-  const dictations = getCustomDictations();
-  const dict = dictations.find(d => d.id === id);
-  if (!dict) return;
-  stopDictationAudio();
-  exitGameMode();
-  closeAllDropdowns();
-  setActiveNavTab('nav-tab-dictation');
-  currentExerciseType = 'custom-dictation';
-  currentDictationId = id;
-  const titleEl = document.getElementById('exercise-title');
-  if (titleEl) titleEl.textContent = `إملاء صوتي مخصص: ${dict.title}`;
-  currentText = dict.text;
-  currentTextOriginal = dict.text;
-  resetExerciseState();
-  renderExerciseText();
-  updateVisualGuide();
-  playDictationTrack(dict.audioDataUrl, dict.title);
+  loadDictation(id);
 }
 
 /* ==========================================================================
@@ -2024,11 +2225,14 @@ function closeSummaryModal() {
 function goToNextLesson() {
   closeSummaryModal();
   if (document.getElementById('nav-tab-dictation')?.classList.contains('active')) {
-    const dictSource = (currentLanguage === 'english') ? ENGLISH_DICTATIONS : ARABIC_DICTATIONS;
-    const dictKeys = Object.keys(dictSource);
-    const currIdx = dictKeys.indexOf(currentDictationId);
-    const nextIdx = currIdx !== -1 ? (currIdx + 1) % dictKeys.length : 0;
-    loadDictation(dictKeys[nextIdx]);
+    const filtered = window.DictationCore
+      ? DictationCore.filterDictationsByLanguage(storedDictations, currentLanguage)
+      : storedDictations.filter(d => (d.language || '').toLowerCase() === currentLanguage);
+    if (filtered.length > 0) {
+      const currIdx = filtered.findIndex(d => d.id === currentDictationId);
+      const nextIdx = currIdx !== -1 ? (currIdx + 1) % filtered.length : 0;
+      loadDictation(filtered[nextIdx].id);
+    }
     return;
   }
   if (document.getElementById('nav-tab-articles')?.classList.contains('active')) {
@@ -2243,12 +2447,11 @@ async function playDictationTrack(filePath, title) {
 }
 
 function toggleDictationAudio() {
-  const isEn = (currentLanguage === 'english');
-  const dictSource = isEn ? ENGLISH_DICTATIONS : ARABIC_DICTATIONS;
-  const defaultId = isEn ? 'ENGDICT1' : 'ARBDICT1';
   if (!dictationAudio) {
-    const dict = dictSource[currentDictationId] || dictSource[defaultId] || ARABIC_DICTATIONS['ARBDICT1'];
-    playDictationTrack(dict.file, dict.title);
+    const dict = storedDictations.find(d => d.id === currentDictationId) || storedDictations[0];
+    if (dict) {
+      playDictationTrack(`app://localhost/api/dictations/${encodeURIComponent(dict.id)}/audio`, dict.title);
+    }
     return;
   }
   if (dictationAudio.paused) {
@@ -2259,12 +2462,11 @@ function toggleDictationAudio() {
 }
 
 function replayDictationAudio() {
-  const isEn = (currentLanguage === 'english');
-  const dictSource = isEn ? ENGLISH_DICTATIONS : ARABIC_DICTATIONS;
-  const defaultId = isEn ? 'ENGDICT1' : 'ARBDICT1';
   if (!dictationAudio) {
-    const dict = dictSource[currentDictationId] || dictSource[defaultId] || ARABIC_DICTATIONS['ARBDICT1'];
-    playDictationTrack(dict.file, dict.title);
+    const dict = storedDictations.find(d => d.id === currentDictationId) || storedDictations[0];
+    if (dict) {
+      playDictationTrack(`app://localhost/api/dictations/${encodeURIComponent(dict.id)}/audio`, dict.title);
+    }
     return;
   }
   dictationAudio.currentTime = 0;
@@ -2300,20 +2502,22 @@ function loadDictation(id) {
   closeAllDropdowns();
   setActiveNavTab('nav-tab-dictation');
   currentExerciseType = 'dictation';
+
+  const dict = storedDictations.find(d => d.id === id);
+  if (!dict) return;
+
+  currentDictationId = id;
   const isEn = (currentLanguage === 'english');
-  const dictSource = isEn ? ENGLISH_DICTATIONS : ARABIC_DICTATIONS;
-  const defaultId = isEn ? 'ENGDICT1' : 'ARBDICT1';
-  currentDictationId = id || defaultId;
-  const dict = dictSource[currentDictationId] || dictSource[defaultId] || ARABIC_DICTATIONS['ARBDICT1'];
   const titleEl = document.getElementById('exercise-title');
   if (titleEl) {
     titleEl.textContent = isEn ? `Audio Dictation: ${dict.title}` : `إملاء صوتي: ${dict.title}`;
   }
   currentText = dict.text;
+  currentTextOriginal = dict.text;
   resetExerciseState();
   renderExerciseText();
   updateVisualGuide();
-  playDictationTrack(dict.file, dict.title);
+  playDictationTrack(`app://localhost/api/dictations/${encodeURIComponent(dict.id)}/audio`, dict.title);
 }
 
 function speakText(text) {
@@ -2711,6 +2915,10 @@ window.addEventListener('DOMContentLoaded', () => {
   populateTestsDropdown('arabic');
   populateArticlesDropdown('arabic');
   populateDictationDropdown('arabic');
+  refreshDictationsList();
+  migrateLegacyDictations().then(() => {
+    refreshDictationsList();
+  });
   updateActiveDropdownItem('dropdown-lessons', currentLessonId || 1);
   renderExerciseText();
   updateVisualGuide();

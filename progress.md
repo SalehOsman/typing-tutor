@@ -206,6 +206,44 @@
 - **Verification & Health**:
   - Full verify command passed: `cargo build --release && cargo test --all-targets` (76 tests passed across 23 suites, 100% green).
 
+## FEAT-15: User-Only Audio Dictations on Disk with Microphone Recording (Task 005) (2026-11-07)
+- **Removal of Legacy Built-in Dictations & Test Update**:
+  - Deleted legacy audio files `assets/ui/audio/*.WAV`, `assets/dictations/dictations.json`, and `src/model/dictation.rs`.
+  - Removed `get_dictations` from `src/assets/loader.rs` and `pub mod dictation;` from `src/model/mod.rs`.
+  - Removed static dictation dropdown items from `assets/ui/index.html`.
+  - In `assets/ui/app.js`, deleted `ARABIC_DICTATIONS`, `ENGLISH_DICTATIONS`, and `DICTATIONS` tables, as well as all legacy fallback identifiers (`ARBDICT*`/`ENGDICT*`).
+  - Removed git-ignored audio patterns from `.gitignore`.
+  - *Reason for test change in `tests/asset_loader_tests.rs`*: Removed `test_load_dictations` because user explicitly decided to eliminate all built-in dictation text and legacy audio from the shipping product.
+  - Kept `ExerciseType::Dictation` in `src/model/profile.rs` to maintain backward compatibility with existing profile history records.
+- **Physical Disk Storage (`src/dictations.rs`)**:
+  - Implemented `DictationStore` managing files under `<data_dir>/dictations/` with atomic `index.json` persistence (`file.sync_all()`, temp files with atomic rename).
+  - Corrupted `index.json` is quarantined to `index.json.corrupted.<timestamp>` with collision suffix, the store re-opens empty, and no physical audio files are deleted.
+  - Magic-byte audio detection for WAV (`RIFF...WAVE`), MP3 (`ID3` tag or MPEG frame sync), OGG (`OggS`), and WebM/Matroska (`1A 45 DF A3`). Unsupported formats return `DictationError::UnsupportedAudio`.
+  - Validation: rejects files > 20 MB (`MAX_AUDIO_BYTES`), titles < 2 characters, text < 10 characters, and non-bilingual languages.
+  - Identifiers contain strictly `[a-z0-9_]`; unknown IDs return `None` or `Ok(false)` without constructing arbitrary filesystem paths.
+  - Added migration deduplication via `add_with_legacy_id` storing `legacy_id: Option<String>` in `DictationEntry` to prevent duplicate files if localStorage removal is interrupted.
+- **Transport & Request/Response Protocol Routes (`src/ui/window.rs`)**:
+  - Exposed pure `handle_dictation_route(&Request<Vec<u8>>, &mut DictationStore)` supporting:
+    - `GET /api/dictations`: returns JSON list of dictations (newest first).
+    - `POST /api/dictations`: accepts binary payload (4-byte big-endian metadata length + UTF-8 JSON metadata + raw audio bytes) and returns 201 Created. Validates `0 < meta_len <= 64KiB`.
+    - `DELETE /api/dictations/<id>`: deletes entry and underlying audio file (returns 200 or 404).
+    - `GET /api/dictations/<id>/audio`: returns raw audio bytes with accurate `Content-Type` and `Content-Length`.
+  - Matched `/api/` routes strictly before `resolve_asset` so static files never shadow API endpoints.
+  - Dictation store held in thread-safe `Arc<Mutex<Option<DictationStore>>>`; lock failures or initialization errors yield clean 500 JSON errors without crashing Tao or other features.
+- **UI & In-App Microphone Recording (`assets/ui/`)**:
+  - Enhanced Settings -> Dictations tab with a mode switcher for File Upload (up to 20MB) and Microphone Recording.
+  - Implemented in-app audio recording with live elapsed timer (`00:00 / 10:00`), 10-minute auto-stop guard, HTML5 `MediaRecorder` API (`audio/webm` or `audio/ogg`), in-app audio preview playback, and reset/re-record capability.
+  - Handled permission denial and missing microphone hardware gracefully with clear Arabic feedback while keeping file upload available.
+  - Dynamically populated `#dropdown-dictation` to show only dictations for the active training language. When empty, displays an informative prompt and a shortcut button to Settings -> Dictations.
+  - On app launch, `migrateLegacyDictations` reads existing `localStorage['custom_dictations']`, infers missing language from Arabic characters, transmits via `POST /api/dictations`, and deletes from `localStorage` only after server confirmation.
+- **Pure JavaScript Core & Node.js Test Suite (`assets/ui/dictation-core.js` & `tests/js/`)**:
+  - Extracted pure functions (`detectLanguageFromText`, `validateDictationInput`, `filterDictationsByLanguage`, `getPendingMigrations`, `removeMigratedDictation`, `decodeDataUrlToUint8Array`, `encodeDictationPayload`) into `assets/ui/dictation-core.js` with dual CommonJS / Browser window exports.
+  - Implemented unit tests in `tests/js/dictation_core.test.js` executed via Node's native test runner (`node --test tests/js`) and integrated into `cargo test` via `tests/js_tests.rs`.
+- **Verification & Health**:
+  - `cargo build --release && cargo test --all-targets` passed 100% green (111 tests across 25 suites).
+  - Standalone release binary built: `target/release/typing-tutor.exe` (2.88 MB).
+
+
 
 
 

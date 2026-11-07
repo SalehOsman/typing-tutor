@@ -1,5 +1,4 @@
 use crate::model::article::Article;
-use crate::model::dictation::Dictation;
 use crate::model::lesson::{Lesson, TestDrill};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -62,21 +61,6 @@ impl AssetRegistry {
                     true
                 }
             })
-            .collect()
-    }
-
-    pub fn get_dictations(&self, lang: &str) -> Vec<Dictation> {
-        let path = self.assets_dir.join("dictations").join("dictations.json");
-        let content = match fs::read_to_string(path) {
-            Ok(c) => c,
-            Err(_) => return Vec::new(),
-        };
-
-        let all: Vec<Dictation> = serde_json::from_str(&content).unwrap_or_default();
-        let target_lang = lang.to_lowercase();
-
-        all.into_iter()
-            .filter(|d| d.language.to_lowercase() == target_lang)
             .collect()
     }
 }

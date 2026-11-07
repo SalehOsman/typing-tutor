@@ -133,11 +133,7 @@
             <span>الإملاء الصوتي</span>
           </button>
           <div class="nav-dropdown" id="dropdown-dictation">
-            <div class="nav-dropdown-item" onclick="loadDictation('ARBDICT1')"><span>قطعة 1: السياحة الدولية</span></div>
-            <div class="nav-dropdown-item" onclick="loadDictation('ARBDICT2')"><span>قطعة 2: الرياضة والصحة</span></div>
-            <div class="nav-dropdown-item" onclick="loadDictation('ARBDICT3')"><span>قطعة 3: المعرفة والقراءة</span></div>
-            <div class="nav-dropdown-item" onclick="loadDictation('ARBDICT4')"><span>قطعة 4: الحضارة والتاريخ</span></div>
-            <div class="nav-dropdown-item" onclick="loadDictation('ARBDICT5')"><span>قطعة 5: التكنولوجيا الحديثة</span></div>
+            <!-- Dynamically populated user dictations -->
           </div>
         </div>
 
@@ -708,18 +704,65 @@
         <!-- Tab 3: Custom Audio Dictation Management -->
         <div class="settings-tab-pane" id="tab-settings-dictations" style="display: none;">
           <div class="custom-content-form">
-            <h4>إضافة مقطع إملاء صوتي مخصص مع النص المرافق</h4>
+            <h4>إضافة مقطع إملاء صوتي مع النص المرافق</h4>
             <div class="form-row-2">
               <div class="form-group">
                 <label for="input-custom-dictation-title">عنوان الإملاء الصوتي:</label>
                 <input type="text" id="input-custom-dictation-title" placeholder="مثال: مقال صوتي عن الذكاء الاصطناعي...">
               </div>
               <div class="form-group">
-                <label for="input-custom-dictation-file">ملف الصوت (MP3, WAV, OGG - الحد الأقصى 1.5MB):</label>
-                <input type="file" id="input-custom-dictation-file" accept="audio/mpeg,audio/wav,audio/ogg">
+                <label for="select-custom-dictation-lang">لغة التدريب:</label>
+                <select id="select-custom-dictation-lang" class="pref-select">
+                  <option value="arabic">اللغة العربية</option>
+                  <option value="english">English</option>
+                </select>
               </div>
             </div>
-            <div class="form-group">
+
+            <!-- Mode Selector: Upload or Record -->
+            <div class="dictation-mode-tabs" style="display: flex; gap: 8px; margin: 10px 0;">
+              <button type="button" class="btn btn-secondary btn-sm active" id="btn-mode-upload" onclick="switchDictationMode('upload')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" style="vertical-align: middle; margin-left: 4px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                <span>رفع ملف صوتي</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-mode-record" onclick="switchDictationMode('record')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" style="vertical-align: middle; margin-left: 4px;"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+                <span>تسجيل من الميكروفون</span>
+              </button>
+            </div>
+
+            <!-- Mode 1: File Upload -->
+            <div id="dictation-upload-panel" class="dictation-panel">
+              <div class="form-group">
+                <label for="input-custom-dictation-file">ملف الصوت (MP3, WAV, OGG, WebM - الحد الأقصى 20MB):</label>
+                <input type="file" id="input-custom-dictation-file" accept="audio/mpeg,audio/wav,audio/ogg,audio/webm">
+              </div>
+            </div>
+
+            <!-- Mode 2: Microphone Recording -->
+            <div id="dictation-record-panel" class="dictation-panel" style="display: none;">
+              <div id="dictation-mic-error" class="form-feedback error" style="display: none; margin-bottom: 8px;"></div>
+              <div class="recorder-container">
+                <div class="recorder-controls" style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+                  <button type="button" class="btn btn-danger btn-sm" id="btn-record-dictation-start" onclick="startMicrophoneRecording()">
+                    <span class="record-dot"></span>
+                    <span>بدء التسجيل</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-record-dictation-stop" onclick="stopMicrophoneRecording()" style="display: none;">
+                    <svg viewBox="0 0 24 24" fill="currentColor" width="12" height="12" style="vertical-align: middle; margin-left: 4px;"><rect x="6" y="6" width="12" height="12"></rect></svg>
+                    <span>إيقاف التسجيل</span>
+                  </button>
+                  <span id="dictation-record-timer" class="record-timer" style="font-family: monospace; font-size: 13px; font-weight: 700;">00:00 / 10:00</span>
+                </div>
+                <div id="dictation-record-preview-container" class="recorder-preview" style="display: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                  <span class="preview-label" style="font-size: 12px; font-weight: 600;">معاينة التسجيل الصوتي:</span>
+                  <audio id="dictation-record-audio-preview" controls style="height: 36px;"></audio>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-record-dictation-reset" onclick="resetMicrophoneRecording()">إعادة التسجيل</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-top: 10px;">
               <label for="textarea-custom-dictation-text">النص المطابق للمقطع الصوتي:</label>
               <textarea id="textarea-custom-dictation-text" rows="5" placeholder="اكتب النص الذي ينطقه الملف الصوتي بالضبط ليتدرب المستخدم على سماعه وطباعته..."></textarea>
             </div>
@@ -729,7 +772,7 @@
             </div>
           </div>
           <div class="custom-content-history">
-            <h4>المقاطع الصوتية المخصصة الحالية</h4>
+            <h4>المقاطع الصوتية المخزنة الحالية</h4>
             <div class="custom-items-list" id="custom-dictations-list">
               <!-- Dynamically populated list of custom audio dictations with delete button -->
             </div>
@@ -860,6 +903,7 @@
     </div>
   </div>
 
+  <script src="dictation-core.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -106,6 +106,14 @@
     "review": "accepted"
   },
   {
+    "id": "FEAT-15",
+    "title": "User-only audio dictations stored on disk, with microphone recording",
+    "description": "Removal of legacy built-in dictation files; disk storage via DictationStore in %APPDATA%/TypingTutor/dictations with atomic index persistence and corrupted index quarantine; magic-byte audio sniffing for WAV, MP3, OGG, WebM; RESTful transport routes over app://localhost custom protocol with binary length prefix framing; in-app microphone recording with 10-minute auto-stop timer and audio preview; automatic startup localStorage migration without duplicate creation; pure JS core logic with native Node.js test runner.",
+    "verification": "cargo build --release && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "cargo build --release && cargo test --all-targets passed: 111 tests passed across 25 suites (100% green). All 20 dictation_store_tests, 15 dictation_route_tests, and js_tests (12 Node.js unit tests in tests/js) passed."
+  },
+  {
     "id": "GAP-01",
     "category": "quality",
     "behavior": "Windows Arabic 101/102 Ligature (KeyB / Lam-Alef 'لا', 'لآ', 'لأ', 'لإ') keystroke dropping. In app.js, e.key.length === 1 check drops 'لا' because length is 2. Keyboard event handler must accept multi-character ligatures, advance cursor by 2 graphemes, and highlight KeyB on virtual keyboard.",
@@ -139,8 +147,9 @@
     "id": "GAP-05",
     "category": "architecture",
     "behavior": "LocalStorage quota poisoning via base64 audio uploads. Custom dictations save multi-megabyte base64 strings in localStorage, quickly hitting 5MB quota and crashing all localStorage writes. Migrate audio blob storage to IndexedDB or physical files in %APPDATA%\\ArabicTyping\\custom_audio via IPC.",
-    "verification": "cargo test --test ui_settings_and_features_tests",
-    "status": "not-started"
+    "verification": "cargo build --release && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "Resolved by FEAT-15: Dictations stored as real audio files in %APPDATA%/TypingTutor/dictations/ with automatic startup migration from localStorage."
   },
   {
     "id": "GAP-06",
