@@ -1,36 +1,82 @@
 use crate::model::profile::ProfileStore;
+use crate::storage::{
+    get_legacy_webview2_candidates, migrate_webview2_dir, prepare_data_dir,
+    should_allow_profile_save, APP_DIR_NAME, LEGACY_APP_DIR_NAME, PROFILES_FILE_NAME,
+};
 use crate::ui::assets_embed::EmbeddedAssets;
 use crate::ui::ipc::{handle_ipc_message, IpcRequest};
 use std::borrow::Cow;
 use std::env;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tao::{
     event::{Event, StartCause, WindowEvent},
     event_loop::{ControlFlow, EventLoop},
     window::WindowBuilder,
 };
-use wry::WebViewBuilder;
+use wry::{WebContext, WebViewBuilder};
 
-fn get_appdata_profiles_path() -> PathBuf {
+fn get_appdata_paths() -> (PathBuf, PathBuf, bool) {
     let base = env::var("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from("."));
-    let dir = base.join("ArabicTyping");
-    let _ = fs::create_dir_all(&dir);
-    dir.join("profiles.json")
+
+    let (data_dir, migration_failed) = match prepare_data_dir(&base) {
+        Ok(dir) => (dir, false),
+        Err(e) => {
+            eprintln!("Error preparing data directory: {}", e);
+            (base.join(APP_DIR_NAME), true)
+        }
+    };
+
+    let legacy_profiles_exist = base.join(LEGACY_APP_DIR_NAME).join(PROFILES_FILE_NAME).exists();
+    let allow_save = should_allow_profile_save(migration_failed, legacy_profiles_exist);
+
+    let profiles_path = data_dir.join(PROFILES_FILE_NAME);
+    let webview2_dir = data_dir.join("WebView2");
+
+    // Best-effort atomic migration of WebView2 data
+    if !webview2_dir.exists() {
+        let exe_buf = env::current_exe().ok();
+        let exe_dir = exe_buf.as_deref().and_then(|p| p.parent());
+        let local_app_data = env::var_os("LOCALAPPDATA");
+        let program_files = env::var_os("ProgramFiles");
+
+        let candidates = get_legacy_webview2_candidates(
+            exe_dir,
+            local_app_data.as_deref().map(Path::new),
+            program_files.as_deref().map(Path::new),
+        );
+
+        for candidate in candidates {
+            if candidate.exists() {
+                if let Err(e) = migrate_webview2_dir(&candidate, &webview2_dir) {
+                    eprintln!(
+                        "Warning: failed to migrate WebView2 data from {}: {}",
+                        candidate.display(),
+                        e
+                    );
+                }
+                break;
+            }
+        }
+    }
+
+    (profiles_path, webview2_dir, allow_save)
 }
 
 pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
     let event_loop = EventLoop::new();
     let window = WindowBuilder::new()
-        .with_title("مدرب الطباعة - Arabic Typing Tutor")
+        .with_title("Typing Tutor")
         .with_inner_size(tao::dpi::LogicalSize::new(1240.0, 840.0))
         .build(&event_loop)?;
 
-    let profiles_path = get_appdata_profiles_path();
-    let initial_store = ProfileStore::load_or_create(&profiles_path);
+    let (profiles_path, webview2_dir, allow_save) = get_appdata_paths();
+    let mut web_context = WebContext::new(Some(webview2_dir));
+
+    let initial_store = ProfileStore::load_or_default(&profiles_path);
     let store_json = serde_json::to_string(&initial_store).unwrap_or_else(|_| "{}".to_string());
     let init_script = format!("window.__INITIAL_PROFILE_STORE__ = {};", store_json);
 
@@ -38,7 +84,7 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
     let store_for_ipc = Arc::clone(&store_lock);
     let store_path_for_ipc = profiles_path.clone();
 
-    let _webview = WebViewBuilder::new()
+    let _webview = WebViewBuilder::new_with_web_context(&mut web_context)
         .with_custom_protocol("app".into(), move |_webview, req| {
             let path = req.uri().path();
             let clean_path = path.trim_start_matches('/');
@@ -141,13 +187,21 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
             if let Ok(ipc_req) = serde_json::from_str::<IpcRequest>(msg) {
                 if let Ok(mut store) = store_for_ipc.lock() {
                     let _ = handle_ipc_message(&mut store, ipc_req);
-                    let _ = store.save_atomic(&store_path_for_ipc);
+                    if allow_save {
+                        let _ = store.save_atomic(&store_path_for_ipc);
+                    } else {
+                        eprintln!(
+                            "Warning: Profile saving blocked because migration from legacy profiles failed. Legacy data preserved."
+                        );
+                    }
                 }
             }
         })
         .build(&window)?;
 
+    let _web_context = web_context;
     event_loop.run(move |event, _, control_flow| {
+        let _ = (&_webview, &_web_context);
         *control_flow = ControlFlow::Wait;
 
         match event {

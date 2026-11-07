@@ -12,10 +12,9 @@ pub enum ExerciseType {
     WordsWarGame { score: u32, level: u32 },
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SessionRecord {
     pub exercise_type: ExerciseType,
-    #[serde(alias = "timestamp")]
     pub date_iso: String,
     #[serde(default)]
     pub timestamp: Option<String>,
@@ -28,6 +27,53 @@ pub struct SessionRecord {
     pub net_wpm: f64,
     pub accuracy: f64,
     pub error_count: usize,
+}
+
+impl<'de> Deserialize<'de> for SessionRecord {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        struct RawRecord {
+            exercise_type: ExerciseType,
+            #[serde(default)]
+            date_iso: Option<String>,
+            #[serde(default)]
+            timestamp: Option<String>,
+            #[serde(default)]
+            lesson_id: Option<u32>,
+            #[serde(default)]
+            lesson_title: Option<String>,
+            duration_secs: f64,
+            gross_wpm: f64,
+            net_wpm: f64,
+            accuracy: f64,
+            error_count: usize,
+        }
+
+        let raw = RawRecord::deserialize(deserializer)?;
+        use serde::de::Error;
+        let date_iso = match (raw.date_iso, raw.timestamp.as_ref()) {
+            (Some(d), _) => d,
+            (None, Some(t)) => t.clone(),
+            (None, None) => return Err(D::Error::missing_field("date_iso")),
+        };
+        let timestamp = raw.timestamp;
+
+        Ok(SessionRecord {
+            exercise_type: raw.exercise_type,
+            date_iso,
+            timestamp,
+            lesson_id: raw.lesson_id,
+            lesson_title: raw.lesson_title,
+            duration_secs: raw.duration_secs,
+            gross_wpm: raw.gross_wpm,
+            net_wpm: raw.net_wpm,
+            accuracy: raw.accuracy,
+            error_count: raw.error_count,
+        })
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -174,6 +220,41 @@ impl ProfileStore {
         let store = Self::new();
         let _ = store.save_atomic(path_ref);
         store
+    }
+
+    /// Loads a ProfileStore from the given path, or migrates a same-folder legacy profile.json.
+    /// If neither exists, returns a fresh default ProfileStore in-memory without saving it to disk.
+    /// This prevents writing an empty store when migration from legacy directories fails or has
+    /// not yet occurred.
+    pub fn load_or_default<P: AsRef<Path>>(path: P) -> Self {
+        let path_ref = path.as_ref();
+        if path_ref.exists() {
+            if let Ok(content) = fs::read_to_string(path_ref) {
+                if let Ok(store) = serde_json::from_str::<ProfileStore>(&content) {
+                    if !store.profiles.is_empty() {
+                        return store;
+                    }
+                }
+            }
+        }
+
+        // Check for legacy single profile.json in same parent folder
+        if let Some(parent) = path_ref.parent() {
+            let legacy_path = parent.join("profile.json");
+            if legacy_path.exists() {
+                if let Ok(single_profile) = UserProfile::load_from_file(&legacy_path) {
+                    let store = ProfileStore {
+                        active_user: single_profile.name.clone(),
+                        profiles: vec![single_profile],
+                    };
+                    let _ = store.save_atomic(path_ref);
+                    let _ = fs::rename(&legacy_path, parent.join("profile.json.bak"));
+                    return store;
+                }
+            }
+        }
+
+        Self::new()
     }
 
     pub fn save_atomic<P: AsRef<Path>>(&self, path: P) -> std::io::Result<()> {

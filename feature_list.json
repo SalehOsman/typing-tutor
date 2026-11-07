@@ -88,6 +88,15 @@
     "evidence": "All 36 tests across 20 suites passed (100% green). AgentShield Grade A (100/100). Standalone release executable at F:\\arabictyping\\arabictyping.exe (25.9 MB) with embedded 48kHz audio, fluent scrollbars, and full feature suite."
   },
   {
+    "id": "FEAT-13",
+    "title": "Rename to Typing Tutor and restore a green test suite",
+    "description": "Product rebranded to Typing Tutor across metadata, window, CLI banner, launchers, and installer; zero legacy brand occurrences except migration constants; legacy %APPDATA%/ArabicTyping profiles byte-identical migration without data loss; explicit %APPDATA%/TypingTutor/WebView2 context with atomic sibling migration; round 1 migration data-safety findings (F1-F7) resolved; test suite compilation restored and all 55 tests green.",
+    "verification": "cargo build --release && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "cargo build --release && cargo test --all-targets passed: 55 tests passed across 22 suites (100% green). Binary built at target/release/typing-tutor.exe (27.2 MB).",
+    "review": "accepted"
+  },
+  {
     "id": "GAP-01",
     "category": "quality",
     "behavior": "Windows Arabic 101/102 Ligature (KeyB / Lam-Alef 'لا', 'لآ', 'لأ', 'لإ') keystroke dropping. In app.js, e.key.length === 1 check drops 'لا' because length is 2. Keyboard event handler must accept multi-character ligatures, advance cursor by 2 graphemes, and highlight KeyB on virtual keyboard.",

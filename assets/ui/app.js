@@ -1,4 +1,4 @@
-// Arabic Typing Tutor (مدرب الطباعة) - Modern Frontend Application Engine
+// Typing Tutor (مدرب الطباعة) - Modern Frontend Application Engine
 // 100% UTF-8 Arabic - Zero Mojibake - Full Windows 11 Fluent Support
 
 let currentText = "كمنت شسيب كمنت شسيب تنمك بيسش تنمك بيسش كمنتا شسيبلا طالب طالب طلب طلبكم بلاط طبل طب طلب الطبيب";

@@ -1,4 +1,4 @@
-use arabictyping::ui::assets_embed::EmbeddedAssets;
+use typing_tutor::ui::assets_embed::EmbeddedAssets;
 
 #[test]
 fn test_embedded_assets_load() {

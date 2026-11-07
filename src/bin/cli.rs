@@ -1,7 +1,7 @@
-use arabictyping::assets::loader::AssetRegistry;
-use arabictyping::engine::session::TypingSession;
 use std::env;
 use std::time::Duration;
+use typing_tutor::assets::loader::AssetRegistry;
+use typing_tutor::engine::session::TypingSession;
 
 fn main() {
     let args: Vec<String> = env::args().collect();
@@ -41,7 +41,7 @@ fn main() {
     }
 
     println!("============================================================");
-    println!("          مدرب الطباعة (Arabic Typing Tutor)                ");
+    println!("                        Typing Tutor                        ");
     println!("============================================================");
     println!("اللغة: {} | المستوى: {} | الدرس: {}", lang, level, lesson_num);
 

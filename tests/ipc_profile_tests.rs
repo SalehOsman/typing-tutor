@@ -1,5 +1,5 @@
-use arabictyping::model::profile::ProfileStore;
-use arabictyping::ui::ipc::{handle_ipc_message, IpcRequest, IpcResponse};
+use typing_tutor::model::profile::ProfileStore;
+use typing_tutor::ui::ipc::{handle_ipc_message, IpcRequest, IpcResponse};
 
 #[test]
 fn test_ipc_save_session_result() {

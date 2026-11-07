@@ -1,9 +1,9 @@
-use arabictyping::model::profile::{ExerciseType, ProfileStore, SessionRecord, UserProfile};
 use std::fs;
+use typing_tutor::model::profile::{ExerciseType, ProfileStore, SessionRecord, UserProfile};
 
 #[test]
 fn test_profile_store_crud_and_atomic_persistence() {
-    let temp_dir = std::env::temp_dir().join("arabictyping_test_profile_store");
+    let temp_dir = std::env::temp_dir().join("typing_tutor_test_profile_store");
     let _ = fs::create_dir_all(&temp_dir);
     let store_path = temp_dir.join("test_profiles.json");
     let legacy_path = temp_dir.join("profile.json");
@@ -34,6 +34,9 @@ fn test_profile_store_crud_and_atomic_persistence() {
     let record = SessionRecord {
         exercise_type: ExerciseType::Lesson { number: 1 },
         date_iso: "2026-11-06T14:00:00Z".to_string(),
+        timestamp: Some("2026-11-06T14:00:00Z".to_string()),
+        lesson_id: Some(1),
+        lesson_title: Some("الدرس الأول".to_string()),
         duration_secs: 25.5,
         gross_wpm: 38.0,
         net_wpm: 35.0,
@@ -81,7 +84,7 @@ fn test_profile_store_crud_and_atomic_persistence() {
 
 #[test]
 fn test_profile_store_legacy_migration() {
-    let temp_dir = std::env::temp_dir().join("arabictyping_test_migration");
+    let temp_dir = std::env::temp_dir().join("typing_tutor_test_migration");
     let _ = fs::create_dir_all(&temp_dir);
     let store_path = temp_dir.join("profiles.json");
     let legacy_path = temp_dir.join("profile.json");

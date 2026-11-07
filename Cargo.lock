@@ -3,19 +3,6 @@
 version = 4
 
 [[package]]
-name = "arabictyping"
-version = "0.1.0"
-dependencies = [
- "rust-embed",
- "serde",
- "serde_json",
- "tao",
- "unicode-segmentation",
- "winres",
- "wry",
-]
-
-[[package]]
 name = "atk"
 version = "0.18.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2236,6 +2223,19 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
+
+[[package]]
+name = "typing-tutor"
+version = "0.1.0"
+dependencies = [
+ "rust-embed",
+ "serde",
+ "serde_json",
+ "tao",
+ "unicode-segmentation",
+ "winres",
+ "wry",
+]
 
 [[package]]
 name = "unicase"

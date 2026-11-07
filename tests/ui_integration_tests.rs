@@ -13,7 +13,7 @@ fn test_ui_assets_integrity() {
 
     let html_content = std::fs::read_to_string(&html_path).expect("Failed to read index.html");
     assert!(
-        html_content.contains("مدرب الطباعة") || html_content.contains("Arabic Typing Tutor"),
+        html_content.contains("مدرب الطباعة") || html_content.contains("Typing Tutor"),
         "HTML must contain title"
     );
     assert!(html_content.contains("keyboard-view"), "HTML must have keyboard-view");

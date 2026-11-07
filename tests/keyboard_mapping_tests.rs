@@ -1,4 +1,4 @@
-use arabictyping::engine::keyboard::{Finger, Hand, KeyboardLayout};
+use typing_tutor::engine::keyboard::{Finger, Hand, KeyboardLayout};
 
 #[test]
 fn test_arabic_home_row_mapping() {
