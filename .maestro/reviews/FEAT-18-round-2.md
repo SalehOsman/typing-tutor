@@ -17,7 +17,7 @@
 ## Findings
 | # | Severity | Where | Finding | Required change |
 |---|---|---|---|---|
-| 1 | note | — | A physical Lam-Alef keystroke on the user's keyboard is the last confirmation (CDP replays the recorded events, not the hardware). | User check before merge. |
+| 1 | note | — | Physical Lam-Alef keystroke confirmed by the user on a real Arabic keyboard (2026-11-07, "يعمل"). | — |
 | 2 | note | clippy | 17 pre-existing warnings. | Clean up in the release feature. |
 
 ## Verdict
