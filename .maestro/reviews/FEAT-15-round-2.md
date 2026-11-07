@@ -36,8 +36,8 @@ The user chose to have Claude fix finding 1 directly (no third executor round).
   with ISO `created_at` (`2026-11-07T10:27:11Z`), audio → `200 audio/wav`, menu shows the entry after
   `refreshDictationsList()`; `dictations/` holds the .wav + index.json. Only remaining console error:
   404 `favicon.ico` (harmless; add an icon in the release feature).
-- Not verified: real microphone recording (no device available to executor or reviewer) — the user
-  will try it before the merge.
+- Microphone recording: verified manually by the user on 2026-11-07 ("التسجيل يعمل") with the isolated build.
+
 
 ## Verdict
 accepted (code). Merge waits for the user's microphone check.
