@@ -2836,12 +2836,19 @@ html[dir="ltr"][data-theme="dark"] .nav-dropdown-item.active {
   gap: 12px;
 }
 
-/* Print CSS: Print ONLY the certificate */
+/* Print CSS: Print ONLY the certificate on A4 landscape */
+@page {
+  size: A4 landscape;
+  margin: 0;
+}
+
 @media print {
   body {
     background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
-  .win-frame > :not(#modal-certificate),
+  .win-frame,
   .fluent-titlebar,
   .fluent-nav,
   .stats-bar,
@@ -2849,13 +2856,23 @@ html[dir="ltr"][data-theme="dark"] .nav-dropdown-item.active {
   .cert-actions-bar {
     display: none !important;
   }
+  .modal-overlay:not(#modal-certificate) {
+    display: none !important;
+  }
   #modal-certificate {
     display: block !important;
     position: static !important;
     background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
   }
   .certificate-paper {
     box-shadow: none !important;
     width: 100% !important;
+    max-width: 100% !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 }

@@ -290,6 +290,37 @@
   - `cargo build --release && cargo test --all-targets` passed 100% green (111 tests across 25 suites).
   - Standalone release binary built: `target/release/typing-tutor.exe` (2.88 MB).
 
+## FEAT-16: Lam-Alef Typing, O(1) Text Rendering, Keystroke Sounds, Certificate Print (Task 007) (2026-11-07)
+- **Keystroke Matching & Arabic Ligature Support (`assets/ui/typing-core.js` & `assets/ui/app.js`)**:
+  - Implemented pure `matchKeystroke(chars, cursor, key)` supporting both single code point keys (`advance: 1`) and Windows Arabic 101/102 multi-character Lam-Alef ligatures (`لا`, `لآ`, `لإ`, `لأ`) (`advance: 2`), resolving `GAP-01`.
+  - Typing `ل` then `ا` sequentially remains fully functional.
+  - Non-typing and control keys (`Shift`, `Dead`, `Unidentified`, `Process`, `Enter`, `Tab`, `Backspace`, `Escape`) return `{ status: 'ignored', advance: 0 }`.
+  - Added pure `applyKeystrokeStats(stats, result)` ensuring that 2-character Lam-Alef ligatures add 2 to both `correctKeystrokes` and `totalKeystrokes` so typing accuracy (`correct / total`) remains properly scaled and never exceeds 100%. Ligature errors count as 1 error.
+  - Extended `ARABIC_MAPPINGS` with entries for `لا` (KeyB), `لآ` (KeyB + Shift), `لإ` (KeyT + Shift), and `لأ` (KeyG + Shift).
+  - Updated `updateVisualGuide()` to check for Lam-Alef pairs at the current cursor and illuminate KeyB/KeyT/KeyG, the active hand/finger (left index), and opposite Shift key (right pinky) when appropriate.
+  - Unified character indexing on native code-point arrays (`currentChars = Array.from(currentText)`) eliminating UTF-16 surrogate inconsistencies.
+- **O(1) DOM Text Rendering (`GAP-02`)**:
+  - Eliminated $O(N)$ DOM thrashing caused by `container.innerHTML = ''` recreating 3,500+ spans on every single keypress.
+  - Spans are instantiated once on drill load (`renderExerciseText(true)`).
+  - Implemented pure `computeSpanUpdates(oldCursor, newCursor, oldPendingError, newPendingError)` calculating the minimal set of changed indices and their target states (`correct`, `current`, `error`, `pending`).
+  - Proved via property tests that keystrokes touch $\le 4$ DOM nodes regardless of exercise text length.
+  - When timed tests extend the text buffer, new spans are appended incrementally via `appendExerciseSpans` as `pending` without rebuilding the existing DOM.
+  - Smoothly keeps the active character scrolled into view via `scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })`.
+- **Acoustic Keystroke Sounds & Persistent Sync (`assets/ui/typing-core.js` & `assets/ui/app.js`)**:
+  - Implemented pure `getKeySoundProfile(type)` returning three distinct acoustic profiles (`mechanical`: 800Hz triangle wave; `typewriter`: 1400Hz square wave; `soft`: 450Hz sine pop), `null` for `'mute'`, and fallback to mechanical for unknown types.
+  - Wired `playSound('click')` to drive WebAudio oscillator/gain nodes using the active sound profile.
+  - Added `syncSoundUi()` and `initSoundPreference()` with `localStorage` persistence under key `key_sound` (wrapped in try/catch) restored at startup.
+  - Synchronized state bidirectionally between `#select-sound-type` in Settings and the header sound toggle `#btn-toggle-sound`.
+- **Isolated Single-Page Certificate Print (`assets/ui/style.css`)**:
+  - Added `@page { size: A4 landscape; margin: 0; }`.
+  - Updated `@media print` rules to hide `.win-frame`, `.cert-actions-bar`, and all `.modal-overlay:not(#modal-certificate)`.
+  - Verified that opening the certificate from the trainee performance summary modal prints only the certificate on a single A4 landscape page without modal bleed-through or background elements.
+- **Verification & Health**:
+  - `cargo build --release && cargo test --all-targets` passed 100% green (123 tests across 26 suites).
+  - `node --test tests/js`: 49 passed, 0 failed (including 32 new unit and static tests in `tests/js/typing_core.test.js`).
+  - Standalone release binary built: `target/release/typing-tutor.exe`.
+
+
 
 
 

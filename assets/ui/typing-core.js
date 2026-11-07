@@ -1,0 +1,211 @@
+/**
+ * typing-core.js - Pure business logic for keystroke matching, O(1) text rendering,
+ * keystroke sounds, and metrics calculations.
+ * Reusable across Browser and Node.js test runners.
+ */
+
+const LAM_ALEF_KEYS = ['لا', 'لآ', 'لإ', 'لأ'];
+
+/**
+ * Matches a typed key against the exercise character sequence at current cursor position.
+ * @param {Array<string>} chars - Array of code points of the exercise text (Array.from(text))
+ * @param {number} cursor - Index into chars
+ * @param {string} key - e.key value from KeyboardEvent
+ * @returns {{ status: 'correct' | 'error' | 'ignored', advance: number }}
+ */
+function matchKeystroke(chars, cursor, key) {
+  if (
+    !Array.isArray(chars) ||
+    typeof cursor !== 'number' ||
+    cursor < 0 ||
+    cursor >= chars.length ||
+    !key ||
+    typeof key !== 'string'
+  ) {
+    return { status: 'ignored', advance: 0 };
+  }
+
+  // Multi-character Lam-Alef ligatures
+  if (LAM_ALEF_KEYS.includes(key)) {
+    if (cursor + 1 < chars.length) {
+      const pair = chars[cursor] + chars[cursor + 1];
+      if (pair === key) {
+        return { status: 'correct', advance: 2 };
+      }
+      return { status: 'error', advance: 0 };
+    }
+    // Only 1 character left, cannot match 2-character ligature
+    return { status: 'error', advance: 0 };
+  }
+
+  // Single code point key
+  if (Array.from(key).length === 1) {
+    if (key === chars[cursor]) {
+      return { status: 'correct', advance: 1 };
+    }
+    return { status: 'error', advance: 0 };
+  }
+
+  // All other multi-character key names (Shift, Enter, Dead, Process, etc.)
+  return { status: 'ignored', advance: 0 };
+}
+
+/**
+ * Pure calculation of keystroke statistics, ensuring Lam-Alef adds 2 to correct and total
+ * so accuracy (correct / total) never exceeds 100%.
+ * @param {{ totalKeystrokes: number, correctKeystrokes: number, errorKeystrokes: number }} stats
+ * @param {{ status: 'correct' | 'error' | 'ignored', advance: number }} result
+ */
+function applyKeystrokeStats(stats, result) {
+  const current = stats || { totalKeystrokes: 0, correctKeystrokes: 0, errorKeystrokes: 0 };
+  let total = current.totalKeystrokes || 0;
+  let correct = current.correctKeystrokes || 0;
+  let error = current.errorKeystrokes || 0;
+
+  if (result.status === 'correct') {
+    const adv = result.advance || 1;
+    total += adv;
+    correct += adv;
+  } else if (result.status === 'error') {
+    total += 1;
+    error += 1;
+  }
+
+  const accuracy = total > 0 ? Math.round((correct / total) * 1000) / 10 : 100;
+
+  return {
+    totalKeystrokes: total,
+    correctKeystrokes: correct,
+    errorKeystrokes: error,
+    accuracy: Math.min(100, Math.max(0, accuracy))
+  };
+}
+
+/**
+ * Pure decision function computing which span indices change state on a keystroke or state transition.
+ * Touches at most 4 indices (O(1)) regardless of total text length.
+ * @param {object|number} oldCursorOrOptions
+ * @param {number} [newCursor]
+ * @param {boolean} [oldPendingError]
+ * @param {boolean} [newPendingError]
+ * @returns {Array<{ index: number, state: 'correct' | 'current' | 'error' | 'pending' }>}
+ */
+function computeSpanUpdates(oldCursorOrOptions, newCursor, oldPendingError, newPendingError) {
+  let oldCur = oldCursorOrOptions;
+  let newCur = newCursor;
+  let oldErr = oldPendingError;
+  let newErr = newPendingError;
+
+  if (typeof oldCursorOrOptions === 'object' && oldCursorOrOptions !== null) {
+    oldCur = oldCursorOrOptions.oldCursor;
+    newCur = oldCursorOrOptions.newCursor;
+    oldErr = oldCursorOrOptions.oldPendingError;
+    newErr = oldCursorOrOptions.newPendingError;
+  }
+
+  const updates = [];
+
+  if (oldErr && !newErr) {
+    // Error cleared (via backspace or typing correct key)
+    if (newCur === oldCur) {
+      updates.push({ index: oldCur, state: 'current' });
+    } else {
+      for (let i = oldCur; i < newCur; i++) {
+        updates.push({ index: i, state: 'correct' });
+      }
+      updates.push({ index: newCur, state: 'current' });
+    }
+  } else if (!oldErr && newErr) {
+    // Error occurred on current char
+    updates.push({ index: oldCur, state: 'error' });
+  } else if (!oldErr && !newErr) {
+    // Normal correct advance
+    if (newCur > oldCur) {
+      for (let i = oldCur; i < newCur; i++) {
+        updates.push({ index: i, state: 'correct' });
+      }
+      updates.push({ index: newCur, state: 'current' });
+    }
+  } else if (oldErr && newErr) {
+    // Repeated error
+    if (oldCur !== newCur) {
+      updates.push({ index: oldCur, state: 'correct' });
+      updates.push({ index: newCur, state: 'error' });
+    }
+  }
+
+  return updates;
+}
+
+/**
+ * Generates indices for newly appended spans when timed tests extend the text buffer.
+ * All new spans start as 'pending'.
+ * @param {number} oldLength
+ * @param {number} newLength
+ * @returns {Array<{ index: number, state: 'pending' }>}
+ */
+function createAppendedSpanIndices(oldLength, newLength) {
+  const indices = [];
+  for (let i = oldLength; i < newLength; i++) {
+    indices.push({ index: i, state: 'pending' });
+  }
+  return indices;
+}
+
+/**
+ * Returns synthesized keystroke sound profile configuration or null for 'mute'.
+ * @param {string} type - 'mechanical' | 'typewriter' | 'soft' | 'mute'
+ * @returns {{ type: string, waveform: OscillatorType, frequency: number, gain: number, duration: number, envelope: object } | null}
+ */
+function getKeySoundProfile(type) {
+  if (type === 'mute') return null;
+
+  if (type === 'typewriter') {
+    return {
+      type: 'typewriter',
+      waveform: 'square',
+      frequency: 1400,
+      gain: 0.05,
+      duration: 0.03,
+      envelope: { attack: 0.001, decay: 0.03, sustain: 0, release: 0.001 }
+    };
+  }
+
+  if (type === 'soft') {
+    return {
+      type: 'soft',
+      waveform: 'sine',
+      frequency: 450,
+      gain: 0.035,
+      duration: 0.05,
+      envelope: { attack: 0.003, decay: 0.05, sustain: 0, release: 0.002 }
+    };
+  }
+
+  // 'mechanical' or unknown fallback
+  return {
+    type: 'mechanical',
+    waveform: 'triangle',
+    frequency: 800,
+    gain: 0.04,
+    duration: 0.04,
+    envelope: { attack: 0.001, decay: 0.04, sustain: 0, release: 0.001 }
+  };
+}
+
+const TypingCoreApi = {
+  LAM_ALEF_KEYS,
+  matchKeystroke,
+  applyKeystrokeStats,
+  computeSpanUpdates,
+  createAppendedSpanIndices,
+  getKeySoundProfile
+};
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = TypingCoreApi;
+}
+
+if (typeof window !== 'undefined') {
+  window.TypingCore = TypingCoreApi;
+}

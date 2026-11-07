@@ -76,15 +76,68 @@
   - F11: Fixed duplicate display style in preview player container.
   - F12: Updated `tests/js_tests.rs` with `CARGO_MANIFEST_DIR`.
 
+## Quality Gate Verification (FEAT-16: Task 007)
+- **Test Suite**: 26 test suites, 123/123 tests passing (100% green).
+- **Node.js Test Suite**: 49/49 unit tests in `tests/js/` passing.
+- **Binary**: Standalone release executable at `target/release/typing-tutor.exe`.
+- **FEAT-16 Core Features Implemented**:
+  - Windows Arabic 101/102 Ligature support (`KeyB` -> `لا`, `Shift+KeyB` -> `لآ`, `Shift+KeyT` -> `لإ`, `Shift+KeyG` -> `لأ`) via pure `matchKeystroke`, advancing 2 characters and preserving single `ل` + `ا` sequential typing.
+  - Accuracy metrics: pure `applyKeystrokeStats` accurately counts 2 correct characters for Lam-Alef without inflating accuracy beyond 100%.
+  - O(1) DOM rendering: spans instantiated once; `computeSpanUpdates` toggles classes on $\le 4$ spans per stroke without full `innerHTML = ''` DOM rebuild; incremental appending for timed test buffer extensions.
+  - Keystroke sound synthesizer: distinct profiles for `mechanical`, `typewriter`, and `soft` (plus `mute`), persisted in `localStorage['key_sound']` and bidirectionally synchronized with header toggle.
+  - Isolated certificate printing: `@media print` and `@page { size: A4 landscape; margin: 0; }` hiding all non-certificate overlays and `.win-frame`.
+
 ## How to try it
 
 > **IMPORTANT**: Always set `APPDATA` and `LOCALAPPDATA` to an isolated temp folder when running the desktop app to safeguard the real user profile.
 
-1. **Run the Full Test Suite**:
+1. **Run the Full Test Suite & Verify Command**:
    ```powershell
-   cargo test --all-targets
+   cmd /c "cargo build --release && cargo test --all-targets"
    ```
-   All 26 test suites and 122 tests will pass (100% green).
+   All 26 test suites and 123 tests (including all 49 Node.js tests) will pass (100% green).
+
+2. **Verify JavaScript Core Unit Tests Directly**:
+   ```powershell
+   node --test tests/js
+   ```
+   All 49 unit tests covering `matchKeystroke`, `computeSpanUpdates`, `getKeySoundProfile`, `applyKeystrokeStats`, and print CSS rules will pass.
+
+3. **Launch Desktop GUI with Isolated Temp Profile**:
+   ```powershell
+   $tempAppDir = Join-Path $env:TEMP ("TypingTutor_TryIt_" + [System.Guid]::NewGuid().ToString())
+   New-Item -ItemType Directory -Force -Path $tempAppDir
+   $env:APPDATA = $tempAppDir
+   $env:LOCALAPPDATA = $tempAppDir
+   .\target\release\typing-tutor.exe
+   ```
+
+4. **Test Lam-Alef Typing on Windows Arabic Keyboard**:
+   - Open Lesson 1 (which contains `... شسيبلا طالب ...`).
+   - When reaching `لا`, press the `B` key (which produces `لا` on an Arabic keyboard). Notice:
+     - The visual guide highlights `KeyB` on screen.
+     - The cursor cleanly advances by 2 characters past both `ل` and `ا`.
+     - 2 characters are credited to correct strokes and total strokes (accuracy remains 100%).
+   - You can also type `ل` then `ا` separately; both methods advance cleanly.
+
+5. **Test O(1) Smooth Text Rendering**:
+   - Open any 5-minute timed test or long text (3,000+ characters).
+   - Type rapidly; notice there is zero frame lag or layout jitter because only the active character spans ($\le 4$) update classes without destroying or rebuilding the text container.
+   - The active character stays smoothly centered and visible.
+
+6. **Test Keystroke Sounds & Persistence**:
+   - Open Settings -> Preferences tab (التفضيلات).
+   - In "صوت نقرات المفاتيح", switch between "صوت ميكانيكي حديث", "آلة كاتبة كلاسيكية", and "نغمة ناعمة هادئة". Type a few keys to hear the distinctly different acoustic profiles.
+   - Switch to "كتم الصوت تماماً (Mute)". Notice the header speaker icon dims and typing clicks are silenced.
+   - Click the header speaker icon to unmute. Notice the settings dropdown automatically synchronizes back to active sound.
+   - Close the app and relaunch with the same temp directory; notice the sound preference is preserved.
+
+7. **Test Certificate Printing Isolation**:
+   - Pass a test with Net WPM ≥ Target WPM and Accuracy ≥ 90% to trigger the summary modal.
+   - Click "شهادة إنجاز معتمدة" to open the certificate over the summary modal.
+   - Click "طباعة الشهادة أو حفظ كـ PDF (Ctrl+P)".
+   - In the print preview, verify that ONLY the certificate appears on a single A4 landscape page, and the summary modal behind it is completely hidden.
+
 
 2. **Verify Dictation Store Tests**:
    ```powershell

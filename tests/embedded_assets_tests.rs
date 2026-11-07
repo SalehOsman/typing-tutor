@@ -8,4 +8,6 @@ fn test_embedded_assets_load() {
     assert!(css.is_some(), "style.css must be embedded");
     let js = EmbeddedAssets::get("app.js");
     assert!(js.is_some(), "app.js must be embedded");
+    let typing_core = EmbeddedAssets::get("typing-core.js");
+    assert!(typing_core.is_some(), "typing-core.js must be embedded");
 }
