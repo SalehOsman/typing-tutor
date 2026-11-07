@@ -1,4 +1,6 @@
+use crate::dictations::{DictationError, DictationStore};
 use crate::model::profile::{LoadStatus, ProfileStore};
+use serde::Deserialize;
 use crate::storage::{
     get_legacy_webview2_candidates, migrate_webview2_dir, prepare_data_dir,
     should_allow_profile_save, APP_DIR_NAME, LEGACY_APP_DIR_NAME, PROFILES_FILE_NAME,
@@ -156,7 +158,238 @@ pub fn resolve_asset(
     resolve_asset_with_roots(uri_path, is_debug, &roots)
 }
 
-fn get_appdata_paths() -> (PathBuf, PathBuf, bool) {
+#[derive(Debug, Deserialize)]
+struct PostDictationMeta {
+    title: String,
+    text: String,
+    language: String,
+    #[serde(default)]
+    legacy_id: Option<String>,
+}
+
+pub fn handle_dictation_route(
+    req: &wry::http::Request<Vec<u8>>,
+    mut store_res: Result<&mut DictationStore, &str>,
+) -> Option<wry::http::Response<Cow<'static, [u8]>>> {
+    let path = req.uri().path();
+    if !path.starts_with("/api/") {
+        return None;
+    }
+
+    let make_json_response = |status: wry::http::StatusCode, body: String| {
+        wry::http::Response::builder()
+            .status(status)
+            .header("Content-Type", "application/json")
+            .body(Cow::Owned(body.into_bytes()))
+            .unwrap()
+    };
+
+    let make_json_error = |status: wry::http::StatusCode, msg: &str| {
+        let json_body = serde_json::to_string(&serde_json::json!({ "error": msg }))
+            .unwrap_or_else(|_| "{\"error\":\"Internal error\"}".into());
+        wry::http::Response::builder()
+            .status(status)
+            .header("Content-Type", "application/json")
+            .body(Cow::Owned(json_body.into_bytes()))
+            .unwrap()
+    };
+
+    if path == "/api/dictations" {
+        match req.method().as_str() {
+            "GET" => {
+                let store = match store_res {
+                    Ok(ref mut s) => s,
+                    Err(e) => {
+                        return Some(make_json_error(
+                            wry::http::StatusCode::INTERNAL_SERVER_ERROR,
+                            e,
+                        ));
+                    }
+                };
+                let list = store.list();
+                let json = serde_json::to_string(&list).unwrap_or_else(|_| "[]".into());
+                return Some(make_json_response(wry::http::StatusCode::OK, json));
+            }
+            "POST" => {
+                let store = match store_res {
+                    Ok(ref mut s) => s,
+                    Err(e) => {
+                        return Some(make_json_error(
+                            wry::http::StatusCode::INTERNAL_SERVER_ERROR,
+                            e,
+                        ));
+                    }
+                };
+                let body = req.body();
+                if body.len() < 4 {
+                    return Some(make_json_error(
+                        wry::http::StatusCode::BAD_REQUEST,
+                        "Body too short: missing metadata length",
+                    ));
+                }
+                let meta_len = u32::from_be_bytes([body[0], body[1], body[2], body[3]]) as usize;
+                if meta_len == 0 || meta_len > 64 * 1024 {
+                    return Some(make_json_error(
+                        wry::http::StatusCode::BAD_REQUEST,
+                        "Invalid metadata length: must be between 1 and 65536 bytes",
+                    ));
+                }
+                if meta_len + 4 > body.len() {
+                    return Some(make_json_error(
+                        wry::http::StatusCode::BAD_REQUEST,
+                        "Body truncated: metadata length exceeds body size",
+                    ));
+                }
+                let meta_slice = &body[4..4 + meta_len];
+                let meta: PostDictationMeta = match serde_json::from_slice(meta_slice) {
+                    Ok(m) => m,
+                    Err(_) => {
+                        return Some(make_json_error(
+                            wry::http::StatusCode::BAD_REQUEST,
+                            "Invalid JSON metadata",
+                        ));
+                    }
+                };
+                let audio_bytes = &body[4 + meta_len..];
+                match store.add_with_legacy_id(
+                    &meta.title,
+                    &meta.text,
+                    &meta.language,
+                    audio_bytes,
+                    meta.legacy_id,
+                ) {
+                    Ok(entry) => {
+                        let json = serde_json::to_string(&entry).unwrap_or_else(|_| "{}".into());
+                        return Some(make_json_response(wry::http::StatusCode::CREATED, json));
+                    }
+                    Err(DictationError::TooLarge) => {
+                        return Some(make_json_error(
+                            wry::http::StatusCode::PAYLOAD_TOO_LARGE,
+                            "Audio file exceeds maximum size of 20MB",
+                        ));
+                    }
+                    Err(DictationError::UnsupportedAudio) => {
+                        return Some(make_json_error(
+                            wry::http::StatusCode::BAD_REQUEST,
+                            "Unsupported audio format. Supported formats: WAV, MP3, OGG, WebM",
+                        ));
+                    }
+                    Err(DictationError::InvalidInput(msg)) => {
+                        return Some(make_json_error(
+                            wry::http::StatusCode::BAD_REQUEST,
+                            &msg,
+                        ));
+                    }
+                    Err(DictationError::ReadOnly) => {
+                        return Some(make_json_error(
+                            wry::http::StatusCode::INTERNAL_SERVER_ERROR,
+                            "Dictation library is temporarily read-only due to startup I/O or quarantine failure. Please restart the application.",
+                        ));
+                    }
+                    Err(DictationError::Io(err)) => {
+                        return Some(make_json_error(
+                            wry::http::StatusCode::INTERNAL_SERVER_ERROR,
+                            &format!("I/O error: {}", err),
+                        ));
+                    }
+                }
+            }
+            _ => {
+                return Some(make_json_error(
+                    wry::http::StatusCode::METHOD_NOT_ALLOWED,
+                    "Method not allowed",
+                ));
+            }
+        }
+    }
+
+    if let Some(rest) = path.strip_prefix("/api/dictations/") {
+        if let Some(id) = rest.strip_suffix("/audio") {
+            if req.method() != "GET" {
+                return Some(make_json_error(
+                    wry::http::StatusCode::METHOD_NOT_ALLOWED,
+                    "Method not allowed",
+                ));
+            }
+            let store = match store_res {
+                Ok(ref mut s) => s,
+                Err(e) => {
+                    return Some(make_json_error(
+                        wry::http::StatusCode::INTERNAL_SERVER_ERROR,
+                        e,
+                    ));
+                }
+            };
+            if let Some(audio_file) = store.audio_path(id) {
+                if let Ok(bytes) = fs::read(&audio_file) {
+                    let mime = store
+                        .list()
+                        .iter()
+                        .find(|e| e.id == id)
+                        .map(|e| e.mime.clone())
+                        .unwrap_or_else(|| "application/octet-stream".into());
+                    let len = bytes.len().to_string();
+                    return Some(
+                        wry::http::Response::builder()
+                            .status(wry::http::StatusCode::OK)
+                            .header("Content-Type", mime)
+                            .header("Content-Length", len)
+                            .header("Accept-Ranges", "bytes")
+                            .body(Cow::Owned(bytes))
+                            .unwrap(),
+                    );
+                }
+            }
+            return Some(make_json_error(
+                wry::http::StatusCode::NOT_FOUND,
+                "Audio not found",
+            ));
+        } else {
+            let id = rest;
+            if req.method() == "DELETE" {
+                let store = match store_res {
+                    Ok(ref mut s) => s,
+                    Err(e) => {
+                        return Some(make_json_error(
+                            wry::http::StatusCode::INTERNAL_SERVER_ERROR,
+                            e,
+                        ));
+                    }
+                };
+                match store.delete(id) {
+                    Ok(true) => {
+                        let json = serde_json::to_string(&serde_json::json!({ "success": true })).unwrap_or_default();
+                        return Some(make_json_response(wry::http::StatusCode::OK, json));
+                    }
+                    Ok(false) => {
+                        return Some(make_json_error(
+                            wry::http::StatusCode::NOT_FOUND,
+                            "Dictation not found",
+                        ));
+                    }
+                    Err(e) => {
+                        return Some(make_json_error(
+                            wry::http::StatusCode::INTERNAL_SERVER_ERROR,
+                            &e.to_string(),
+                        ));
+                    }
+                }
+            } else {
+                return Some(make_json_error(
+                    wry::http::StatusCode::METHOD_NOT_ALLOWED,
+                    "Method not allowed",
+                ));
+            }
+        }
+    }
+
+    Some(make_json_error(
+        wry::http::StatusCode::NOT_FOUND,
+        "API route not found",
+    ))
+}
+
+fn get_appdata_paths() -> (PathBuf, PathBuf, PathBuf, bool) {
     let base = env::var("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from("."));
@@ -202,7 +435,8 @@ fn get_appdata_paths() -> (PathBuf, PathBuf, bool) {
         }
     }
 
-    (profiles_path, webview2_dir, allow_save)
+    let dictations_dir = data_dir.join("dictations");
+    (dictations_dir, profiles_path, webview2_dir, allow_save)
 }
 
 pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
@@ -212,8 +446,17 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
         .with_inner_size(tao::dpi::LogicalSize::new(1240.0, 840.0))
         .build(&event_loop)?;
 
-    let (profiles_path, webview2_dir, initial_allow_save) = get_appdata_paths();
+    let (dictations_dir, profiles_path, webview2_dir, initial_allow_save) = get_appdata_paths();
     let mut web_context = WebContext::new(Some(webview2_dir));
+
+    let dictation_store = match DictationStore::open(&dictations_dir) {
+        Ok(s) => Arc::new(Mutex::new(Some(s))),
+        Err(e) => {
+            eprintln!("Failed to open dictation store: {}", e);
+            Arc::new(Mutex::new(None))
+        }
+    };
+    let dictation_store_protocol = Arc::clone(&dictation_store);
 
     let (initial_store, load_status) = ProfileStore::load_or_default_with_status(&profiles_path);
     let mut allow_save = initial_allow_save;
@@ -255,6 +498,20 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
     let _webview = WebViewBuilder::new_with_web_context(&mut web_context)
         .with_custom_protocol("app".into(), move |_webview, req| {
             let path = req.uri().path();
+            if path.starts_with("/api/") {
+                let mut guard = dictation_store_protocol.lock();
+                let store_arg = match guard {
+                    Ok(ref mut opt) => match opt.as_mut() {
+                        Some(s) => Ok(s),
+                        None => Err("Dictation store failed to initialize"),
+                    },
+                    Err(_) => Err("Dictation store lock poisoned"),
+                };
+                if let Some(resp) = handle_dictation_route(&req, store_arg) {
+                    return resp;
+                }
+            }
+
             let is_debug = cfg!(debug_assertions);
             let exe_dir = env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf()));
 
@@ -265,7 +522,6 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
                         .header("Content-Type", asset.mime)
                         .header("Content-Length", len)
                         .header("Accept-Ranges", "bytes")
-                        .header("Access-Control-Allow-Origin", "*")
                         .body(asset.bytes)
                         .unwrap()
                 }

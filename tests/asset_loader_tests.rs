@@ -36,11 +36,3 @@ fn test_load_articles_categories() {
     assert!(!articles.is_empty(), "Arabic history articles should exist");
     assert!(articles.len() >= 10);
 }
-
-#[test]
-fn test_load_dictations() {
-    let registry = AssetRegistry::new("assets");
-    let dicts = registry.get_dictations("arabic");
-    assert_eq!(dicts.len(), 5, "Should have 5 Arabic dictations");
-    assert!(dicts[0].text.contains("السياحة"));
-}

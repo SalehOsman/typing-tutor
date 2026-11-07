@@ -58,6 +58,24 @@
   - F8: Legacy same-folder `profile.json` renamed to `profile.json.bak` only if `save_atomic` succeeds.
 - **Rebranding Compliance**: Zero occurrences of legacy brand names across all code, UI, installer, and launchers (except migration constants in `src/storage.rs`).
 
+## Quality Gate Verification (FEAT-15 Round 1 Fixes: Task 006)
+- **Test Suite**: 26 test suites, 122/122 tests passing (100% green).
+- **Node.js Test Suite**: 17/17 unit tests in `tests/js/dictation_core.test.js` passing.
+- **Binary**: Standalone release executable at `target/release/typing-tutor.exe` (2.88 MB).
+- **FEAT-15 Round 1 Resolutions (Findings 1-12)**:
+  - F1: Fixed empty-state button to call `openSettingsModal('dictations')`. Regression tested in `tests/ui_security_tests.rs`.
+  - F2: Replaced all unescaped user string interpolations and dynamic inline `onclick` attributes with `escapeHtml` / `textContent` and `data-*` listeners. Added strict app-origin Content-Security-Policy meta tag in `index.html`.
+  - F3: Non-quarantining read-only mode for `DictationStore` on transient read I/O errors; quarantine rename failures also set read-only. Read-only mutations return clear 500 JSON errors.
+  - F4: Validated `id` (`^[a-z0-9_]+$`) and `file_name` (`^[a-z0-9_]+\.(wav|mp3|ogg|webm)$`) dropping tampered/traversal entries on load.
+  - F5: Save index first before deleting audio file from disk; preserves audio file if index save fails.
+  - F6: Formatted `created_at` as true ISO 8601 UTC (`YYYY-MM-DDTHH:MM:SSZ`) via shared `current_timestamp_iso`.
+  - F7: Formatted all API route errors via `serde_json::json!`; removed redundant CORS headers and OPTIONS preflight branch.
+  - F8: Stopped microphone tracks on all exit paths (modal close, stop, reset, auto-stop, constructor/runtime errors); distinguished mic error states; revoked blob preview URLs.
+  - F9: Handled permanently rejected legacy migrations (4xx) with non-blocking UI notice and prevented infinite retries; tested `atob` fallback and `legacy_id` dedup.
+  - F10: Updated validator to return programmatic error codes mapped in UI; preset training language selector on opening tab.
+  - F11: Fixed duplicate display style in preview player container.
+  - F12: Updated `tests/js_tests.rs` with `CARGO_MANIFEST_DIR`.
+
 ## How to try it
 
 > **IMPORTANT**: Always set `APPDATA` and `LOCALAPPDATA` to an isolated temp folder when running the desktop app to safeguard the real user profile.
@@ -66,13 +84,59 @@
    ```powershell
    cargo test --all-targets
    ```
-   All 23 test suites and 76 tests will pass (100% green).
+   All 26 test suites and 122 tests will pass (100% green).
 
-2. **Verify Profile Store & Data Safety Tests**:
+2. **Verify Dictation Store Tests**:
    ```powershell
-   cargo test --test profile_store_tests
+   cargo test --test dictation_store_tests
    ```
-   All 18 atomic save, backup creation, corrupted quarantine, quarantine failure, stale temp sweeping, and I/O error tests will pass.
+   All 26 tests (read I/O error read-only mode, quarantine failure, traversal validation, delete ordering, ISO 8601 format, and magic-byte detection) will pass.
+
+3. **Verify Protocol Route Tests**:
+   ```powershell
+   cargo test --test dictation_route_tests
+   ```
+   All 18 GET/POST/DELETE/audio streaming, read-only 500 error, and CORS-free route tests will pass.
+
+4. **Verify JavaScript Core Unit Tests**:
+   ```powershell
+   node --test tests/js
+   cargo test --test js_tests
+   ```
+   All 17 Node.js unit tests (escapeHtml, validator error codes, atob fallback, legacy_id dedup, XSS escaping) and the Rust integration wrapper will pass.
+
+5. **Verify UI Security Tests**:
+   ```powershell
+   cargo test --test ui_security_tests
+   ```
+   All 2 tests (openSettingsModal handler verification and CSP meta tag) will pass.
+
+5. **Launch Desktop GUI with Isolated Temp Profile & Test Microphone Recording / Upload**:
+   ```powershell
+   $tempAppDir = Join-Path $env:TEMP ("TypingTutor_TryIt_" + [System.Guid]::NewGuid().ToString())
+   New-Item -ItemType Directory -Force -Path $tempAppDir
+   $env:APPDATA = $tempAppDir
+   $env:LOCALAPPDATA = $tempAppDir
+   .\target\release\typing-tutor.exe
+   ```
+   - **Check Dictations Dropdown**: Click on "الإملاء الصوتي" in the top navigation. Since no dictations exist yet, notice the clean empty placeholder message and the "+ إضافة إملاء صوتي" button.
+   - **Add via Microphone Recording**:
+     1. Click "+ إضافة إملاء صوتي" (opens Settings -> Dictations tab).
+     2. Enter Title (e.g. "تسجيل تجريبي 1") and text (at least 10 characters).
+     3. Click "تسجيل من الميكروفون", then click "بدء التسجيل".
+     4. Note: On first access, Windows / WebView2 prompts for microphone permission; once granted, the live elapsed timer (`00:01 / 10:00`) starts with a pulsing red recording dot. (If no microphone is connected or permission is denied, an informative Arabic alert appears while keeping the "رفع ملف صوتي" button active).
+     5. Click "إيقاف التسجيل". An audio player preview appears allowing instant playback or re-recording.
+     6. Click "حفظ الإملاء الصوتي". The audio file is written directly to `$tempAppDir\TypingTutor\dictations\<id>.webm` and registered in `index.json`.
+   - **Add via File Upload**:
+     1. Switch mode to "رفع ملف صوتي".
+     2. Select any MP3, WAV, OGG, or WebM file (up to 20MB), enter title and text, and click "حفظ الإملاء الصوتي".
+   - **Practice Dictation**:
+     1. Open the "الإملاء الصوتي" dropdown and select your newly saved dictation.
+     2. The dictation loads into the typing area with the audio player bar displayed.
+     3. Play, pause, and replay work with real-time timer tracking (`00:00 / 01:23`).
+   - **Verify File Deletion**:
+     1. In Settings -> Dictations tab, click "حذف" next to any entry and confirm.
+     2. The item is deleted from the index and the physical audio file is permanently deleted from the disk.
 
 3. **Verify Asset Resolver & Traversal Protection**:
    ```powershell
