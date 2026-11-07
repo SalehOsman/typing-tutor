@@ -48,57 +48,63 @@
 ## Quality Gate Verification (FEAT-13 Round 1 Fixes)
 - **Test Suite**: 22 test suites, 55/55 tests passing (100% green).
 - **Binary**: Standalone release executable at `target/release/typing-tutor.exe` (27.2 MB).
-- **Data Safety Fixes (F1-F7)**:
-  - Startup migration failure never strands legacy profiles (`load_or_default` avoids default file persistence).
-  - Atomic publishing preserves existing target files (`publish_temp_file` with `create_new` fallback).
-  - WebView2 migration uses sibling temp staging (`WebView2.migrating`) with 3-location priority search.
-  - Strict deserialization enforces `date_iso` presence and avoids fabricating timestamps.
+- **Data Safety Fixes (FEAT-14 / GAP-03 / GAP-04)**:
+  - Atomic persistence with `sync_all` and `.bak` backup copy; no destination removal prior to rename.
+  - Corrupted file quarantine to `profiles.json.corrupted.<unix_seconds>` with `.1`, `.2` suffix on collision, and fallback restoration from `profiles.json.bak`.
+  - Transient I/O sharing errors (e.g. locks) distinguished from corruption: files preserved without quarantine, and session saves safely blocked.
+  - Real session records: exercises report real `lesson_id`, title, and ISO date; non-lesson drills store `lesson_id: None` and `number: 0` without corrupting completed lessons.
+  - Hardened asset resolution: release mode serves strictly from binary (`EmbeddedAssets`) without touching disk, rejecting percent-encoded `..` traversal (`%2e%2e`), backslashes, absolute paths, and drive letters.
 - **Rebranding Compliance**: Zero occurrences of legacy brand names across all code, UI, installer, and launchers (except migration constants in `src/storage.rs`).
 
 ## How to try it
+
+> **IMPORTANT**: Always set `APPDATA` and `LOCALAPPDATA` to an isolated temp folder when running the desktop app to safeguard the real user profile.
 
 1. **Run the Full Test Suite**:
    ```powershell
    cargo test --all-targets
    ```
-   All 22 test suites and 55 tests will pass.
+   All 23 test suites and 68 tests will pass (100% green).
 
-2. **Verify Storage and Migration Tests Specifically**:
+2. **Verify Profile Store & Data Safety Tests**:
    ```powershell
-   cargo test --test storage_tests
+   cargo test --test profile_store_tests
    ```
-   All 16 storage, migration retry, publish fallback, and WebView2 migration tests will pass.
+   All 11 atomic save, backup creation, corrupted quarantine, and I/O error tests will pass.
 
-3. **Verify Profile Deserialization & Timestamp Tests**:
+3. **Verify Real Session Records & IPC Tests**:
    ```powershell
-   cargo test --test profile_tests
+   cargo test --test ipc_profile_tests
    ```
-   All 5 profile serialization and compatibility tests will pass.
+   All 4 IPC session record tests (real lesson id, test id, null id with number 0) will pass.
 
-4. **Verify Rebranding Compliance**:
+4. **Verify Asset Resolver & Traversal Protection**:
    ```powershell
-   cargo test --test rebranding_tests
+   cargo test --test asset_resolver_tests
    ```
-   Asserts zero legacy brand occurrences across the repository.
+   All 4 release isolation, percent-decoded traversal rejection, and debug lookup tests will pass.
 
-5. **Run the CLI Drill Runner**:
+5. **Run the Desktop GUI with Isolated Temp Profile**:
    ```powershell
-   cargo run --bin cli -- --lesson 1 --level beginner --lang arabic --dry-run
-   ```
-   The terminal will display the updated "Typing Tutor" banner and run the automated simulation drill.
-
-6. **Run the Desktop GUI**:
-   ```powershell
-   cargo run --bin typing-tutor
-   ```
-   or launch the compiled binary:
-   ```powershell
+   $tempAppDir = Join-Path $env:TEMP "TypingTutor_TryIt"
+   New-Item -ItemType Directory -Force -Path $tempAppDir
+   $env:APPDATA = $tempAppDir
+   $env:LOCALAPPDATA = $tempAppDir
    .\target\release\typing-tutor.exe
    ```
-   - The window title will display `Typing Tutor`.
-   - Trainee profiles are safely loaded from `%APPDATA%\TypingTutor\profiles.json` (migrated automatically from `%APPDATA%\ArabicTyping\profiles.json` if present).
-   - If migration fails or is delayed, no empty store is written to disk, and the next launch retries migration cleanly.
-   - WebView2 state (local storage, themes, customizations) is migrated atomically from previous installation paths and isolated in `%APPDATA%\TypingTutor\WebView2`.
+   - The application starts with an in-memory default profile without writing anything until practice completes.
+   - Practicing a lesson saves real `lesson_id` and title to `%APPDATA%\TypingTutor\profiles.json`.
+   - Subsequent saves atomically update `profiles.json` and create `profiles.json.bak`.
+   - Practicing an article, dictation, or weak-keys drill records the session with its real title and `lesson_id: null` / `number: 0`, leaving lesson curriculum tracking unpolluted.
+   - History table displays the real date and title for all exercises.
 
-7. **Test Launcher Script**:
-   Double click or execute `run.bat` to launch `typing-tutor.exe`.
+6. **Test Corrupted Profile Recovery**:
+   ```powershell
+   # In the temp APPDATA directory, simulate profile corruption:
+   Set-Content -Path "$tempAppDir\TypingTutor\profiles.json" -Value "NOT_VALID_JSON"
+   # Launch the app again:
+   .\target\release\typing-tutor.exe
+   # Inspect the directory:
+   Get-ChildItem "$tempAppDir\TypingTutor"
+   ```
+   Notice that `profiles.json.corrupted.<timestamp>` contains the corrupted bytes intact, while the app safely recovers from `profiles.json.bak`!
