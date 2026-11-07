@@ -52,6 +52,7 @@ fn test_user_ipc_requests() {
     let save_req = IpcRequest::SaveSessionResult {
         lesson_id: Some(1),
         lesson_title: Some("الدرس الأول".to_string()),
+        language: Some("arabic".to_string()),
         date_iso: Some("2026-11-06T15:00:00Z".to_string()),
         wpm: 45.0,
         net_wpm: 42.0,
@@ -95,11 +96,11 @@ fn test_background_persistence_worker_saves_and_coalesces() {
     let worker = ProfilePersistenceWorker::spawn(target_path.clone());
     let mut store = ProfileStore::new();
 
-    for i in 1..=5 {
+    for i in 1..=10 {
         let req = IpcRequest::CreateUser {
             name: format!("متدرب_{}", i),
             level: "متوسط".to_string(),
-            target_wpm: 40 + i,
+            target_wpm: 30 + i,
             language: "arabic".to_string(),
         };
         let _ = handle_ipc_message(&mut store, req);
@@ -107,11 +108,54 @@ fn test_background_persistence_worker_saves_and_coalesces() {
     }
 
     worker.flush();
+    let writes = worker.save_count();
+    assert!(
+        (1..10).contains(&writes),
+        "Worker must coalesce rapid saves into fewer disk writes than enqueued (got {} writes for 10 enqueues)",
+        writes
+    );
     drop(worker);
 
     let (loaded, _) = ProfileStore::load_or_default_with_status(&target_path);
-    assert_eq!(loaded.active_user, "متدرب_5");
-    assert_eq!(loaded.profiles.len(), 6);
+    assert_eq!(loaded.active_user, "متدرب_10");
+    assert_eq!(loaded.profiles.len(), 11);
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_background_persistence_worker_logs_and_reports_save_failure() {
+    let dir = env::temp_dir().join(format!("typing_tutor_worker_fail_test_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let target_path = dir.join("profiles.json");
+    // Make target_path a directory so atomic rename/save fails
+    fs::create_dir_all(&target_path).unwrap();
+
+    let worker = ProfilePersistenceWorker::spawn(target_path.clone());
+    let store = ProfileStore::new();
+    worker.enqueue_save(store);
+    worker.flush();
+
+    let last_err = worker.last_save_error();
+    assert!(
+        last_err.is_some(),
+        "Worker must record last_save_error when save_atomic fails"
+    );
+
+    let log_path = dir.join("typing-tutor.log");
+    assert!(
+        log_path.exists(),
+        "Save failure must be appended to <data dir>/typing-tutor.log"
+    );
+    let log_text = fs::read_to_string(&log_path).unwrap();
+    assert!(
+        log_text.contains("Failed to save profile store"),
+        "typing-tutor.log must contain the save failure message, got: {}",
+        log_text
+    );
+
+    drop(worker);
+    let _ = fs::remove_dir_all(&dir);
+}
+

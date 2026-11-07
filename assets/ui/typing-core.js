@@ -1,10 +1,319 @@
 /**
  * typing-core.js - Pure business logic for keystroke matching, O(1) text rendering,
- * keystroke sounds, and metrics calculations.
+ * keystroke sounds, keyboard layout remapping, Windows Lam-Alef keypress collection,
+ * and metrics calculations.
  * Reusable across Browser and Node.js test runners.
  */
+(function (root) {
+'use strict';
 
 const LAM_ALEF_KEYS = ['لا', 'لآ', 'لإ', 'لأ'];
+
+const KEY_LABELS_ENGLISH = {
+  'Backquote': ['`', '~'],
+  'Digit1': ['1', '!'], 'Digit2': ['2', '@'], 'Digit3': ['3', '#'], 'Digit4': ['4', '$'],
+  'Digit5': ['5', '%'], 'Digit6': ['6', '^'], 'Digit7': ['7', '&'], 'Digit8': ['8', '*'],
+  'Digit9': ['9', '('], 'Digit0': ['0', ')'], 'Minus': ['-', '_'], 'Equal': ['=', '+'],
+  'KeyQ': ['Q', ''], 'KeyW': ['W', ''], 'KeyE': ['E', ''], 'KeyR': ['R', ''], 'KeyT': ['T', ''],
+  'KeyY': ['Y', ''], 'KeyU': ['U', ''], 'KeyI': ['I', ''], 'KeyO': ['O', ''], 'KeyP': ['P', ''],
+  'BracketLeft': ['[', '{'], 'BracketRight': [']', '}'], 'Backslash': ['\\', '|'],
+  'KeyA': ['A', ''], 'KeyS': ['S', ''], 'KeyD': ['D', ''], 'KeyF': ['F', ''], 'KeyG': ['G', ''],
+  'KeyH': ['H', ''], 'KeyJ': ['J', ''], 'KeyK': ['K', ''], 'KeyL': ['L', ''], 'Semicolon': [';', ':'], 'Quote': ['\'', '"'],
+  'KeyZ': ['Z', ''], 'KeyX': ['X', ''], 'KeyC': ['C', ''], 'KeyV': ['V', ''], 'KeyB': ['B', ''],
+  'KeyN': ['N', ''], 'KeyM': ['M', ''], 'Comma': [',', '<'], 'Period': ['.', '>'], 'Slash': ['/', '?']
+};
+
+const KEY_LABELS_ARABIC = {
+  'Backquote': ['ذ', '~'],
+  'Digit1': ['١', '!'], 'Digit2': ['٢', '@'], 'Digit3': ['٣', '#'], 'Digit4': ['٤', '$'],
+  'Digit5': ['٥', '%'], 'Digit6': ['٦', '^'], 'Digit7': ['٧', '&'], 'Digit8': ['٨', '*'],
+  'Digit9': ['٩', ')'], 'Digit0': ['٠', '('], 'Minus': ['-', '_'], 'Equal': ['=', '+'],
+  'KeyQ': ['ض', 'َ'], 'KeyW': ['ص', 'ً'], 'KeyE': ['ث', 'ُ'], 'KeyR': ['ق', 'ٌ'], 'KeyT': ['ف', 'لإ'],
+  'KeyY': ['غ', 'إ'], 'KeyU': ['ع', '‘'], 'KeyI': ['ه', '÷'], 'KeyO': ['خ', '×'], 'KeyP': ['ح', '؛'],
+  'BracketLeft': ['ج', '<'], 'BracketRight': ['د', '>'], 'Backslash': ['\\', '|'],
+  'KeyA': ['ش', 'ِ'], 'KeyS': ['س', 'ٍ'], 'KeyD': ['ي', ']'], 'KeyF': ['ب', '['], 'KeyG': ['ل', 'لأ'],
+  'KeyH': ['ا', 'أ'], 'KeyJ': ['ت', 'ـ'], 'KeyK': ['ن', '،'], 'KeyL': ['م', '/'], 'Semicolon': ['ك', ':'], 'Quote': ['ط', '"'],
+  'KeyZ': ['ئ', '~'], 'KeyX': ['ء', 'ْ'], 'KeyC': ['ؤ', '}'], 'KeyV': ['ر', '{'], 'KeyB': ['لا', 'لآ'],
+  'KeyN': ['ى', 'آ'], 'KeyM': ['ة', '\''], 'Comma': ['و', ','], 'Period': ['ز', '.'], 'Slash': ['ظ', '؟']
+};
+
+const CONTROL_AND_NAVIGATION_KEYS = new Set([
+  'Shift', 'ShiftLeft', 'ShiftRight',
+  'Control', 'ControlLeft', 'ControlRight',
+  'Alt', 'AltLeft', 'AltRight', 'AltGraph',
+  'Meta', 'MetaLeft', 'MetaRight', 'OS',
+  'CapsLock', 'NumLock', 'ScrollLock',
+  'Tab', 'Enter', 'Backspace', 'Escape', 'Delete', 'Insert',
+  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+  'Home', 'End', 'PageUp', 'PageDown',
+  'ContextMenu', 'Pause', 'PrintScreen',
+  'Dead', 'Process', 'Compose',
+  'AudioVolumeUp', 'AudioVolumeDown', 'AudioVolumeMute',
+  'MediaPlayPause', 'MediaStop', 'MediaTrackNext', 'MediaTrackPrevious'
+]);
+
+/**
+ * Returns true if `key` is a non-printable control, modifier, navigation, or function key.
+ * @param {string} key
+ * @returns {boolean}
+ */
+function isControlOrModifierKey(key) {
+  if (!key || typeof key !== 'string') return false;
+  if (CONTROL_AND_NAVIGATION_KEYS.has(key)) return true;
+  if (/^F([1-9]|1\d|2[0-4])$/.test(key)) return true;
+  return false;
+}
+
+/**
+ * Requirement 12: Returns true when a keydown has key "Unidentified"
+ * (or any non-single-char value that is not a control key and not already a Lam-Alef ligature),
+ * indicating that subsequent keypress events belonging to that keydown must be collected.
+ * @param {object} event
+ * @returns {boolean}
+ */
+function shouldCollectKeypressForKeydown(event) {
+  if (!event || typeof event !== 'object') return false;
+  if (event.ctrlKey || event.altKey || event.metaKey) return false;
+  const key = typeof event.key === 'string' ? event.key : '';
+  if (!key) return true;
+  if (LAM_ALEF_KEYS.includes(key)) return false;
+  if (Array.from(key).length === 1) return false;
+  if (isControlOrModifierKey(key)) return false;
+  return true;
+}
+
+/**
+ * Requirement 12: Combines characters collected from keypress events belonging to an Unidentified keydown:
+ * - If the collected string is one of لا / لآ / لإ / لأ -> returns [combined] as ONE ligature keystroke.
+ * - Otherwise returns each collected char as its own keystroke.
+ * @param {Array<string>} chars
+ * @returns {Array<string>}
+ */
+function combineCollectedKeypressChars(chars) {
+  if (!Array.isArray(chars) || chars.length === 0) return [];
+  const cleanChars = chars.filter(ch => typeof ch === 'string' && ch.length > 0);
+  if (cleanChars.length === 0) return [];
+  const combined = cleanChars.join('');
+  if (LAM_ALEF_KEYS.includes(combined)) {
+    return [combined];
+  }
+  return cleanChars;
+}
+
+/**
+ * Stateful key-event collector shared by `app.js` and `collectKeyEventsToKeystrokes`.
+ * - Normal printable `keydown` emits once and suppresses its subsequent `keypress` (no double counting).
+ * - `Unidentified` (or non-single-char non-control) `keydown` opens a collector that stays open
+ *   until a 2-char Lam-Alef ligature completes, or `keyup` arrives, or the next `keydown` arrives (no short timer).
+ * - Stray single-char `keypress` (when no collector is open and `keydown` was not handled) counts once.
+ */
+function createKeyEventCollector() {
+  let pendingCollection = null;
+  let suppressKeypressForCode = null;
+
+  function flush() {
+    if (!pendingCollection) return [];
+    const col = pendingCollection;
+    pendingCollection = null;
+    const combined = combineCollectedKeypressChars(col.chars);
+    return combined.map(k => ({
+      key: k,
+      code: col.code,
+      shiftKey: Boolean(col.shiftKey)
+    }));
+  }
+
+  function reset() {
+    pendingCollection = null;
+    suppressKeypressForCode = null;
+  }
+
+  function keydown(ev) {
+    const flushed = flush();
+    suppressKeypressForCode = null;
+
+    if (!ev || typeof ev !== 'object' || ev.ctrlKey || ev.altKey || ev.metaKey) {
+      return { strokes: flushed, preventDefault: false, collecting: false };
+    }
+
+    const key = typeof ev.key === 'string' ? ev.key : '';
+    const code = typeof ev.code === 'string' ? ev.code : '';
+    const shiftKey = Boolean(ev.shiftKey);
+
+    if (shouldCollectKeypressForKeydown(ev)) {
+      pendingCollection = {
+        code,
+        shiftKey,
+        chars: []
+      };
+      return { strokes: flushed, preventDefault: false, collecting: true };
+    }
+
+    if (Array.from(key).length === 1 || LAM_ALEF_KEYS.includes(key)) {
+      flushed.push({ key, code, shiftKey });
+      suppressKeypressForCode = code || '*';
+      return { strokes: flushed, preventDefault: true, collecting: false };
+    }
+
+    return { strokes: flushed, preventDefault: false, collecting: false };
+  }
+
+  function keypress(ev) {
+    if (!ev || typeof ev !== 'object' || ev.ctrlKey || ev.altKey || ev.metaKey) {
+      return { strokes: [], preventDefault: false };
+    }
+
+    const rawKey = (typeof ev.key === 'string' && ev.key !== 'Unidentified') ? ev.key : '';
+    const ch = rawKey || (typeof ev.charCode === 'number' && ev.charCode > 0 ? String.fromCodePoint(ev.charCode) : '');
+    const code = typeof ev.code === 'string' ? ev.code : '';
+    const shiftKey = Boolean(ev.shiftKey);
+
+    if (pendingCollection) {
+      if (pendingCollection.code && code && code !== pendingCollection.code) {
+        const flushed = flush();
+        if (ch && (Array.from(ch).length === 1 || LAM_ALEF_KEYS.includes(ch)) && !isControlOrModifierKey(ch)) {
+          flushed.push({ key: ch, code, shiftKey });
+          return { strokes: flushed, preventDefault: true };
+        }
+        return { strokes: flushed, preventDefault: false };
+      }
+
+      if (ch && Array.from(ch).length === 1) {
+        pendingCollection.chars.push(ch);
+        const candidate = pendingCollection.chars.join('');
+        if (LAM_ALEF_KEYS.includes(candidate)) {
+          const codeToSuppress = pendingCollection.code || code || '*';
+          const strokes = flush();
+          suppressKeypressForCode = codeToSuppress;
+          return { strokes, preventDefault: true };
+        }
+        return { strokes: [], preventDefault: true };
+      }
+      return { strokes: [], preventDefault: false };
+    }
+
+    if (suppressKeypressForCode) {
+      return { strokes: [], preventDefault: true };
+    }
+
+    // Stray single-char keypress (no collector open, keydown was not handled) -> count once
+    if (ch && (Array.from(ch).length === 1 || LAM_ALEF_KEYS.includes(ch)) && !isControlOrModifierKey(ch)) {
+      return {
+        strokes: [{ key: ch, code, shiftKey }],
+        preventDefault: true
+      };
+    }
+
+    return { strokes: [], preventDefault: false };
+  }
+
+  function keyup(ev) {
+    const code = (ev && typeof ev.code === 'string') ? ev.code : '';
+    let strokes = [];
+    if (pendingCollection && (!pendingCollection.code || !code || code === pendingCollection.code)) {
+      strokes = flush();
+    }
+    if (suppressKeypressForCode && (suppressKeypressForCode === '*' || !code || suppressKeypressForCode === code)) {
+      suppressKeypressForCode = null;
+    }
+    return { strokes, preventDefault: false };
+  }
+
+  return {
+    keydown,
+    keypress,
+    keyup,
+    flush,
+    reset
+  };
+}
+
+/**
+ * Pure state-machine reducer converting a sequence of DOM keydown/keypress/keyup events
+ * into effective typing keystrokes by driving `createKeyEventCollector()`.
+ * @param {Array<object>} events
+ * @returns {Array<{ key: string, code: string, shiftKey: boolean }>}
+ */
+function collectKeyEventsToKeystrokes(events) {
+  if (!Array.isArray(events)) return [];
+  const collector = createKeyEventCollector();
+  const emitted = [];
+
+  for (const ev of events) {
+    if (!ev || typeof ev !== 'object') continue;
+    if (ev.type === 'keydown') {
+      emitted.push(...collector.keydown(ev).strokes);
+    } else if (ev.type === 'keypress') {
+      emitted.push(...collector.keypress(ev).strokes);
+    } else if (ev.type === 'keyup') {
+      emitted.push(...collector.keyup(ev).strokes);
+    }
+  }
+
+  emitted.push(...collector.flush());
+  return emitted;
+}
+
+/**
+ * Pure keyboard-layout remapping helper: resolves a physical key event (`key`, `code`, `shiftKey`)
+ * against the expected exercise character(s) at `cursor` so typing works seamlessly even when
+ * the OS keyboard layout is set to the opposite language or different digit numeral style.
+ * @param {object} e - KeyboardEvent-like object `{ key, code, shiftKey }`
+ * @param {Array<string>} chars - Exercise characters array
+ * @param {number} cursor - Current cursor index
+ * @param {string} [currentLanguage] - 'arabic' | 'english'
+ * @returns {string}
+ */
+function resolveInputKeyForExercise(e, chars, cursor, currentLanguage) {
+  if (!e || typeof e !== 'object') return '';
+  const rawKey = e.key || '';
+  const code = e.code || '';
+  if (rawKey === ' ' || code === 'Space') return ' ';
+
+  const safeChars = Array.isArray(chars) ? chars : [];
+  const safeCursor = (typeof cursor === 'number' && cursor >= 0) ? cursor : 0;
+  const expected = safeCursor < safeChars.length ? safeChars[safeCursor] : '';
+  const nextExpected = (safeCursor + 1) < safeChars.length ? safeChars[safeCursor + 1] : '';
+  const expectedPair = expected + nextExpected;
+
+  if (rawKey === expected || (LAM_ALEF_KEYS.includes(rawKey) && rawKey === expectedPair)) {
+    return rawKey;
+  }
+
+  const isArabicChar = (str) => /[\u0600-\u06FF]/.test(str);
+  const isAsciiPrintable = (str) => str.length === 1 && str >= ' ' && str <= '~';
+
+  // If the exercise is in English (or expects an ASCII char) but the OS keyboard layout is set to Arabic:
+  // map the physical key code (e.code + e.shiftKey) to the English QWERTY character.
+  if ((currentLanguage === 'english' || isAsciiPrintable(expected)) && isArabicChar(rawKey)) {
+    const enLabels = KEY_LABELS_ENGLISH[code];
+    if (enLabels) {
+      if (code.startsWith('Key')) {
+        return e.shiftKey ? enLabels[0].toUpperCase() : enLabels[0].toLowerCase();
+      }
+      return e.shiftKey ? (enLabels[1] || enLabels[0]) : enLabels[0];
+    }
+  }
+
+  // If the exercise is in Arabic (and expects an Arabic char) but the OS keyboard layout is set to English:
+  // map the physical key code (e.code + e.shiftKey) to the Arabic keyboard character.
+  if ((!currentLanguage || currentLanguage === 'arabic') && (isArabicChar(expected) || isArabicChar(expectedPair)) && isAsciiPrintable(rawKey)) {
+    const arLabels = KEY_LABELS_ARABIC[code];
+    if (arLabels) {
+      return e.shiftKey ? (arLabels[1] || arLabels[0]) : arLabels[0];
+    }
+  }
+
+  // Eastern Arabic numerals (٠-٩) vs Western digits (0-9) on physical Digit0..Digit9 keys
+  if (!e.shiftKey && code.startsWith('Digit')) {
+    const arLabels = KEY_LABELS_ARABIC[code];
+    const enLabels = KEY_LABELS_ENGLISH[code];
+    if (arLabels && arLabels[0] === expected) return expected;
+    if (enLabels && enLabels[0] === expected) return expected;
+  }
+
+  return rawKey;
+}
 
 /**
  * Matches a typed key against the exercise character sequence at current cursor position.
@@ -52,7 +361,7 @@ function matchKeystroke(chars, cursor, key) {
 
 /**
  * Pure calculation of keystroke statistics, ensuring Lam-Alef adds 2 to correct and total
- * so accuracy (correct / total) never exceeds 100%.
+ * so accuracy (correct / total) never exceeds 100%, and keeping accuracy unrounded.
  * @param {{ totalKeystrokes: number, correctKeystrokes: number, errorKeystrokes: number }} stats
  * @param {{ status: 'correct' | 'error' | 'ignored', advance: number }} result
  */
@@ -71,7 +380,7 @@ function applyKeystrokeStats(stats, result) {
     error += 1;
   }
 
-  const accuracy = total > 0 ? Math.round((correct / total) * 1000) / 10 : 100;
+  const accuracy = total > 0 ? (correct / total) * 100 : 100;
 
   return {
     totalKeystrokes: total,
@@ -138,24 +447,9 @@ function computeSpanUpdates(oldCursorOrOptions, newCursor, oldPendingError, newP
 }
 
 /**
- * Generates indices for newly appended spans when timed tests extend the text buffer.
- * All new spans start as 'pending'.
- * @param {number} oldLength
- * @param {number} newLength
- * @returns {Array<{ index: number, state: 'pending' }>}
- */
-function createAppendedSpanIndices(oldLength, newLength) {
-  const indices = [];
-  for (let i = oldLength; i < newLength; i++) {
-    indices.push({ index: i, state: 'pending' });
-  }
-  return indices;
-}
-
-/**
- * Returns synthesized keystroke sound profile configuration or null for 'mute'.
+ * Returns sample-based keystroke sound profile configuration or null for 'mute'.
  * @param {string} type - 'mechanical' | 'typewriter' | 'soft' | 'mute'
- * @returns {{ type: string, waveform: OscillatorType, frequency: number, gain: number, duration: number, envelope: object } | null}
+ * @returns {{ type: string, sampleUrl: string, spaceSampleUrl: string, gain: number } | null}
  */
 function getKeySoundProfile(type) {
   if (type === 'mute') return null;
@@ -165,11 +459,7 @@ function getKeySoundProfile(type) {
       type: 'typewriter',
       sampleUrl: 'sounds/typewriter.wav',
       spaceSampleUrl: 'sounds/typewriter_space.wav',
-      waveform: 'square',
-      frequency: 1200,
-      gain: 0.75,
-      duration: 0.05,
-      envelope: { attack: 0.001, decay: 0.05, sustain: 0.8, release: 0.005 }
+      gain: 0.75
     };
   }
 
@@ -178,11 +468,7 @@ function getKeySoundProfile(type) {
       type: 'soft',
       sampleUrl: 'sounds/soft.wav',
       spaceSampleUrl: 'sounds/soft.wav',
-      waveform: 'sine',
-      frequency: 520,
-      gain: 0.65,
-      duration: 0.06,
-      envelope: { attack: 0.002, decay: 0.06, sustain: 0.85, release: 0.005 }
+      gain: 0.65
     };
   }
 
@@ -191,11 +477,7 @@ function getKeySoundProfile(type) {
     type: 'mechanical',
     sampleUrl: 'sounds/mechanical.wav',
     spaceSampleUrl: 'sounds/mechanical_space.wav',
-    waveform: 'triangle',
-    frequency: 800,
-    gain: 0.80,
-    duration: 0.055,
-    envelope: { attack: 0.001, decay: 0.055, sustain: 0.85, release: 0.005 }
+    gain: 0.80
   };
 }
 
@@ -277,20 +559,20 @@ function buildWeakKeysDrill(mistakes, lang) {
 }
 
 /**
- * Unified WPM & Accuracy calculation matching Rust `TypingMetrics::calculate` (GAP-06):
+ * Unified WPM & Accuracy calculation matching Rust `TypingMetrics::calculate`:
  * - Gross WPM = (totalKeystrokes / 5) / elapsedMinutes
  * - Net WPM   = max(0, Gross WPM - (errorKeystrokes / elapsedMinutes))  [1 full word penalty per error]
- * - Accuracy  = (correctKeystrokes / totalKeystrokes) * 100
+ * - Accuracy  = unrounded (correctKeystrokes / totalKeystrokes) * 100 (never rounded in stored session records or pass check)
  */
 function calculateTypingMetrics({ totalKeystrokes = 0, correctKeystrokes = 0, errorKeystrokes = 0, elapsedSecs = 0 }) {
   const elapsedMins = elapsedSecs > 0 ? elapsedSecs / 60 : 0;
   const rawGross = elapsedMins > 0 ? (totalKeystrokes / 5) / elapsedMins : 0;
   const penalty = elapsedMins > 0 ? errorKeystrokes / elapsedMins : 0;
   const rawNet = elapsedMins > 0 ? Math.max(0, rawGross - penalty) : 0;
-  const grossWpm = Math.round(rawGross);
-  const netWpm = Math.round(rawNet);
+  const grossWpm = rawGross;
+  const netWpm = rawNet;
   const accuracy = totalKeystrokes > 0
-    ? Math.min(100, Math.max(0, Math.round((correctKeystrokes / totalKeystrokes) * 100)))
+    ? Math.min(100, Math.max(0, (correctKeystrokes / totalKeystrokes) * 100))
     : 100;
 
   return {
@@ -302,10 +584,17 @@ function calculateTypingMetrics({ totalKeystrokes = 0, correctKeystrokes = 0, er
 
 const TypingCoreApi = {
   LAM_ALEF_KEYS,
+  KEY_LABELS_ENGLISH,
+  KEY_LABELS_ARABIC,
+  isControlOrModifierKey,
+  shouldCollectKeypressForKeydown,
+  combineCollectedKeypressChars,
+  createKeyEventCollector,
+  collectKeyEventsToKeystrokes,
+  resolveInputKeyForExercise,
   matchKeystroke,
   applyKeystrokeStats,
   computeSpanUpdates,
-  createAppendedSpanIndices,
   getKeySoundProfile,
   isCharForLanguage,
   filterWeakKeysByLanguage,
@@ -319,4 +608,7 @@ if (typeof module !== 'undefined' && module.exports) {
 
 if (typeof window !== 'undefined') {
   window.TypingCore = TypingCoreApi;
+} else if (root) {
+  root.TypingCore = TypingCoreApi;
 }
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));

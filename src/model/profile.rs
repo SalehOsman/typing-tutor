@@ -65,6 +65,8 @@ pub struct SessionRecord {
     pub lesson_id: Option<u32>,
     #[serde(default)]
     pub lesson_title: Option<String>,
+    #[serde(default)]
+    pub language: Option<String>,
     pub duration_secs: f64,
     pub gross_wpm: f64,
     pub net_wpm: f64,
@@ -88,6 +90,8 @@ impl<'de> Deserialize<'de> for SessionRecord {
             lesson_id: Option<u32>,
             #[serde(default)]
             lesson_title: Option<String>,
+            #[serde(default)]
+            language: Option<String>,
             duration_secs: f64,
             gross_wpm: f64,
             net_wpm: f64,
@@ -110,6 +114,7 @@ impl<'de> Deserialize<'de> for SessionRecord {
             timestamp,
             lesson_id: raw.lesson_id,
             lesson_title: raw.lesson_title,
+            language: raw.language,
             duration_secs: raw.duration_secs,
             gross_wpm: raw.gross_wpm,
             net_wpm: raw.net_wpm,

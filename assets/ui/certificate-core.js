@@ -2,6 +2,8 @@
  * certificate-core.js - Pure business logic for truthful certificates and trainee achievements.
  * Reusable across Browser (window.CertificateCore) and Node.js (CommonJS) test runners.
  */
+(function (root) {
+'use strict';
 
 const ARABIC_STAGE_ORDINALS = [
   'المرحلة الأولى',
@@ -13,9 +15,10 @@ const ARABIC_STAGE_ORDINALS = [
 ];
 
 /**
- * Rule 1: A session passes when net_wpm >= targetWpm of the active profile AND accuracy >= 90.
+ * Rule 1: A session passes when net_wpm >= targetWpm of the active profile AND unrounded accuracy >= 90.
+ * Default targetWpm is 30 everywhere.
  * @param {object} session
- * @param {number} targetWpm
+ * @param {number} [targetWpm=30]
  * @returns {boolean}
  */
 function isPassingSession(session, targetWpm) {
@@ -26,7 +29,7 @@ function isPassingSession(session, targetWpm) {
   if (typeof accuracy !== 'number' || Number.isNaN(accuracy)) return false;
   const target = (typeof targetWpm === 'number' && !Number.isNaN(targetWpm) && targetWpm > 0)
     ? targetWpm
-    : 40;
+    : 30;
   return netWpm >= target && accuracy >= 90;
 }
 
@@ -61,21 +64,73 @@ function pickLaterDate(existingDate, candidateDate) {
 }
 
 /**
+ * Picks the single best passing session:
+ * highest net_wpm; tie -> higher accuracy; tie -> earlier date_iso.
+ */
+function pickBestSession(existingBest, candidateBest) {
+  if (!existingBest) return candidateBest;
+  if (!candidateBest) return existingBest;
+  if (candidateBest.net_wpm > existingBest.net_wpm) return candidateBest;
+  if (candidateBest.net_wpm < existingBest.net_wpm) return existingBest;
+  if (candidateBest.accuracy > existingBest.accuracy) return candidateBest;
+  if (candidateBest.accuracy < existingBest.accuracy) return existingBest;
+  return compareDateStrings(candidateBest.date_iso, existingBest.date_iso) < 0
+    ? candidateBest
+    : existingBest;
+}
+
+function isEnglishCatalog(catalog) {
+  if (!catalog) return false;
+  if (catalog.lang === 'english') return true;
+  if (catalog.lang === 'arabic') return false;
+  const sampleTitle = (catalog.stages && catalog.stages[0] && catalog.stages[0].title)
+    || (catalog.tests && catalog.tests[0] && catalog.tests[0].title)
+    || '';
+  return !/[\u0600-\u06FF]/.test(sampleTitle);
+}
+
+/**
+ * Checks whether a session record belongs to the requested training language.
+ * Records with `language` set must match `effectiveLanguage`.
+ * Legacy records without `language` count only when their `lesson_title` equals a title in that language's catalog.
+ */
+function recordMatchesLanguage(record, effectiveLanguage, catalogTitlesSet) {
+  if (!record || typeof record !== 'object') return false;
+  if (typeof record.language === 'string' && record.language.trim().length > 0) {
+    return record.language.trim().toLowerCase() === effectiveLanguage;
+  }
+  if (typeof record.lesson_title === 'string' && record.lesson_title.trim().length > 0) {
+    return catalogTitlesSet.has(record.lesson_title.trim());
+  }
+  return false;
+}
+
+/**
  * Computes all earned lesson, stage, course, and test achievements from saved history only.
  * @param {Array<object>} history
- * @param {number} targetWpm
+ * @param {number} [targetWpm=30]
  * @param {{ stages: Array<{ title: string, lessons: Array<{ id: number, title: string }> }>, tests: Array<{ id: number, title: string }> }} catalog
+ * @param {string} [language]
  */
-function computeAchievements(history, targetWpm, catalog) {
+function computeAchievements(history, targetWpm, catalog, language) {
   const safeHistory = Array.isArray(history) ? history : [];
   const safeStages = (catalog && Array.isArray(catalog.stages)) ? catalog.stages : [];
   const safeTests = (catalog && Array.isArray(catalog.tests)) ? catalog.tests : [];
+  const effectiveTarget = (typeof targetWpm === 'number' && !Number.isNaN(targetWpm) && targetWpm > 0)
+    ? targetWpm
+    : 30;
+  const effectiveLanguage = (typeof language === 'string' && language.trim().length > 0)
+    ? language.trim().toLowerCase()
+    : (isEnglishCatalog(catalog) ? 'english' : 'arabic');
 
   const lessonCatalogMap = new Map();
+  const catalogTitlesSet = new Set();
   safeStages.forEach((stage, stageIndex) => {
     const lessons = (stage && Array.isArray(stage.lessons)) ? stage.lessons : [];
     lessons.forEach(lesson => {
       if (lesson && typeof lesson.id === 'number' && lesson.id > 0) {
+        const title = (lesson.title || '').trim();
+        if (title) catalogTitlesSet.add(title);
         lessonCatalogMap.set(lesson.id, {
           id: lesson.id,
           title: lesson.title || '',
@@ -88,6 +143,8 @@ function computeAchievements(history, targetWpm, catalog) {
   const testCatalogMap = new Map();
   safeTests.forEach(testItem => {
     if (testItem && typeof testItem.id === 'number' && testItem.id > 0) {
+      const title = (testItem.title || '').trim();
+      if (title) catalogTitlesSet.add(title);
       testCatalogMap.set(testItem.id, {
         id: testItem.id,
         title: testItem.title || ''
@@ -114,6 +171,10 @@ function computeAchievements(history, targetWpm, catalog) {
     const isKnownTest = (exType === 'Test' && testCatalogMap.has(exNum));
     if (!isKnownLesson && !isKnownTest) continue;
 
+    if (!recordMatchesLanguage(record, effectiveLanguage, catalogTitlesSet)) {
+      continue;
+    }
+
     const recDate = (typeof record.date_iso === 'string' && record.date_iso.trim().length > 0)
       ? record.date_iso
       : null;
@@ -123,7 +184,13 @@ function computeAchievements(history, targetWpm, catalog) {
       lastSessionDate = pickLaterDate(lastSessionDate, recDate);
     }
 
-    if (!isPassingSession(record, targetWpm)) continue;
+    if (!isPassingSession(record, effectiveTarget)) continue;
+
+    const candidateBest = {
+      net_wpm: record.net_wpm,
+      accuracy: record.accuracy,
+      date_iso: recDate
+    };
 
     if (isKnownLesson) {
       const catInfo = lessonCatalogMap.get(exNum);
@@ -132,13 +199,11 @@ function computeAchievements(history, targetWpm, catalog) {
         passedLessonsMap.set(exNum, {
           id: exNum,
           stageIndex: catInfo.stageIndex,
-          bestNetWpm: record.net_wpm,
-          bestAccuracy: record.accuracy,
+          best: candidateBest,
           firstPassDate: recDate
         });
       } else {
-        existing.bestNetWpm = Math.max(existing.bestNetWpm, record.net_wpm);
-        existing.bestAccuracy = Math.max(existing.bestAccuracy, record.accuracy);
+        existing.best = pickBestSession(existing.best, candidateBest);
         existing.firstPassDate = pickEarlierDate(existing.firstPassDate, recDate);
       }
     } else if (isKnownTest) {
@@ -146,13 +211,11 @@ function computeAchievements(history, targetWpm, catalog) {
       if (!existing) {
         passedTestsMap.set(exNum, {
           id: exNum,
-          bestNetWpm: record.net_wpm,
-          bestAccuracy: record.accuracy,
+          best: candidateBest,
           firstPassDate: recDate
         });
       } else {
-        existing.bestNetWpm = Math.max(existing.bestNetWpm, record.net_wpm);
-        existing.bestAccuracy = Math.max(existing.bestAccuracy, record.accuracy);
+        existing.best = pickBestSession(existing.best, candidateBest);
         existing.firstPassDate = pickEarlierDate(existing.firstPassDate, recDate);
       }
     }
@@ -211,6 +274,8 @@ function computeAchievements(history, targetWpm, catalog) {
   }
 
   return {
+    targetWpm: effectiveTarget,
+    language: effectiveLanguage,
     lessons,
     stages,
     tests,
@@ -219,16 +284,6 @@ function computeAchievements(history, targetWpm, catalog) {
     firstSessionDate,
     lastSessionDate
   };
-}
-
-function isEnglishCatalog(catalog) {
-  if (!catalog) return false;
-  if (catalog.lang === 'english') return true;
-  if (catalog.lang === 'arabic') return false;
-  const sampleTitle = (catalog.stages && catalog.stages[0] && catalog.stages[0].title)
-    || (catalog.tests && catalog.tests[0] && catalog.tests[0].title)
-    || '';
-  return !/[\u0600-\u06FF]/.test(sampleTitle);
 }
 
 function stripLeadingPrefix(title, pattern) {
@@ -279,13 +334,17 @@ function certificateFor(achievements, request, catalog) {
   const isEn = isEnglishCatalog(catalog);
   const safeStages = Array.isArray(catalog.stages) ? catalog.stages : [];
   const safeTests = Array.isArray(catalog.tests) ? catalog.tests : [];
+  const effectiveTarget = (typeof achievements.targetWpm === 'number' && !Number.isNaN(achievements.targetWpm) && achievements.targetWpm > 0)
+    ? achievements.targetWpm
+    : 30;
+  const targetText = isEn ? `Target: ${effectiveTarget} WPM` : `الهدف: ${effectiveTarget} ك/د`;
   const kind = request.kind;
 
   if (kind === 'lesson') {
     const lessonId = request.id;
     if (typeof lessonId !== 'number') return null;
     const passedLesson = (achievements.lessons || []).find(l => l.id === lessonId);
-    if (!passedLesson) return null;
+    if (!passedLesson || !passedLesson.best) return null;
 
     const stageMeta = safeStages[passedLesson.stageIndex];
     if (!stageMeta || !Array.isArray(stageMeta.lessons)) return null;
@@ -299,17 +358,22 @@ function certificateFor(achievements, request, catalog) {
       ? `Certificate of Passing Lesson ${lessonId}: ${cleanLesson} — ${stageDisplay}`
       : `شهادة اجتياز الدرس ${lessonId}: ${cleanLesson} — ${stageDisplay}`;
 
+    const best = {
+      net_wpm: passedLesson.best.net_wpm,
+      accuracy: passedLesson.best.accuracy,
+      date_iso: passedLesson.best.date_iso
+    };
+
     const row = {
       id: lessonId,
       title: lessonMeta.title,
       cleanTitle: cleanLesson,
       stageIndex: passedLesson.stageIndex,
       stageTitle: stageMeta.title,
-      netWpm: passedLesson.bestNetWpm,
-      bestNetWpm: passedLesson.bestNetWpm,
-      accuracy: passedLesson.bestAccuracy,
-      bestAccuracy: passedLesson.bestAccuracy,
-      date: passedLesson.firstPassDate,
+      best,
+      netWpm: best.net_wpm,
+      accuracy: best.accuracy,
+      date: best.date_iso,
       firstPassDate: passedLesson.firstPassDate
     };
 
@@ -318,11 +382,12 @@ function certificateFor(achievements, request, catalog) {
       id: lessonId,
       stageIndex: passedLesson.stageIndex,
       title,
-      netWpm: passedLesson.bestNetWpm,
-      bestNetWpm: passedLesson.bestNetWpm,
-      accuracy: passedLesson.bestAccuracy,
-      bestAccuracy: passedLesson.bestAccuracy,
-      date: passedLesson.firstPassDate,
+      targetWpm: effectiveTarget,
+      targetText,
+      best,
+      netWpm: best.net_wpm,
+      accuracy: best.accuracy,
+      date: best.date_iso,
       firstPassDate: passedLesson.firstPassDate,
       rows: [row]
     };
@@ -353,15 +418,21 @@ function certificateFor(achievements, request, catalog) {
     const stageLessons = Array.isArray(stageMeta.lessons) ? stageMeta.lessons : [];
     const rows = stageLessons.map(lMeta => {
       const passed = (achievements.lessons || []).find(l => l.id === lMeta.id);
+      const best = passed && passed.best
+        ? {
+            net_wpm: passed.best.net_wpm,
+            accuracy: passed.best.accuracy,
+            date_iso: passed.best.date_iso
+          }
+        : { net_wpm: 0, accuracy: 0, date_iso: null };
       return {
         id: lMeta.id,
         title: lMeta.title,
         cleanTitle: stripLessonPrefix(lMeta.title),
-        netWpm: passed ? passed.bestNetWpm : 0,
-        bestNetWpm: passed ? passed.bestNetWpm : 0,
-        accuracy: passed ? passed.bestAccuracy : 0,
-        bestAccuracy: passed ? passed.bestAccuracy : 0,
-        date: passed ? passed.firstPassDate : null,
+        best,
+        netWpm: best.net_wpm,
+        accuracy: best.accuracy,
+        date: best.date_iso,
         firstPassDate: passed ? passed.firstPassDate : null
       };
     });
@@ -371,6 +442,8 @@ function certificateFor(achievements, request, catalog) {
       id: stageIdx,
       stageIndex: stageIdx,
       title,
+      targetWpm: effectiveTarget,
+      targetText,
       completedDate: stageAch.completedDate,
       date: stageAch.completedDate,
       rows
@@ -402,6 +475,8 @@ function certificateFor(achievements, request, catalog) {
     return {
       kind: 'course',
       title,
+      targetWpm: effectiveTarget,
+      targetText,
       completedDate: achievements.courseCompletedDate,
       courseCompletedDate: achievements.courseCompletedDate,
       date: achievements.courseCompletedDate,
@@ -413,7 +488,7 @@ function certificateFor(achievements, request, catalog) {
     const testId = request.id;
     if (typeof testId !== 'number') return null;
     const passedTest = (achievements.tests || []).find(t => t.id === testId);
-    if (!passedTest) return null;
+    if (!passedTest || !passedTest.best) return null;
     const testMeta = safeTests.find(t => t.id === testId);
     if (!testMeta) return null;
 
@@ -422,15 +497,20 @@ function certificateFor(achievements, request, catalog) {
       ? `Certificate of Passing Speed Test ${testId}: ${cleanTest}`
       : `شهادة اجتياز اختبار السرعة ${testId}: ${cleanTest}`;
 
+    const best = {
+      net_wpm: passedTest.best.net_wpm,
+      accuracy: passedTest.best.accuracy,
+      date_iso: passedTest.best.date_iso
+    };
+
     const row = {
       id: testId,
       title: testMeta.title,
       cleanTitle: cleanTest,
-      netWpm: passedTest.bestNetWpm,
-      bestNetWpm: passedTest.bestNetWpm,
-      accuracy: passedTest.bestAccuracy,
-      bestAccuracy: passedTest.bestAccuracy,
-      date: passedTest.firstPassDate,
+      best,
+      netWpm: best.net_wpm,
+      accuracy: best.accuracy,
+      date: best.date_iso,
       firstPassDate: passedTest.firstPassDate
     };
 
@@ -438,11 +518,12 @@ function certificateFor(achievements, request, catalog) {
       kind: 'test',
       id: testId,
       title,
-      netWpm: passedTest.bestNetWpm,
-      bestNetWpm: passedTest.bestNetWpm,
-      accuracy: passedTest.bestAccuracy,
-      bestAccuracy: passedTest.bestAccuracy,
-      date: passedTest.firstPassDate,
+      targetWpm: effectiveTarget,
+      targetText,
+      best,
+      netWpm: best.net_wpm,
+      accuracy: best.accuracy,
+      date: best.date_iso,
       firstPassDate: passedTest.firstPassDate,
       rows: [row]
     };
@@ -465,16 +546,20 @@ function certificateFor(achievements, request, catalog) {
       const stagePassedLessons = stageLessonsMeta
         .map(lMeta => {
           const pl = passedLessons.find(p => p.id === lMeta.id);
-          if (!pl) return null;
+          if (!pl || !pl.best) return null;
+          const best = {
+            net_wpm: pl.best.net_wpm,
+            accuracy: pl.best.accuracy,
+            date_iso: pl.best.date_iso
+          };
           return {
             id: lMeta.id,
             title: lMeta.title,
             cleanTitle: stripLessonPrefix(lMeta.title),
-            netWpm: pl.bestNetWpm,
-            bestNetWpm: pl.bestNetWpm,
-            accuracy: pl.bestAccuracy,
-            bestAccuracy: pl.bestAccuracy,
-            date: pl.firstPassDate,
+            best,
+            netWpm: best.net_wpm,
+            accuracy: best.accuracy,
+            date: best.date_iso,
             firstPassDate: pl.firstPassDate
           };
         })
@@ -498,15 +583,21 @@ function certificateFor(achievements, request, catalog) {
 
     const tests = passedTests.map(pt => {
       const tMeta = safeTests.find(t => t.id === pt.id) || { title: `${pt.id}` };
+      const best = pt.best
+        ? {
+            net_wpm: pt.best.net_wpm,
+            accuracy: pt.best.accuracy,
+            date_iso: pt.best.date_iso
+          }
+        : { net_wpm: 0, accuracy: 0, date_iso: null };
       return {
         id: pt.id,
         title: tMeta.title,
         cleanTitle: stripTestPrefix(tMeta.title),
-        netWpm: pt.bestNetWpm,
-        bestNetWpm: pt.bestNetWpm,
-        accuracy: pt.bestAccuracy,
-        bestAccuracy: pt.bestAccuracy,
-        date: pt.firstPassDate,
+        best,
+        netWpm: best.net_wpm,
+        accuracy: best.accuracy,
+        date: best.date_iso,
         firstPassDate: pt.firstPassDate
       };
     });
@@ -527,8 +618,7 @@ function certificateFor(achievements, request, catalog) {
         kind: 'test',
         id: t.id,
         title: t.title,
-        bestNetWpm: t.bestNetWpm,
-        bestAccuracy: t.bestAccuracy,
+        best: t.best,
         firstPassDate: t.firstPassDate
       }))
     ];
@@ -536,6 +626,8 @@ function certificateFor(achievements, request, catalog) {
     return {
       kind: 'achievements',
       title,
+      targetWpm: effectiveTarget,
+      targetText,
       stages,
       tests,
       firstSessionDate: achievements.firstSessionDate,
@@ -609,4 +701,7 @@ if (typeof module !== 'undefined' && module.exports) {
 
 if (typeof window !== 'undefined') {
   window.CertificateCore = CertificateCoreApi;
+} else if (root) {
+  root.CertificateCore = CertificateCoreApi;
 }
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));

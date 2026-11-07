@@ -6,13 +6,16 @@ use crate::storage::{
     should_allow_profile_save, APP_DIR_NAME, LEGACY_APP_DIR_NAME, PROFILES_FILE_NAME,
 };
 use crate::ui::assets_embed::EmbeddedAssets;
-use crate::ui::browser_server::{run_browser_fallback, BrowserServerState};
-use crate::ui::ipc::{handle_ipc_message, IpcRequest, IpcResponse, ProfilePersistenceWorker};
+use crate::ui::browser_server::{generate_browser_token, run_browser_fallback, BrowserServerState};
+use crate::ui::ipc::{
+    append_log_entry, format_save_status_json, handle_ipc_message, IpcRequest, IpcResponse,
+    ProfilePersistenceWorker,
+};
 use std::borrow::Cow;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tao::{
     event::{Event, StartCause, WindowEvent},
@@ -484,17 +487,34 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
 
     let store_lock = Arc::new(Mutex::new(initial_store));
     let blocked_logged = Arc::new(AtomicBool::new(false));
+    let browser_token = match generate_browser_token() {
+        Ok(tok) => tok,
+        Err(err) => {
+            if force_browser_mode || wry::webview_version().is_err() {
+                let msg = format!(
+                    "Refusing to start Universal Browser Mode: failed to generate secure random token: {}",
+                    err
+                );
+                eprintln!("Error: {}", msg);
+                return Err(msg.into());
+            }
+            eprintln!(
+                "Warning: Failed to generate browser token from OS RNG: {}",
+                err
+            );
+            String::new()
+        }
+    };
 
-    let browser_state = BrowserServerState {
-        dictation_store: Arc::clone(&dictation_store),
-        profile_store: Arc::clone(&store_lock),
-        profiles_path: profiles_path.clone(),
+    let browser_state = BrowserServerState::new(
+        Arc::clone(&dictation_store),
+        Arc::clone(&store_lock),
+        profiles_path.clone(),
         allow_save,
         blocked_reason,
-        blocked_logged: Arc::clone(&blocked_logged),
-        last_activity_secs: Arc::new(AtomicU64::new(0)),
-        client_connected_once: Arc::new(AtomicBool::new(false)),
-    };
+        Arc::clone(&blocked_logged),
+        browser_token,
+    );
 
     if force_browser_mode || wry::webview_version().is_err() {
         return run_browser_fallback(browser_state);
@@ -519,10 +539,24 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
     let blocked_logged_ipc = Arc::clone(&blocked_logged);
     let persistence_worker = Arc::new(ProfilePersistenceWorker::spawn(profiles_path.clone()));
     let worker_for_ipc = Arc::clone(&persistence_worker);
+    let worker_for_protocol = Arc::clone(&persistence_worker);
+    let data_dir_for_ipc = profiles_path
+        .parent()
+        .map(|p| p.to_path_buf())
+        .unwrap_or_else(|| PathBuf::from("."));
 
     let webview_res = WebViewBuilder::new_with_web_context(&mut web_context)
         .with_custom_protocol("app".into(), move |_webview, req| {
             let path = req.uri().path();
+            if path == "/api/save-status" {
+                let last_err = worker_for_protocol.last_save_error();
+                let body_json = format_save_status_json(last_err.as_deref());
+                return wry::http::Response::builder()
+                    .status(wry::http::StatusCode::OK)
+                    .header("Content-Type", "application/json; charset=utf-8")
+                    .body(Cow::Owned(body_json.into_bytes()))
+                    .unwrap();
+            }
             if path.starts_with("/api/") {
                 let mut guard = dictation_store_protocol.lock();
                 let store_arg = match guard {
@@ -570,11 +604,18 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
                         }
                         if allow_save {
                             worker_for_ipc.enqueue_save(store.clone());
-                        } else if !blocked_logged_ipc.swap(true, Ordering::SeqCst) {
-                            eprintln!(
+                        } else {
+                            let warn_msg = format!(
                                 "Warning: Profile saving blocked for this session because {}. User data preserved.",
                                 blocked_reason
                             );
+                            if !blocked_logged_ipc.swap(true, Ordering::SeqCst) {
+                                eprintln!("{}", warn_msg);
+                                append_log_entry(&data_dir_for_ipc, &warn_msg);
+                            }
+                            if let Ok(mut err_guard) = worker_for_ipc.last_save_error_handle().lock() {
+                                *err_guard = Some(warn_msg);
+                            }
                         }
                     }
                 }

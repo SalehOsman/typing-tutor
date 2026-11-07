@@ -332,6 +332,7 @@ fn test_profile_store_crud_and_atomic_persistence() {
         timestamp: Some("2026-11-06T14:00:00Z".to_string()),
         lesson_id: Some(1),
         lesson_title: Some("الدرس الأول".to_string()),
+        language: Some("arabic".to_string()),
         duration_secs: 25.5,
         gross_wpm: 38.0,
         net_wpm: 35.0,

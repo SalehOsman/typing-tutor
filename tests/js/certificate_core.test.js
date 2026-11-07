@@ -82,30 +82,42 @@ test('test_compute_achievements_lesson_vs_test_same_number: separates Lesson 1 f
   const history = [
     {
       exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
       net_wpm: 42,
       accuracy: 93,
       date_iso: '2026-11-01T10:00:00Z'
     },
     {
       exercise_type: { type: 'Test', number: 1 },
+      language: 'arabic',
       net_wpm: 50,
       accuracy: 96,
       date_iso: '2026-11-02T12:00:00Z'
     }
   ];
 
-  const ach = computeAchievements(history, 40, SAMPLE_ARABIC_CATALOG);
+  const ach = computeAchievements(history, 40, SAMPLE_ARABIC_CATALOG, 'arabic');
   assert.equal(ach.lessons.length, 1);
   assert.equal(ach.lessons[0].id, 1);
   assert.equal(ach.lessons[0].stageIndex, 0);
-  assert.equal(ach.lessons[0].bestNetWpm, 42);
-  assert.equal(ach.lessons[0].bestAccuracy, 93);
+  assert.deepEqual(ach.lessons[0].best, {
+    net_wpm: 42,
+    accuracy: 93,
+    date_iso: '2026-11-01T10:00:00Z'
+  });
+  assert.equal(ach.lessons[0].bestNetWpm, undefined);
+  assert.equal(ach.lessons[0].bestAccuracy, undefined);
   assert.equal(ach.lessons[0].firstPassDate, '2026-11-01T10:00:00Z');
 
   assert.equal(ach.tests.length, 1);
   assert.equal(ach.tests[0].id, 1);
-  assert.equal(ach.tests[0].bestNetWpm, 50);
-  assert.equal(ach.tests[0].bestAccuracy, 96);
+  assert.deepEqual(ach.tests[0].best, {
+    net_wpm: 50,
+    accuracy: 96,
+    date_iso: '2026-11-02T12:00:00Z'
+  });
+  assert.equal(ach.tests[0].bestNetWpm, undefined);
+  assert.equal(ach.tests[0].bestAccuracy, undefined);
   assert.equal(ach.tests[0].firstPassDate, '2026-11-02T12:00:00Z');
 });
 
@@ -115,6 +127,7 @@ test('test_compute_achievements_ignores_missing_or_unrecognised_exercise_type: n
     // Missing exercise_type, even with lesson_id: 1
     {
       lesson_id: 1,
+      language: 'arabic',
       net_wpm: 60,
       accuracy: 99,
       date_iso: '2026-11-01T10:00:00Z'
@@ -122,6 +135,7 @@ test('test_compute_achievements_ignores_missing_or_unrecognised_exercise_type: n
     // Free practice / article / weak-keys saved with number: 0
     {
       exercise_type: { type: 'Lesson', number: 0 },
+      language: 'arabic',
       lesson_id: null,
       net_wpm: 55,
       accuracy: 98,
@@ -130,25 +144,28 @@ test('test_compute_achievements_ignores_missing_or_unrecognised_exercise_type: n
     // Article, Dictation, WordsWarGame types
     {
       exercise_type: { type: 'Article', category: 'history', filename: '1' },
+      language: 'arabic',
       net_wpm: 65,
       accuracy: 97,
       date_iso: '2026-11-01T12:00:00Z'
     },
     {
       exercise_type: { type: 'Dictation', id: 'dict_1' },
+      language: 'arabic',
       net_wpm: 50,
       accuracy: 95,
       date_iso: '2026-11-01T13:00:00Z'
     },
     {
       exercise_type: { type: 'WordsWarGame', score: 1000, level: 3 },
+      language: 'arabic',
       net_wpm: 70,
       accuracy: 100,
       date_iso: '2026-11-01T14:00:00Z'
     }
   ];
 
-  const ach = computeAchievements(history, 40, SAMPLE_ARABIC_CATALOG);
+  const ach = computeAchievements(history, 40, SAMPLE_ARABIC_CATALOG, 'arabic');
   assert.equal(ach.lessons.length, 0);
   assert.equal(ach.tests.length, 0);
   assert.equal(ach.courseCompleted, false);
@@ -156,11 +173,12 @@ test('test_compute_achievements_ignores_missing_or_unrecognised_exercise_type: n
 });
 
 // 5. Best-of-several passes and failing retry after a pass
-test('test_compute_achievements_best_of_several_passes_and_failing_retry: tracks earliest pass date and best passing metrics', () => {
+test('test_compute_achievements_best_of_several_passes_and_failing_retry: tracks earliest pass date and single best passing session', () => {
   const history = [
     // Initial failing attempt (should not set firstPassDate or best metrics)
     {
       exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
       net_wpm: 90,
       accuracy: 85, // failed accuracy
       date_iso: '2026-11-01T08:00:00Z'
@@ -168,20 +186,23 @@ test('test_compute_achievements_best_of_several_passes_and_failing_retry: tracks
     // First pass
     {
       exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
       net_wpm: 41,
       accuracy: 92,
       date_iso: '2026-11-02T09:00:00Z'
     },
-    // Second pass with higher WPM and higher accuracy
+    // Second pass with highest passing WPM (48 WPM, 97% accuracy)
     {
       exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
       net_wpm: 48,
       accuracy: 97,
       date_iso: '2026-11-03T10:00:00Z'
     },
-    // Third pass with lower WPM but 99% accuracy
+    // Third pass with lower WPM (43) but higher accuracy (99%) — must NOT mix 99% into the 48 WPM session!
     {
       exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
       net_wpm: 43,
       accuracy: 99,
       date_iso: '2026-11-04T10:00:00Z'
@@ -189,24 +210,86 @@ test('test_compute_achievements_best_of_several_passes_and_failing_retry: tracks
     // Failing retry after passes (high speed but 80% accuracy; or 100% accuracy but 20 WPM)
     {
       exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
       net_wpm: 75,
       accuracy: 80,
       date_iso: '2026-11-05T10:00:00Z'
     },
     {
       exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
       net_wpm: 20,
       accuracy: 100,
       date_iso: '2026-11-05T11:00:00Z'
     }
   ];
 
-  const ach = computeAchievements(history, 40, SAMPLE_ARABIC_CATALOG);
+  const ach = computeAchievements(history, 40, SAMPLE_ARABIC_CATALOG, 'arabic');
   assert.equal(ach.lessons.length, 1);
   assert.equal(ach.lessons[0].id, 1);
   assert.equal(ach.lessons[0].firstPassDate, '2026-11-02T09:00:00Z');
-  assert.equal(ach.lessons[0].bestNetWpm, 48);
-  assert.equal(ach.lessons[0].bestAccuracy, 99);
+  assert.deepEqual(ach.lessons[0].best, {
+    net_wpm: 48,
+    accuracy: 97,
+    date_iso: '2026-11-03T10:00:00Z'
+  });
+  assert.equal(ach.lessons[0].bestNetWpm, undefined);
+  assert.equal(ach.lessons[0].bestAccuracy, undefined);
+});
+
+// 5b. Split best speed and best accuracy across sessions + tie-breakers
+test('test_compute_achievements_split_best_speed_and_best_accuracy_keeps_one_real_session: never mixes two sessions and breaks ties by accuracy then earlier date', () => {
+  const history = [
+    // Session A: 50 WPM, 91% accuracy on day 1 (first pass)
+    {
+      exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
+      net_wpm: 50,
+      accuracy: 91,
+      date_iso: '2026-11-01T10:00:00Z'
+    },
+    // Session B: 44 WPM, 99% accuracy on day 2 (higher accuracy, lower speed)
+    {
+      exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
+      net_wpm: 44,
+      accuracy: 99,
+      date_iso: '2026-11-02T10:00:00Z'
+    },
+    // Session C: 50 WPM, 96% accuracy on day 3 (ties Session A speed, higher accuracy)
+    {
+      exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
+      net_wpm: 50,
+      accuracy: 96,
+      date_iso: '2026-11-03T10:00:00Z'
+    },
+    // Session D: 50 WPM, 96% accuracy on day 4 (ties Session C speed & accuracy, later date)
+    {
+      exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
+      net_wpm: 50,
+      accuracy: 96,
+      date_iso: '2026-11-04T10:00:00Z'
+    }
+  ];
+
+  const ach = computeAchievements(history, 30, SAMPLE_ARABIC_CATALOG, 'arabic');
+  assert.equal(ach.lessons[0].firstPassDate, '2026-11-01T10:00:00Z');
+  assert.deepEqual(ach.lessons[0].best, {
+    net_wpm: 50,
+    accuracy: 96,
+    date_iso: '2026-11-03T10:00:00Z'
+  });
+
+  const cert = certificateFor(ach, { kind: 'lesson', id: 1 }, SAMPLE_ARABIC_CATALOG);
+  assert.ok(cert);
+  assert.deepEqual(cert.rows[0].best, {
+    net_wpm: 50,
+    accuracy: 96,
+    date_iso: '2026-11-03T10:00:00Z'
+  });
+  assert.equal(cert.rows[0].firstPassDate, '2026-11-01T10:00:00Z');
 });
 
 // 6. Stage with one lesson missing vs completed stage date
@@ -214,13 +297,14 @@ test('test_compute_achievements_stage_partial_and_completion_date: stage complet
   const historyPartial = [
     {
       exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
       net_wpm: 42,
       accuracy: 95,
       date_iso: '2026-11-01T10:00:00Z'
     }
   ];
 
-  const achPartial = computeAchievements(historyPartial, 40, SAMPLE_ARABIC_CATALOG);
+  const achPartial = computeAchievements(historyPartial, 40, SAMPLE_ARABIC_CATALOG, 'arabic');
   assert.equal(achPartial.stages[0].index, 0);
   assert.equal(achPartial.stages[0].total, 2);
   assert.equal(achPartial.stages[0].passed, 1);
@@ -234,19 +318,21 @@ test('test_compute_achievements_stage_partial_and_completion_date: stage complet
     ...historyPartial,
     {
       exercise_type: { type: 'Lesson', number: 2 },
+      language: 'arabic',
       net_wpm: 44,
       accuracy: 94,
       date_iso: '2026-11-04T15:00:00Z'
     },
     {
       exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
       net_wpm: 50,
       accuracy: 98,
       date_iso: '2026-11-06T12:00:00Z'
     }
   ];
 
-  const achComplete = computeAchievements(historyCompleteStage, 40, SAMPLE_ARABIC_CATALOG);
+  const achComplete = computeAchievements(historyCompleteStage, 40, SAMPLE_ARABIC_CATALOG, 'arabic');
   assert.equal(achComplete.stages[0].completed, true);
   assert.equal(achComplete.stages[0].completedDate, '2026-11-04T15:00:00Z');
   assert.equal(achComplete.courseCompleted, false);
@@ -256,15 +342,15 @@ test('test_compute_achievements_stage_partial_and_completion_date: stage complet
 // 7. Course completion date when all stages are completed
 test('test_compute_achievements_course_completion_and_dates: completes when all 4 stages complete', () => {
   const history = [
-    { exercise_type: { type: 'Lesson', number: 1 }, net_wpm: 40, accuracy: 91, date_iso: '2026-11-01T10:00:00Z' },
-    { exercise_type: { type: 'Lesson', number: 2 }, net_wpm: 42, accuracy: 92, date_iso: '2026-11-02T10:00:00Z' },
-    { exercise_type: { type: 'Lesson', number: 3 }, net_wpm: 43, accuracy: 93, date_iso: '2026-11-03T10:00:00Z' },
-    { exercise_type: { type: 'Lesson', number: 4 }, net_wpm: 44, accuracy: 94, date_iso: '2026-11-04T10:00:00Z' },
-    { exercise_type: { type: 'Lesson', number: 5 }, net_wpm: 45, accuracy: 95, date_iso: '2026-11-07T10:00:00Z' },
-    { exercise_type: { type: 'Lesson', number: 6 }, net_wpm: 46, accuracy: 96, date_iso: '2026-11-05T10:00:00Z' }
+    { exercise_type: { type: 'Lesson', number: 1 }, language: 'arabic', net_wpm: 40, accuracy: 91, date_iso: '2026-11-01T10:00:00Z' },
+    { exercise_type: { type: 'Lesson', number: 2 }, language: 'arabic', net_wpm: 42, accuracy: 92, date_iso: '2026-11-02T10:00:00Z' },
+    { exercise_type: { type: 'Lesson', number: 3 }, language: 'arabic', net_wpm: 43, accuracy: 93, date_iso: '2026-11-03T10:00:00Z' },
+    { exercise_type: { type: 'Lesson', number: 4 }, language: 'arabic', net_wpm: 44, accuracy: 94, date_iso: '2026-11-04T10:00:00Z' },
+    { exercise_type: { type: 'Lesson', number: 5 }, language: 'arabic', net_wpm: 45, accuracy: 95, date_iso: '2026-11-07T10:00:00Z' },
+    { exercise_type: { type: 'Lesson', number: 6 }, language: 'arabic', net_wpm: 46, accuracy: 96, date_iso: '2026-11-05T10:00:00Z' }
   ];
 
-  const ach = computeAchievements(history, 40, SAMPLE_ARABIC_CATALOG);
+  const ach = computeAchievements(history, 40, SAMPLE_ARABIC_CATALOG, 'arabic');
   assert.equal(ach.courseCompleted, true);
   // Stage 2 (Lesson 5) finished last on 2026-11-07T10:00:00Z
   assert.equal(ach.courseCompletedDate, '2026-11-07T10:00:00Z');
@@ -274,7 +360,7 @@ test('test_compute_achievements_course_completion_and_dates: completes when all 
 
 // 8. Empty history
 test('test_compute_achievements_empty_history: returns empty lists and null dates', () => {
-  const ach = computeAchievements([], 40, SAMPLE_ARABIC_CATALOG);
+  const ach = computeAchievements([], 40, SAMPLE_ARABIC_CATALOG, 'arabic');
   assert.deepEqual(ach.lessons, []);
   assert.deepEqual(ach.tests, []);
   assert.equal(ach.stages.length, 4);
@@ -288,9 +374,9 @@ test('test_compute_achievements_empty_history: returns empty lists and null date
 // 9. certificateFor returns null for unearned requests
 test('test_certificate_for_unearned_returns_null: returns null when lesson, stage, course, test, or achievements not earned', () => {
   const history = [
-    { exercise_type: { type: 'Lesson', number: 1 }, net_wpm: 42, accuracy: 95, date_iso: '2026-11-01T10:00:00Z' }
+    { exercise_type: { type: 'Lesson', number: 1 }, language: 'arabic', net_wpm: 42, accuracy: 95, date_iso: '2026-11-01T10:00:00Z' }
   ];
-  const ach = computeAchievements(history, 40, SAMPLE_ARABIC_CATALOG);
+  const ach = computeAchievements(history, 40, SAMPLE_ARABIC_CATALOG, 'arabic');
 
   // Lesson 2 not passed
   assert.equal(certificateFor(ach, { kind: 'lesson', id: 2 }, SAMPLE_ARABIC_CATALOG), null);
@@ -301,23 +387,23 @@ test('test_certificate_for_unearned_returns_null: returns null when lesson, stag
   // Test 1 not passed
   assert.equal(certificateFor(ach, { kind: 'test', id: 1 }, SAMPLE_ARABIC_CATALOG), null);
   // Empty achievements
-  const emptyAch = computeAchievements([], 40, SAMPLE_ARABIC_CATALOG);
+  const emptyAch = computeAchievements([], 40, SAMPLE_ARABIC_CATALOG, 'arabic');
   assert.equal(certificateFor(emptyAch, { kind: 'achievements' }, SAMPLE_ARABIC_CATALOG), null);
 });
 
 // 10. certificateFor exact titles and rows for Lesson, Stage, Course, Test, Achievements (Arabic & English)
 test('test_certificate_for_earned_kinds_arabic_and_english: builds truthful titles and rows', () => {
   const history = [
-    { exercise_type: { type: 'Lesson', number: 1 }, net_wpm: 42, accuracy: 93, date_iso: '2026-11-01T10:00:00Z' },
-    { exercise_type: { type: 'Lesson', number: 2 }, net_wpm: 45, accuracy: 96, date_iso: '2026-11-02T10:00:00Z' },
-    { exercise_type: { type: 'Lesson', number: 3 }, net_wpm: 43, accuracy: 94, date_iso: '2026-11-03T10:00:00Z' },
-    { exercise_type: { type: 'Lesson', number: 4 }, net_wpm: 44, accuracy: 95, date_iso: '2026-11-04T10:00:00Z' },
-    { exercise_type: { type: 'Lesson', number: 5 }, net_wpm: 46, accuracy: 97, date_iso: '2026-11-05T10:00:00Z' },
-    { exercise_type: { type: 'Lesson', number: 6 }, net_wpm: 48, accuracy: 98, date_iso: '2026-11-06T10:00:00Z' },
-    { exercise_type: { type: 'Test', number: 1 }, net_wpm: 52, accuracy: 97, date_iso: '2026-11-06T15:00:00Z' }
+    { exercise_type: { type: 'Lesson', number: 1 }, language: 'arabic', net_wpm: 42, accuracy: 93, date_iso: '2026-11-01T10:00:00Z' },
+    { exercise_type: { type: 'Lesson', number: 2 }, language: 'arabic', net_wpm: 45, accuracy: 96, date_iso: '2026-11-02T10:00:00Z' },
+    { exercise_type: { type: 'Lesson', number: 3 }, language: 'arabic', net_wpm: 43, accuracy: 94, date_iso: '2026-11-03T10:00:00Z' },
+    { exercise_type: { type: 'Lesson', number: 4 }, language: 'arabic', net_wpm: 44, accuracy: 95, date_iso: '2026-11-04T10:00:00Z' },
+    { exercise_type: { type: 'Lesson', number: 5 }, language: 'arabic', net_wpm: 46, accuracy: 97, date_iso: '2026-11-05T10:00:00Z' },
+    { exercise_type: { type: 'Lesson', number: 6 }, language: 'arabic', net_wpm: 48, accuracy: 98, date_iso: '2026-11-06T10:00:00Z' },
+    { exercise_type: { type: 'Test', number: 1 }, language: 'arabic', net_wpm: 52, accuracy: 97, date_iso: '2026-11-06T15:00:00Z' }
   ];
 
-  const ach = computeAchievements(history, 40, SAMPLE_ARABIC_CATALOG);
+  const ach = computeAchievements(history, 40, SAMPLE_ARABIC_CATALOG, 'arabic');
 
   // 1) Lesson 1 certificate
   const lessonCert = certificateFor(ach, { kind: 'lesson', id: 1 }, SAMPLE_ARABIC_CATALOG);
@@ -326,9 +412,13 @@ test('test_certificate_for_earned_kinds_arabic_and_english: builds truthful titl
   assert.ok(lessonCert.title.includes('شهادة اجتياز الدرس 1:'));
   assert.ok(lessonCert.title.includes('صف الارتكاز (أصابع اليدين)'));
   assert.ok(lessonCert.title.includes('—'));
+  assert.equal(lessonCert.targetText, 'الهدف: 40 ك/د');
   assert.equal(lessonCert.rows.length, 1);
-  assert.equal(lessonCert.rows[0].bestNetWpm, 42);
-  assert.equal(lessonCert.rows[0].bestAccuracy, 93);
+  assert.deepEqual(lessonCert.rows[0].best, {
+    net_wpm: 42,
+    accuracy: 93,
+    date_iso: '2026-11-01T10:00:00Z'
+  });
   assert.equal(lessonCert.rows[0].firstPassDate, '2026-11-01T10:00:00Z');
 
   // 2) Stage 0 certificate
@@ -336,6 +426,7 @@ test('test_certificate_for_earned_kinds_arabic_and_english: builds truthful titl
   assert.ok(stageCert);
   assert.equal(stageCert.kind, 'stage');
   assert.equal(stageCert.title, 'شهادة إتمام المرحلة الأولى كاملة: صف الارتكاز (الأساسيات)');
+  assert.equal(stageCert.targetText, 'الهدف: 40 ك/د');
   assert.equal(stageCert.rows.length, 2);
   assert.equal(stageCert.rows[0].id, 1);
   assert.equal(stageCert.rows[1].id, 2);
@@ -345,6 +436,7 @@ test('test_certificate_for_earned_kinds_arabic_and_english: builds truthful titl
   assert.ok(courseCert);
   assert.equal(courseCert.kind, 'course');
   assert.equal(courseCert.title, 'شهادة إتمام دورة الطباعة باللمس');
+  assert.equal(courseCert.targetText, 'الهدف: 40 ك/د');
   assert.equal(courseCert.rows.length, 4);
 
   // 4) Speed test certificate
@@ -352,30 +444,38 @@ test('test_certificate_for_earned_kinds_arabic_and_english: builds truthful titl
   assert.ok(testCert);
   assert.equal(testCert.kind, 'test');
   assert.equal(testCert.title, 'شهادة اجتياز اختبار السرعة 1: الارتكاز والأساسيات');
+  assert.equal(testCert.targetText, 'الهدف: 40 ك/د');
   assert.equal(testCert.rows.length, 1);
-  assert.equal(testCert.rows[0].bestNetWpm, 52);
+  assert.equal(testCert.rows[0].best.net_wpm, 52);
 
   // 5) English lesson & stage certificates
-  const enAch = computeAchievements(history.slice(0, 2), 40, SAMPLE_ENGLISH_CATALOG);
+  const enHistory = [
+    { exercise_type: { type: 'Lesson', number: 1 }, language: 'english', net_wpm: 42, accuracy: 93, date_iso: '2026-11-01T10:00:00Z' },
+    { exercise_type: { type: 'Lesson', number: 2 }, language: 'english', net_wpm: 45, accuracy: 96, date_iso: '2026-11-02T10:00:00Z' }
+  ];
+  const enAch = computeAchievements(enHistory, 40, SAMPLE_ENGLISH_CATALOG, 'english');
   const enLessonCert = certificateFor(enAch, { kind: 'lesson', id: 1 }, SAMPLE_ENGLISH_CATALOG);
   assert.ok(enLessonCert.title.includes('Lesson 1'));
   assert.ok(enLessonCert.title.includes('Home Row (Basic Keys)'));
+  assert.equal(enLessonCert.targetText, 'Target: 40 WPM');
   const enStageCert = certificateFor(enAch, { kind: 'stage', id: 0 }, SAMPLE_ENGLISH_CATALOG);
   assert.ok(enStageCert.title.includes('Stage 1'));
+  assert.equal(enStageCert.targetText, 'Target: 40 WPM');
 });
 
 // 11. Achievements certificate with unfinished stages neutral wording
 test('test_certificate_for_achievements_neutral_unfinished_stage_line: includes neutral progress line for unfinished stages', () => {
   const history = [
-    { exercise_type: { type: 'Lesson', number: 1 }, net_wpm: 42, accuracy: 93, date_iso: '2026-11-01T10:00:00Z' },
-    { exercise_type: { type: 'Lesson', number: 2 }, net_wpm: 45, accuracy: 96, date_iso: '2026-11-02T10:00:00Z' },
-    { exercise_type: { type: 'Lesson', number: 3 }, net_wpm: 43, accuracy: 94, date_iso: '2026-11-03T10:00:00Z' }
+    { exercise_type: { type: 'Lesson', number: 1 }, language: 'arabic', net_wpm: 42, accuracy: 93, date_iso: '2026-11-01T10:00:00Z' },
+    { exercise_type: { type: 'Lesson', number: 2 }, language: 'arabic', net_wpm: 45, accuracy: 96, date_iso: '2026-11-02T10:00:00Z' },
+    { exercise_type: { type: 'Lesson', number: 3 }, language: 'arabic', net_wpm: 43, accuracy: 94, date_iso: '2026-11-03T10:00:00Z' }
   ];
 
-  const ach = computeAchievements(history, 40, SAMPLE_ARABIC_CATALOG);
+  const ach = computeAchievements(history, 40, SAMPLE_ARABIC_CATALOG, 'arabic');
   const cert = certificateFor(ach, { kind: 'achievements' }, SAMPLE_ARABIC_CATALOG);
   assert.ok(cert);
   assert.equal(cert.kind, 'achievements');
+  assert.equal(cert.targetText, 'الهدف: 40 ك/د');
   // Stage 0 is completed
   assert.equal(cert.stages[0].completed, true);
   assert.equal(cert.stages[0].completedDate, '2026-11-02T10:00:00Z');
@@ -391,10 +491,10 @@ test('test_certificate_for_achievements_neutral_unfinished_stage_line: includes 
 // 12. Summary certificate hierarchy resolution (Course > Stage > Lesson)
 test('test_resolve_summary_certificate_requests: selects highest earned certificate and offers narrower options', () => {
   const historyStageComplete = [
-    { exercise_type: { type: 'Lesson', number: 1 }, net_wpm: 42, accuracy: 93, date_iso: '2026-11-01T10:00:00Z' },
-    { exercise_type: { type: 'Lesson', number: 2 }, net_wpm: 45, accuracy: 96, date_iso: '2026-11-02T10:00:00Z' }
+    { exercise_type: { type: 'Lesson', number: 1 }, language: 'arabic', net_wpm: 42, accuracy: 93, date_iso: '2026-11-01T10:00:00Z' },
+    { exercise_type: { type: 'Lesson', number: 2 }, language: 'arabic', net_wpm: 45, accuracy: 96, date_iso: '2026-11-02T10:00:00Z' }
   ];
-  const ach = computeAchievements(historyStageComplete, 40, SAMPLE_ARABIC_CATALOG);
+  const ach = computeAchievements(historyStageComplete, 40, SAMPLE_ARABIC_CATALOG, 'arabic');
   const res = resolveSummaryCertificateRequests(ach, { exerciseType: 'lesson', id: 2, passed: true });
   assert.ok(res);
   // Highest earned is stage 0, and options include stage 0 and lesson 2
@@ -406,4 +506,114 @@ test('test_resolve_summary_certificate_requests: selects highest earned certific
   // Non-passing session or article session returns null
   assert.equal(resolveSummaryCertificateRequests(ach, { exerciseType: 'lesson', id: 2, passed: false }), null);
   assert.equal(resolveSummaryCertificateRequests(ach, { exerciseType: 'article', id: 1, passed: true }), null);
+});
+
+// 13. Session language separation: English pass does not complete an Arabic stage (and vice versa)
+test('test_compute_achievements_filters_by_language_and_prevents_cross_language_stage_completion: English pass does not complete Arabic stage', () => {
+  const mixedHistory = [
+    {
+      exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
+      net_wpm: 42,
+      accuracy: 95,
+      date_iso: '2026-11-01T10:00:00Z'
+    },
+    {
+      exercise_type: { type: 'Lesson', number: 2 },
+      language: 'english',
+      net_wpm: 50,
+      accuracy: 98,
+      date_iso: '2026-11-02T10:00:00Z'
+    }
+  ];
+
+  const arAch = computeAchievements(mixedHistory, 30, SAMPLE_ARABIC_CATALOG, 'arabic');
+  assert.equal(arAch.lessons.length, 1);
+  assert.equal(arAch.lessons[0].id, 1);
+  assert.equal(arAch.stages[0].passed, 1);
+  assert.equal(arAch.stages[0].completed, false);
+  assert.equal(certificateFor(arAch, { kind: 'stage', id: 0 }, SAMPLE_ARABIC_CATALOG), null);
+
+  const enAch = computeAchievements(mixedHistory, 30, SAMPLE_ENGLISH_CATALOG, 'english');
+  assert.equal(enAch.lessons.length, 1);
+  assert.equal(enAch.lessons[0].id, 2);
+  assert.equal(enAch.stages[0].passed, 1);
+  assert.equal(enAch.stages[0].completed, false);
+});
+
+// 14. Legacy records without language count only when lesson_title equals a catalog title in that language
+test('test_compute_achievements_legacy_records_without_language_match_by_catalog_title_only: ignores unknown or other-language legacy titles', () => {
+  const legacyHistory = [
+    // Matches Arabic Lesson 1 title exactly -> counts for Arabic, ignored for English
+    {
+      exercise_type: { type: 'Lesson', number: 1 },
+      lesson_title: 'الدرس 1: صف الارتكاز (أصابع اليدين)',
+      net_wpm: 35,
+      accuracy: 92,
+      date_iso: '2026-11-01T10:00:00Z'
+    },
+    // Matches English Lesson 2 title -> counts for English, ignored for Arabic
+    {
+      exercise_type: { type: 'Lesson', number: 2 },
+      lesson_title: 'Lesson 2: Home Row Extension',
+      net_wpm: 38,
+      accuracy: 94,
+      date_iso: '2026-11-02T10:00:00Z'
+    },
+    // Legacy record with generic/unknown title ("درس مخصص") -> ignored for both certificates
+    {
+      exercise_type: { type: 'Lesson', number: 2 },
+      lesson_title: 'درس مخصص',
+      net_wpm: 60,
+      accuracy: 99,
+      date_iso: '2026-11-03T10:00:00Z'
+    },
+    // Legacy record without language and without lesson_title -> ignored for certificates
+    {
+      exercise_type: { type: 'Test', number: 1 },
+      net_wpm: 60,
+      accuracy: 99,
+      date_iso: '2026-11-04T10:00:00Z'
+    }
+  ];
+
+  const arAch = computeAchievements(legacyHistory, 30, SAMPLE_ARABIC_CATALOG, 'arabic');
+  assert.equal(arAch.lessons.length, 1);
+  assert.equal(arAch.lessons[0].id, 1);
+  assert.equal(arAch.tests.length, 0);
+
+  const enAch = computeAchievements(legacyHistory, 30, SAMPLE_ENGLISH_CATALOG, 'english');
+  assert.equal(enAch.lessons.length, 1);
+  assert.equal(enAch.lessons[0].id, 2);
+  assert.equal(enAch.tests.length, 0);
+});
+
+// 15. Scoring rules: default target is 30 and unrounded accuracy 89.5% or unrounded net WPM 29.5 fails
+test('test_default_target_wpm_is_30_and_unrounded_89_point_5_or_29_point_5_wpm_fails: default target 30 and strict unrounded comparisons', () => {
+  const { calculateTypingMetrics } = require('../../assets/ui/typing-core.js');
+  const metrics295 = calculateTypingMetrics({
+    totalKeystrokes: 295,
+    correctKeystrokes: 295,
+    errorKeystrokes: 0,
+    elapsedSecs: 120
+  });
+  assert.equal(metrics295.netWpm, 29.5);
+  assert.equal(isPassingSession({ net_wpm: metrics295.netWpm, accuracy: metrics295.accuracy }, 30), false);
+  assert.equal(isPassingSession({ net_wpm: 30, accuracy: 90 }), true);
+  assert.equal(isPassingSession({ net_wpm: 29.5, accuracy: 99 }, 30), false);
+  assert.equal(isPassingSession({ net_wpm: 29.9, accuracy: 95 }), false);
+  assert.equal(isPassingSession({ net_wpm: 45, accuracy: 89.5 }, 30), false);
+
+  const ach = computeAchievements([
+    {
+      exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
+      net_wpm: 30,
+      accuracy: 90,
+      date_iso: '2026-11-01T10:00:00Z'
+    }
+  ], undefined, SAMPLE_ARABIC_CATALOG, 'arabic');
+  assert.equal(ach.targetWpm, 30);
+  const cert = certificateFor(ach, { kind: 'lesson', id: 1 }, SAMPLE_ARABIC_CATALOG);
+  assert.equal(cert.targetText, 'الهدف: 30 ك/د');
 });

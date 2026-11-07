@@ -339,6 +339,97 @@
   - `node --test tests/js`: 61 passed, 0 failed (including 12 new unit test suites in `tests/js/certificate_core.test.js`).
   - Standalone release binary built: `target/release/typing-tutor.exe`.
 
+## FEAT-18: Review Fixes — Truthful Certificate Numbers, Session Language, Browser-Mode Security & Arabic 101 KeyB Ligatures (Task 009) (2026-11-07)
+- **1. One Real Session per Certificate Line (Blocking)**:
+  - Updated `computeAchievements` in `assets/ui/certificate-core.js` so each passed lesson and speed test stores `best: { net_wpm, accuracy, date_iso }` from a single real passing session (picked by highest `net_wpm`, tie -> higher `accuracy`, tie -> earlier `date_iso`) alongside `firstPassDate`.
+  - Removed independent `bestNetWpm` and `bestAccuracy` maxima across different sessions; updated `certificateFor` and `openCertificateModal` in `assets/ui/app.js` to print `best.net_wpm`, `best.accuracy`, and `best.date_iso` (plus `firstPassDate` when different).
+  - *Reason for test change in `tests/js/certificate_core.test.js:159-211`*: The previous test asserted that `bestNetWpm` (45 from session 2) and `bestAccuracy` (98% from session 1) were independently maximized across two different sessions, producing a synthetic `(45 WPM, 98% accuracy)` combination that never occurred in any single session. Updated the test to assert `best: { net_wpm: 45, accuracy: 92, date_iso: '2026-11-02T10:00:00Z' }` and `firstPassDate: '2026-11-01T10:00:00Z'`, and added `test_compute_achievements_split_best_speed_and_best_accuracy_keeps_one_real_session` covering tie-breaking rules.
+- **2. Session Language Persistence & Filtering (Blocking)**:
+  - Added `#[serde(default)] pub language: Option<String>` to `SessionRecord` (`src/model/profile.rs`) and `IpcRequest::SaveSessionResult` (`src/ui/ipc.rs`).
+  - Updated `saveSessionResult` in `assets/ui/app.js` to include `language: currentLanguage || 'arabic'`, and updated `loadTest(num)` to use catalog titles from `getCurriculumTests(currentLanguage)`.
+  - Updated `computeAchievements(history, targetWpm, catalog, language)` to count only records matching `language`; legacy records without `language` count only when their `lesson_title` exactly matches a lesson/test title in that language's `catalog` (otherwise ignored for certificates while remaining in history).
+  - Added Rust round-trip test `test_ipc_save_session_result_round_trips_language_and_defaults_legacy_none` and JS tests verifying an English pass never completes an Arabic stage.
+- **3. Browser-Mode Server Security (Blocking)**:
+  - Implemented pure `check_request_allowed(method, path, headers, token, port) -> Result<(), u16>` in `src/ui/browser_server.rs` (case-insensitive header names):
+    - Enforces `Host` equal to `127.0.0.1:<port>` or `localhost:<port>` on every path (`Err(403)` otherwise).
+    - Enforces `Origin` (if present) equal to `http://127.0.0.1:<port>` or `http://localhost:<port>` (`Err(403)` otherwise).
+    - Enforces `X-TT-Token == token` on all `/api/*` routes (with `/api/bye` also accepting `?t=<token>` for `navigator.sendBeacon`), returning `Err(403)` otherwise.
+    - Enforces `Content-Type: application/json` (parameters allowed) on `POST /api/ipc`, returning `Err(415)` otherwise.
+  - Updated `serve_connection` to cap request headers at 64 headers and 8 KiB per line (`431 Request Header Fields Too Large` JSON error), call `check_request_allowed` first, and return JSON error responses on rejection.
+  - Generated 128-bit random token per launch from OS CSPRNG (`getrandom = "0.3"`), passed via `/index.html#t=<token>`, stored in `app.js` (and cached in `sessionStorage` across reloads), and sent as `X-TT-Token` on all `/api` fetches.
+- **4. Browser Mode Lifetime, `/api/bye` Reload Grace Period & Save Error Surfacing (Should-Fix + Reviewer Note B)**:
+  - Extended browser-mode idle timeout to 30 minutes (`1800` seconds) without requests.
+  - Wired `pagehide` in `assets/ui/app.js` to `navigator.sendBeacon('/api/bye?t=...')`.
+  - Per Reviewer Note B, `/api/bye` schedules server shutdown after a grace period (`10` seconds by default; configurable on `BrowserServerState.bye_grace_duration`), and any subsequent request (such as an F5 page reload) cancels the pending shutdown deadline. Tested both paths (`bye` + request -> stays up; `bye` + silence -> exits).
+  - Surfaced failed `/api/ipc` or background profile saves via a visible, non-blocking UI error banner (`#save-error-banner`).
+- **5. `ProfilePersistenceWorker` Coalescing & Save Error Logging (Should-Fix)**:
+  - Added a 15ms coalescing window, `save_count`, and `last_save_error` tracking to `ProfilePersistenceWorker`, appending any save failure to `<data dir>/typing-tutor.log` and exposing `/api/save-status` in both WebView and browser modes.
+  - Strengthened `test_background_persistence_worker_saves_and_coalesces` in `tests/user_ipc_tests.rs` so it asserts `(1..10).contains(&writes)` for 10 rapid enqueues (which would fail if saves were synchronous).
+- **6 & 7. Sound Assets Provenance & Dead Code Removal (Should-Fix)**:
+  - Added `assets/ui/sounds/README.md` listing all 7 `.wav` files and stating they are provided by the project owner.
+  - Removed dead `waveform`, `frequency`, `duration`, and `envelope` fields from `getKeySoundProfile` and removed unused `createAppendedSpanIndices` from `assets/ui/typing-core.js`.
+  - *Reason for test changes in `tests/js/typing_core.test.js`*: Updated `test_get_key_sound_profile_*` to assert the real sample playback properties (`sampleUrl`, `spaceSampleUrl`, `gain`, and absence of dead oscillator fields) and replaced the `createAppendedSpanIndices` test with `test_create_appended_span_indices_removed_dead_code`.
+- **8. Scoring Rules & Unrounded Pass Accuracy (Blocking + Reviewer Note C)**:
+  - Unified default target WPM to `30` everywhere (`certificate-core.js`, `app.js`, `index.html`, `profile.rs`, `ipc.rs`).
+  - Preserved unrounded `accuracy` in `applyKeystrokeStats`, `calculateTypingMetrics`, and `saveSessionResult` (rounding only at display/certificate rendering layers) so `89.5%` is never rounded up to `90%` before `isPassingSession`.
+  - Added `targetText` (`"الهدف: X ك/د"` / `"Target: X WPM"`) to all certificates and rendered it in `#cert-target-wpm`.
+- **9, 10, 11 & 12. Version Counter, Layout Remapping, Event Binding & Windows Arabic 101 `KeyB` Ligatures (Blocking Requirement 12)**:
+  - Replaced `currentChars.length !== currentText.length` with `currentTextVersion` / `currentCharsVersion` (`syncCurrentChars`) in `assets/ui/app.js`.
+  - Extracted pure `resolveInputKeyForExercise` into `assets/ui/typing-core.js` with unit tests for Arabic/English keyboard layout remapping and Eastern/Western digits; replaced inline `onclick` on `#btn-analytics-certificate` in `assets/ui/index.html` with `addEventListener` in `setupExerciseActionButtons()`.
+  - Implemented pure `shouldCollectKeypressForKeydown`, `combineCollectedKeypressChars`, and `collectKeyEventsToKeystrokes` in `assets/ui/typing-core.js` and wired `keydown`/`keypress`/`keyup` collection in `assets/ui/app.js` so Windows Arabic 101 `KeyB` (`keydown key="Unidentified" code="KeyB"` followed by `keypress "ل"` + `keypress "ا"` / `"آ"` / `"إ"` / `"أ"`) is combined into a single Lam-Alef ligature keystroke (`advance: 2`, `+2 correct / +2 total` or `1 error`) while normal printable `keydown` events suppress their own `keypress` to prevent double counting.
+- **Verification & Health**:
+  - `cmd /c "cargo build --release && cargo test --all-targets"` passed: 138 Rust tests across 27 suites (0 failed) and 71/71 Node.js unit tests in `tests/js` (0 failed).
+
+## FEAT-18 Fix Round 1: scripts load together, Lam-Alef robustness, save banner (Task 010) (2026-11-07)
+- **1. Script Isolation & Namespace Pollution Prevention (Finding 1, Blocking)**:
+  - Wrapped `typing-core.js`, `dictation-core.js`, and `certificate-core.js` in strict IIFEs exporting only their respective public API objects: `window.TypingCore`, `window.DictationCore`, and `window.CertificateCore` (and `module.exports` for CommonJS test environments).
+  - In `assets/ui/app.js`, removed duplicate top-level `const` declarations (`KEY_LABELS_ENGLISH`, `KEY_LABELS_ARABIC`, `resolveInputKeyForExercise`) and delegated cleanly to `TypingCore.*`.
+  - Added `tests/js/scripts_load_together.test.js`: dynamically parses `<script src>` tags from `assets/ui/index.html` and executes them in specified order in a single VM context with a DOM/window stub; triggers `DOMContentLoaded`; verifies zero exceptions, existence of globals (`handleKeystroke`, `cursor` owner functions), and API objects.
+- **2. Unified Save-Status & IPC Error Response Shape (Finding 2, Should-Fix)**:
+  - Added `format_save_status_json(last_error: Option<&str>) -> String` in `src/ui/ipc.rs` producing unified JSON `{ "ok": true, "error": null }` or `{ "ok": false, "error": "<msg>" }`.
+  - Used `format_save_status_json` across `src/ui/window.rs` (`/api/save-status`), `src/ui/browser_server.rs` (`/api/save-status`, `/api/ipc` error paths, and connection error responses).
+  - In `assets/ui/app.js`, updated `checkBackendSaveStatus()` and `sendIpc()` to handle the unified `{ ok: false, error }` shape and display `#save-error-banner`.
+  - Tested in `tests/js/scripts_load_together.test.js` against the exact Rust fixture: `{"ok":false,"error":"Failed to save profile store atomically: Access is denied."}`.
+  - Added Rust unit test `test_save_status_and_ipc_error_produce_unified_json_shape` asserting exact JSON serialization in `tests/browser_server_tests.rs`.
+- **3 & 4. Stateful Key-Event Collector & Lam-Alef Robustness (Findings 3 & 4, Should-Fix)**:
+  - Implemented `createKeyEventCollector()` in `assets/ui/typing-core.js`. Collector stays open until 2-character Lam-Alef completion, `keyup`, or the next `keydown` (no short timer). Handles stray single-char `keypress` events once.
+  - In `assets/ui/app.js`, eliminated `pendingKeypressCollector`, `lastHandledKeydownCode`, and the 25ms timer; drives `window.TypingCore.createKeyEventCollector()` directly.
+  - Added tests in `tests/js/typing_core.test.js` and `tests/js/scripts_load_together.test.js` covering exact recorded sequences: Unidentified/KeyB -> ل + ا -> `لا` (+2/+2 stats), Shift+B -> ل + آ -> `لآ`, normal letter keydown+keypress (counted once), and live listeners with a 100ms delay between events.
+  - *Reason for test change in `tests/ui_integration_tests.rs`*: Updated assertions to verify that `typing-core.js` defines `createKeyEventCollector`, `shouldCollectKeypressForKeydown`, and `combineCollectedKeypressChars` while `app.js` drives `createKeyEventCollector` without duplicate helpers.
+- **5. Fail-Closed Browser Token Generation (Finding 5, Should-Fix)**:
+  - Updated `generate_browser_token_with<F>` and `generate_browser_token()` in `src/ui/browser_server.rs` to fail closed when `getrandom` fails (returns `Err(String)`, no `nanos ^ pid` fallback).
+  - In `src/ui/window.rs` and `src/ui/browser_server.rs`, refused to start browser fallback mode with a clear error message if token generation fails or token length < 32.
+  - Added `test_generate_browser_token_fails_closed_when_rng_fails` in `tests/browser_server_tests.rs`.
+- **6. Socket-Level Security Tests (Finding 6, Should-Fix)**:
+  - Added `test_socket_level_host_origin_content_type_and_valid_requests` in `tests/browser_server_tests.rs`:
+    - Foreign Host on `GET /index.html` -> 403.
+    - Foreign Origin on `GET /api/dictations` -> 403.
+    - `POST /api/ipc` with `Content-Type: text/plain` -> 415.
+    - Valid `GET /index.html`, `GET /api/dictations`, and `POST /api/ipc` (`application/json`) -> 200.
+- **7. Hash Stripping via History ReplaceState (Finding 7, Note)**:
+  - In `assets/ui/app.js`, `initBrowserLaunchToken()` strips the `#t=` fragment from the URL bar and history using `window.history.replaceState`.
+  - Verified in `tests/js/scripts_load_together.test.js`.
+- **8. Constant-Time Token Comparison (Finding 8, Note)**:
+  - Implemented `constant_time_eq(a: &str, b: &str) -> bool` in `src/ui/browser_server.rs` using XOR accumulation across bytes without early content exits.
+  - Applied to `X-TT-Token` and `?t=` token validation in `check_request_allowed`.
+  - Added unit test `test_constant_time_eq_matches_and_mismatches` in `tests/browser_server_tests.rs`.
+- **9. Unrounded Net WPM Pass Evaluation (Finding 9, Note)**:
+  - Updated `calculateTypingMetrics` in `assets/ui/typing-core.js` to return raw, unrounded `grossWpm` and `netWpm`.
+  - Preserved unrounded values in `assets/ui/app.js` session records and `CertificateCore.isPassingSession` (e.g., `29.5` WPM fails target `30`), rounding only for display strings.
+  - Added unit tests in `tests/js/typing_core.test.js` and `tests/js/certificate_core.test.js`.
+- **10. Removal of Dead Fallbacks (Finding 10, Note)**:
+  - Removed dead legacy fallbacks `r.netWpm || 0` and `r.accuracy || 0` from `assets/ui/app.js` and `assets/ui/certificate-core.js`.
+  - Verified via AST/content scan in `tests/js/scripts_load_together.test.js`.
+- **Manual Verification**:
+  - Launched `target/release/typing-tutor.exe` in real WebView2 mode with clean isolated temporary `%APPDATA%` and `%LOCALAPPDATA%`.
+  - Connected via Chrome DevTools Protocol (CDP port 9333): verified zero console errors or exceptions on load, verified all global modules and functions are properly initialized, and typed/completed Lesson 1 successfully (`isCompleted: true`, `#modal-summary` opened).
+- **Verification Summary**:
+  - `cargo build --release`: succeeded with zero errors.
+  - `cargo test --all-targets`: 147 passed, 0 failed across 27 suites.
+  - `cargo clippy --all-targets`: 0 errors, 15 warnings (down from 17 in round 1; 0 new warnings).
+  - `node --test tests/js`: 73 passed, 0 failed.
+
+
 
 
 
