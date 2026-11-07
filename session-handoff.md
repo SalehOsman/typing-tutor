@@ -76,6 +76,23 @@
   - F11: Fixed duplicate display style in preview player container.
   - F12: Updated `tests/js_tests.rs` with `CARGO_MANIFEST_DIR`.
 
+## Quality Gate Verification (FEAT-18 Fix Round 1: Task 010)
+- **Test Suite**: 27 Rust test suites, 147/147 tests passing (100% green).
+- **Node.js Test Suite**: 73/73 unit tests in `tests/js/` passing (0 failed).
+- **Clippy**: 0 errors, 15 warnings (down from 17 in round 1; 0 new warnings).
+- **Binary**: Standalone release executable at `target/release/typing-tutor.exe`.
+- **Manual Verification (Real WebView2 via CDP with clean temp APPDATA/LOCALAPPDATA)**:
+  - Zero console errors / script exceptions on load (`app.js` and all cores loaded together without namespace collision).
+  - Globals `cursor`, `handleKeystroke`, `resetExerciseState`, `window.TypingCore`, `window.DictationCore`, and `window.CertificateCore` confirmed active.
+  - Full lesson completed interactively; `#modal-summary` confirmed displayed.
+- **Key Fixes Implemented**:
+  - **Script IIFE Isolation & Combined Loading**: Wrapped `typing-core.js`, `dictation-core.js`, and `certificate-core.js` in strict IIFEs exporting only `window.<Core>` and `module.exports`. Removed duplicate top-level constants in `app.js`. Added `tests/js/scripts_load_together.test.js` verifying sequential execution of all `index.html` scripts in a single VM context.
+  - **Unified Save Status & IPC Error Shape**: `format_save_status_json` produces `{ "ok": bool, "error": Option<String> }` shared across `window.rs`, `browser_server.rs`, and `app.js`. `#save-error-banner` reliably triggers on disk save failures.
+  - **Stateful Lam-Alef Collector & Robust Keypress Handling**: Single `createKeyEventCollector()` in `typing-core.js` driven directly by `app.js`. No short timers; collector remains open until 2-character Lam-Alef ligature completes, `keyup`, or next `keydown`. Stray single-char `keypress` counts once.
+  - **Fail-Closed Browser Token Generation**: Refuses browser fallback mode without guessing or falling back to time/pid if OS CSPRNG fails.
+  - **Socket-Level TCP Security Tests**: Tested foreign Host (`403`), foreign Origin (`403`), non-JSON `POST /api/ipc` (`415`), and valid requests (`200`).
+  - **Hash Token Stripping & Unrounded Net WPM**: `#t=` token hash stripped via `history.replaceState`. Token compared via `constant_time_eq`. `isPassingSession` evaluates unrounded net WPM (e.g., `29.5` WPM strictly fails target `30`). Removed dead fallbacks.
+
 ## Quality Gate Verification (FEAT-18: Task 009)
 - **Test Suite**: 27 Rust test suites, 138/138 tests passing (100% green).
 - **Node.js Test Suite**: 71/71 unit tests in `tests/js/` passing (0 failed).

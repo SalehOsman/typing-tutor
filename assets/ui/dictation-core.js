@@ -2,6 +2,8 @@
  * dictation-core.js - Pure business logic for audio dictations & UI escaping
  * Reusable across Browser and Node.js test runners
  */
+(function (root) {
+'use strict';
 
 const MAX_AUDIO_BYTES = 20 * 1024 * 1024; // 20 MB
 
@@ -219,4 +221,7 @@ if (typeof module !== 'undefined' && module.exports) {
 
 if (typeof window !== 'undefined') {
   window.DictationCore = DictationCoreApi;
+} else if (root) {
+  root.DictationCore = DictationCoreApi;
 }
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));

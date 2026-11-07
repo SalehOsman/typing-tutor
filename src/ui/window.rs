@@ -8,7 +8,8 @@ use crate::storage::{
 use crate::ui::assets_embed::EmbeddedAssets;
 use crate::ui::browser_server::{generate_browser_token, run_browser_fallback, BrowserServerState};
 use crate::ui::ipc::{
-    append_log_entry, handle_ipc_message, IpcRequest, IpcResponse, ProfilePersistenceWorker,
+    append_log_entry, format_save_status_json, handle_ipc_message, IpcRequest, IpcResponse,
+    ProfilePersistenceWorker,
 };
 use std::borrow::Cow;
 use std::env;
@@ -486,7 +487,24 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
 
     let store_lock = Arc::new(Mutex::new(initial_store));
     let blocked_logged = Arc::new(AtomicBool::new(false));
-    let browser_token = generate_browser_token();
+    let browser_token = match generate_browser_token() {
+        Ok(tok) => tok,
+        Err(err) => {
+            if force_browser_mode || wry::webview_version().is_err() {
+                let msg = format!(
+                    "Refusing to start Universal Browser Mode: failed to generate secure random token: {}",
+                    err
+                );
+                eprintln!("Error: {}", msg);
+                return Err(msg.into());
+            }
+            eprintln!(
+                "Warning: Failed to generate browser token from OS RNG: {}",
+                err
+            );
+            String::new()
+        }
+    };
 
     let browser_state = BrowserServerState::new(
         Arc::clone(&dictation_store),
@@ -532,7 +550,7 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
             let path = req.uri().path();
             if path == "/api/save-status" {
                 let last_err = worker_for_protocol.last_save_error();
-                let body_json = serde_json::json!({ "last_error": last_err }).to_string();
+                let body_json = format_save_status_json(last_err.as_deref());
                 return wry::http::Response::builder()
                     .status(wry::http::StatusCode::OK)
                     .header("Content-Type", "application/json; charset=utf-8")

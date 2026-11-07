@@ -588,9 +588,19 @@ test('test_compute_achievements_legacy_records_without_language_match_by_catalog
   assert.equal(enAch.tests.length, 0);
 });
 
-// 15. Scoring rules: default target is 30 and unrounded accuracy 89.5% fails
-test('test_default_target_wpm_is_30_and_unrounded_89_point_5_fails: default target 30 and strict >= 90 accuracy', () => {
+// 15. Scoring rules: default target is 30 and unrounded accuracy 89.5% or unrounded net WPM 29.5 fails
+test('test_default_target_wpm_is_30_and_unrounded_89_point_5_or_29_point_5_wpm_fails: default target 30 and strict unrounded comparisons', () => {
+  const { calculateTypingMetrics } = require('../../assets/ui/typing-core.js');
+  const metrics295 = calculateTypingMetrics({
+    totalKeystrokes: 295,
+    correctKeystrokes: 295,
+    errorKeystrokes: 0,
+    elapsedSecs: 120
+  });
+  assert.equal(metrics295.netWpm, 29.5);
+  assert.equal(isPassingSession({ net_wpm: metrics295.netWpm, accuracy: metrics295.accuracy }, 30), false);
   assert.equal(isPassingSession({ net_wpm: 30, accuracy: 90 }), true);
+  assert.equal(isPassingSession({ net_wpm: 29.5, accuracy: 99 }, 30), false);
   assert.equal(isPassingSession({ net_wpm: 29.9, accuracy: 95 }), false);
   assert.equal(isPassingSession({ net_wpm: 45, accuracy: 89.5 }, 30), false);
 

@@ -4,6 +4,8 @@
  * and metrics calculations.
  * Reusable across Browser and Node.js test runners.
  */
+(function (root) {
+'use strict';
 
 const LAM_ALEF_KEYS = ['لا', 'لآ', 'لإ', 'لأ'];
 
@@ -99,85 +101,156 @@ function combineCollectedKeypressChars(chars) {
 }
 
 /**
+ * Stateful key-event collector shared by `app.js` and `collectKeyEventsToKeystrokes`.
+ * - Normal printable `keydown` emits once and suppresses its subsequent `keypress` (no double counting).
+ * - `Unidentified` (or non-single-char non-control) `keydown` opens a collector that stays open
+ *   until a 2-char Lam-Alef ligature completes, or `keyup` arrives, or the next `keydown` arrives (no short timer).
+ * - Stray single-char `keypress` (when no collector is open and `keydown` was not handled) counts once.
+ */
+function createKeyEventCollector() {
+  let pendingCollection = null;
+  let suppressKeypressForCode = null;
+
+  function flush() {
+    if (!pendingCollection) return [];
+    const col = pendingCollection;
+    pendingCollection = null;
+    const combined = combineCollectedKeypressChars(col.chars);
+    return combined.map(k => ({
+      key: k,
+      code: col.code,
+      shiftKey: Boolean(col.shiftKey)
+    }));
+  }
+
+  function reset() {
+    pendingCollection = null;
+    suppressKeypressForCode = null;
+  }
+
+  function keydown(ev) {
+    const flushed = flush();
+    suppressKeypressForCode = null;
+
+    if (!ev || typeof ev !== 'object' || ev.ctrlKey || ev.altKey || ev.metaKey) {
+      return { strokes: flushed, preventDefault: false, collecting: false };
+    }
+
+    const key = typeof ev.key === 'string' ? ev.key : '';
+    const code = typeof ev.code === 'string' ? ev.code : '';
+    const shiftKey = Boolean(ev.shiftKey);
+
+    if (shouldCollectKeypressForKeydown(ev)) {
+      pendingCollection = {
+        code,
+        shiftKey,
+        chars: []
+      };
+      return { strokes: flushed, preventDefault: false, collecting: true };
+    }
+
+    if (Array.from(key).length === 1 || LAM_ALEF_KEYS.includes(key)) {
+      flushed.push({ key, code, shiftKey });
+      suppressKeypressForCode = code || '*';
+      return { strokes: flushed, preventDefault: true, collecting: false };
+    }
+
+    return { strokes: flushed, preventDefault: false, collecting: false };
+  }
+
+  function keypress(ev) {
+    if (!ev || typeof ev !== 'object' || ev.ctrlKey || ev.altKey || ev.metaKey) {
+      return { strokes: [], preventDefault: false };
+    }
+
+    const rawKey = (typeof ev.key === 'string' && ev.key !== 'Unidentified') ? ev.key : '';
+    const ch = rawKey || (typeof ev.charCode === 'number' && ev.charCode > 0 ? String.fromCodePoint(ev.charCode) : '');
+    const code = typeof ev.code === 'string' ? ev.code : '';
+    const shiftKey = Boolean(ev.shiftKey);
+
+    if (pendingCollection) {
+      if (pendingCollection.code && code && code !== pendingCollection.code) {
+        const flushed = flush();
+        if (ch && (Array.from(ch).length === 1 || LAM_ALEF_KEYS.includes(ch)) && !isControlOrModifierKey(ch)) {
+          flushed.push({ key: ch, code, shiftKey });
+          return { strokes: flushed, preventDefault: true };
+        }
+        return { strokes: flushed, preventDefault: false };
+      }
+
+      if (ch && Array.from(ch).length === 1) {
+        pendingCollection.chars.push(ch);
+        const candidate = pendingCollection.chars.join('');
+        if (LAM_ALEF_KEYS.includes(candidate)) {
+          const codeToSuppress = pendingCollection.code || code || '*';
+          const strokes = flush();
+          suppressKeypressForCode = codeToSuppress;
+          return { strokes, preventDefault: true };
+        }
+        return { strokes: [], preventDefault: true };
+      }
+      return { strokes: [], preventDefault: false };
+    }
+
+    if (suppressKeypressForCode) {
+      return { strokes: [], preventDefault: true };
+    }
+
+    // Stray single-char keypress (no collector open, keydown was not handled) -> count once
+    if (ch && (Array.from(ch).length === 1 || LAM_ALEF_KEYS.includes(ch)) && !isControlOrModifierKey(ch)) {
+      return {
+        strokes: [{ key: ch, code, shiftKey }],
+        preventDefault: true
+      };
+    }
+
+    return { strokes: [], preventDefault: false };
+  }
+
+  function keyup(ev) {
+    const code = (ev && typeof ev.code === 'string') ? ev.code : '';
+    let strokes = [];
+    if (pendingCollection && (!pendingCollection.code || !code || code === pendingCollection.code)) {
+      strokes = flush();
+    }
+    if (suppressKeypressForCode && (suppressKeypressForCode === '*' || !code || suppressKeypressForCode === code)) {
+      suppressKeypressForCode = null;
+    }
+    return { strokes, preventDefault: false };
+  }
+
+  return {
+    keydown,
+    keypress,
+    keyup,
+    flush,
+    reset
+  };
+}
+
+/**
  * Pure state-machine reducer converting a sequence of DOM keydown/keypress/keyup events
- * into effective typing keystrokes:
- * - Normal printable keydown emits once and ignores its own keypress events (no double counting).
- * - Unidentified (or non-single-char non-control) keydown collects subsequent keypress chars
- *   with the same `code` before the next keydown/keyup, then combines via `combineCollectedKeypressChars`.
+ * into effective typing keystrokes by driving `createKeyEventCollector()`.
  * @param {Array<object>} events
  * @returns {Array<{ key: string, code: string, shiftKey: boolean }>}
  */
 function collectKeyEventsToKeystrokes(events) {
   if (!Array.isArray(events)) return [];
+  const collector = createKeyEventCollector();
   const emitted = [];
-  let pendingCollection = null;
-  let suppressKeypressForCode = null;
-
-  const flushPending = () => {
-    if (!pendingCollection) return;
-    const strokes = combineCollectedKeypressChars(pendingCollection.chars);
-    for (const k of strokes) {
-      emitted.push({
-        key: k,
-        code: pendingCollection.code,
-        shiftKey: Boolean(pendingCollection.shiftKey)
-      });
-    }
-    pendingCollection = null;
-  };
 
   for (const ev of events) {
     if (!ev || typeof ev !== 'object') continue;
-    const type = ev.type;
-    const key = typeof ev.key === 'string' ? ev.key : '';
-    const code = typeof ev.code === 'string' ? ev.code : '';
-
-    if (type === 'keydown') {
-      flushPending();
-      suppressKeypressForCode = null;
-      if (ev.ctrlKey || ev.altKey || ev.metaKey) continue;
-
-      if (shouldCollectKeypressForKeydown(ev)) {
-        pendingCollection = {
-          code,
-          shiftKey: Boolean(ev.shiftKey),
-          chars: []
-        };
-      } else if (Array.from(key).length === 1 || LAM_ALEF_KEYS.includes(key)) {
-        emitted.push({
-          key,
-          code,
-          shiftKey: Boolean(ev.shiftKey)
-        });
-        suppressKeypressForCode = code || '*';
-      }
-    } else if (type === 'keypress') {
-      if (pendingCollection) {
-        if (!pendingCollection.code || !code || code === pendingCollection.code) {
-          const ch = key || (typeof ev.charCode === 'number' && ev.charCode > 0 ? String.fromCodePoint(ev.charCode) : '');
-          if (ch && Array.from(ch).length === 1) {
-            pendingCollection.chars.push(ch);
-            const candidate = pendingCollection.chars.join('');
-            if (LAM_ALEF_KEYS.includes(candidate)) {
-              flushPending();
-              suppressKeypressForCode = code || '*';
-            }
-          }
-        }
-      } else if (suppressKeypressForCode) {
-        continue;
-      }
-    } else if (type === 'keyup') {
-      if (pendingCollection && (!pendingCollection.code || !code || code === pendingCollection.code)) {
-        flushPending();
-      }
-      if (suppressKeypressForCode && (suppressKeypressForCode === '*' || suppressKeypressForCode === code)) {
-        suppressKeypressForCode = null;
-      }
+    if (ev.type === 'keydown') {
+      emitted.push(...collector.keydown(ev).strokes);
+    } else if (ev.type === 'keypress') {
+      emitted.push(...collector.keypress(ev).strokes);
+    } else if (ev.type === 'keyup') {
+      emitted.push(...collector.keyup(ev).strokes);
     }
   }
 
-  flushPending();
+  emitted.push(...collector.flush());
   return emitted;
 }
 
@@ -496,8 +569,8 @@ function calculateTypingMetrics({ totalKeystrokes = 0, correctKeystrokes = 0, er
   const rawGross = elapsedMins > 0 ? (totalKeystrokes / 5) / elapsedMins : 0;
   const penalty = elapsedMins > 0 ? errorKeystrokes / elapsedMins : 0;
   const rawNet = elapsedMins > 0 ? Math.max(0, rawGross - penalty) : 0;
-  const grossWpm = Math.round(rawGross);
-  const netWpm = Math.round(rawNet);
+  const grossWpm = rawGross;
+  const netWpm = rawNet;
   const accuracy = totalKeystrokes > 0
     ? Math.min(100, Math.max(0, (correctKeystrokes / totalKeystrokes) * 100))
     : 100;
@@ -516,6 +589,7 @@ const TypingCoreApi = {
   isControlOrModifierKey,
   shouldCollectKeypressForKeydown,
   combineCollectedKeypressChars,
+  createKeyEventCollector,
   collectKeyEventsToKeystrokes,
   resolveInputKeyForExercise,
   matchKeystroke,
@@ -534,4 +608,7 @@ if (typeof module !== 'undefined' && module.exports) {
 
 if (typeof window !== 'undefined') {
   window.TypingCore = TypingCoreApi;
+} else if (root) {
+  root.TypingCore = TypingCoreApi;
 }
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));

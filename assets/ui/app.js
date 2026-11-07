@@ -41,6 +41,12 @@ function initBrowserLaunchToken() {
             sessionStorage.setItem('tt_browser_token', tok);
           }
         } catch (_) {}
+        try {
+          if (typeof window.history !== 'undefined' && typeof window.history.replaceState === 'function') {
+            const cleanUrl = (window.location.pathname || '/index.html') + (window.location.search || '');
+            window.history.replaceState(null, '', cleanUrl);
+          }
+        } catch (_) {}
         return;
       }
     }
@@ -336,14 +342,13 @@ function sendIpc(reqObj) {
         body: JSON.stringify(reqObj)
       })
         .then(async res => {
+          const data = res ? await res.json().catch(() => ({})) : {};
           if (!res || !res.ok) {
-            const errData = res ? await res.json().catch(() => ({})) : {};
-            showSaveErrorBanner(errData.error || (res ? `HTTP ${res.status}` : 'Network error'));
+            showSaveErrorBanner(data.error || (res ? `HTTP ${res.status}` : 'Network error'));
             return;
           }
-          const data = await res.json().catch(() => ({}));
-          if (data && data.status === 'Error') {
-            showSaveErrorBanner(data.error || 'Save error');
+          if (data && ((data.ok === false && data.error) || data.status === 'Error')) {
+            showSaveErrorBanner(data.error || (typeof data.data === 'string' ? data.data : 'Save error'));
           }
         })
         .catch(err => {
@@ -782,34 +787,6 @@ function renderSessionsTable(profile) {
    Bilingual Dictionaries & Keyboard Dynamic Layout
    ========================================================================== */
 
-const KEY_LABELS_ENGLISH = {
-  'Backquote': ['`', '~'],
-  'Digit1': ['1', '!'], 'Digit2': ['2', '@'], 'Digit3': ['3', '#'], 'Digit4': ['4', '$'],
-  'Digit5': ['5', '%'], 'Digit6': ['6', '^'], 'Digit7': ['7', '&'], 'Digit8': ['8', '*'],
-  'Digit9': ['9', '('], 'Digit0': ['0', ')'], 'Minus': ['-', '_'], 'Equal': ['=', '+'],
-  'KeyQ': ['Q', ''], 'KeyW': ['W', ''], 'KeyE': ['E', ''], 'KeyR': ['R', ''], 'KeyT': ['T', ''],
-  'KeyY': ['Y', ''], 'KeyU': ['U', ''], 'KeyI': ['I', ''], 'KeyO': ['O', ''], 'KeyP': ['P', ''],
-  'BracketLeft': ['[', '{'], 'BracketRight': [']', '}'], 'Backslash': ['\\', '|'],
-  'KeyA': ['A', ''], 'KeyS': ['S', ''], 'KeyD': ['D', ''], 'KeyF': ['F', ''], 'KeyG': ['G', ''],
-  'KeyH': ['H', ''], 'KeyJ': ['J', ''], 'KeyK': ['K', ''], 'KeyL': ['L', ''], 'Semicolon': [';', ':'], 'Quote': ['\'', '"'],
-  'KeyZ': ['Z', ''], 'KeyX': ['X', ''], 'KeyC': ['C', ''], 'KeyV': ['V', ''], 'KeyB': ['B', ''],
-  'KeyN': ['N', ''], 'KeyM': ['M', ''], 'Comma': [',', '<'], 'Period': ['.', '>'], 'Slash': ['/', '?']
-};
-
-const KEY_LABELS_ARABIC = {
-  'Backquote': ['ذ', '~'],
-  'Digit1': ['١', '!'], 'Digit2': ['٢', '@'], 'Digit3': ['٣', '#'], 'Digit4': ['٤', '$'],
-  'Digit5': ['٥', '%'], 'Digit6': ['٦', '^'], 'Digit7': ['٧', '&'], 'Digit8': ['٨', '*'],
-  'Digit9': ['٩', ')'], 'Digit0': ['٠', '('], 'Minus': ['-', '_'], 'Equal': ['=', '+'],
-  'KeyQ': ['ض', 'َ'], 'KeyW': ['ص', 'ً'], 'KeyE': ['ث', 'ُ'], 'KeyR': ['ق', 'ٌ'], 'KeyT': ['ف', 'لإ'],
-  'KeyY': ['غ', 'إ'], 'KeyU': ['ع', '‘'], 'KeyI': ['ه', '÷'], 'KeyO': ['خ', '×'], 'KeyP': ['ح', '؛'],
-  'BracketLeft': ['ج', '<'], 'BracketRight': ['د', '>'], 'Backslash': ['\\', '|'],
-  'KeyA': ['ش', 'ِ'], 'KeyS': ['س', 'ٍ'], 'KeyD': ['ي', ']'], 'KeyF': ['ب', '['], 'KeyG': ['ل', 'لأ'],
-  'KeyH': ['ا', 'أ'], 'KeyJ': ['ت', 'ـ'], 'KeyK': ['ن', '،'], 'KeyL': ['م', '/'], 'Semicolon': ['ك', ':'], 'Quote': ['ط', '"'],
-  'KeyZ': ['ئ', '~'], 'KeyX': ['ء', 'ْ'], 'KeyC': ['ؤ', '}'], 'KeyV': ['ر', '{'], 'KeyB': ['لا', 'لآ'],
-  'KeyN': ['ى', 'آ'], 'KeyM': ['ة', '\''], 'Comma': ['و', ','], 'Period': ['ز', '.'], 'Slash': ['ظ', '؟']
-};
-
 const ARABIC_LESSONS = {
   1: "كمنت شسيب كمنت شسيب تنمك بيسش تنمك بيسش كمنتا شسيبلا طالب طالب طلب طلبكم بلاط طبل طب طلب الطبيب",
   2: "شسيب كمنت شسيب كمنت تنمك بيسش لا يبتعد الطالب عن دربه بل يدرس كل يوم بنشاط واجتهاد",
@@ -1067,7 +1044,9 @@ const FINGER_NAMES_ARABIC = {
 };
 
 function updateKeyboardForLanguage(lang) {
-  const map = lang === 'english' ? KEY_LABELS_ENGLISH : KEY_LABELS_ARABIC;
+  const map = lang === 'english'
+    ? (window.TypingCore ? window.TypingCore.KEY_LABELS_ENGLISH : {})
+    : (window.TypingCore ? window.TypingCore.KEY_LABELS_ARABIC : {});
   for (const [code, labels] of Object.entries(map)) {
     const el = document.querySelector(`.key[data-key="${code}"]`);
     if (el) {
@@ -1587,6 +1566,9 @@ function resetExerciseState() {
   pendingError = false;
   startTime = null;
   setExerciseCompletedUi(false);
+  if (appKeyEventCollector) {
+    appKeyEventCollector.reset();
+  }
   if (timerInterval) {
     clearInterval(timerInterval);
     timerInterval = null;
@@ -2430,7 +2412,7 @@ function openCertificateModal(request, switcherOptions) {
 
   if (cert.kind === 'lesson' || cert.kind === 'test') {
     const r = cert.rows[0];
-    const best = r.best || { net_wpm: r.netWpm || 0, accuracy: r.accuracy || 0, date_iso: r.date || r.firstPassDate };
+    const best = r.best || { net_wpm: 0, accuracy: 0, date_iso: r.firstPassDate };
     const bestDateDisp = formatCertDateDisplay(best.date_iso);
     const firstDateDisp = formatCertDateDisplay(r.firstPassDate);
     if (praiseEl) {
@@ -2470,7 +2452,7 @@ function openCertificateModal(request, switcherOptions) {
       const thAcc = isEn ? 'Session Accuracy' : 'دقة الجلسة';
       const thDate = isEn ? 'Session Date (First Pass)' : 'تاريخ الجلسة (أول اجتياز)';
       const rowsHtml = cert.rows.map(r => {
-        const best = r.best || { net_wpm: r.netWpm || 0, accuracy: r.accuracy || 0, date_iso: r.date || r.firstPassDate };
+        const best = r.best || { net_wpm: 0, accuracy: 0, date_iso: r.firstPassDate };
         const bestDate = formatCertDateDisplay(best.date_iso);
         const firstDate = formatCertDateDisplay(r.firstPassDate);
         const dateCell = (firstDate && firstDate !== bestDate) ? `${bestDate} (${firstDate})` : (bestDate || firstDate);
@@ -2553,7 +2535,7 @@ function openCertificateModal(request, switcherOptions) {
           : s.statusText;
         const lessonsListHtml = (s.lessons && s.lessons.length > 0)
           ? `<div class="cert-stage-lessons-list">` + s.lessons.map(l => {
-              const best = l.best || { net_wpm: l.netWpm || 0, accuracy: l.accuracy || 0, date_iso: l.date || l.firstPassDate };
+              const best = l.best || { net_wpm: 0, accuracy: 0, date_iso: l.firstPassDate };
               const d = formatCertDateDisplay(best.date_iso || l.firstPassDate);
               return `<span class="cert-lesson-pill">${escapeCertHtml(l.title)}: ${Math.round(best.net_wpm)} ${wpmUnit} (${Math.round(best.accuracy * 10) / 10}%) — ${escapeCertHtml(d)}</span>`;
             }).join('') + `</div>`
@@ -2573,7 +2555,7 @@ function openCertificateModal(request, switcherOptions) {
       if (cert.tests && cert.tests.length > 0) {
         const testsHeader = isEn ? 'Passed Speed Tests' : 'اختبارات السرعة المجتازة';
         const testPills = cert.tests.map(t => {
-          const best = t.best || { net_wpm: t.netWpm || 0, accuracy: t.accuracy || 0, date_iso: t.date || t.firstPassDate };
+          const best = t.best || { net_wpm: 0, accuracy: 0, date_iso: t.firstPassDate };
           const d = formatCertDateDisplay(best.date_iso || t.firstPassDate);
           return `<span class="cert-lesson-pill">${escapeCertHtml(t.title)}: ${Math.round(best.net_wpm)} ${wpmUnit} (${Math.round(best.accuracy * 10) / 10}%) — ${escapeCertHtml(d)}</span>`;
         }).join('');
@@ -3722,36 +3704,19 @@ function toggleSound() {
    Keyboard Input Event Listener
    ========================================================================== */
 
-let pendingKeypressCollector = null;
-let lastHandledKeydownCode = null;
+let appKeyEventCollector = null;
 
-function flushPendingKeypressCollector() {
-  if (!pendingKeypressCollector) return;
-  const collector = pendingKeypressCollector;
-  pendingKeypressCollector = null;
-  if (collector.timer) {
-    clearTimeout(collector.timer);
-    collector.timer = null;
+function getAppKeyEventCollector() {
+  if (!appKeyEventCollector && window.TypingCore && typeof window.TypingCore.createKeyEventCollector === 'function') {
+    appKeyEventCollector = window.TypingCore.createKeyEventCollector();
   }
-  if (!collector.chars || collector.chars.length === 0) return;
-
-  const strokes = (window.TypingCore && typeof window.TypingCore.combineCollectedKeypressChars === 'function')
-    ? window.TypingCore.combineCollectedKeypressChars(collector.chars)
-    : (() => {
-        const joined = collector.chars.join('');
-        return ['لا', 'لآ', 'لإ', 'لأ'].includes(joined) ? [joined] : collector.chars.slice();
-      })();
-
-  for (const stroke of strokes) {
-    handleKeystroke(stroke, false);
-  }
+  return appKeyEventCollector;
 }
 
 function setupKeyboardListener() {
-  window.addEventListener('keydown', (e) => {
-    flushPendingKeypressCollector();
-    lastHandledKeydownCode = null;
+  const collector = getAppKeyEventCollector();
 
+  window.addEventListener('keydown', (e) => {
     // 1. If summary modal is open, intercept Enter, Space, and Escape
     const modalSummary = document.getElementById('modal-summary');
     if (modalSummary && modalSummary.style.display !== 'none') {
@@ -3851,144 +3816,66 @@ function setupKeyboardListener() {
 
     if (e.key === 'Backspace') {
       e.preventDefault();
+      if (collector) collector.reset();
       handleKeystroke(null, true);
       return;
     }
 
-    // 7. Windows Arabic 101 Lam-Alef key (KeyB) emits keydown key="Unidentified" followed by two keypress events ("ل" then "ا"/"آ"/"إ"/"أ").
-    // Do NOT call preventDefault on keydown here so the browser/WebView2 dispatches the subsequent keypress events.
-    const shouldCollect = (window.TypingCore && typeof window.TypingCore.shouldCollectKeypressForKeydown === 'function')
-      ? window.TypingCore.shouldCollectKeypressForKeydown(e)
-      : (e.key === 'Unidentified');
+    if (!collector) return;
 
-    if (shouldCollect) {
-      pendingKeypressCollector = {
-        code: e.code || '',
-        chars: [],
-        timer: setTimeout(flushPendingKeypressCollector, 25)
-      };
-      return;
-    }
+    const resolved = resolveExerciseKey(e);
+    const keyToFeed = (resolved && resolved !== 'Unidentified') ? resolved : (e.key || '');
+    const synthetic = {
+      key: keyToFeed,
+      code: e.code || '',
+      shiftKey: Boolean(e.shiftKey),
+      ctrlKey: Boolean(e.ctrlKey),
+      altKey: Boolean(e.altKey),
+      metaKey: Boolean(e.metaKey)
+    };
 
-    const resolvedKey = resolveInputKeyForExercise(e);
-
-    // Typing character: accept single code points or Lam-Alef ligatures
-    const isLamAlef = (window.TypingCore && window.TypingCore.LAM_ALEF_KEYS)
-      ? window.TypingCore.LAM_ALEF_KEYS.includes(resolvedKey)
-      : ['لا', 'لآ', 'لإ', 'لأ'].includes(resolvedKey);
-
-    if (Array.from(resolvedKey).length === 1 || isLamAlef) {
-      lastHandledKeydownCode = e.code || '__handled__';
+    const res = collector.keydown(synthetic);
+    if (res.preventDefault) {
       e.preventDefault();
-      handleKeystroke(resolvedKey, false);
+    }
+    for (const stroke of res.strokes) {
+      const k = resolveExerciseKey(stroke);
+      handleKeystroke(k, false);
     }
   });
 
   window.addEventListener('keypress', (e) => {
-    if (!pendingKeypressCollector) {
-      if (lastHandledKeydownCode) {
-        e.preventDefault();
-      }
-      return;
-    }
-    if (pendingKeypressCollector.code && e.code && e.code !== pendingKeypressCollector.code) {
-      flushPendingKeypressCollector();
-      return;
-    }
-    const ch = (typeof e.key === 'string' && e.key.length > 0 && e.key !== 'Unidentified')
-      ? e.key
-      : (typeof e.charCode === 'number' && e.charCode > 0 ? String.fromCodePoint(e.charCode) : '');
-    if (ch) {
+    if (!collector) return;
+    const res = collector.keypress(e);
+    if (res.preventDefault) {
       e.preventDefault();
-      pendingKeypressCollector.chars.push(ch);
-      const combined = (window.TypingCore && typeof window.TypingCore.combineCollectedKeypressChars === 'function')
-        ? window.TypingCore.combineCollectedKeypressChars(pendingKeypressCollector.chars)
-        : [];
-      const lamAlefList = (window.TypingCore && window.TypingCore.LAM_ALEF_KEYS)
-        ? window.TypingCore.LAM_ALEF_KEYS
-        : ['لا', 'لآ', 'لإ', 'لأ'];
-      if (combined.length === 1 && lamAlefList.includes(combined[0])) {
-        flushPendingKeypressCollector();
-      }
+    }
+    for (const stroke of res.strokes) {
+      const k = resolveExerciseKey(stroke);
+      handleKeystroke(k, false);
     }
   });
 
   window.addEventListener('keyup', (e) => {
-    lastHandledKeydownCode = null;
-    if (pendingKeypressCollector) {
-      if (!pendingKeypressCollector.code || !e.code || e.code === pendingKeypressCollector.code) {
-        flushPendingKeypressCollector();
-      }
+    if (!collector) return;
+    const res = collector.keyup(e);
+    if (res.preventDefault) {
+      e.preventDefault();
+    }
+    for (const stroke of res.strokes) {
+      const k = resolveExerciseKey(stroke);
+      handleKeystroke(k, false);
     }
   });
 }
 
-function resolveInputKeyForExercise(e) {
+function resolveExerciseKey(e) {
   if (!e) return '';
   syncCurrentChars();
-  const expected = (currentChars && cursor < currentChars.length) ? currentChars[cursor] : '';
-  const nextExpected = (currentChars && cursor + 1 < currentChars.length) ? currentChars[cursor + 1] : '';
-
   if (window.TypingCore && typeof window.TypingCore.resolveInputKeyForExercise === 'function') {
-    return window.TypingCore.resolveInputKeyForExercise({
-      key: e.key || '',
-      code: e.code || '',
-      shiftKey: !!e.shiftKey,
-      currentLanguage,
-      expected,
-      nextExpected,
-      keyLabelsArabic: KEY_LABELS_ARABIC,
-      keyLabelsEnglish: KEY_LABELS_ENGLISH
-    });
+    return window.TypingCore.resolveInputKeyForExercise(e, currentChars, cursor, currentLanguage);
   }
-
-  const rawKey = e.key || '';
-  const code = e.code || '';
-  if (rawKey === ' ' || code === 'Space') return ' ';
-
-  const expectedPair = expected + nextExpected;
-
-  const lamAlefList = (window.TypingCore && window.TypingCore.LAM_ALEF_KEYS)
-    ? window.TypingCore.LAM_ALEF_KEYS
-    : ['لا', 'لآ', 'لإ', 'لأ'];
-
-  if (rawKey === expected || (lamAlefList.includes(rawKey) && rawKey === expectedPair)) {
-    return rawKey;
-  }
-
-  const isArabicChar = (str) => /[\u0600-\u06FF]/.test(str);
-  const isAsciiPrintable = (str) => str.length === 1 && str >= ' ' && str <= '~';
-
-  // If the exercise is in English (or expects an ASCII char) but the OS keyboard layout is set to Arabic:
-  // map the physical key code (e.code + e.shiftKey) to the English QWERTY character.
-  if ((currentLanguage === 'english' || isAsciiPrintable(expected)) && isArabicChar(rawKey)) {
-    const enLabels = KEY_LABELS_ENGLISH[code];
-    if (enLabels) {
-      if (code.startsWith('Key')) {
-        return e.shiftKey ? enLabels[0].toUpperCase() : enLabels[0].toLowerCase();
-      }
-      return e.shiftKey ? (enLabels[1] || enLabels[0]) : enLabels[0];
-    }
-  }
-
-  // If the exercise is in Arabic (and expects an Arabic char) but the OS keyboard layout is set to English:
-  // map the physical key code (e.code + e.shiftKey) to the Arabic keyboard character.
-  if (currentLanguage === 'arabic' && isArabicChar(expected) && isAsciiPrintable(rawKey)) {
-    const arLabels = KEY_LABELS_ARABIC[code];
-    if (arLabels) {
-      return e.shiftKey ? (arLabels[1] || arLabels[0]) : arLabels[0];
-    }
-  }
-
-  // Eastern Arabic numerals (٠-٩) vs Western digits (0-9) on physical Digit0..Digit9 keys
-  if (!e.shiftKey && code.startsWith('Digit')) {
-    const arLabels = KEY_LABELS_ARABIC[code];
-    const enLabels = KEY_LABELS_ENGLISH[code];
-    if (arLabels && arLabels[0] === expected) return expected;
-    if (enLabels && enLabels[0] === expected) return expected;
-  }
-
-  return rawKey;
+  return e.key || '';
 }
 
 function setupGlobalClickHandlers() {

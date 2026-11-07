@@ -1,6 +1,8 @@
 use crate::dictations::DictationStore;
 use crate::model::profile::ProfileStore;
-use crate::ui::ipc::{append_log_entry, handle_ipc_message, IpcRequest, IpcResponse};
+use crate::ui::ipc::{
+    append_log_entry, format_save_status_json, handle_ipc_message, IpcRequest, IpcResponse,
+};
 use crate::ui::window::{handle_dictation_route, resolve_asset};
 use std::env;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -17,21 +19,39 @@ pub const DEFAULT_BYE_GRACE_SECS: u64 = 10;
 const MAX_HEADER_COUNT: usize = 64;
 const MAX_HEADER_LINE_BYTES: usize = 8 * 1024;
 
-pub fn generate_browser_token() -> String {
-    let mut bytes = [0u8; 16]; // 128 bits from OS CSPRNG
-    if getrandom::fill(&mut bytes).is_err() {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos();
-        let pid = std::process::id() as u128;
-        bytes = (nanos ^ (pid << 64)).to_le_bytes();
+pub fn constant_time_eq(a: &str, b: &str) -> bool {
+    let a_bytes = a.as_bytes();
+    let b_bytes = b.as_bytes();
+    if a_bytes.len() != b_bytes.len() {
+        return false;
     }
+    let mut diff = 0u8;
+    for (x, y) in a_bytes.iter().zip(b_bytes.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+pub fn generate_browser_token_with<F>(mut fill_fn: F) -> Result<String, String>
+where
+    F: FnMut(&mut [u8]) -> Result<(), String>,
+{
+    let mut bytes = [0u8; 16]; // 128 bits from OS CSPRNG
+    fill_fn(&mut bytes).map_err(|e| {
+        format!(
+            "Failed to acquire secure OS random bytes for browser token: {}",
+            e
+        )
+    })?;
     let mut out = String::with_capacity(32);
     for b in bytes {
         out.push_str(&format!("{:02x}", b));
     }
-    out
+    Ok(out)
+}
+
+pub fn generate_browser_token() -> Result<String, String> {
+    generate_browser_token_with(|buf| getrandom::fill(buf).map_err(|e| e.to_string()))
 }
 
 pub fn check_request_allowed(
@@ -75,12 +95,14 @@ pub fn check_request_allowed(
 
     if clean_path.starts_with("/api/") {
         let header_tok = get_header("X-TT-Token");
-        let header_matches = header_tok.map(|t| !token.is_empty() && t == token).unwrap_or(false);
+        let header_matches = header_tok
+            .map(|t| !token.is_empty() && constant_time_eq(t, token))
+            .unwrap_or(false);
 
         let bye_query_matches = if clean_path == "/api/bye" && !token.is_empty() {
             query.split('&').any(|pair| {
                 if let Some((k, v)) = pair.split_once('=') {
-                    k == "t" && v == token
+                    k == "t" && constant_time_eq(v, token)
                 } else {
                     false
                 }
@@ -233,7 +255,7 @@ pub fn handle_http_request(
             .lock()
             .ok()
             .and_then(|g| g.clone());
-        let body_json = serde_json::json!({ "last_error": last_err }).to_string();
+        let body_json = format_save_status_json(last_err.as_deref());
         return (
             200,
             "application/json; charset=utf-8".to_string(),
@@ -251,10 +273,11 @@ pub fn handle_http_request(
                 json.into_bytes(),
             );
         }
+        let err_body = format_save_status_json(Some("Profile store lock poisoned"));
         return (
             500,
             "application/json; charset=utf-8".to_string(),
-            b"{\"error\":\"Profile store lock poisoned\"}".to_vec(),
+            err_body.into_bytes(),
         );
     }
 
@@ -270,6 +293,12 @@ pub fn handle_http_request(
                     let res = handle_ipc_message(&mut store, ipc_req);
                     if let IpcResponse::Error(ref err) = res {
                         eprintln!("Error handling HTTP IPC message: {}", err);
+                        let err_body = format_save_status_json(Some(err));
+                        return (
+                            200,
+                            "application/json; charset=utf-8".to_string(),
+                            err_body.into_bytes(),
+                        );
                     }
                     if state.allow_save {
                         match store.save_atomic(&state.profiles_path) {
@@ -285,7 +314,7 @@ pub fn handle_http_request(
                                 if let Ok(mut guard) = state.last_save_error.lock() {
                                     *guard = Some(msg.clone());
                                 }
-                                let err_body = serde_json::json!({ "error": msg }).to_string();
+                                let err_body = format_save_status_json(Some(&msg));
                                 return (
                                     500,
                                     "application/json; charset=utf-8".to_string(),
@@ -305,7 +334,7 @@ pub fn handle_http_request(
                         if let Ok(mut guard) = state.last_save_error.lock() {
                             *guard = Some(msg.clone());
                         }
-                        let err_body = serde_json::json!({ "error": msg }).to_string();
+                        let err_body = format_save_status_json(Some(&msg));
                         return (
                             500,
                             "application/json; charset=utf-8".to_string(),
@@ -320,18 +349,20 @@ pub fn handle_http_request(
                         json.into_bytes(),
                     );
                 }
+                let err_body = format_save_status_json(Some("Profile store lock poisoned"));
                 return (
                     500,
                     "application/json; charset=utf-8".to_string(),
-                    b"{\"error\":\"Profile store lock poisoned\"}".to_vec(),
+                    err_body.into_bytes(),
                 );
             }
             Err(err) => {
-                let msg = serde_json::json!({ "error": format!("Invalid IPC JSON: {}", err) });
+                let msg = format!("Invalid IPC JSON: {}", err);
+                let err_body = format_save_status_json(Some(&msg));
                 return (
                     400,
                     "application/json; charset=utf-8".to_string(),
-                    msg.to_string().into_bytes(),
+                    err_body.into_bytes(),
                 );
             }
         }
@@ -407,7 +438,7 @@ fn status_reason(code: u16) -> &'static str {
 }
 
 fn write_json_error(stream: &mut TcpStream, status: u16, msg: &str) {
-    let body = serde_json::json!({ "error": msg }).to_string();
+    let body = format_save_status_json(Some(msg));
     let resp = format!(
         "HTTP/1.1 {} {}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
         status,
@@ -664,6 +695,12 @@ pub fn start_browser_server_background(
 }
 
 pub fn run_browser_fallback(state: BrowserServerState) -> Result<(), Box<dyn std::error::Error>> {
+    if state.token.len() < 32 {
+        let msg = "Browser fallback mode refused to start: secure random token is unavailable or invalid.";
+        eprintln!("Error: {}", msg);
+        return Err(msg.into());
+    }
+
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     let port = listener.local_addr()?.port();
     state.port.store(port, Ordering::SeqCst);

@@ -55,6 +55,21 @@ pub enum IpcResponse {
     Error(String),
 }
 
+pub fn format_save_status_json(last_error: Option<&str>) -> String {
+    match last_error {
+        Some(err) => serde_json::json!({
+            "ok": false,
+            "error": err
+        })
+        .to_string(),
+        None => serde_json::json!({
+            "ok": true,
+            "error": serde_json::Value::Null
+        })
+        .to_string(),
+    }
+}
+
 use crate::storage::current_timestamp_iso;
 
 pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcResponse {

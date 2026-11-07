@@ -16,6 +16,7 @@ const {
   shouldCollectKeypressForKeydown,
   combineCollectedKeypressChars,
   collectKeyEventsToKeystrokes,
+  createKeyEventCollector,
   LAM_ALEF_KEYS
 } = typingCore;
 
@@ -462,6 +463,21 @@ test('test_unrounded_accuracy_89_point_5_is_preserved_in_metrics_and_stats', () 
   assert.strictEqual(stats.accuracy, 89.5);
 });
 
+test('test_unrounded_net_wpm_29_point_5_is_preserved_in_metrics', () => {
+  // 295 correct strokes in 120 seconds (2 minutes), 0 errors:
+  // Gross WPM = (295 / 5) / 2 = 29.5
+  // Net WPM   = 29.5 (must NOT be rounded to 30 before the pass check!)
+  const res = calculateTypingMetrics({
+    totalKeystrokes: 295,
+    correctKeystrokes: 295,
+    errorKeystrokes: 0,
+    elapsedSecs: 120
+  });
+  assert.strictEqual(res.grossWpm, 29.5);
+  assert.strictEqual(res.netWpm, 29.5);
+  assert.strictEqual(res.accuracy, 100);
+});
+
 /* ==========================================================================
    G. Keyboard Layout Remapping Tests (Requirement 10)
    ========================================================================== */
@@ -586,4 +602,53 @@ test('test_unidentified_keyb_keypress_sequence_combines_lam_alef_ligatures_and_p
     { key: 'ب', code: 'KeyF', shiftKey: false },
     { key: 'لا', code: 'KeyB', shiftKey: false }
   ]);
+});
+
+test('test_stateful_key_event_collector_sequences_and_stray_keypress', async () => {
+  assert.strictEqual(typeof createKeyEventCollector, 'function', 'createKeyEventCollector must be exported by TypingCore');
+
+  // 1. Unidentified/KeyB + 100ms delay + keypress ل + 100ms delay + keypress ا -> one لا
+  const collector = createKeyEventCollector();
+  const r1 = collector.keydown({ key: 'Unidentified', code: 'KeyB', shiftKey: false });
+  assert.deepStrictEqual(r1.strokes, []);
+  assert.strictEqual(r1.preventDefault, false);
+
+  await new Promise(resolve => setTimeout(resolve, 100));
+  const r2 = collector.keypress({ key: 'ل', code: 'KeyB', shiftKey: false });
+  assert.deepStrictEqual(r2.strokes, []);
+  assert.strictEqual(r2.preventDefault, true);
+
+  await new Promise(resolve => setTimeout(resolve, 100));
+  const r3 = collector.keypress({ key: 'ا', code: 'KeyB', shiftKey: false });
+  assert.deepStrictEqual(r3.strokes, [{ key: 'لا', code: 'KeyB', shiftKey: false }]);
+  assert.strictEqual(r3.preventDefault, true);
+
+  const r4 = collector.keyup({ key: 'Unidentified', code: 'KeyB', shiftKey: false });
+  assert.deepStrictEqual(r4.strokes, []);
+
+  // 2. Unidentified keydown + one non-Lam char ('ب') -> flushed on keyup as that char once
+  const r5 = collector.keydown({ key: 'Unidentified', code: 'KeyF', shiftKey: false });
+  assert.deepStrictEqual(r5.strokes, []);
+  const r6 = collector.keypress({ key: 'ب', code: 'KeyF', shiftKey: false });
+  assert.deepStrictEqual(r6.strokes, []);
+  const r7 = collector.keyup({ key: 'Unidentified', code: 'KeyF', shiftKey: false });
+  assert.deepStrictEqual(r7.strokes, [{ key: 'ب', code: 'KeyF', shiftKey: false }]);
+
+  // 3. Unidentified keydown + one non-Lam char ('ت') -> flushed on next keydown as that char once
+  collector.keydown({ key: 'Unidentified', code: 'KeyJ', shiftKey: false });
+  collector.keypress({ key: 'ت', code: 'KeyJ', shiftKey: false });
+  const rNextKd = collector.keydown({ key: 'م', code: 'KeyL', shiftKey: false });
+  assert.deepStrictEqual(rNextKd.strokes, [
+    { key: 'ت', code: 'KeyJ', shiftKey: false },
+    { key: 'م', code: 'KeyL', shiftKey: false }
+  ]);
+  // Its own keypress is suppressed
+  const rSuppressed = collector.keypress({ key: 'م', code: 'KeyL', shiftKey: false });
+  assert.deepStrictEqual(rSuppressed.strokes, []);
+  collector.keyup({ key: 'م', code: 'KeyL', shiftKey: false });
+
+  // 4. Stray single-char keypress (no collector open, keydown not handled) -> counts once
+  const rStray = collector.keypress({ key: 'ك', code: 'Semicolon', shiftKey: false });
+  assert.deepStrictEqual(rStray.strokes, [{ key: 'ك', code: 'Semicolon', shiftKey: false }]);
+  assert.strictEqual(rStray.preventDefault, true);
 });

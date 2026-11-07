@@ -10,10 +10,12 @@ use std::time::Duration;
 use typing_tutor::dictations::DictationStore;
 use typing_tutor::model::profile::ProfileStore;
 use typing_tutor::ui::browser_server::{
-    check_request_allowed, find_app_mode_browser_candidates, find_firefox_candidates,
-    generate_browser_token, handle_http_request, should_exit_browser_server,
+    check_request_allowed, constant_time_eq, find_app_mode_browser_candidates,
+    find_firefox_candidates, generate_browser_token, generate_browser_token_with,
+    handle_http_request, run_browser_fallback, should_exit_browser_server,
     start_browser_server_background, BrowserServerState,
 };
+use typing_tutor::ui::ipc::format_save_status_json;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -394,8 +396,8 @@ fn test_check_request_allowed_requires_json_content_type_on_post_ipc_with_415() 
 
 #[test]
 fn test_serve_connection_enforces_header_caps_and_check_request_allowed() {
-    let t1 = generate_browser_token();
-    let t2 = generate_browser_token();
+    let t1 = generate_browser_token().expect("t1 token");
+    let t2 = generate_browser_token().expect("t2 token");
     assert!(t1.len() >= 32, "Token must be at least 128 bits (32 hex chars)");
     assert_ne!(t1, t2, "Tokens must be randomly generated per launch");
 
@@ -509,5 +511,189 @@ fn test_browser_server_post_ipc_surfaces_save_failure_and_writes_log() {
     assert!(log_path.exists(), "Save failure must append to <data dir>/typing-tutor.log");
     let log_content = fs::read_to_string(&log_path).unwrap();
     assert!(log_content.contains("Failed to save profile store"));
+}
+
+#[test]
+fn test_constant_time_eq_matches_and_mismatches() {
+    assert!(constant_time_eq("", ""));
+    assert!(constant_time_eq("abc", "abc"));
+    assert!(constant_time_eq(
+        "0123456789abcdef0123456789abcdef",
+        "0123456789abcdef0123456789abcdef"
+    ));
+
+    assert!(!constant_time_eq("abc", "abd"));
+    assert!(!constant_time_eq("abc", "abcd"));
+    assert!(!constant_time_eq("abcd", "abc"));
+    assert!(!constant_time_eq("", "a"));
+    assert!(!constant_time_eq("a", ""));
+}
+
+#[test]
+fn test_generate_browser_token_fails_closed_when_rng_fails() {
+    // 1. Injected RNG failure must return Err and never fall back to time/pid
+    let err_res = generate_browser_token_with(|_buf| Err("CSPRNG unavailable".to_string()));
+    assert!(
+        err_res.is_err(),
+        "Token generation must fail closed when CSPRNG is unavailable"
+    );
+    let err_msg = err_res.unwrap_err();
+    assert!(
+        err_msg.contains("Failed to acquire secure OS random bytes")
+            || err_msg.contains("CSPRNG unavailable"),
+        "Error message must clearly explain RNG failure: {}",
+        err_msg
+    );
+
+    // 2. Default token generator produces valid 32-char hex token
+    let ok_tok = generate_browser_token().expect("live OS CSPRNG token");
+    assert_eq!(ok_tok.len(), 32);
+    assert!(ok_tok.chars().all(|c| c.is_ascii_hexdigit()));
+
+    // 3. run_browser_fallback refuses to run with invalid/empty token
+    let tmp = TempTestDir::new("refuse_invalid_token");
+    let mut state = create_test_state(tmp.path());
+    state.token = String::new(); // Invalid token
+    let run_res = run_browser_fallback(state);
+    assert!(
+        run_res.is_err(),
+        "run_browser_fallback must refuse to start when token length < 32"
+    );
+}
+
+#[test]
+fn test_save_status_and_ipc_error_produce_unified_json_shape() {
+    // 1. format_save_status_json unit tests
+    let ok_json = format_save_status_json(None);
+    assert_eq!(ok_json, "{\"error\":null,\"ok\":true}");
+
+    let err_msg = "Failed to save profile store atomically: Access is denied.";
+    let err_json = format_save_status_json(Some(err_msg));
+    assert_eq!(
+        err_json,
+        "{\"error\":\"Failed to save profile store atomically: Access is denied.\",\"ok\":false}"
+    );
+
+    // 2. GET /api/save-status in browser_server returns unified format
+    let tmp = TempTestDir::new("save_status_unified");
+    let state = create_test_state(tmp.path());
+
+    // Healthy state
+    let (s1, _m1, b1) = handle_http_request("GET", "/api/save-status", &[], &state);
+    assert_eq!(s1, 200);
+    let v1: serde_json::Value = serde_json::from_slice(&b1).unwrap();
+    assert_eq!(v1["ok"], true);
+    assert_eq!(v1["error"], serde_json::Value::Null);
+
+    // Error state
+    if let Ok(mut g) = state.last_save_error.lock() {
+        *g = Some(err_msg.to_string());
+    }
+    let (s2, _m2, b2) = handle_http_request("GET", "/api/save-status", &[], &state);
+    assert_eq!(s2, 200);
+    let v2: serde_json::Value = serde_json::from_slice(&b2).unwrap();
+    assert_eq!(v2["ok"], false);
+    assert_eq!(v2["error"], err_msg);
+
+    // 3. POST /api/ipc returning error produces unified { ok: false, error: ... }
+    let bad_ipc = serde_json::json!({
+        "action": "SwitchUser",
+        "payload": { "name": "user_does_not_exist_xyz" }
+    });
+    let (s3, _m3, b3) = handle_http_request("POST", "/api/ipc", &serde_json::to_vec(&bad_ipc).unwrap(), &state);
+    assert_eq!(s3, 200);
+    let v3: serde_json::Value = serde_json::from_slice(&b3).unwrap();
+    assert_eq!(v3["ok"], false);
+    assert_eq!(v3["error"], "المستخدم غير موجود");
+}
+
+#[test]
+fn test_socket_level_host_origin_content_type_and_valid_requests() {
+    let tmp = TempTestDir::new("socket_level_sec");
+    let state = create_test_state(tmp.path());
+    let token = state.token.clone();
+    let (port, _handle) = start_browser_server_background(state).unwrap();
+
+    let send_raw = |raw: &str| -> String {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        stream.write_all(raw.as_bytes()).unwrap();
+        stream.flush().unwrap();
+        let mut resp = String::new();
+        let _ = stream.read_to_string(&mut resp);
+        resp
+    };
+
+    // A. Foreign Host on /index.html -> 403
+    let req_foreign_host = format!(
+        "GET /index.html HTTP/1.1\r\nHost: evil.example:{}\r\n\r\n",
+        port
+    );
+    let resp_foreign_host = send_raw(&req_foreign_host);
+    assert!(
+        resp_foreign_host.starts_with("HTTP/1.1 403"),
+        "Foreign Host must return 403, got: {}",
+        resp_foreign_host
+    );
+
+    // B. Foreign Origin on /api/dictations -> 403
+    let req_foreign_origin = format!(
+        "GET /api/dictations HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-TT-Token: {}\r\nOrigin: https://evil.example\r\n\r\n",
+        port, token
+    );
+    let resp_foreign_origin = send_raw(&req_foreign_origin);
+    assert!(
+        resp_foreign_origin.starts_with("HTTP/1.1 403"),
+        "Foreign Origin must return 403, got: {}",
+        resp_foreign_origin
+    );
+
+    // C. POST /api/ipc with text/plain -> 415
+    let req_text_plain = format!(
+        "POST /api/ipc HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-TT-Token: {}\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\n{{}}",
+        port, token
+    );
+    let resp_text_plain = send_raw(&req_text_plain);
+    assert!(
+        resp_text_plain.starts_with("HTTP/1.1 415"),
+        "Content-Type text/plain must return 415, got: {}",
+        resp_text_plain
+    );
+
+    // D. Valid GET /index.html -> 200
+    let req_valid_index = format!(
+        "GET /index.html HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n",
+        port
+    );
+    let resp_valid_index = send_raw(&req_valid_index);
+    assert!(
+        resp_valid_index.starts_with("HTTP/1.1 200"),
+        "Valid GET /index.html must return 200, got: {}",
+        resp_valid_index
+    );
+
+    // E. Valid GET /api/dictations -> 200
+    let req_valid_dict = format!(
+        "GET /api/dictations HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-TT-Token: {}\r\n\r\n",
+        port, token
+    );
+    let resp_valid_dict = send_raw(&req_valid_dict);
+    assert!(
+        resp_valid_dict.starts_with("HTTP/1.1 200"),
+        "Valid GET /api/dictations must return 200, got: {}",
+        resp_valid_dict
+    );
+
+    // F. Valid POST /api/ipc application/json -> 200
+    let body_json = "{\"action\":\"GetStore\"}";
+    let req_valid_ipc = format!(
+        "POST /api/ipc HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-TT-Token: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+        port, token, body_json.len(), body_json
+    );
+    let resp_valid_ipc = send_raw(&req_valid_ipc);
+    assert!(
+        resp_valid_ipc.starts_with("HTTP/1.1 200"),
+        "Valid POST /api/ipc must return 200, got: {}",
+        resp_valid_ipc
+    );
 }
 

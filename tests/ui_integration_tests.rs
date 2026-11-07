@@ -145,10 +145,21 @@ fn test_ui_certificate_core_and_truthful_certificates_integrity() {
         js_content.contains("X-TT-Token") && js_content.contains("/api/bye"),
         "app.js must send X-TT-Token and register /api/bye beacon"
     );
+    let typing_core_path = manifest_dir
+        .join("assets")
+        .join("ui")
+        .join("typing-core.js");
+    let typing_core_content =
+        std::fs::read_to_string(&typing_core_path).expect("Failed to read typing-core.js");
     assert!(
-        js_content.contains("shouldCollectKeypressForKeydown")
-            && js_content.contains("combineCollectedKeypressChars"),
-        "app.js must handle Windows Arabic 101 Unidentified KeyB + keypress sequence"
+        typing_core_content.contains("createKeyEventCollector")
+            && typing_core_content.contains("shouldCollectKeypressForKeydown")
+            && typing_core_content.contains("combineCollectedKeypressChars"),
+        "typing-core.js must implement the Lam-Alef collector and ligature helpers"
+    );
+    assert!(
+        js_content.contains("createKeyEventCollector"),
+        "app.js must drive TypingCore.createKeyEventCollector"
     );
 
     let sounds_readme = manifest_dir

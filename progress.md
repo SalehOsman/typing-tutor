@@ -380,6 +380,55 @@
 - **Verification & Health**:
   - `cmd /c "cargo build --release && cargo test --all-targets"` passed: 138 Rust tests across 27 suites (0 failed) and 71/71 Node.js unit tests in `tests/js` (0 failed).
 
+## FEAT-18 Fix Round 1: scripts load together, Lam-Alef robustness, save banner (Task 010) (2026-11-07)
+- **1. Script Isolation & Namespace Pollution Prevention (Finding 1, Blocking)**:
+  - Wrapped `typing-core.js`, `dictation-core.js`, and `certificate-core.js` in strict IIFEs exporting only their respective public API objects: `window.TypingCore`, `window.DictationCore`, and `window.CertificateCore` (and `module.exports` for CommonJS test environments).
+  - In `assets/ui/app.js`, removed duplicate top-level `const` declarations (`KEY_LABELS_ENGLISH`, `KEY_LABELS_ARABIC`, `resolveInputKeyForExercise`) and delegated cleanly to `TypingCore.*`.
+  - Added `tests/js/scripts_load_together.test.js`: dynamically parses `<script src>` tags from `assets/ui/index.html` and executes them in specified order in a single VM context with a DOM/window stub; triggers `DOMContentLoaded`; verifies zero exceptions, existence of globals (`handleKeystroke`, `cursor` owner functions), and API objects.
+- **2. Unified Save-Status & IPC Error Response Shape (Finding 2, Should-Fix)**:
+  - Added `format_save_status_json(last_error: Option<&str>) -> String` in `src/ui/ipc.rs` producing unified JSON `{ "ok": true, "error": null }` or `{ "ok": false, "error": "<msg>" }`.
+  - Used `format_save_status_json` across `src/ui/window.rs` (`/api/save-status`), `src/ui/browser_server.rs` (`/api/save-status`, `/api/ipc` error paths, and connection error responses).
+  - In `assets/ui/app.js`, updated `checkBackendSaveStatus()` and `sendIpc()` to handle the unified `{ ok: false, error }` shape and display `#save-error-banner`.
+  - Tested in `tests/js/scripts_load_together.test.js` against the exact Rust fixture: `{"ok":false,"error":"Failed to save profile store atomically: Access is denied."}`.
+  - Added Rust unit test `test_save_status_and_ipc_error_produce_unified_json_shape` asserting exact JSON serialization in `tests/browser_server_tests.rs`.
+- **3 & 4. Stateful Key-Event Collector & Lam-Alef Robustness (Findings 3 & 4, Should-Fix)**:
+  - Implemented `createKeyEventCollector()` in `assets/ui/typing-core.js`. Collector stays open until 2-character Lam-Alef completion, `keyup`, or the next `keydown` (no short timer). Handles stray single-char `keypress` events once.
+  - In `assets/ui/app.js`, eliminated `pendingKeypressCollector`, `lastHandledKeydownCode`, and the 25ms timer; drives `window.TypingCore.createKeyEventCollector()` directly.
+  - Added tests in `tests/js/typing_core.test.js` and `tests/js/scripts_load_together.test.js` covering exact recorded sequences: Unidentified/KeyB -> ل + ا -> `لا` (+2/+2 stats), Shift+B -> ل + آ -> `لآ`, normal letter keydown+keypress (counted once), and live listeners with a 100ms delay between events.
+  - *Reason for test change in `tests/ui_integration_tests.rs`*: Updated assertions to verify that `typing-core.js` defines `createKeyEventCollector`, `shouldCollectKeypressForKeydown`, and `combineCollectedKeypressChars` while `app.js` drives `createKeyEventCollector` without duplicate helpers.
+- **5. Fail-Closed Browser Token Generation (Finding 5, Should-Fix)**:
+  - Updated `generate_browser_token_with<F>` and `generate_browser_token()` in `src/ui/browser_server.rs` to fail closed when `getrandom` fails (returns `Err(String)`, no `nanos ^ pid` fallback).
+  - In `src/ui/window.rs` and `src/ui/browser_server.rs`, refused to start browser fallback mode with a clear error message if token generation fails or token length < 32.
+  - Added `test_generate_browser_token_fails_closed_when_rng_fails` in `tests/browser_server_tests.rs`.
+- **6. Socket-Level Security Tests (Finding 6, Should-Fix)**:
+  - Added `test_socket_level_host_origin_content_type_and_valid_requests` in `tests/browser_server_tests.rs`:
+    - Foreign Host on `GET /index.html` -> 403.
+    - Foreign Origin on `GET /api/dictations` -> 403.
+    - `POST /api/ipc` with `Content-Type: text/plain` -> 415.
+    - Valid `GET /index.html`, `GET /api/dictations`, and `POST /api/ipc` (`application/json`) -> 200.
+- **7. Hash Stripping via History ReplaceState (Finding 7, Note)**:
+  - In `assets/ui/app.js`, `initBrowserLaunchToken()` strips the `#t=` fragment from the URL bar and history using `window.history.replaceState`.
+  - Verified in `tests/js/scripts_load_together.test.js`.
+- **8. Constant-Time Token Comparison (Finding 8, Note)**:
+  - Implemented `constant_time_eq(a: &str, b: &str) -> bool` in `src/ui/browser_server.rs` using XOR accumulation across bytes without early content exits.
+  - Applied to `X-TT-Token` and `?t=` token validation in `check_request_allowed`.
+  - Added unit test `test_constant_time_eq_matches_and_mismatches` in `tests/browser_server_tests.rs`.
+- **9. Unrounded Net WPM Pass Evaluation (Finding 9, Note)**:
+  - Updated `calculateTypingMetrics` in `assets/ui/typing-core.js` to return raw, unrounded `grossWpm` and `netWpm`.
+  - Preserved unrounded values in `assets/ui/app.js` session records and `CertificateCore.isPassingSession` (e.g., `29.5` WPM fails target `30`), rounding only for display strings.
+  - Added unit tests in `tests/js/typing_core.test.js` and `tests/js/certificate_core.test.js`.
+- **10. Removal of Dead Fallbacks (Finding 10, Note)**:
+  - Removed dead legacy fallbacks `r.netWpm || 0` and `r.accuracy || 0` from `assets/ui/app.js` and `assets/ui/certificate-core.js`.
+  - Verified via AST/content scan in `tests/js/scripts_load_together.test.js`.
+- **Manual Verification**:
+  - Launched `target/release/typing-tutor.exe` in real WebView2 mode with clean isolated temporary `%APPDATA%` and `%LOCALAPPDATA%`.
+  - Connected via Chrome DevTools Protocol (CDP port 9333): verified zero console errors or exceptions on load, verified all global modules and functions are properly initialized, and typed/completed Lesson 1 successfully (`isCompleted: true`, `#modal-summary` opened).
+- **Verification Summary**:
+  - `cargo build --release`: succeeded with zero errors.
+  - `cargo test --all-targets`: 147 passed, 0 failed across 27 suites.
+  - `cargo clippy --all-targets`: 0 errors, 15 warnings (down from 17 in round 1; 0 new warnings).
+  - `node --test tests/js`: 73 passed, 0 failed.
+
 
 
 

@@ -2,6 +2,8 @@
  * certificate-core.js - Pure business logic for truthful certificates and trainee achievements.
  * Reusable across Browser (window.CertificateCore) and Node.js (CommonJS) test runners.
  */
+(function (root) {
+'use strict';
 
 const ARABIC_STAGE_ORDINALS = [
   'المرحلة الأولى',
@@ -699,4 +701,7 @@ if (typeof module !== 'undefined' && module.exports) {
 
 if (typeof window !== 'undefined') {
   window.CertificateCore = CertificateCoreApi;
+} else if (root) {
+  root.CertificateCore = CertificateCoreApi;
 }
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));

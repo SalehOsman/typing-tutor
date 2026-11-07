@@ -1,170 +1,156 @@
-# Plan: FEAT-18 — Review fixes: truthful certificate numbers, session language, browser-mode security
+# Plan: FEAT-18 (Fix Round 1 — Task 010)
 
 ## 1. Approach & Rejected Alternative
 
 ### Chosen Approach
-1. **Single Real Session per Certificate Line (`assets/ui/certificate-core.js`, `assets/ui/app.js`)**:
-   - In `computeAchievements(history, targetWpm, catalog, language)`, track for each passed lesson and test:
-     - `best`: `{ net_wpm, accuracy, date_iso }` representing the single passing session with the highest `net_wpm` (ties broken by higher `accuracy`, then earlier `date_iso` via `compareDateStrings`).
-     - `firstPassDate`: earliest `date_iso` among passing sessions for that lesson/test.
-   - Remove the independent `bestNetWpm` and `bestAccuracy` maxima from `computeAchievements` and `certificateFor`.
-   - Update `certificateFor` and `openCertificateModal` so every certificate (`lesson`, `stage`, `course`, `test`, `achievements`) prints `best.net_wpm`, `best.accuracy`, and `best.date_iso` from that same session, and additionally shows `firstPassDate` ("first passed on <firstPassDate>" / "تاريخ أول اجتياز: <firstPassDate>").
-   - Update `tests/js/certificate_core.test.js:159-211` (recording the reason in `progress.md`) and add a dedicated test where highest speed and highest accuracy come from different passing sessions.
+1. **Finding 1 (Blocking) — Isolate Core Scripts in IIFEs & Verify Combined Load (`assets/ui/typing-core.js`, `assets/ui/dictation-core.js`, `assets/ui/certificate-core.js`, `assets/ui/app.js`, `tests/js/scripts_load_together.test.js`)**:
+   - Wrap `typing-core.js`, `dictation-core.js`, and `certificate-core.js` in strict IIFEs `(function (root) { 'use strict'; ... })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));` that expose ONLY `window.TypingCore` / `window.DictationCore` / `window.CertificateCore` (and `module.exports` when in CommonJS), leaking zero top-level `const`/`let`/`var`/`function` bindings into the global lexical scope.
+   - Remove the duplicate top-level `KEY_LABELS_ENGLISH`, `KEY_LABELS_ARABIC`, and `resolveInputKeyForExercise` implementation in `assets/ui/app.js`; have `app.js` reference `window.TypingCore.KEY_LABELS_ENGLISH`, `window.TypingCore.KEY_LABELS_ARABIC`, and `window.TypingCore.resolveInputKeyForExercise(e, currentChars, cursor, currentLanguage)`.
+   - Add `tests/js/scripts_load_together.test.js`: parse `assets/ui/index.html` for all `<script src="...">` tags in document order, run every script file in that exact order inside a single `vm.createContext(...)` with a minimal DOM/window stub, and assert:
+     - No exception is thrown when loading all scripts together.
+     - `window.TypingCore`, `window.DictationCore`, and `window.CertificateCore` exist with their expected APIs.
+     - `app.js` globals (`handleKeystroke`, `resetExerciseState`, `renderExerciseText`, `updateVisualGuide`, `checkBackendSaveStatus`, `sendIpc`, `cursor`) exist and are callable/defined.
+   - Record the Red failure on `403034c` (`SyntaxError: Identifier 'KEY_LABELS_ENGLISH' has already been declared`) before applying the IIFE fix, then record the Green pass after.
 
-2. **Session Training Language (`src/model/profile.rs`, `src/ui/ipc.rs`, `assets/ui/app.js`, `assets/ui/certificate-core.js`)**:
-   - Add `#[serde(default)] pub language: Option<String>` to `IpcRequest::SaveSessionResult` and `SessionRecord` (preserving backward-compatible deserialization in `RawRecord`).
-   - Update `saveSessionResult` in `assets/ui/app.js` to include `language: currentLanguage || 'arabic'` in both the in-memory `profile.history` record and the `SaveSessionResult` IPC payload. Also set `#exercise-title` in `loadLesson` and `loadTest` from the curriculum catalog titles.
-   - Update `computeAchievements(history, targetWpm, catalog, language)` to accept `language` (`'arabic'` or `'english'`, defaulting to catalog language if omitted):
-     - Records with `record.language` set count only when `record.language.toLowerCase() === language`.
-     - Legacy records without `record.language` count only when `record.lesson_title` (trimmed) equals a lesson/test title in that language's `catalog`; otherwise they are ignored for certificates while remaining in `profile.history`.
-   - Pass `currentLanguage` in all callers (`showSummaryModal`, `openCertificateModal`, `updateAnalyticsCertificateButton`).
+2. **Finding 2 — Unified Save-Status & IPC Error Response Shape (`src/ui/ipc.rs`, `src/ui/window.rs`, `src/ui/browser_server.rs`, `assets/ui/app.js`)**:
+   - Define a single canonical JSON shape `{ "ok": bool, "error": Option<String> }` via `format_save_status_json(last_error: Option<&str>) -> String` in `src/ui/ipc.rs` (producing `{"ok":true,"error":null}` on success and `{"ok":false,"error":"<msg>"}` on error).
+   - Use this exact helper in:
+     - `src/ui/window.rs` (`GET /api/save-status`),
+     - `src/ui/browser_server.rs` (`GET /api/save-status` and `POST /api/ipc` error responses when `save_atomic` fails, saving is blocked, or `handle_ipc_message` returns `IpcResponse::Error`).
+   - For `IpcResponse` in `src/ui/ipc.rs` / `POST /api/ipc` in `src/ui/browser_server.rs`: serialize IPC responses with `"ok": true, "error": null` on `Ok` and `"ok": false, "error": "<msg>"` on `Error`, so `app.js` checks a single shape (`resData && resData.ok === false && resData.error`) across both `checkBackendSaveStatus()` and `sendIpc()`.
+   - In a Rust test, assert that the Rust handler produces the exact JSON `{"ok":false,"error":"..."}` on save failure; in the JS test, pass that exact JSON fixture into `checkBackendSaveStatus` and `sendIpc` in the shared VM context and assert `#save-error-banner` is created, visible (`style.display === 'block'`), and displays the error message.
 
-3. **Browser-Mode Server Security (`Cargo.toml`, `src/ui/browser_server.rs`, `assets/ui/app.js`)**:
-   - Add `getrandom = "0.3"` to `Cargo.toml` (locks to cached `0.3.4` in `Cargo.lock`) and generate a 128-bit (16-byte, 32-hex-char) random token per launch from the OS RNG.
-   - Implement pure `pub fn check_request_allowed(method: &str, path: &str, headers: &[(&str, &str)], token: &str, port: u16) -> Result<(), u16>` in `src/ui/browser_server.rs`:
-     - Case-insensitive header lookup.
-     - `Host` must equal `127.0.0.1:<port>` or `localhost:<port>` for every path, else `Err(403)`.
-     - `Origin`, if present, must equal `http://127.0.0.1:<port>` or `http://localhost:<port>`, else `Err(403)`.
-     - Every `/api/*` path requires header `X-TT-Token` equal to `token` (with `/api/bye` additionally accepting query `?t=<token>` for `navigator.sendBeacon`), else `Err(403)`.
-     - `POST /api/ipc` requires `Content-Type` media type `application/json` (parameters such as `; charset=utf-8` allowed), else `Err(415)`.
-   - Harden `serve_connection`: read request/header lines with an 8 KiB per-line cap and 64-header count cap (returning HTTP `431 Request Header Fields Too Large` with JSON error and closing the connection when exceeded), call `check_request_allowed` before routing, and reply to rejected requests with a JSON error body (`{"error": ...}`).
-   - Pass `#t=<token>` in the browser launch URL fragment (`/index.html#t=<token>`, omitted from stderr logs). In `assets/ui/app.js`, read the fragment token into `browserLaunchToken` on load and send `X-TT-Token` on all `/api/*` fetches.
+3. **Findings 3 & 4 — Single Stateful Lam-Alef Key-Event Collector Without Short Timers (`assets/ui/typing-core.js`, `assets/ui/app.js`, `tests/js/typing_core.test.js`, `tests/js/scripts_load_together.test.js`)**:
+   - Implement `createKeyEventCollector()` in `assets/ui/typing-core.js` as the single stateful key-event state machine (with methods `keydown(ev)`, `keypress(ev)`, `keyup(ev)`, `flush()`, `reset()`):
+     - No timer (`setTimeout`) is ever used; the collector stays open after an `Unidentified` (or non-single-char, non-control) `keydown` until:
+       1. A 2-character Lam-Alef sequence (`لا`, `لآ`, `لإ`, `لأ`) is completed in `keypress` (which flushes immediately as one ligature stroke and suppresses any trailing `keypress` until `keyup`/next `keydown`), or
+       2. The matching `keyup` event arrives, or
+       3. The next `keydown` event arrives.
+     - Normal printable `keydown` (e.g. `'ب'` on `KeyF`) emits once on `keydown` and sets `suppressKeypressForCode` so its subsequent `keypress` is ignored (never double-counted).
+     - Stray single-char `keypress` (when no collector is open and the preceding `keydown` was not handled) emits that character once.
+     - `Unidentified` `keydown` followed by one non-Lam character (`keypress`) and then `keyup` (or next `keydown`) flushes and emits that character once.
+   - Refactor `collectKeyEventsToKeystrokes(events)` in `typing-core.js` to drive `createKeyEventCollector()`.
+   - Refactor `setupKeyboardListener()` in `assets/ui/app.js` to instantiate and drive `window.TypingCore.createKeyEventCollector()` directly (eliminating `pendingKeypressCollector`, the 25ms `setTimeout`, and `lastHandledKeydownCode` from `app.js`).
+   - Test both `createKeyEventCollector` and the live `app.js` window listeners against all required sequences, including an async test with a real 100 ms delay between `keydown Unidentified (KeyB)`, `keypress 'ل'`, and `keypress 'ا'`.
 
-4. **Browser Mode Lifetime, Save Error Surfacing & Coalescing (`src/ui/browser_server.rs`, `src/ui/ipc.rs`, `src/ui/window.rs`, `assets/ui/app.js`)**:
-   - Increase browser server idle timeout after client connection to 30 minutes (`1800` seconds).
-   - Add `/api/bye` endpoint scheduling a shutdown deadline after a grace period (e.g., 10 seconds, configurable in tests) that any subsequent request cancels (so pressing F5 / reloading the page does not kill the server), and register a `pagehide` listener in `assets/ui/app.js` calling `navigator.sendBeacon('/api/bye?t=' + encodeURIComponent(browserLaunchToken))`.
-   - In `ProfilePersistenceWorker` and `browser_server.rs`, append any save failure to `<data dir>/typing-tutor.log` and record the latest error in shared state (`last_save_error`).
-   - Surface save errors to the UI:
-     - In browser mode, `POST /api/ipc` returns HTTP 500 JSON `{ "status": "Error", "error": ... }` when `save_atomic` fails or saving is blocked.
-     - Expose `GET /api/save-status` in both WebView custom protocol (`window.rs`) and `browser_server.rs` returning `{ "ok": bool, "error": Option<String> }`.
-     - In `app.js`, check `/api/ipc` responses and `/api/save-status` after IPC mutations and display a visible, non-blocking error banner (`#save-error-banner`) when a save or `/api/ipc` call fails.
-   - Add a short coalesce window (15ms) and atomic `save_count` counter in `ProfilePersistenceWorker` so rapid sequential `enqueue_save` calls coalesce into a single disk write, and update `test_background_persistence_worker_saves_and_coalesces` to assert `worker.save_count() < enqueued_count` (which deterministically fails if saves are synchronous).
+4. **Finding 5 — Fail-Closed CSPRNG Token Generation (`src/ui/browser_server.rs`, `src/ui/window.rs`, `tests/browser_server_tests.rs`)**:
+   - Remove the `SystemTime` / `std::process::id()` fallback from `generate_browser_token` in `src/ui/browser_server.rs`.
+   - Implement `generate_browser_token_with<F>(fill_fn: F) -> Result<String, String>` and `generate_browser_token() -> Result<String, String>` using `getrandom::fill`.
+   - In `run_browser_fallback` and `window.rs`, if token generation fails (or if `state.token` is not a valid 32-hex-char token), refuse to start Universal Browser Mode and return a clear `Err` message (`"Refusing to start Universal Browser Mode: OS RNG failed to generate a secure launch token"`).
 
-5. **Sound Assets Documentation & Dead Code Removal (`assets/ui/sounds/README.md`, `assets/ui/typing-core.js`, `tests/js/typing_core.test.js`)**:
-   - Create `assets/ui/sounds/README.md` listing all 7 `.wav` files in `assets/ui/sounds/` and stating they are "provided by the project owner".
-   - Remove unused `waveform`, `frequency`, `duration`, and `envelope` fields from `getKeySoundProfile` and remove unused `createAppendedSpanIndices` from `assets/ui/typing-core.js`.
-   - Update sound tests in `tests/js/typing_core.test.js` to test what playback actually uses (`sampleUrl`, `spaceSampleUrl`, `gain`, `mute` returning `null`, and existence of sample files on disk).
+5. **Finding 6 — Comprehensive Socket-Level Security Tests (`tests/browser_server_tests.rs`)**:
+   - Extend the TCP socket-level tests against `start_browser_server_background` / `serve_connection` to verify over real `TcpStream` connections:
+     - `GET /index.html` with foreign `Host: evil.example:80` → HTTP `403 Forbidden`.
+     - `GET /api/dictations` with valid `Host` and `X-TT-Token`, but foreign `Origin: https://evil.example` → HTTP `403 Forbidden`.
+     - `POST /api/ipc` with valid `Host` and `X-TT-Token`, but `Content-Type: text/plain` → HTTP `415 Unsupported Media Type`.
+     - Valid requests (`GET /index.html`, `GET /api/dictations`, `POST /api/ipc` with `application/json`) → HTTP `200 OK`.
 
-6. **Consistent Scoring Rules, Text Version Counter & Event Listeners (`assets/ui/typing-core.js`, `assets/ui/certificate-core.js`, `assets/ui/app.js`, `assets/ui/index.html`)**:
-   - Keep Net WPM = `max(0, gross_wpm - errors_per_min)`.
-   - Unify default `target_wpm` fallback to **30** everywhere in JS, HTML, and Rust.
-   - Keep `accuracy` unrounded in `calculateTypingMetrics`, `applyKeystrokeStats`, and stored `SessionRecord` (never store rounded accuracy in the session record) so `isPassingSession` compares unrounded accuracy (`>= 90`, so `89.5%` fails), rounding only at the display/certificate layer.
-   - State the target speed on all certificates (`"الهدف: X ك/د"` in Arabic, `"Target: X WPM"` in English).
-   - Replace `currentChars.length !== currentText.length` with a `currentTextVersion` counter in `assets/ui/app.js`.
-   - Extract `resolveInputKeyForExercise` into `assets/ui/typing-core.js` with unit tests in `tests/js/typing_core.test.js`, and replace the inline `onclick` on `#btn-analytics-certificate` in `assets/ui/index.html` with `addEventListener` in `assets/ui/app.js`.
-
-7. **Requirement 12: Windows Arabic 101 Lam-Alef (`Unidentified` keydown + `keypress` sequence) (`assets/ui/typing-core.js`, `assets/ui/app.js`, `tests/js/typing_core.test.js`)**:
-   - Add pure functions `shouldCollectKeypressForKeydown`, `combineCollectedKeypressChars`, and `collectKeyEventsToKeystrokes` in `assets/ui/typing-core.js`:
-     - When a `keydown` has `key === "Unidentified"` (or any non-single-char value that is not a control/modifier key and not already a Lam-Alef ligature), collect the characters of subsequent `keypress` events belonging to that `keydown` (same `code`, before the next `keydown`/`keyup`).
-     - If the collected string is one of `لا` / `لآ` / `لإ` / `لأ`, feed it to `matchKeystroke` as ONE ligature keystroke (advancing 2 chars, stats +2 correct / +2 total, or 1 error on mismatch).
-     - Otherwise feed each collected char as its own keystroke.
-     - Keep the existing path for `keydown` events that already carry a printable key, and ignore their subsequent `keypress` events so normal keys are never double-counted.
-     - Keep visual keyboard guide highlighting `KeyB` (`data-key="لا"`) for all Lam-Alef forms (`لا`, `لآ`, `لإ`, `لأ`).
+6. **Findings 7, 8, 9, 10 — URL Hash Stripping, Constant-Time Token Check, Unrounded Net WPM Pass Rule, and Dead Fallback Removal (`assets/ui/app.js`, `src/ui/browser_server.rs`, `assets/ui/typing-core.js`, `assets/ui/certificate-core.js`)**:
+   - **Finding 7**: In `initBrowserLaunchToken()` (`assets/ui/app.js`), after reading `#t=<token>`, call `window.history.replaceState(null, '', (window.location.pathname || '/index.html') + (window.location.search || ''))` so the token does not remain in the URL bar or history.
+   - **Finding 8**: Implement `constant_time_eq(a: &str, b: &str) -> bool` in `src/ui/browser_server.rs` (XOR-accumulating byte comparison without early exit on content mismatch) and use it for both `X-TT-Token` header comparison and `/api/bye?t=` query token comparison.
+   - **Finding 9**: In `calculateTypingMetrics` (`assets/ui/typing-core.js`), return unrounded `netWpm` (`rawNet`) and unrounded `grossWpm` (`rawGross`) alongside unrounded `accuracy`. In `assets/ui/app.js`, store unrounded `net_wpm`, `gross_wpm`, and `accuracy` in the session record and pass unrounded values to `CertificateCore.isPassingSession` (so `29.5` WPM fails target `30`), rounding only when formatting text for DOM display (`updateStatsDisplay`, `showSummaryModal`, `updatePaceRacer`, `openCertificateModal`).
+   - **Finding 10**: Remove dead legacy `r.netWpm || 0` / `r.accuracy || 0` / `r.date` fallbacks from `assets/ui/app.js` (lines 2433, 2473, 2556, 2576) and `assets/ui/certificate-core.js`.
 
 ### Rejected Alternative
-- **Embedding the launch token into `index.html` on the server or passing it as a query string `/index.html?t=<token>`**:
-  - *Reason rejected*: A query parameter is sent over HTTP in the initial GET request, appears in `Referer` headers or server logs, and mutating `index.html` breaks static asset caching/hashing. Passing `/index.html#t=<token>` via URL fragment keeps the token purely client-side in browser memory and satisfies the requirement that it is never sent in URL requests or logs.
+- **Converting the frontend scripts to ES Modules (`<script type="module">`) instead of IIFEs**:
+  - *Reason rejected*: ES modules defer execution, do not expose top-level functions (`loadLesson`, `openSettingsModal`, etc.) to `window` for HTML event handlers, and break `require(...)` in Node's CommonJS test suite unless dual-packaged or transpiled. Wrapping `typing-core.js`, `dictation-core.js`, and `certificate-core.js` in classic IIFEs that assign `window.<Core>` and `module.exports` eliminates all global identifier collisions immediately while keeping both browser classic scripts and Node.js CommonJS tests simple and fast.
 
 ---
 
 ## 2. Files to Create or Change
 
-- `Cargo.toml` & `Cargo.lock`: Add `getrandom = "0.3"` (resolving to `0.3.4`).
-- `assets/ui/sounds/README.md` *(new)*: Document the 7 `.wav` files as provided by the project owner.
-- `assets/ui/certificate-core.js`:
-  - Default `targetWpm` fallback `30` in `isPassingSession`.
-  - Track `best: { net_wpm, accuracy, date_iso }` and `firstPassDate` per passed lesson/test in `computeAchievements(history, targetWpm, catalog, language)`.
-  - Filter records by `language` (and by exact catalog `lesson_title` match for legacy records without `language`).
-  - Include `targetWpm` and `best.*` on certificate models in `certificateFor`.
+- `tests/js/scripts_load_together.test.js` *(new)*: Loads all `<script src>` files from `assets/ui/index.html` in order into one `vm` context, tests combined script execution, `#t=` token hash stripping via `history.replaceState`, save-error banner display against the exact Rust JSON fixture, and live `app.js` Lam-Alef event sequences (including 100 ms delayed `keypress`).
 - `assets/ui/typing-core.js`:
-  - Remove dead `waveform`, `frequency`, `duration`, `envelope` from `getKeySoundProfile` and remove `createAppendedSpanIndices`.
-  - Keep `accuracy` unrounded in `calculateTypingMetrics` and `applyKeystrokeStats` (with `displayAccuracy` / display rounding in UI).
-  - Export pure `resolveInputKeyForExercise` for keyboard-layout remapping.
+  - Wrap entire file in an IIFE exposing only `window.TypingCore` and `module.exports`.
+  - Add `createKeyEventCollector()` stateful helper (no short timer; open until 2-char Lam-Alef completion, `keyup`, or next `keydown`; handles stray single-char `keypress` once) and make `collectKeyEventsToKeystrokes` delegate to it.
+  - Return unrounded `netWpm` and `grossWpm` in `calculateTypingMetrics`.
+- `assets/ui/dictation-core.js`:
+  - Wrap entire file in an IIFE exposing only `window.DictationCore` and `module.exports`.
+- `assets/ui/certificate-core.js`:
+  - Wrap entire file in an IIFE exposing only `window.CertificateCore` and `module.exports`.
+  - Remove dead `netWpm` / `accuracy` / `date` duplicate properties from `certificateFor` rows (keeping canonical `best: { net_wpm, accuracy, date_iso }` and `firstPassDate`).
 - `assets/ui/app.js`:
-  - Parse `#t=<token>` fragment into `browserLaunchToken` and send `X-TT-Token` on all `/api/*` requests.
-  - Register `pagehide` listener sending `navigator.sendBeacon('/api/bye?t=...')`.
-  - Surface `/api/ipc` and background save errors via non-blocking `#save-error-banner`.
-  - Send `language: currentLanguage || 'arabic'` in `SaveSessionResult` and pass `currentLanguage` to `computeAchievements`.
-  - Unify default `target_wpm` fallback to `30`, display `best.*` + `firstPassDate` + `"الهدف: X ك/د"` on certificates, round accuracy only for display, replace `currentChars.length !== currentText.length` with `currentTextVersion`, wire `TypingCore.resolveInputKeyForExercise`, and attach `addEventListener` to `#btn-analytics-certificate`.
-- `assets/ui/index.html`:
-  - Change default `#input-target-wpm` value and `#analytics-target-badge` text from `40` to `30`.
-  - Remove inline `onclick` from `#btn-analytics-certificate`.
-- `src/model/profile.rs`:
-  - Add `#[serde(default)] pub language: Option<String>` to `SessionRecord` (and `RawRecord` in custom `Deserialize`).
+  - Remove duplicate `KEY_LABELS_ENGLISH`, `KEY_LABELS_ARABIC`, and duplicate `resolveInputKeyForExercise` body; use `window.TypingCore.*`.
+  - Strip `#t=` hash with `window.history.replaceState` in `initBrowserLaunchToken()`.
+  - Drive `window.TypingCore.createKeyEventCollector()` in `setupKeyboardListener()` with zero timer and zero state-machine duplication.
+  - Use unified `{ ok, error }` response shape in `checkBackendSaveStatus()` and `sendIpc()`.
+  - Keep `netWpm` and `grossWpm` unrounded in `checkCompletion` / `saveSessionResult` / `isPassingSession`, rounding only for DOM display strings.
+  - Remove dead `r.netWpm` / `r.accuracy` fallbacks in `openCertificateModal`.
 - `src/ui/ipc.rs`:
-  - Add `#[serde(default)] language: Option<String>` to `IpcRequest::SaveSessionResult` and pass it into `SessionRecord`.
-  - Update `ProfilePersistenceWorker` with 15ms coalescing window, `save_count`, `last_save_error`, and logging of save failures to `<data dir>/typing-tutor.log`.
-- `src/ui/browser_server.rs`:
-  - Add `token: String`, `port: u16`, `shutdown_requested: Arc<AtomicBool>`, and `last_save_error: Arc<Mutex<Option<String>>>` to `BrowserServerState`.
-  - Implement `check_request_allowed(method, path, headers, token, port) -> Result<(), u16>`.
-  - Enforce 64-header count cap and 8 KiB header line cap (`431` response) in `serve_connection`, call `check_request_allowed` first, and return JSON error responses on rejection.
-  - Handle `/api/bye` shutdown, `/api/save-status`, `<data dir>/typing-tutor.log` error logging, 500 JSON error on `POST /api/ipc` save failure, 128-bit OS RNG token generation, `#t=<token>` launch URL, and 30-minute idle timeout.
+  - Add `format_save_status_json(last_error: Option<&str>) -> String` producing `{"ok":true,"error":null}` or `{"ok":false,"error":"..."}`.
 - `src/ui/window.rs`:
-  - Wire `/api/save-status` into the custom `"app"` protocol handler and initialize new `BrowserServerState` fields.
-- `tests/js/certificate_core.test.js`:
-  - Update `test_compute_achievements_best_of_several_passes_and_failing_retry` for `best: { net_wpm, accuracy, date_iso }` and add tests for split best speed vs best accuracy sessions, session language filtering, legacy title attribution, unrounded accuracy boundary (`89.5%`), default target `30`, and certificate target display.
+  - Use `format_save_status_json` in `/api/save-status`.
+  - Handle `generate_browser_token() -> Result<String, String>` fail-closed when entering browser fallback mode.
+- `src/ui/browser_server.rs`:
+  - Make `generate_browser_token() -> Result<String, String>` and `generate_browser_token_with` fail closed without any `SystemTime` / `pid` fallback; refuse to start in `run_browser_fallback` if token generation failed or token is invalid.
+  - Use `constant_time_eq` for token comparisons in `check_request_allowed`.
+  - Use `format_save_status_json` for `/api/save-status` and `/api/ipc` errors so all error responses share `{ "ok": false, "error": "<msg>" }`.
 - `tests/js/typing_core.test.js`:
-  - Update sound profile tests for `sampleUrl`/`spaceSampleUrl`/`gain`/`mute`, remove dead `createAppendedSpanIndices` test, add unrounded accuracy test (`89.5%`), and add tests for `resolveInputKeyForExercise`.
-- `tests/ipc_profile_tests.rs` & `tests/profile_tests.rs` & `tests/profile_store_tests.rs`:
-  - Add Rust round-trip serialization/deserialization and IPC tests for `SessionRecord.language` (`Some("arabic")`, `Some("english")`, and legacy `None`).
+  - Add unit tests for `createKeyEventCollector` (Unidentified/KeyB -> ل + ا -> one `لا` with +2/+2; Shift+B -> ل + آ -> `لآ`; 100 ms delayed keypress events -> still one `لا`; normal letter keydown + keypress -> counted once; Unidentified keydown + one non-Lam char -> that char once; stray single-char keypress -> counted once) and unrounded `netWpm` (e.g. `29.5` WPM).
+- `tests/js/certificate_core.test.js`:
+  - Add test verifying unrounded `net_wpm: 29.5` fails target `30` in `isPassingSession` and `computeAchievements`.
 - `tests/browser_server_tests.rs`:
-  - Add unit and socket tests for `check_request_allowed` (missing/wrong `Host`, foreign `Origin`, missing/wrong `X-TT-Token`, wrong `Content-Type` on `POST /api/ipc`, valid requests, `/api/bye` query token, header count > 64 and header line > 8 KiB returning `431`, and `/api/ipc` save error surfacing + `typing-tutor.log`).
-- `tests/user_ipc_tests.rs`:
-  - Update `test_background_persistence_worker_saves_and_coalesces` to prove asynchronous coalescing (`save_count < enqueued`) and test save failure logging to `typing-tutor.log` and `last_save_error()`.
-- `tests/ui_integration_tests.rs`:
-  - Verify `#btn-analytics-certificate` has no inline `onclick` and `assets/ui/sounds/README.md` exists and documents all 7 `.wav` files.
-- `feature_list.json`, `progress.md`, `session-handoff.md`: Update state, test change explanations, and "How to try it".
+  - Add test for fail-closed `generate_browser_token_with` and `run_browser_fallback` refusing to start on RNG failure.
+  - Add test for `constant_time_eq`.
+  - Add test asserting the exact JSON output of `/api/save-status` and `/api/ipc` on save failure (`{"ok":false,"error":"..."}`).
+  - Expand socket-level tests to cover: foreign `Host` on `GET /index.html` → 403; foreign `Origin` on `GET /api/dictations` → 403; `POST /api/ipc` with `Content-Type: text/plain` → 415; valid requests → 200.
+- `feature_list.json`, `progress.md`, `session-handoff.md`: Update verification evidence, progress log, and manual verification notes.
 
 ---
 
 ## 3. Named Tests to Write (TDD: Red → Green → Refactor)
 
-1. **Certificate Single Best Session & Split Speed/Accuracy (`tests/js/certificate_core.test.js`)**:
-   - `test_compute_achievements_best_of_several_passes_and_failing_retry` (updated): asserts `ach.lessons[0].best` equals `{ net_wpm: 48, accuracy: 97, date_iso: '2026-11-03T10:00:00Z' }` and `firstPassDate` equals `'2026-11-02T09:00:00Z'`.
-   - `test_compute_achievements_split_best_speed_and_best_accuracy_keeps_one_real_session`: Session A has 50 WPM / 91% on day 1, Session B has 44 WPM / 99% on day 2, Session C has 50 WPM / 96% on day 3; asserts `best` is Session C (`{ net_wpm: 50, accuracy: 96, date_iso: day 3 }`), `firstPassDate` is day 1, and `certificateFor` prints Session C's speed, accuracy, and date together without mixing 99% from Session B.
-2. **Session Language Filtering & Legacy Title Attribution (`tests/js/certificate_core.test.js` & `tests/ipc_profile_tests.rs`)**:
-   - `test_ipc_save_session_result_round_trips_language_and_defaults_legacy_none` (Rust, `tests/ipc_profile_tests.rs`): verifies `SaveSessionResult` with `language: Some("english")` and legacy JSON without `language` round-trip through `SessionRecord` (`Some("english")` and `None`).
-   - `test_compute_achievements_filters_by_language_and_prevents_cross_language_stage_completion` (JS): English pass on Lesson 2 does not complete Arabic Stage 1 (which has Arabic Lesson 1 passed), and vice versa.
-   - `test_compute_achievements_legacy_records_without_language_match_by_catalog_title_only` (JS): legacy record without `language` counts when `lesson_title` matches a title in the active language's catalog, and is ignored when `lesson_title` is from the other language or unknown.
-3. **Browser-Mode Server Security (`tests/browser_server_tests.rs`)**:
-   - `test_check_request_allowed_rejects_bad_or_missing_host_with_403`: missing `Host`, wrong port, or foreign host returns `Err(403)`.
-   - `test_check_request_allowed_rejects_foreign_origin_with_403`: `Origin: https://evil.example` or `Origin: null` returns `Err(403)`, while `http://127.0.0.1:<port>`, `http://localhost:<port>`, or absent `Origin` passes.
-   - `test_check_request_allowed_requires_token_on_all_api_routes`: `/api/profile`, `/api/ipc`, `/api/dictations` without `X-TT-Token` or with wrong token return `Err(403)`; static `/index.html` without token succeeds when `Host` is valid; `/api/bye?t=<token>` succeeds only for `/api/bye`.
-   - `test_check_request_allowed_requires_json_content_type_on_post_ipc_with_415`: `POST /api/ipc` with `text/plain` or missing `Content-Type` returns `Err(415)`, while `application/json` and `application/json; charset=utf-8` return `Ok(())`.
-   - `test_serve_connection_enforces_header_caps_and_check_request_allowed`: TCP test verifying >64 headers or >8 KiB header line returns HTTP `431` JSON error, unauthorized request returns HTTP `403` JSON error, and valid `/api/bye?t=<token>` schedules grace-period shutdown.
-   - `test_bye_grace_period_cancelled_by_request_and_exits_on_silence`: verifies that `/api/bye` followed by a request before the grace deadline cancels shutdown (server stays up), while `/api/bye` followed by silence past the grace deadline exits the server.
-4. **Persistence Coalescing & Save Failure Surfacing (`tests/user_ipc_tests.rs` & `tests/browser_server_tests.rs`)**:
-   - `test_background_persistence_worker_saves_and_coalesces` (Rust): enqueues 10 rapid updates and asserts `worker.save_count() < 10` (and `>= 1`), failing if saves were synchronous.
-   - `test_background_persistence_worker_logs_and_reports_save_failure` (Rust): forces `save_atomic` failure (e.g. target path is a directory), verifies `worker.last_save_error().is_some()` and `<data dir>/typing-tutor.log` contains the error message.
-   - `test_browser_server_post_ipc_surfaces_save_failure_and_writes_log` (Rust): when saving fails or is blocked, `POST /api/ipc` returns error status/payload and writes `<data dir>/typing-tutor.log`.
-5. **Dead Code Removal & Real Sound Playback Profile Tests (`tests/js/typing_core.test.js`)**:
-   - `test_get_key_sound_profile_returns_sample_urls_gain_and_no_dead_oscillator_fields`: verifies `mechanical`, `typewriter`, `soft`, `mute`, and unknown fallback return exact `.wav` sample URLs and gains, sample files exist on disk, `waveform`/`frequency`/`envelope` are undefined, and `createAppendedSpanIndices` is removed.
-6. **Scoring Rules: Unrounded Accuracy >= 90, Default Target 30, Certificate Target Text (`tests/js/typing_core.test.js` & `tests/js/certificate_core.test.js`)**:
-   - `test_unrounded_accuracy_89_point_5_fails_pass_rule`: 179/200 keystrokes gives `accuracy = 89.5` in `calculateTypingMetrics`, and `isPassingSession({ net_wpm: 45, accuracy: 89.5 }, 30)` returns `false`.
-   - `test_default_target_wpm_is_30_and_certificates_state_target`: verifies `isPassingSession({ net_wpm: 30, accuracy: 90 })` defaults to target `30`, and `certificateFor` outputs `"الهدف: 30 ك/د"` / `"Target: 30 WPM"`.
-7. **Keyboard Layout Remapping, Windows Lam-Alef (`Unidentified` + `keypress`) & No Inline Analytics Certificate Handler (`tests/js/typing_core.test.js` & `tests/ui_integration_tests.rs`)**:
-   - `test_resolve_input_key_for_exercise_remaps_arabic_and_english_layouts_and_digits`: tests Arabic-to-English remapping, English-to-Arabic remapping (including Shift and Lam-Alef), Digit0..Digit9 numeral matching, and invalid/empty inputs.
-   - `test_unidentified_keyb_keypress_sequence_combines_lam_alef_ligatures_and_prevents_double_counting`: tests the exact Windows Arabic 101 sequence (`keydown Unidentified KeyB` + `keypress 'ل'` + `keypress 'ا'` → one `'لا'` ligature keystroke advancing 2 with +2/+2 stats; `Shift+B` with `'ل'` + `'آ'` → `'لآ'`, `'ل'` + `'إ'` → `'لإ'`, `'ل'` + `'أ'` → `'لأ'`; non-ligature multi-keypress → individual keystrokes; and normal printable `keydown` followed by its `keypress` counting once).
-   - `test_ui_certificate_core_and_truthful_certificates_integrity` (updated): asserts `#btn-analytics-certificate` has no inline `onclick`, `currentChars.length !== currentText.length` is absent from `app.js`, and `assets/ui/sounds/README.md` lists all 7 `.wav` files as provided by the project owner.
+1. **Combined Script Loading in One VM Context (`tests/js/scripts_load_together.test.js`)**:
+   - `test_all_index_html_scripts_load_in_single_vm_context_without_collision`: reads `<script src>` from `assets/ui/index.html`, loads all 4 scripts in order in one `vm` context, asserts no `SyntaxError` or runtime exception, and verifies `TypingCore`, `DictationCore`, `CertificateCore`, `handleKeystroke`, `resetExerciseState`, `updateVisualGuide`, and `cursor` exist.
+2. **Unified Save-Status & IPC Error Banner (`tests/browser_server_tests.rs` & `tests/js/scripts_load_together.test.js`)**:
+   - `test_save_status_and_ipc_error_produce_unified_json_shape` (Rust, `tests/browser_server_tests.rs`): asserts `GET /api/save-status` and `POST /api/ipc` on save failure produce exact JSON `{"ok":false,"error":"..."}` and `{"ok":true,"error":null}` when healthy.
+   - `test_save_error_banner_appears_on_rust_save_status_and_ipc_error_fixture` (JS, `tests/js/scripts_load_together.test.js`): feeds the exact Rust JSON fixture `{"ok":false,"error":"Failed to save profile store atomically: Access is denied."}` to `checkBackendSaveStatus()` and `sendIpc()` and asserts `#save-error-banner` is visible (`display === 'block'`) with the error text.
+3. **Stateful Lam-Alef Collector & Live App Key Listeners (`tests/js/typing_core.test.js` & `tests/js/scripts_load_together.test.js`)**:
+   - `test_stateful_key_event_collector_sequences_and_stray_keypress` (`tests/js/typing_core.test.js`): tests `createKeyEventCollector` on:
+     - `Unidentified/KeyB` → `keypress ل` → `keypress ا` → one `لا` (+2/+2 stats),
+     - `Shift+KeyB` → `keypress ل` → `keypress آ` → one `لآ`,
+     - normal letter `keydown` + `keypress` → counted once,
+     - `Unidentified` `keydown` + one non-Lam char (`keypress 'ب'`) + `keyup` → `'ب'` once,
+     - stray single-char `keypress` (no collector, `keydown` not handled) → counted once.
+   - `test_stateful_key_event_collector_with_100ms_gap_and_live_app_listeners` (`tests/js/scripts_load_together.test.js`): async test with a real 100 ms delay between `keydown Unidentified (KeyB)`, `keypress 'ل'`, and `keypress 'ا'` dispatched to `app.js` window listeners on text `"لا"`, asserting cursor advances by 2 and stats are `correctKeystrokes === 2, totalKeystrokes === 2`.
+4. **Fail-Closed Token Generation (`tests/browser_server_tests.rs`)**:
+   - `test_generate_browser_token_fails_closed_when_rng_fails`: injects a failing RNG closure into `generate_browser_token_with` and passes an empty/failed token state to `run_browser_fallback`, asserting both return `Err` with a clear message and never fall back to time/pid.
+5. **Socket-Level Security Cases (`tests/browser_server_tests.rs`)**:
+   - `test_socket_level_host_origin_content_type_and_valid_requests`: sends raw HTTP requests over `TcpStream` to the running background server and asserts:
+     - `GET /index.html` with `Host: evil.example` → `403`,
+     - `GET /api/dictations` with `Origin: https://evil.example` → `403`,
+     - `POST /api/ipc` with `Content-Type: text/plain` → `415`,
+     - valid `GET /index.html` and `GET /api/dictations` and `POST /api/ipc` (`application/json`) → `200`.
+6. **URL Hash Stripping, Constant-Time Compare, Unrounded Net WPM Pass Rule & No Dead Fallbacks (`tests/js/scripts_load_together.test.js`, `tests/js/typing_core.test.js`, `tests/js/certificate_core.test.js`, `tests/browser_server_tests.rs`)**:
+   - `test_init_browser_launch_token_strips_hash_with_history_replace_state` (`tests/js/scripts_load_together.test.js`): verifies `window.history.replaceState` is called to strip `#t=<token>` after reading the token.
+   - `test_constant_time_token_comparison` (`tests/browser_server_tests.rs`): verifies `constant_time_eq` matches identical tokens and rejects different lengths or single-bit differences.
+   - `test_unrounded_net_wpm_29_point_5_fails_target_30` (`tests/js/typing_core.test.js` & `tests/js/certificate_core.test.js`): verifies `calculateTypingMetrics` returns unrounded `netWpm: 29.5` (e.g. 295 keystrokes in 120s with 0 errors, or 177 keystrokes in 60s with 5.9 penalty) and `isPassingSession({ net_wpm: 29.5, accuracy: 98 }, 30)` returns `false`.
 
 ---
 
 ## 4. Execution Steps (in Order)
 
-1. Submit this plan via `maestro_checkpoint` and wait for `APPROVED`.
-2. Create and switch to branch `feature/FEAT-18` from `main` (`57435fd`).
-3. **Item 1 & 8 (Certificates & Scoring Rules)**:
-   - Write failing tests in `tests/js/certificate_core.test.js` and `tests/js/typing_core.test.js` (Red).
-   - Update `assets/ui/certificate-core.js`, `assets/ui/typing-core.js`, `assets/ui/app.js`, and `assets/ui/index.html` for single-session `best`, default target `30`, unrounded accuracy comparison, and `"الهدف: X ك/د"` on certificates (Green).
-4. **Item 2 (Session Language)**:
-   - Write failing Rust tests in `tests/ipc_profile_tests.rs` and JS tests in `tests/js/certificate_core.test.js` (Red).
-   - Add `language: Option<String>` to `SessionRecord` and `IpcRequest::SaveSessionResult`, update `app.js` and `computeAchievements` language filtering (Green).
-5. **Item 3, 4 & 5 (Browser-Mode Security, Lifetime, Save Error Surfacing & Worker Coalescing)**:
-   - Write failing tests in `tests/browser_server_tests.rs` and `tests/user_ipc_tests.rs` (Red).
-   - Add `getrandom = "0.3"` to `Cargo.toml`, implement `check_request_allowed`, header caps (`431`), token fragment launch URL, 30-minute idle timeout, `/api/bye` beacon, `<data dir>/typing-tutor.log` logging, `/api/save-status`, worker coalescing window + `save_count`, and UI error banner in `app.js` (Green).
-6. **Item 6, 7, 9, 10 (Sounds README, Dead Code Removal, Text Version Counter, Remapping Tests & Event Listener)**:
-   - Write failing tests in `tests/js/typing_core.test.js` and `tests/ui_integration_tests.rs` (Red).
-   - Create `assets/ui/sounds/README.md`, remove dead sound/span fields from `typing-core.js`, extract `resolveInputKeyForExercise`, replace `currentChars.length !== currentText.length` with `currentTextVersion`, and bind `#btn-analytics-certificate` via `addEventListener` (Green).
-7. Run full verification: `node --test tests/js`, `cargo build --release && cargo test --all-targets`, and `cargo clippy --all-targets`.
-8. Update `feature_list.json` (`status: "passing"` with evidence, without setting `review`), `progress.md` (including reasons for modified/removed tests), and `session-handoff.md` ("How to try it").
-9. Commit changes on `feature/FEAT-18` and write `.maestro/reports/task-009.done.md` as the very last step.
+1. Submit this plan via `maestro_checkpoint` (`kind: "plan"`, `task_id: "010"`) and wait for `APPROVED`.
+2. Ensure working branch is `feature/FEAT-18` (tip `403034c`).
+3. **Step 1 (Finding 1 — Scripts load together)**:
+   - Create `tests/js/scripts_load_together.test.js` and run `node --test tests/js/scripts_load_together.test.js` on `403034c` to capture the Red `SyntaxError: Identifier 'KEY_LABELS_ENGLISH' has already been declared` output.
+   - Wrap `typing-core.js`, `dictation-core.js`, and `certificate-core.js` in IIFEs and remove duplicate top-level declarations in `app.js`. Re-run to verify Green.
+4. **Step 2 (Finding 2 — Unified save-status / ipc-error shape & banner)**:
+   - Add failing Rust test `test_save_status_and_ipc_error_produce_unified_json_shape` and JS test `test_save_error_banner_appears_on_rust_save_status_and_ipc_error_fixture` (Red).
+   - Implement `format_save_status_json` in `src/ui/ipc.rs`, wire into `window.rs`, `browser_server.rs`, and `app.js` (Green).
+5. **Step 3 (Findings 3 & 4 — Stateful Lam-Alef collector without short timer)**:
+   - Add failing tests for `createKeyEventCollector` (including 100 ms gap, stray single-char keypress, Unidentified + non-Lam char, normal letter keydown+keypress) in `tests/js/typing_core.test.js` and `tests/js/scripts_load_together.test.js` (Red).
+   - Implement `createKeyEventCollector` in `typing-core.js` and wire `app.js` to use it directly (Green).
+6. **Step 4 (Findings 5, 6, 8 — Fail-closed token, constant-time compare, socket-level tests)**:
+   - Add failing Rust tests in `tests/browser_server_tests.rs` for fail-closed RNG error, `constant_time_eq`, and the 4 socket-level cases (Red).
+   - Update `src/ui/browser_server.rs` and `src/ui/window.rs` (Green).
+7. **Step 5 (Findings 7, 9, 10 — Strip `#t=` hash, unrounded net WPM pass check, remove dead fallbacks)**:
+   - Add failing JS tests for `history.replaceState`, unrounded `netWpm` (`29.5` failing target `30`), and removal of dead fallbacks (Red).
+   - Update `assets/ui/typing-core.js`, `assets/ui/certificate-core.js`, and `assets/ui/app.js` (Green).
+8. **Step 6 (Full Verification & Manual Check)**:
+   - Run `node --test tests/js`, `cargo build --release && cargo test --all-targets`, and `cargo clippy --all-targets`.
+   - Run the release binary with isolated temp `APPDATA`/`LOCALAPPDATA`, verify the UI loads with zero script errors in console and that a lesson can be typed.
+9. **Step 7 (State Files, Commit & Report)**:
+   - Update `feature_list.json`, `progress.md`, and `session-handoff.md`.
+   - Commit changes on `feature/FEAT-18`.
+   - Write `.maestro/reports/task-010.done.md` as the very last step.
