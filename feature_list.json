@@ -129,7 +129,8 @@
     "description": "Pure certificate-core.js module (isPassingSession, computeAchievements, certificateFor, resolveSummaryCertificateRequests) computing earned lesson, stage, course, speed test, and comprehensive trainee achievements certificates strictly from real history records and catalog without unmeasured claims or invented fallback values. Summary modal offers highest earned certificate with switcher for narrower ones; Analytics modal offers Issue Achievements Certificate button (disabled when no passes exist). Full bilingual Arabic and English UI support.",
     "verification": "cargo build --release && cargo test --all-targets",
     "status": "passing",
-    "evidence": "cargo build --release && cargo test --all-targets passed: 129 tests passed across 27 Rust suites (100% green) and 61/61 Node.js unit tests in tests/js passed. Standalone release executable built at target/release/typing-tutor.exe."
+    "evidence": "cargo build --release && cargo test --all-targets passed: 129 tests passed across 27 Rust suites (100% green) and 61/61 Node.js unit tests in tests/js passed. Standalone release executable built at target/release/typing-tutor.exe.",
+    "review": "accepted"
   },
   {
     "id": "GAP-01",
