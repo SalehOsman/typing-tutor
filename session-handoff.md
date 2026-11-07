@@ -46,7 +46,7 @@
 ---
 
 ## Quality Gate Verification (FEAT-13)
-- **Test Suite**: 21 test suites, 43/43 tests passing (100% green).
+- **Test Suite**: 22 test suites, 44/44 tests passing (100% green).
 - **Binary**: Standalone release executable at `target/release/typing-tutor.exe` (27.2 MB).
 - **Rebranding Compliance**: Zero occurrences of legacy brand names across `src/`, `tests/`, `assets/ui/`, `Cargo.toml`, `installer.iss`, and launchers.
 
@@ -56,7 +56,7 @@
    ```powershell
    cargo test --all-targets
    ```
-   All 21 test suites and 43 tests will pass.
+   All 22 test suites and 44 tests will pass.
 
 2. **Verify Storage Migration Tests Specifically**:
    ```powershell
