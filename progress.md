@@ -657,5 +657,40 @@
     3. Words War input: typed "abc" successfully into `#game-word-input` (`value === "abc"`).
     4. Multi-line article: typed line 1, pressed Enter on `\n`, typed line 2, pressed Enter on `\n`, typed line 3, completed exercise with `summaryVisible: true`.
 
+## 2026-11-07 - FEAT-23: Header Font Picker Readable in Dark Mode (Task 017)
+
+- **Completed FEAT-23 Implementation (Task 017)**:
+  - **1. Native Theme Synchronization via `color-scheme`**:
+    - Declared `color-scheme: light;` on `:root` and `[data-theme="light"]` in `assets/ui/style.css`.
+    - Declared `color-scheme: dark;` on `[data-theme="dark"]` in `assets/ui/style.css`.
+    - Tells the WebView2/Chromium rendering engine to render native controls, scrollbars, and select drop-down popups in the matching theme mode.
+  - **2. Themed Option Background & Text Color**:
+    - Added CSS rule in `assets/ui/style.css`:
+      ```css
+      .font-select option {
+        background-color: var(--card-bg);
+        color: var(--text-main);
+      }
+      ```
+    - In light mode: options get `rgba(255, 255, 255, 0.85)` background and `#1f1f1f` text.
+    - In dark mode: options get `rgba(32, 32, 32, 0.9)` background and `#f0f0f0` text.
+    - The closed control `.font-select` preserves `background: transparent; color: var(--text-main);` in the header bar with zero visual drift.
+  - **3. Invariance for Other Selects & Controls (Reviewer Note)**:
+    - Verified `.pref-select` (6 settings selects), `.dictation-speed-select`, `.form-group select`, text inputs, and scrollbars retain their styling and computed properties in light and dark mode without regressions.
+  - **4. TDD Test Suites (Rust & Node.js)**:
+    - Added `tests/ui_font_picker_theme_tests.rs` (5 tests) verifying static CSS declarations, closed control transparency, other select invariance, and error path scanner rejection.
+    - Added `tests/js/font_picker_theme.test.js` (5 tests) verifying theme tokens, color-scheme rules, and invalid CSS error path.
+  - **5. Real WebView2 CDP Verification & Screenshot**:
+    - Spawned release binary `target/release/typing-tutor.exe` with isolated temporary `%APPDATA%` and `%LOCALAPPDATA%` on CDP port 9333.
+    - Verified computed styles:
+      - Light mode: font option bg `rgba(255, 255, 255, 0.85)`, color `rgb(31, 31, 31)`; select bg `rgba(0, 0, 0, 0)`.
+      - Dark mode: font option bg `rgba(32, 32, 32, 0.9)`, color `rgb(240, 240, 240)`; select bg `rgba(0, 0, 0, 0)`.
+      - Values differ across themes and match the active theme tokens.
+    - Captured screenshot of open picker in dark mode at `C:\Users\saleh\.gemini\antigravity\brain\a841424f-2696-4bbf-a763-a0602144cbb0\font-picker-dark-mode.png`.
+- **Verification Summary**:
+  - `cargo build --release && cargo test --all-targets`: Passed 100% green (158 tests passed across 29 test suites, 0 failed).
+  - `node --test tests/js/*.test.js`: Passed 100% green (164 tests passed across 9 test suites, 0 failed).
+  - `cargo clippy --all-targets`: 0 errors, 15 pre-existing warnings (0 new warnings).
+
 
 

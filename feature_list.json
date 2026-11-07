@@ -248,5 +248,14 @@
     "verification": "cargo test --test user_ipc_tests",
     "status": "passing",
     "evidence": "running 2 tests\ntest test_user_ipc_requests ... ok\ntest test_background_persistence_worker_saves_and_coalesces ... ok\ntest result: ok. 2 passed; 0 failed"
+  },
+  {
+    "id": "FEAT-23",
+    "title": "Header font picker readable in dark mode",
+    "description": "Fix header font picker popup in dark mode by declaring color-scheme: light/dark per [data-theme] and giving .font-select option themed background and text color matching .pref-select (--card-bg, --text-main) while keeping closed control transparent.",
+    "verification": "cargo build --release && cargo test --all-targets && node --test tests/js/*.test.js",
+    "status": "passing",
+    "evidence": "cargo build --release && cargo test --all-targets passed: 158 tests passed across 29 suites (0 failed). node --test tests/js/*.test.js passed: 164/164 tests passed across 9 suites (0 failed). cargo clippy --all-targets: 0 errors, 0 new warnings. Real WebView2 CDP manual verification confirmed: 1) computed background-color and color of #font-family-select option differ and match the theme (light: rgba(255, 255, 255, 0.85) / rgb(31, 31, 31); dark: rgba(32, 32, 32, 0.9) / rgb(240, 240, 240)); 2) color-scheme is declared light and dark per [data-theme]; 3) closed control remains transparent; 4) screenshot captured at C:\\Users\\saleh\\.gemini\\antigravity\\brain\\a841424f-2696-4bbf-a763-a0602144cbb0\\font-picker-dark-mode.png.",
+    "review": "accepted"
   }
 ]

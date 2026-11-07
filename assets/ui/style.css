@@ -36,6 +36,7 @@
 }
 
 :root {
+  color-scheme: light;
   --primary-color: #0078d4;
   --primary-hover: #106ebe;
   --accent-color: #ffaa00;
@@ -54,6 +55,10 @@
   --font-family: 'Cairo', 'Almarai', 'Segoe UI', Tahoma, sans-serif;
   --font-ui: 'Cairo', 'Almarai', 'Segoe UI', Tahoma, sans-serif;
   --font-size-base: 24px;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
 }
 
 html[lang="ar"],
@@ -842,6 +847,11 @@ html[dir="ltr"] #btn-modal-next svg {
   padding: 4px 6px;
   cursor: pointer;
   outline: none;
+}
+
+.font-select option {
+  background-color: var(--card-bg);
+  color: var(--text-main);
 }
 
 .icon-btn {
@@ -2022,6 +2032,7 @@ html[dir="ltr"] #btn-modal-next svg {
 
 /* ================= Dark Mode Fluent Theme ================= */
 [data-theme="dark"] {
+  color-scheme: dark;
   --primary-color: #2b88d8;
   --primary-hover: #4ba0ea;
   --accent-color: #ffb92e;
