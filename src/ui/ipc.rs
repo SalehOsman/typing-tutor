@@ -135,3 +135,91 @@ pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcRespo
         }
     }
 }
+
+use std::path::PathBuf;
+use std::sync::mpsc::{self, Sender};
+use std::thread::{self, JoinHandle};
+
+enum PersistenceCommand {
+    Save(ProfileStore),
+    Flush(Sender<()>),
+    Shutdown,
+}
+
+/// Asynchronous background persistence worker that offloads `ProfileStore::save_atomic`
+/// from the UI thread and coalesces rapid sequential updates into atomic disk writes.
+pub struct ProfilePersistenceWorker {
+    tx: Option<Sender<PersistenceCommand>>,
+    handle: Option<JoinHandle<()>>,
+}
+
+impl ProfilePersistenceWorker {
+    pub fn spawn(target_path: PathBuf) -> Self {
+        let (tx, rx) = mpsc::channel::<PersistenceCommand>();
+        let handle = thread::spawn(move || {
+            while let Ok(cmd) = rx.recv() {
+                match cmd {
+                    PersistenceCommand::Save(mut latest_store) => {
+                        let mut pending_flushes = Vec::new();
+                        let mut should_shutdown = false;
+                        // Coalesce any queued Save commands that arrived while busy
+                        while let Ok(next_cmd) = rx.try_recv() {
+                            match next_cmd {
+                                PersistenceCommand::Save(newer) => latest_store = newer,
+                                PersistenceCommand::Flush(ack) => pending_flushes.push(ack),
+                                PersistenceCommand::Shutdown => {
+                                    should_shutdown = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if let Err(e) = latest_store.save_atomic(&target_path) {
+                            eprintln!("Failed to save profile store atomically in background worker: {}", e);
+                        }
+                        for ack in pending_flushes {
+                            let _ = ack.send(());
+                        }
+                        if should_shutdown {
+                            break;
+                        }
+                    }
+                    PersistenceCommand::Flush(ack) => {
+                        let _ = ack.send(());
+                    }
+                    PersistenceCommand::Shutdown => break,
+                }
+            }
+        });
+
+        Self {
+            tx: Some(tx),
+            handle: Some(handle),
+        }
+    }
+
+    pub fn enqueue_save(&self, store: ProfileStore) {
+        if let Some(ref tx) = self.tx {
+            let _ = tx.send(PersistenceCommand::Save(store));
+        }
+    }
+
+    pub fn flush(&self) {
+        if let Some(ref tx) = self.tx {
+            let (ack_tx, ack_rx) = mpsc::channel();
+            if tx.send(PersistenceCommand::Flush(ack_tx)).is_ok() {
+                let _ = ack_rx.recv();
+            }
+        }
+    }
+}
+
+impl Drop for ProfilePersistenceWorker {
+    fn drop(&mut self) {
+        if let Some(tx) = self.tx.take() {
+            let _ = tx.send(PersistenceCommand::Shutdown);
+        }
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+}

@@ -51,6 +51,8 @@ fn test_ui_settings_and_features_dom_elements() {
     assert!(js_content.contains("function openCertificateModal"), "openCertificateModal must exist in app.js");
     assert!(js_content.contains("function printCertificate"), "printCertificate must exist in app.js");
     assert!(js_content.contains("function updatePaceRacer"), "updatePaceRacer must exist in app.js");
+    assert!(js_content.contains("AbortController"), "playDictationTrack must use AbortController to prevent concurrent track race conditions");
+    assert!(js_content.contains("source.disconnect()"), "WebAudio nodes must disconnect on ended to prevent node leaks");
 
     // 6. Strict rebranding: Zero Sakhr or صخر mentions in UI files
     assert!(!html_content.contains("صخر"), "Zero صخر in index.html");

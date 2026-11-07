@@ -11,6 +11,7 @@ const {
   getKeySoundProfile,
   filterWeakKeysByLanguage,
   buildWeakKeysDrill,
+  calculateTypingMetrics,
   LAM_ALEF_KEYS
 } = require('../../assets/ui/typing-core.js');
 
@@ -409,4 +410,22 @@ test('test_weak_keys_drill_returns_null_when_no_mistakes_for_target_language', (
   const onlyEnglishMistakes = { 's': 4, 'l': 3 };
   assert.strictEqual(buildWeakKeysDrill(onlyEnglishMistakes, 'arabic'), null);
   assert.deepStrictEqual(filterWeakKeysByLanguage(onlyEnglishMistakes, 'arabic'), []);
+});
+
+test('test_calculate_typing_metrics_matches_rust_engine_formula', () => {
+  // 200 total strokes, 198 correct, 2 errors in 60 seconds (1 minute):
+  // Gross WPM = (200 / 5) / 1 = 40
+  // Net WPM   = 40 - (2 / 1)  = 38 (1 full word penalty per error)
+  // Accuracy  = (198 / 200) * 100 = 99%
+  const res = calculateTypingMetrics({
+    totalKeystrokes: 200,
+    correctKeystrokes: 198,
+    errorKeystrokes: 2,
+    elapsedSecs: 60
+  });
+  assert.deepStrictEqual(res, {
+    grossWpm: 40,
+    netWpm: 38,
+    accuracy: 99
+  });
 });

@@ -1,5 +1,9 @@
+use std::env;
+use std::fs;
 use typing_tutor::model::profile::ProfileStore;
-use typing_tutor::ui::ipc::{handle_ipc_message, IpcRequest, IpcResponse};
+use typing_tutor::ui::ipc::{
+    handle_ipc_message, IpcRequest, IpcResponse, ProfilePersistenceWorker,
+};
 
 #[test]
 fn test_user_ipc_requests() {
@@ -79,4 +83,35 @@ fn test_user_ipc_requests() {
         }
         _ => panic!("Expected Ok response for DeleteUser"),
     }
+}
+
+#[test]
+fn test_background_persistence_worker_saves_and_coalesces() {
+    let dir = env::temp_dir().join(format!("typing_tutor_worker_test_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let target_path = dir.join("profiles.json");
+
+    let worker = ProfilePersistenceWorker::spawn(target_path.clone());
+    let mut store = ProfileStore::new();
+
+    for i in 1..=5 {
+        let req = IpcRequest::CreateUser {
+            name: format!("متدرب_{}", i),
+            level: "متوسط".to_string(),
+            target_wpm: 40 + i,
+            language: "arabic".to_string(),
+        };
+        let _ = handle_ipc_message(&mut store, req);
+        worker.enqueue_save(store.clone());
+    }
+
+    worker.flush();
+    drop(worker);
+
+    let (loaded, _) = ProfileStore::load_or_default_with_status(&target_path);
+    assert_eq!(loaded.active_user, "متدرب_5");
+    assert_eq!(loaded.profiles.len(), 6);
+
+    let _ = fs::remove_dir_all(&dir);
 }

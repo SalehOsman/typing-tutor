@@ -1867,10 +1867,17 @@ function updateStatsDisplay() {
     timeStr = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   }
 
-  // WPM calculations (standard: 5 keystrokes = 1 word)
-  const grossWpm = elapsedMins > 0 ? Math.round((totalKeystrokes / 5) / elapsedMins) : 0;
-  const netWpm = elapsedMins > 0 ? Math.max(0, Math.round(((correctKeystrokes - errorKeystrokes) / 5) / elapsedMins)) : 0;
-  const accuracy = totalKeystrokes > 0 ? Math.max(0, Math.round((correctKeystrokes / totalKeystrokes) * 100)) : 100;
+  // WPM calculations (standard: 5 keystrokes = 1 word, 1 word penalty per error matching Rust engine)
+  const metrics = (window.TypingCore && typeof window.TypingCore.calculateTypingMetrics === 'function')
+    ? window.TypingCore.calculateTypingMetrics({ totalKeystrokes, correctKeystrokes, errorKeystrokes, elapsedSecs })
+    : {
+        grossWpm: elapsedMins > 0 ? Math.round((totalKeystrokes / 5) / elapsedMins) : 0,
+        netWpm: elapsedMins > 0 ? Math.max(0, Math.round(((totalKeystrokes / 5) - errorKeystrokes) / elapsedMins)) : 0,
+        accuracy: totalKeystrokes > 0 ? Math.max(0, Math.round((correctKeystrokes / totalKeystrokes) * 100)) : 100
+      };
+  const grossWpm = metrics.grossWpm;
+  const netWpm = metrics.netWpm;
+  const accuracy = metrics.accuracy;
 
   // Rating
   let rating = 'مستعد';
@@ -1935,9 +1942,16 @@ function checkCompletion(forceFinish = false) {
 
   const elapsedSecs = startTime ? Math.max((Date.now() - startTime) / 1000, 1) : 1;
   const elapsedMins = elapsedSecs / 60;
-  const grossWpm = Math.round((totalKeystrokes / 5) / elapsedMins);
-  const netWpm = Math.max(0, Math.round(((correctKeystrokes - errorKeystrokes) / 5) / elapsedMins));
-  const accuracy = Math.max(0, Math.round((correctKeystrokes / Math.max(totalKeystrokes, 1)) * 100));
+  const finalMetrics = (window.TypingCore && typeof window.TypingCore.calculateTypingMetrics === 'function')
+    ? window.TypingCore.calculateTypingMetrics({ totalKeystrokes, correctKeystrokes, errorKeystrokes, elapsedSecs })
+    : {
+        grossWpm: Math.round((totalKeystrokes / 5) / elapsedMins),
+        netWpm: Math.max(0, Math.round(((totalKeystrokes / 5) - errorKeystrokes) / elapsedMins)),
+        accuracy: Math.max(0, Math.round((correctKeystrokes / Math.max(totalKeystrokes, 1)) * 100))
+      };
+  const grossWpm = finalMetrics.grossWpm;
+  const netWpm = finalMetrics.netWpm;
+  const accuracy = finalMetrics.accuracy;
 
   // Save session to user profile
   saveSessionResult(elapsedSecs, netWpm, grossWpm, accuracy);
@@ -3303,8 +3317,16 @@ function updateDictationPlayButton(isPlaying) {
   }
 }
 
+let dictationAbortController = null;
+let dictationPlayToken = 0;
+
 async function playDictationTrack(filePath, title) {
   stopDictationAudio();
+  const playToken = ++dictationPlayToken;
+  if (typeof AbortController !== 'undefined') {
+    dictationAbortController = new AbortController();
+  }
+  const abortSignal = dictationAbortController ? dictationAbortController.signal : undefined;
   
   const bar = document.getElementById('dictation-player-bar');
   const labelTrack = document.getElementById('dictation-track-label');
@@ -3317,16 +3339,21 @@ async function playDictationTrack(filePath, title) {
 
   let audioSrc = filePath;
   try {
-    const response = await fetch(filePath);
+    const response = await fetch(filePath, abortSignal ? { signal: abortSignal } : undefined);
+    if (playToken !== dictationPlayToken) return;
     if (response.ok) {
       const blob = await response.blob();
+      if (playToken !== dictationPlayToken) return;
       dictationBlobUrl = URL.createObjectURL(blob);
       audioSrc = dictationBlobUrl;
     }
   } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    if (playToken !== dictationPlayToken) return;
     audioSrc = filePath;
   }
 
+  if (playToken !== dictationPlayToken) return;
   dictationAudio = new Audio(audioSrc);
   dictationAudio.muted = !isSoundEnabled;
 
@@ -3406,6 +3433,13 @@ function replayDictationAudio() {
 }
 
 function stopDictationAudio() {
+  dictationPlayToken++;
+  if (dictationAbortController) {
+    try {
+      dictationAbortController.abort();
+    } catch (_) {}
+    dictationAbortController = null;
+  }
   if (dictationAudio) {
     try {
       dictationAudio.pause();

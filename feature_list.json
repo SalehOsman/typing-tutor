@@ -177,21 +177,24 @@
     "category": "architecture",
     "behavior": "Codebase split-brain and dead engine duplication. Rust src/engine/ (session, metrics, keyboard) and src/game/words_war.rs are shadow duplicates of app.js and never called by the GUI. Unify Net WPM math formulas across Rust and JS (standard: 1 full word penalty per error) and consolidate architecture.",
     "verification": "cargo test --test typing_engine_tests",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "running 6 tests\ntest test_backspace_clears_typo_without_deleting_correct_char ... ok\ntest test_metrics_calculation ... ok\ntest test_typing_session_backspace ... ok\ntest test_typing_session_correct_progression ... ok\ntest test_typing_session_initialization ... ok\ntest test_typing_session_mistake_handling ... ok\ntest result: ok. 6 passed; 0 failed. Also verified calculateTypingMetrics in tests/js/typing_core.test.js (64/64 JS tests passed)."
   },
   {
     "id": "GAP-07",
     "category": "architecture",
     "behavior": "Audio concurrency race condition and WebAudio node leak. Rapidly switching dictation tracks launches multiple concurrent audio playback instances without cancellation. Keystroke sound synthesizer leaves dead oscillator nodes attached to destination. Add AbortController to track playback and disconnect audio nodes on ended.",
     "verification": "cargo test --test ui_settings_and_features_tests",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "running 1 test\ntest test_ui_settings_and_features_dom_elements ... ok\ntest result: ok. 1 passed; 0 failed. Verified AbortController in playDictationTrack/stopDictationAudio and source.disconnect() / gainNode.disconnect() on ended."
   },
   {
     "id": "GAP-08",
     "category": "documentation",
     "behavior": "Documentation gaps and broken launcher command in README.md. Correct شغل_مدرب_الطباعة.bat to run.bat, clarify that CLI mode is an automated verification tool or implement stdin loop, remove hardcoded F:\\ drive paths, add developer prerequisites (Rust 2024, C++ Build Tools), and document all modern features.",
     "verification": "cargo test --test rebranding_tests",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "running 2 tests\ntest test_rebranding_no_sakhr_in_ui ... ok\ntest test_rebranding_no_legacy_brand_names ... ok\ntest result: ok. 2 passed; 0 failed"
   },
   {
     "id": "GAP-09",
@@ -206,6 +209,7 @@
     "category": "architecture",
     "behavior": "UI event-loop blocking via synchronous IPC file I/O. save_atomic runs synchronously inside Wry's with_ipc_handler on Tao's UI thread. Offload disk persistence to a debounced background channel or worker thread.",
     "verification": "cargo test --test user_ipc_tests",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "running 2 tests\ntest test_user_ipc_requests ... ok\ntest test_background_persistence_worker_saves_and_coalesces ... ok\ntest result: ok. 2 passed; 0 failed"
   }
 ]

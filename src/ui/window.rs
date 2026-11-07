@@ -7,7 +7,7 @@ use crate::storage::{
 };
 use crate::ui::assets_embed::EmbeddedAssets;
 use crate::ui::browser_server::{run_browser_fallback, BrowserServerState};
-use crate::ui::ipc::{handle_ipc_message, IpcRequest, IpcResponse};
+use crate::ui::ipc::{handle_ipc_message, IpcRequest, IpcResponse, ProfilePersistenceWorker};
 use std::borrow::Cow;
 use std::env;
 use std::fs;
@@ -516,8 +516,9 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
     let mut web_context = WebContext::new(Some(webview2_dir));
     let dictation_store_protocol = Arc::clone(&dictation_store);
     let store_for_ipc = Arc::clone(&store_lock);
-    let store_path_for_ipc = profiles_path.clone();
     let blocked_logged_ipc = Arc::clone(&blocked_logged);
+    let persistence_worker = Arc::new(ProfilePersistenceWorker::spawn(profiles_path.clone()));
+    let worker_for_ipc = Arc::clone(&persistence_worker);
 
     let webview_res = WebViewBuilder::new_with_web_context(&mut web_context)
         .with_custom_protocol("app".into(), move |_webview, req| {
@@ -568,9 +569,7 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
                             eprintln!("Error handling IPC message: {}", err);
                         }
                         if allow_save {
-                            if let Err(e) = store.save_atomic(&store_path_for_ipc) {
-                                eprintln!("Failed to save profile store atomically: {}", e);
-                            }
+                            worker_for_ipc.enqueue_save(store.clone());
                         } else if !blocked_logged_ipc.swap(true, Ordering::SeqCst) {
                             eprintln!(
                                 "Warning: Profile saving blocked for this session because {}. User data preserved.",
@@ -597,7 +596,7 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
 
     let _web_context = web_context;
     event_loop.run(move |event, _, control_flow| {
-        let _ = (&_webview, &_web_context);
+        let _ = (&_webview, &_web_context, &persistence_worker);
         *control_flow = ControlFlow::Wait;
 
         match event {
@@ -605,7 +604,10 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
-            } => *control_flow = ControlFlow::Exit,
+            } => {
+                persistence_worker.flush();
+                *control_flow = ControlFlow::Exit;
+            }
             _ => (),
         }
     });

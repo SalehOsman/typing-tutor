@@ -276,6 +276,30 @@ function buildWeakKeysDrill(mistakes, lang) {
   };
 }
 
+/**
+ * Unified WPM & Accuracy calculation matching Rust `TypingMetrics::calculate` (GAP-06):
+ * - Gross WPM = (totalKeystrokes / 5) / elapsedMinutes
+ * - Net WPM   = max(0, Gross WPM - (errorKeystrokes / elapsedMinutes))  [1 full word penalty per error]
+ * - Accuracy  = (correctKeystrokes / totalKeystrokes) * 100
+ */
+function calculateTypingMetrics({ totalKeystrokes = 0, correctKeystrokes = 0, errorKeystrokes = 0, elapsedSecs = 0 }) {
+  const elapsedMins = elapsedSecs > 0 ? elapsedSecs / 60 : 0;
+  const rawGross = elapsedMins > 0 ? (totalKeystrokes / 5) / elapsedMins : 0;
+  const penalty = elapsedMins > 0 ? errorKeystrokes / elapsedMins : 0;
+  const rawNet = elapsedMins > 0 ? Math.max(0, rawGross - penalty) : 0;
+  const grossWpm = Math.round(rawGross);
+  const netWpm = Math.round(rawNet);
+  const accuracy = totalKeystrokes > 0
+    ? Math.min(100, Math.max(0, Math.round((correctKeystrokes / totalKeystrokes) * 100)))
+    : 100;
+
+  return {
+    grossWpm,
+    netWpm,
+    accuracy
+  };
+}
+
 const TypingCoreApi = {
   LAM_ALEF_KEYS,
   matchKeystroke,
@@ -285,7 +309,8 @@ const TypingCoreApi = {
   getKeySoundProfile,
   isCharForLanguage,
   filterWeakKeysByLanguage,
-  buildWeakKeysDrill
+  buildWeakKeysDrill,
+  calculateTypingMetrics
 };
 
 if (typeof module !== 'undefined' && module.exports) {
