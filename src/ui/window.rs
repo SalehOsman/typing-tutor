@@ -6,12 +6,13 @@ use crate::storage::{
     should_allow_profile_save, APP_DIR_NAME, LEGACY_APP_DIR_NAME, PROFILES_FILE_NAME,
 };
 use crate::ui::assets_embed::EmbeddedAssets;
+use crate::ui::browser_server::{run_browser_fallback, BrowserServerState};
 use crate::ui::ipc::{handle_ipc_message, IpcRequest, IpcResponse};
 use std::borrow::Cow;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tao::{
     event::{Event, StartCause, WindowEvent},
@@ -440,14 +441,8 @@ fn get_appdata_paths() -> (PathBuf, PathBuf, PathBuf, bool) {
 }
 
 pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
-    let event_loop = EventLoop::new();
-    let window = WindowBuilder::new()
-        .with_title("Typing Tutor")
-        .with_inner_size(tao::dpi::LogicalSize::new(1240.0, 840.0))
-        .build(&event_loop)?;
-
+    let force_browser_mode = env::args().any(|arg| arg == "--browser" || arg == "--web");
     let (dictations_dir, profiles_path, webview2_dir, initial_allow_save) = get_appdata_paths();
-    let mut web_context = WebContext::new(Some(webview2_dir));
 
     let dictation_store = match DictationStore::open(&dictations_dir) {
         Ok(s) => Arc::new(Mutex::new(Some(s))),
@@ -456,7 +451,6 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
             Arc::new(Mutex::new(None))
         }
     };
-    let dictation_store_protocol = Arc::clone(&dictation_store);
 
     let (initial_store, load_status) = ProfileStore::load_or_default_with_status(&profiles_path);
     let mut allow_save = initial_allow_save;
@@ -489,13 +483,43 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
     let init_script = format!("window.__INITIAL_PROFILE_STORE__ = {};", store_json);
 
     let store_lock = Arc::new(Mutex::new(initial_store));
+    let blocked_logged = Arc::new(AtomicBool::new(false));
+
+    let browser_state = BrowserServerState {
+        dictation_store: Arc::clone(&dictation_store),
+        profile_store: Arc::clone(&store_lock),
+        profiles_path: profiles_path.clone(),
+        allow_save,
+        blocked_reason,
+        blocked_logged: Arc::clone(&blocked_logged),
+        last_activity_secs: Arc::new(AtomicU64::new(0)),
+        client_connected_once: Arc::new(AtomicBool::new(false)),
+    };
+
+    if force_browser_mode || wry::webview_version().is_err() {
+        return run_browser_fallback(browser_state);
+    }
+
+    let event_loop = EventLoop::new();
+    let window = match WindowBuilder::new()
+        .with_title("Typing Tutor")
+        .with_inner_size(tao::dpi::LogicalSize::new(1240.0, 840.0))
+        .build(&event_loop)
+    {
+        Ok(w) => w,
+        Err(e) => {
+            eprintln!("Window creation failed ({}), falling back to Universal Browser Mode...", e);
+            return run_browser_fallback(browser_state);
+        }
+    };
+
+    let mut web_context = WebContext::new(Some(webview2_dir));
+    let dictation_store_protocol = Arc::clone(&dictation_store);
     let store_for_ipc = Arc::clone(&store_lock);
     let store_path_for_ipc = profiles_path.clone();
-
-    let blocked_logged = Arc::new(AtomicBool::new(false));
     let blocked_logged_ipc = Arc::clone(&blocked_logged);
 
-    let _webview = WebViewBuilder::new_with_web_context(&mut web_context)
+    let webview_res = WebViewBuilder::new_with_web_context(&mut web_context)
         .with_custom_protocol("app".into(), move |_webview, req| {
             let path = req.uri().path();
             if path.starts_with("/api/") {
@@ -560,7 +584,16 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         })
-        .build(&window)?;
+        .build(&window);
+
+    let _webview = match webview_res {
+        Ok(wv) => wv,
+        Err(e) => {
+            eprintln!("WebView2 build failed ({}), falling back to Universal Browser Mode...", e);
+            drop(window);
+            return run_browser_fallback(browser_state);
+        }
+    };
 
     let _web_context = web_context;
     event_loop.run(move |event, _, control_flow| {

@@ -189,9 +189,29 @@ let profileStore = {
   ]
 };
 
+let browserHeartbeatTimer = null;
+
 function initProfileStore() {
   if (window.__INITIAL_PROFILE_STORE__) {
     profileStore = window.__INITIAL_PROFILE_STORE__;
+  } else if (typeof fetch !== 'undefined') {
+    // Universal Browser Mode (Chrome, Firefox, Brave, Opera, etc.): fetch profile from local server
+    fetch('/api/profile')
+      .then(res => (res && res.ok ? res.json() : null))
+      .then(data => {
+        if (data && Array.isArray(data.profiles)) {
+          profileStore = data;
+          renderUserHeader();
+          renderTraineesManagementList();
+        }
+      })
+      .catch(() => {});
+
+    if (!browserHeartbeatTimer && !(window.ipc && window.ipc.postMessage)) {
+      browserHeartbeatTimer = setInterval(() => {
+        fetch('/api/heartbeat', { method: 'POST' }).catch(() => {});
+      }, 5000);
+    }
   }
   renderUserHeader();
 }
@@ -200,6 +220,12 @@ function sendIpc(reqObj) {
   try {
     if (window.ipc && window.ipc.postMessage) {
       window.ipc.postMessage(JSON.stringify(reqObj));
+    } else if (typeof fetch !== 'undefined') {
+      fetch('/api/ipc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(reqObj)
+      }).catch(() => {});
     }
   } catch (e) {
     console.error("IPC send error:", e);

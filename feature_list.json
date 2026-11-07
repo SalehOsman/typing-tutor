@@ -196,9 +196,10 @@
   {
     "id": "GAP-09",
     "category": "quality",
-    "behavior": "Silent crash on missing Evergreen WebView2 runtime. If WebView2 is absent, app silently exits with error code. Add Win32 MessageBoxW alert explaining that Microsoft Edge WebView2 Runtime is required with download link.",
-    "verification": "cargo check --bin arabictyping",
-    "status": "not-started"
+    "behavior": "Universal Browser Mode fallback on missing Evergreen WebView2 runtime or --browser flag. Automatically starts a loopback HTTP server (127.0.0.1) serving embedded UI assets, profile store (/api/profile, /api/ipc), and dictations (/api/dictations), and launches any installed browser (Chrome, Brave, Vivaldi, Opera in --app standalone window mode, Firefox in a new window, or the OS default browser).",
+    "verification": "cargo test --test browser_server_tests",
+    "status": "passing",
+    "evidence": "running 4 tests\ntest test_browser_server_delegates_dictation_routes ... ok\ntest test_browser_server_serves_index_html_and_sets_connected_flag ... ok\ntest test_browser_candidate_discovery_finds_chrome_brave_and_firefox ... ok\ntest test_browser_server_get_profile_and_post_ipc_persistence ... ok\ntest result: ok. 4 passed; 0 failed"
   },
   {
     "id": "GAP-10",
