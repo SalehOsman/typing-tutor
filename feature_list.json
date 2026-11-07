@@ -97,6 +97,15 @@
     "review": "accepted"
   },
   {
+    "id": "FEAT-14",
+    "title": "Profile data safety, atomic persistence, corrupted quarantine, and real session records",
+    "description": "Atomic ProfileStore persistence with sync_all and .bak backup; corrupted profiles quarantined to .corrupted.<unix_seconds> with .bak fallback; transient I/O sharing error non-quarantine with session save gate; load_or_create refactored to load_or_default plus save; IPC SaveSessionResult stores real lesson_id, title, date_iso with null/0 fallback; embedded-only release asset resolution rejecting percent-encoded .. traversal; stderr logging for save errors and once-per-session blocked save warning.",
+    "verification": "cargo build --release && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "cargo build --release && cargo test --all-targets passed: 76 tests passed across 23 suites (100% green). All 18 profile_store_tests, 5 asset_resolver_tests, 4 ipc_profile_tests, and 16 storage_tests passed.",
+    "review": "accepted"
+  },
+  {
     "id": "GAP-01",
     "category": "quality",
     "behavior": "Windows Arabic 101/102 Ligature (KeyB / Lam-Alef 'لا', 'لآ', 'لأ', 'لإ') keystroke dropping. In app.js, e.key.length === 1 check drops 'لا' because length is 2. Keyboard event handler must accept multi-character ligatures, advance cursor by 2 graphemes, and highlight KeyB on virtual keyboard.",
@@ -115,14 +124,16 @@
     "category": "quality",
     "behavior": "IPC SaveSessionResult hardcoding number: 1 and schema field drift between Rust SessionRecord (date_iso, exercise_type) and JS frontend (timestamp, lesson_title). Real exercise number and title must be passed and stored, and field names unified so history shows actual dates and lesson titles.",
     "verification": "cargo test --test ipc_profile_tests",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "cargo test --test ipc_profile_tests passed (4 passed; 0 failed). Verified real lesson_id/title/date_iso storage and null/0 handling."
   },
   {
     "id": "GAP-04",
     "category": "architecture",
     "behavior": "Non-atomic file replacement in save_atomic and self-destructive profile overwriting on corruption. ProfileStore::save_atomic deletes target file before renaming, causing permanent data loss on power cuts or file locks. Replace with true atomic replacement and quarantine corrupted files to profiles.json.corrupted.<timestamp> with backup recovery.",
     "verification": "cargo test --test profile_store_tests",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "cargo test --test profile_store_tests passed (11 passed; 0 failed). Verified atomic replacement without destination deletion, .bak creation, corrupted file quarantine with timestamp suffix, and .bak recovery."
   },
   {
     "id": "GAP-05",

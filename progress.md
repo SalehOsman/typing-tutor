@@ -145,4 +145,67 @@
   - Merged duplicate `FEAT-13` entries in `feature_list.json` into a single entry, keeping `"review": "changes-requested"` intact.
   - Full verify command passed: `cargo build --release && cargo test --all-targets` (55 tests passed across 22 suites, 100% green).
 
+## FEAT-14: Profile Data Safety, Atomic Persistence, Corrupted Quarantine & Real Session Records (Task 003) (2026-11-07)
+- **Atomic Persistence & Backup (`src/model/profile.rs`)**:
+  - Re-implemented `ProfileStore::save_atomic(path)`: writes JSON to a unique temporary file (`.<filename>.tmp.<pid>.<nanos>`) in the same parent directory and explicitly calls `file.sync_all()` to ensure physical persistence.
+  - Prior to replacing, if `path` holds a valid store, creates `<filename>.bak` via temp file + atomic rename so crashes never leave a half-written backup. Per Reviewer Note 2, failure to write `.bak` logs a warning to stderr and continues with the primary atomic save.
+  - Replaces destination atomically using `fs::rename` without deleting the destination first (removing the race condition window).
+  - Guarantees error cleanup: on any failure during write, sync, or destination rename, temp files are deleted and existing files are left intact.
+- **Corrupted File Quarantine & Transient I/O Distinction (`src/model/profile.rs`)**:
+  - Implemented `read_valid_store` helper verifying readability, JSON parsing, and non-empty profiles list.
+  - Implemented `load_or_default_with_status`: per Reviewer Note 1, distinguishes transient I/O sharing errors (e.g. locks, permission denied, directory path) from true corruption.
+  - True corrupted files are renamed to `<filename>.corrupted.<unix_seconds>` (with auto-incrementing numeric suffix on collision), then recovered from `.bak` if valid, or else fresh default store.
+  - Transient I/O errors are NOT quarantined (preserving valid bytes) and report `LoadStatus::TransientIoError` which disables profile saving for the session.
+  - Refactored `load_or_create` to strictly be `load_or_default` followed by `save_atomic`, eliminating duplicate loading logic.
+- **Real Session Records & History Tolerance (`src/ui/ipc.rs` & `assets/ui/app.js`)**:
+  - In `assets/ui/app.js`, tracked `currentExerciseType` across exercise loaders (`lesson`, `test`, `article`, `dictation`, `weak-keys`, `custom-article`, `custom-dictation`).
+  - `saveSessionResult` sends in IPC payload: `lesson_id` (numeric for lessons and tests; `null` for articles, dictations, weak-keys drills, custom texts), `lesson_title` (visible text from `#exercise-title`), `date_iso` (`new Date().toISOString()`), `is_test`.
+  - Local JS `session` object uses `date_iso`, and history table renderer tolerates both `date_iso || timestamp`. Exercises with `number: 0` render by title (never "Lesson 0" or "الدرس 0", per Reviewer Note 4).
+  - In `src/ui/ipc.rs`, `SaveSessionResult` stores `lesson_id: Some(id)` and `ExerciseType::{Test|Lesson} { number: id }`; when null, stores `lesson_id: None` and `number: 0` (never inventing 1).
+  - In `src/model/profile.rs`, `UserProfile::add_record` guards against adding `0` to `completed_lessons`.
+- **Asset Loading Security & Traversal Hardening (`src/ui/window.rs`)**:
+  - Implemented pure testable `resolve_asset(uri_path, is_debug, exe_dir)` and `get_mime_type`.
+  - Performs percent-decoding and rejects parent directory traversals (`..`, `%2e%2e`), backslashes, absolute paths, drive letters (`C:`), and null bytes in both debug and release modes (Reviewer Note 3).
+  - In release builds (`cfg!(debug_assertions)` false), strictly serves embedded assets from `EmbeddedAssets::get` and never touches the disk.
+  - In debug builds, allows local disk lookups (`assets/ui`, `assets`, `<exe dir>/assets/ui`) before embedded fallback.
+  - Wired into Wry's custom protocol handler in `run_desktop_app`.
+- **Error Logging & Save Gate (`src/ui/window.rs`)**:
+  - Stderr logging added for failed `save_atomic` and `handle_ipc_message` errors.
+  - Save blocking warning from FEAT-13 is logged only once per session using `AtomicBool`.
+- **Verification & Health**:
+  - Full verify command passed: `cargo build --release && cargo test --all-targets` (68 tests passed across 23 suites, 100% green).
+
+## FEAT-14 Round 1 Fixes: Quarantine Safety, Backup Recovery & Test Depth (Task 004) (2026-11-07)
+- **F1 (Blocking) - Quarantine Rename Failure & Save Block Gate (`src/model/profile.rs` & `src/ui/window.rs`)**:
+  - In `load_or_default_with_status`, checked `fs::rename` when quarantining corrupted profiles.
+  - If rename fails (e.g. file locked without delete access), returns `LoadStatus::QuarantineFailed { error, recovered_from_bak }` and retains `.bak` (or default) store in memory only without writing to disk.
+  - In `src/ui/window.rs`, wired `QuarantineFailed` into save gate (`allow_save = false`) with exactly one specific stderr line warning, preventing subsequent saves from overwriting the un-quarantined corrupted file.
+  - Added test `test_load_or_default_quarantine_failure_blocks_saves` (holding file open with `share_mode(FILE_SHARE_READ)` on Windows).
+- **F2 - Missing `profiles.json` with Valid `.bak` Fallback (`src/model/profile.rs`)**:
+  - In `load_or_default_with_status`, when `!path_ref.exists()`, checks valid `profiles.json.bak` before legacy `profile.json`.
+  - Returns `LoadStatus::RecoveredFromBakOnly` in-memory. Because `profiles.json` does not exist prior to save, `save_atomic` writes `profiles.json` without overwriting the valid `.bak` file with default data.
+  - Added test `test_load_or_default_missing_profiles_recovers_from_bak_only`.
+- **F3 & F4 - Frontend Exercise Type & Dead Code Cleanup (`assets/ui/app.js`)**:
+  - In `saveSessionResult`, restricted `isTest` strictly to `currentExerciseType === 'test'` (removed "tests tab is active" fallback so weak-keys drills started from test summaries are never tagged as tests).
+  - Deleted dead, unreferenced `selectDictation` and `selectArticle` functions.
+- **F5 - Same-Path Destination Replace Lock Test (`tests/profile_store_tests.rs`)**:
+  - Rewrote `test_save_atomic_failure_leaves_target_intact_and_cleans_temp` using `share_mode(FILE_SHARE_READ)` on Windows.
+  - Confirmed target replace fails on the same path, original bytes survive intact, and no temporary files are left.
+- **F6 - Comprehensive Test Depth (`tests/profile_store_tests.rs` & `tests/asset_resolver_tests.rs`)**:
+  - `test_load_or_default_transient_io_error_with_valid_bak_recovers_and_reports_status`: verifies `TransientIoError` with valid `.bak` reports `recovered_from_bak: true`.
+  - `test_save_after_corrupted_bak_recovery_rewrites_profiles_and_preserves_quarantine`: verifies save after recovery rewrites `profiles.json` while quarantined file is untouched.
+  - `test_save_atomic_backup_write_failure_cleans_up_temp_bak`: verifies no `.bak.tmp.*` left after backup failure.
+  - `test_load_or_create_persists_default_profile_to_disk`: verifies real disk persistence and that existing profiles are preserved.
+  - `test_asset_resolution_release_mode_embed_only_and_debug_mode_disk`: implemented `resolve_asset_with_roots` and verified release mode returns `None` for disk-only injected roots while debug mode returns `Some(...)`, and release mode does not panic on unreadable roots.
+- **F7 - Stale Temp Files Sweeping (`src/model/profile.rs`)**:
+  - Added `sweep_stale_temp_files` at load in `load_or_default_with_status` cleaning up any leftover `.<file_name>.tmp.*` and `.<file_name>.bak.tmp.*`.
+  - Added test `test_load_sweeps_stale_temp_files`.
+- **F8 - Safe Legacy Migration Rename (`src/model/profile.rs`)**:
+  - In `load_or_default_with_status`, legacy same-folder `profile.json` is renamed to `profile.json.bak` only if `store.save_atomic(path_ref).is_ok()`.
+  - Added test `test_legacy_profile_migration_renames_only_on_save_success`.
+- **Verification & Health**:
+  - Full verify command passed: `cargo build --release && cargo test --all-targets` (76 tests passed across 23 suites, 100% green).
+
+
+
 
