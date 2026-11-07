@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' app:; img-src 'self' data:; media-src 'self' blob: app:; connect-src 'self' app:;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' app:; img-src 'self' data:; media-src 'self' blob: app:; connect-src 'self' app:;">
   <title>Typing Tutor</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="app.png">
 </head>
 <body>
   <div class="win-frame">
@@ -23,29 +24,44 @@
 
       <!-- User Profile Pill & Dropdown -->
       <div class="dropdown-wrapper">
-        <button class="user-pill" id="user-profile-pill" onclick="toggleDropdown('dropdown-users')" title="إدارة المتدربين والملف الشخصي" data-i18n-title="header.user_profile">
-          <span class="user-avatar">👤</span>
+        <button class="user-pill" id="user-profile-pill" title="إدارة المتدربين والملف الشخصي" data-i18n-title="header.user_profile">
+          <span class="user-avatar" id="user-avatar-initials">?</span>
           <span class="user-name" id="user-display-name" data-i18n="users.default_name">المتدرب</span>
           <span class="user-level-tag" id="user-display-level" data-i18n="level.beginner">مبتدئ</span>
           <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
-        <div class="nav-dropdown user-dropdown" id="dropdown-users">
-          <div class="user-dropdown-header" data-i18n="users.header">المتدربون المسجلون</div>
-          <div id="users-list-container">
+        <div class="nav-dropdown user-dropdown" id="dropdown-users" role="menu" tabindex="-1">
+          <div class="trainee-menu-header" id="trainee-menu-header">
+            <div class="trainee-header-avatar" id="trainee-header-avatar">?</div>
+            <div class="trainee-header-info">
+              <div class="trainee-header-top">
+                <span class="trainee-header-name" id="trainee-header-name" data-i18n="users.default_name">المتدرب</span>
+                <span class="user-level-tag" id="trainee-header-level" data-i18n="level.beginner">مبتدئ</span>
+              </div>
+              <div class="trainee-header-stats" id="trainee-header-stats"></div>
+            </div>
+          </div>
+          <div class="dropdown-divider"></div>
+          <div class="trainee-menu-section-label" data-i18n="users.switch_trainee_label">المتدربون المسجلون</div>
+          <div id="users-list-container" class="trainees-list-scroll">
             <!-- Dynamic users list -->
           </div>
           <div class="dropdown-divider"></div>
-          <div class="nav-dropdown-item action-item" onclick="openSettingsModal('trainees')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-            <span data-i18n="users.manage">إدارة وحذف المتدربين...</span>
+          <div class="nav-dropdown-item action-item" id="btn-user-action-add" role="menuitem" tabindex="0">
+            <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            <span class="action-label" data-i18n="users.action_add">إضافة متدرب</span>
           </div>
-          <div class="nav-dropdown-item action-item" onclick="openAddUserModal()">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-            <span data-i18n="users.add">إضافة متدرب جديد...</span>
+          <div class="nav-dropdown-item action-item" id="btn-user-action-manage" role="menuitem" tabindex="0">
+            <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+            <span class="action-label" data-i18n="users.action_manage">إدارة المتدربين</span>
           </div>
-          <div class="nav-dropdown-item action-item" onclick="openAnalyticsModal()">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-            <span data-i18n="users.analytics">سجل الأداء والتحسن اليومي...</span>
+          <div class="nav-dropdown-item action-item" id="btn-user-action-performance" role="menuitem" tabindex="0">
+            <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+            <span class="action-label" data-i18n="users.action_performance">سجل الأداء</span>
+          </div>
+          <div class="nav-dropdown-item action-item" id="btn-user-action-analytics" role="menuitem" tabindex="0">
+            <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
+            <span class="action-label" data-i18n="users.action_analytics">التحليلات البيانية</span>
           </div>
         </div>
       </div>
@@ -56,13 +72,13 @@
       <nav class="nav-tabs">
         <!-- Lessons Dropdown Tab -->
         <div class="dropdown-wrapper">
-          <button class="nav-tab-btn active" id="nav-tab-lessons" onclick="toggleDropdown('dropdown-lessons')">
+          <button class="nav-tab-btn active" id="nav-tab-lessons">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
             <span data-i18n="nav.lessons">الدروس</span>
           </button>
           <div class="nav-dropdown" id="dropdown-lessons">
             <div class="dropdown-divider"></div>
-            <div class="nav-dropdown-item action-item" id="btn-weak-keys-drill" onclick="startWeakKeysDrill()">
+            <div class="nav-dropdown-item action-item" id="btn-weak-keys-drill">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
               <span data-i18n="dropdown.weak_keys">🎯 تمرين نقاط الضعف الذكي...</span>
             </div>
@@ -71,7 +87,7 @@
 
         <!-- Tests Dropdown Tab -->
         <div class="dropdown-wrapper">
-          <button class="nav-tab-btn" id="nav-tab-tests" onclick="toggleDropdown('dropdown-tests')">
+          <button class="nav-tab-btn" id="nav-tab-tests">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
             <span data-i18n="nav.tests">الاختبارات</span>
           </button>
@@ -79,11 +95,11 @@
             <div class="timer-selector-bar">
               <span class="timer-label" data-i18n="tests.duration_label">⏱️ مدة الاختبار:</span>
               <div class="timer-chips">
-                <button class="chip-btn active" id="chip-time-0" onclick="setTestDuration(0)" data-i18n="tests.duration_open">مفتوح</button>
-                <button class="chip-btn" id="chip-time-60" onclick="setTestDuration(60)" data-i18n="tests.duration_1min">1 دقيقة</button>
-                <button class="chip-btn" id="chip-time-120" onclick="setTestDuration(120)" data-i18n="tests.duration_2min">2 دقيقة</button>
-                <button class="chip-btn" id="chip-time-180" onclick="setTestDuration(180)" data-i18n="tests.duration_3min">3 دقائق</button>
-                <button class="chip-btn" id="chip-time-300" onclick="setTestDuration(300)" data-i18n="tests.duration_5min">5 دقائق</button>
+                <button class="chip-btn active" id="chip-time-0" data-duration="0" data-i18n="tests.duration_open">مفتوح</button>
+                <button class="chip-btn" id="chip-time-60" data-duration="60" data-i18n="tests.duration_1min">1 دقيقة</button>
+                <button class="chip-btn" id="chip-time-120" data-duration="120" data-i18n="tests.duration_2min">2 دقيقة</button>
+                <button class="chip-btn" id="chip-time-180" data-duration="180" data-i18n="tests.duration_3min">3 دقائق</button>
+                <button class="chip-btn" id="chip-time-300" data-duration="300" data-i18n="tests.duration_5min">5 دقائق</button>
               </div>
             </div>
             <div class="dropdown-divider"></div>
@@ -92,7 +108,7 @@
 
         <!-- Articles Dropdown Tab -->
         <div class="dropdown-wrapper">
-          <button class="nav-tab-btn" id="nav-tab-articles" onclick="toggleDropdown('dropdown-articles')">
+          <button class="nav-tab-btn" id="nav-tab-articles">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"></path></svg>
             <span data-i18n="nav.articles">المقالات</span>
           </button>
@@ -103,7 +119,7 @@
 
         <!-- Audio Dictation Dropdown Tab -->
         <div class="dropdown-wrapper">
-          <button class="nav-tab-btn" id="nav-tab-dictation" onclick="toggleDropdown('dropdown-dictation')">
+          <button class="nav-tab-btn" id="nav-tab-dictation">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>
             <span data-i18n="nav.dictation">الإملاء الصوتي</span>
           </button>
@@ -113,7 +129,7 @@
         </div>
 
         <!-- Words War Arcade Tab -->
-        <button class="nav-tab-btn" id="nav-tab-game" onclick="startWordsWar()">
+        <button class="nav-tab-btn" id="nav-tab-game">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"></path><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"></path></svg>
           <span data-i18n="nav.game">حرب الكلمات</span>
         </button>
@@ -123,7 +139,7 @@
       <div class="nav-controls">
         <div class="control-group">
           <span class="control-label" data-i18n="header.font_label">الخط:</span>
-          <select id="font-family-select" class="font-select" onchange="changeFont(this.value)">
+          <select id="font-family-select" class="font-select">
             <option value="Cairo" data-i18n="fonts.cairo" selected>Cairo (كايرو)</option>
             <option value="Amiri" data-i18n="fonts.amiri">Amiri (أميري)</option>
             <option value="Almarai" data-i18n="fonts.almarai">Almarai (المراعي)</option>
@@ -131,24 +147,24 @@
           </select>
         </div>
 
-        <button class="icon-btn" id="btn-font-smaller" onclick="adjustFontSize(-2)" title="تصغير الخط" data-i18n-title="header.font_smaller">
+        <button class="icon-btn" id="btn-font-smaller" title="تصغير الخط" data-i18n-title="header.font_smaller">
           <span style="font-weight: 700; font-size: 13px;">A-</span>
         </button>
-        <button class="icon-btn" id="btn-font-larger" onclick="adjustFontSize(2)" title="تكبير الخط" data-i18n-title="header.font_larger">
+        <button class="icon-btn" id="btn-font-larger" title="تكبير الخط" data-i18n-title="header.font_larger">
           <span style="font-weight: 700; font-size: 15px;">A+</span>
         </button>
-        <button class="icon-btn" id="btn-toggle-sound" onclick="toggleSound()" title="كتم/تشغيل الصوت" data-i18n-title="header.toggle_sound">
+        <button class="icon-btn" id="btn-toggle-sound" title="كتم/تشغيل الصوت" data-i18n-title="header.toggle_sound">
           <svg id="icon-sound" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
         </button>
-        <button class="icon-btn" id="btn-toggle-lang" onclick="toggleLanguage()" title="تبديل اللغة (عربي / English)" data-i18n-title="tooltip.switch_training_to_en">
+        <button class="icon-btn" id="btn-toggle-lang" title="تبديل اللغة (عربي / English)" data-i18n-title="tooltip.switch_training_to_en">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
         </button>
-        <button class="icon-btn" id="btn-toggle-theme" onclick="toggleTheme()" title="تبديل الوضع الليلي / النهاري" data-i18n-title="header.toggle_theme">
+        <button class="icon-btn" id="btn-toggle-theme" title="تبديل الوضع الليلي / النهاري" data-i18n-title="header.toggle_theme">
           <svg id="icon-theme" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
           </svg>
         </button>
-        <button class="icon-btn" id="btn-settings" onclick="openSettingsModal('trainees')" title="الإعدادات وإدارة المحتوى والتدريب" data-i18n-title="header.settings">
+        <button class="icon-btn" id="btn-settings" title="الإعدادات وإدارة المحتوى والتدريب" data-i18n-title="header.settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
         </button>
       </div>
@@ -242,11 +258,11 @@
             <span class="dictation-time-label" id="dictation-time-label">00:00 / 01:03</span>
           </div>
           <div class="dictation-controls">
-            <button class="dictation-btn" id="btn-dictation-replay" onclick="replayDictationAudio()" title="إعادة المقطع الصوتي من البداية" data-i18n-title="audio_player.replay_title">
+            <button class="dictation-btn" id="btn-dictation-replay" title="إعادة المقطع الصوتي من البداية" data-i18n-title="audio_player.replay_title">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path></svg>
               <span data-i18n="header.repeat">إعادة</span>
             </button>
-            <button class="dictation-btn dictation-btn-primary" id="btn-dictation-toggle" onclick="toggleDictationAudio()" title="إيقاف / تشغيل الصوت" data-i18n-title="audio_player.pause_title">
+            <button class="dictation-btn dictation-btn-primary" id="btn-dictation-toggle" title="إيقاف / تشغيل الصوت" data-i18n-title="audio_player.pause_title">
               <svg id="icon-dictation-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display: none;"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
               <svg id="icon-dictation-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
               <span id="label-dictation-toggle" data-i18n="audio_player.pause_label">إيقاف مؤقت</span>
@@ -437,7 +453,7 @@
         <div class="hud-item"><span data-i18n="game.score_label">النقاط:</span> <span id="game-score">0</span></div>
         <div class="hud-item"><span data-i18n="game.wave_label">الموجة:</span> <span id="game-wave">1</span></div>
         <div class="hud-item"><span data-i18n="game.lives_label">الأرواح:</span> <span id="game-lives">❤️❤️❤️</span></div>
-        <button class="btn btn-outline btn-sm" onclick="exitGameMode()" data-i18n="game.btn_exit">إنهاء اللعبة والعودة</button>
+        <button class="btn btn-outline btn-sm" id="btn-exit-game" data-i18n="game.btn_exit">إنهاء اللعبة والعودة</button>
       </div>
       <div id="game-canvas-area" class="game-battleground">
         <!-- Animated Falling Words -->
@@ -492,25 +508,25 @@
         <div class="summary-tip" id="summary-tip" data-i18n="summary.tip_default">أداء متميز ورائع! استمر في التمرين لزيادة سرعتك وثبات أصابعك.</div>
       </div>
       <div class="modal-footer action-footer">
-        <button class="btn btn-secondary" id="btn-modal-repeat" onclick="repeatCurrentLesson()">
+        <button class="btn btn-secondary" id="btn-modal-repeat">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path></svg>
           <span data-i18n="summary.btn_repeat">إعادة الدرس</span>
           <span class="kbd-badge">Space ␣</span>
         </button>
-        <button class="btn btn-primary" id="btn-modal-next" onclick="goToNextLesson()">
+        <button class="btn btn-primary" id="btn-modal-next">
           <span data-i18n="summary.btn_next">الانتقال للدرس التالي</span>
           <span class="kbd-badge">Enter ↵</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </button>
-        <button class="btn btn-accent" id="btn-modal-weak-keys" onclick="startWeakKeysDrillFromSummary()" title="تدريب مخصص يركز على الأحرف التي أخطأت فيها" data-i18n-title="summary.btn_weak_keys_title">
+        <button class="btn btn-accent" id="btn-modal-weak-keys" title="تدريب مخصص يركز على الأحرف التي أخطأت فيها" data-i18n-title="summary.btn_weak_keys_title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
           <span data-i18n="summary.btn_weak_keys">🎯 تمرين نقاط الضعف</span>
         </button>
-        <button class="btn btn-gold" id="btn-modal-certificate" onclick="openCertificateModal()" style="display: none;" title="إصدار وطباعة شهادة إنجاز معتمدة" data-i18n-title="summary.btn_certificate_title">
+        <button class="btn btn-gold" id="btn-modal-certificate" style="display: none;" title="إصدار وطباعة شهادة إنجاز معتمدة" data-i18n-title="summary.btn_certificate_title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>
           <span data-i18n="summary.btn_certificate">🏆 إصدار شهادة الإنجاز</span>
         </button>
-        <button class="btn btn-outline" id="btn-modal-close" onclick="closeSummaryModal()">
+        <button class="btn btn-outline" id="btn-modal-close">
           <span data-i18n="common.close_esc">إغلاق (Esc)</span>
         </button>
       </div>
@@ -522,7 +538,7 @@
     <div class="modal-card modal-card-sm">
       <div class="modal-header">
         <h3 data-i18n="users.add_modal_title">إضافة متدرب جديد</h3>
-        <button class="modal-close-icon" onclick="closeAddUserModal()">&times;</button>
+        <button class="modal-close-icon" id="btn-close-add-user">&times;</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
@@ -544,8 +560,8 @@
         <div class="form-error-msg" id="add-user-error" style="display: none;"></div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="closeAddUserModal()" data-i18n="common.cancel">إلغاء</button>
-        <button class="btn btn-primary" id="btn-save-user" onclick="submitAddNewUser()" data-i18n="users.btn_create">إنشاء وحفظ المتدرب</button>
+        <button class="btn btn-secondary" id="btn-cancel-add-user" data-i18n="common.cancel">إلغاء</button>
+        <button class="btn btn-primary" id="btn-save-user" data-i18n="users.btn_create">إنشاء وحفظ المتدرب</button>
       </div>
     </div>
   </div>
@@ -561,7 +577,7 @@
           </div>
           <span class="analytics-target-badge" id="analytics-target-badge" data-i18n="pace.target_default">الهدف: 30 ك/د</span>
         </div>
-        <button class="modal-close-icon" onclick="closeAnalyticsModal()">&times;</button>
+        <button class="modal-close-icon" id="btn-close-analytics">&times;</button>
       </div>
       <div class="modal-body">
         <!-- Analytics Top Stat Cards -->
@@ -620,7 +636,7 @@
         <button class="btn btn-gold" id="btn-analytics-certificate" disabled>
           <span id="lbl-analytics-certificate" data-i18n="analytics.no_achievements">لم تُسجَّل إنجازات بعد</span>
         </button>
-        <button class="btn btn-primary" id="btn-analytics-close" onclick="closeAnalyticsModal()" data-i18n="common.close">إغلاق</button>
+        <button class="btn btn-primary" id="btn-analytics-close" data-i18n="common.close">إغلاق</button>
       </div>
     </div>
   </div>
@@ -636,24 +652,24 @@
             <span class="settings-subtitle" data-i18n="settings.subtitle">إدارة المتدربين، إضافة مقالات ونصوص جديدة، والتحكم بالخيارات المتقدمة</span>
           </div>
         </div>
-        <button class="modal-close-icon" onclick="closeSettingsModal()">&times;</button>
+        <button class="modal-close-icon" id="btn-close-settings">&times;</button>
       </div>
 
       <!-- Settings Nav Tabs Ribbon -->
       <div class="settings-tabs-bar">
-        <button class="settings-tab-btn active" id="btn-tab-trainees" onclick="switchSettingsTab('trainees')">
+        <button class="settings-tab-btn active" id="btn-tab-trainees" data-tab="trainees">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
           <span data-i18n="settings.tab_trainees">إدارة المتدربين</span>
         </button>
-        <button class="settings-tab-btn" id="btn-tab-articles" onclick="switchSettingsTab('articles')">
+        <button class="settings-tab-btn" id="btn-tab-articles" data-tab="articles">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"></path></svg>
           <span data-i18n="settings.tab_articles">إضافة مقال جديد</span>
         </button>
-        <button class="settings-tab-btn" id="btn-tab-dictations" onclick="switchSettingsTab('dictations')">
+        <button class="settings-tab-btn" id="btn-tab-dictations" data-tab="dictations">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>
           <span data-i18n="settings.tab_dictations">إضافة إملاء صوتي</span>
         </button>
-        <button class="settings-tab-btn" id="btn-tab-preferences" onclick="switchSettingsTab('preferences')">
+        <button class="settings-tab-btn" id="btn-tab-preferences" data-tab="preferences">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M12 1v6M12 17v6M4.22 4.22l4.24 4.25M15.54 15.54l4.24 4.24M1 12h6M17 12h6M4.22 19.78l4.24-4.24M15.54 8.46l4.24-4.24"></path></svg>
           <span data-i18n="settings.tab_preferences">التفضيلات والخيارات</span>
         </button>
@@ -664,7 +680,7 @@
         <div class="settings-tab-pane" id="tab-settings-trainees">
           <div class="pane-header">
             <h4 data-i18n="settings.trainees_header">قائمة المتدربين المسجلين في النظام</h4>
-            <button class="btn btn-primary btn-sm" onclick="openAddUserModal()" data-i18n="settings.add_trainee_btn">+ إضافة متدرب جديد...</button>
+            <button class="btn btn-primary btn-sm" id="btn-settings-add-user" data-i18n="settings.add_trainee_btn">+ إضافة متدرب جديد...</button>
           </div>
           <div class="trainees-management-grid" id="trainees-management-list">
             <!-- Dynamically populated trainee cards with delete actions -->
@@ -696,7 +712,7 @@
               <textarea id="textarea-custom-article-text" rows="5" placeholder="اكتب أو الصق نص المقال هنا..." data-i18n-placeholder="settings.articles_text_placeholder"></textarea>
             </div>
             <div class="form-actions">
-              <button class="btn btn-primary" id="btn-save-custom-article" onclick="saveCustomArticle()" data-i18n="settings.articles_save_btn">حفظ وإضافة المقال للمكتبة</button>
+              <button class="btn btn-primary" id="btn-save-custom-article" data-i18n="settings.articles_save_btn">حفظ وإضافة المقال للمكتبة</button>
               <span class="form-feedback" id="article-feedback"></span>
             </div>
           </div>
@@ -728,11 +744,11 @@
 
             <!-- Mode Selector: Upload or Record -->
             <div class="dictation-mode-tabs" style="display: flex; gap: 8px; margin: 10px 0;">
-              <button type="button" class="btn btn-secondary btn-sm active" id="btn-mode-upload" onclick="switchDictationMode('upload')">
+              <button type="button" class="btn btn-secondary btn-sm active" id="btn-mode-upload" data-dictation-mode="upload">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" style="vertical-align: middle; margin-left: 4px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                 <span data-i18n="settings.dictations_method_file">رفع ملف صوتي</span>
               </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-mode-record" onclick="switchDictationMode('record')">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-mode-record" data-dictation-mode="record">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" style="vertical-align: middle; margin-left: 4px;"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
                 <span data-i18n="settings.dictations_method_mic">تسجيل من الميكروفون</span>
               </button>
@@ -751,11 +767,11 @@
               <div id="dictation-mic-error" class="form-feedback error" style="display: none; margin-bottom: 8px;"></div>
               <div class="recorder-container">
                 <div class="recorder-controls" style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
-                  <button type="button" class="btn btn-danger btn-sm" id="btn-record-dictation-start" onclick="startMicrophoneRecording()">
+                  <button type="button" class="btn btn-danger btn-sm" id="btn-record-dictation-start">
                     <span class="record-dot"></span>
                     <span data-i18n="settings.dictations_record_start">بدء التسجيل</span>
                   </button>
-                  <button type="button" class="btn btn-secondary btn-sm" id="btn-record-dictation-stop" onclick="stopMicrophoneRecording()" style="display: none;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-record-dictation-stop" style="display: none;">
                     <svg viewBox="0 0 24 24" fill="currentColor" width="12" height="12" style="vertical-align: middle; margin-left: 4px;"><rect x="6" y="6" width="12" height="12"></rect></svg>
                     <span data-i18n="settings.dictations_record_stop">إيقاف التسجيل</span>
                   </button>
@@ -764,7 +780,7 @@
                 <div id="dictation-record-preview-container" class="recorder-preview" style="display: none; align-items: center; gap: 10px; flex-wrap: wrap;">
                   <span class="preview-label" style="font-size: 12px; font-weight: 600;" data-i18n="settings.dictations_preview_label">معاينة التسجيل الصوتي:</span>
                   <audio id="dictation-record-audio-preview" controls style="height: 36px;"></audio>
-                  <button type="button" class="btn btn-secondary btn-sm" id="btn-record-dictation-reset" onclick="resetMicrophoneRecording()" data-i18n="settings.dictations_record_reset">إعادة التسجيل</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-record-dictation-reset" data-i18n="settings.dictations_record_reset">إعادة التسجيل</button>
                 </div>
               </div>
             </div>
@@ -774,7 +790,7 @@
               <textarea id="textarea-custom-dictation-text" rows="5" placeholder="اكتب النص الذي ينطقه الملف الصوتي بالضبط ليتدرب المستخدم على سماعه وطباعته..." data-i18n-placeholder="settings.dictations_text_placeholder"></textarea>
             </div>
             <div class="form-actions">
-              <button class="btn btn-primary" id="btn-save-custom-dictation" onclick="saveCustomDictation()" data-i18n="settings.dictations_save_btn">حفظ الإملاء الصوتي</button>
+              <button class="btn btn-primary" id="btn-save-custom-dictation" data-i18n="settings.dictations_save_btn">حفظ الإملاء الصوتي</button>
               <span class="form-feedback" id="dictation-feedback"></span>
             </div>
           </div>
@@ -795,7 +811,7 @@
                 <span class="pref-title" data-i18n="settings.preferences.sound_title">صوت نقرات المفاتيح:</span>
                 <span class="pref-desc" data-i18n="settings.preferences.sound_desc">اختر النغمة الصوتية المفضلة عند الضغط على أزرار لوحة المفاتيح</span>
               </div>
-              <select id="select-sound-type" class="pref-select" onchange="changeSoundType(this.value)">
+              <select id="select-sound-type" class="pref-select">
                 <option value="mechanical" selected data-i18n="settings.preferences.sound_mechanical">صوت ميكانيكي حديث (Mechanical Click)</option>
                 <option value="typewriter" data-i18n="settings.preferences.sound_typewriter">آلة كاتبة كلاسيكية (Vintage Typewriter)</option>
                 <option value="soft" data-i18n="settings.preferences.sound_soft">نغمة ناعمة هادئة (Soft Pop)</option>
@@ -809,7 +825,7 @@
                 <span class="pref-desc" data-i18n="settings.preferences.pace_desc">عرض شريط السباق التفاعلي الحي لمقارنة سرعتك الآنية مع السرعة المستهدفة</span>
               </div>
               <label class="fluent-switch">
-                <input type="checkbox" id="toggle-pace-racer" checked onchange="togglePaceRacerVisibility(this.checked)">
+                <input type="checkbox" id="toggle-pace-racer" checked>
                 <span class="fluent-slider"></span>
               </label>
             </div>
@@ -820,7 +836,7 @@
                 <span class="pref-desc" data-i18n="settings.preferences.auto_next_desc">فتح نافذة النتيجة تلقائياً بمجرد إكمال النص والانتقال للدرس التالي عند الضغط على Enter</span>
               </div>
               <label class="fluent-switch">
-                <input type="checkbox" id="toggle-auto-next" checked onchange="toggleAutoNext(this.checked)">
+                <input type="checkbox" id="toggle-auto-next" checked>
                 <span class="fluent-slider"></span>
               </label>
             </div>
@@ -831,16 +847,27 @@
                 <span class="pref-title" data-i18n="settings.preferences.ui_language_title">لغة الواجهة / Interface language:</span>
                 <span class="pref-desc" data-i18n="settings.preferences.ui_language_desc">اختر لغة عناصر الواجهة والقوائم واتجاه الصفحة</span>
               </div>
-              <select id="select-ui-language" class="pref-select" onchange="setUiLanguage(this.value)">
+              <select id="select-ui-language" class="pref-select">
                 <option value="ar" data-i18n="settings.preferences.ui_lang_ar">العربية (Arabic)</option>
                 <option value="en" data-i18n="settings.preferences.ui_lang_en">English</option>
+              </select>
+            </div>
+
+            <!-- Exercise Font Setting -->
+            <div class="pref-row">
+              <div class="pref-info">
+                <span class="pref-title" data-i18n="settings.preferences.font_title">خط نصوص التدريب:</span>
+                <span class="pref-desc" data-i18n="settings.preferences.font_desc">اختر الخط المفضل لعرض نصوص التمارين والاختبارات</span>
+              </div>
+              <select id="select-exercise-font" class="pref-select">
+                <!-- Dynamically populated according to training language -->
               </select>
             </div>
           </div>
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-primary" onclick="closeSettingsModal()" data-i18n="settings.close_done">تم وحفظ التغييرات</button>
+        <button class="btn btn-primary" id="btn-close-settings-footer" data-i18n="settings.close_done">تم وحفظ التغييرات</button>
       </div>
     </div>
   </div>
@@ -910,11 +937,11 @@
 
       <div class="cert-actions-bar">
         <div class="cert-switcher-bar" id="cert-switcher-bar" style="display: none;"></div>
-        <button class="btn btn-primary btn-lg" id="btn-print-certificate" onclick="printCertificate()">
+        <button class="btn btn-primary btn-lg" id="btn-print-certificate">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
           <span id="lbl-btn-print-cert" data-i18n="cert.btn_print">طباعة الشهادة أو حفظ كـ PDF (Ctrl+P)</span>
         </button>
-        <button class="btn btn-secondary btn-lg" id="btn-close-certificate" onclick="closeCertificateModal()" data-i18n="common.close_esc">إغلاق (Esc)</button>
+        <button class="btn btn-secondary btn-lg" id="btn-close-certificate" data-i18n="common.close_esc">إغلاق (Esc)</button>
       </div>
     </div>
   </div>

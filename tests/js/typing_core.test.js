@@ -683,3 +683,34 @@ test('test_format_accuracy_rounds_and_handles_edge_cases', () => {
   assert.strictEqual(formatAccuracy('95.2'), 95);
 });
 
+/* ==========================================================================
+   H. Trainee Initials Tests (FEAT-22 / Requirement C)
+   ========================================================================== */
+
+test('test_typing_core_get_initials_handles_arabic_latin_and_edge_cases', () => {
+  const getInitials = typingCore.getInitials;
+  assert.strictEqual(typeof getInitials, 'function', 'getInitials must be exported by TypingCore');
+  assert.strictEqual(getInitials('Saleh Osman'), 'SO');
+  assert.strictEqual(getInitials('سارة أحمد علي'), 'سأ');
+  assert.strictEqual(getInitials('  maria  '), 'M');
+  assert.strictEqual(getInitials('Ali'), 'A');
+  assert.strictEqual(getInitials('أحمد'), 'أ');
+  assert.strictEqual(getInitials('john doe smith'), 'JD');
+  assert.strictEqual(getInitials('محمد بن راشد'), 'مب');
+  assert.strictEqual(getInitials('  alexander   the   great  '), 'AT');
+  assert.strictEqual(getInitials('إبراهيم عيسى'), 'إع');
+});
+
+test('test_typing_core_get_initials_error_path_invalid_inputs', () => {
+  const getInitials = typingCore.getInitials;
+  assert.strictEqual(typeof getInitials, 'function', 'getInitials must be exported by TypingCore');
+  assert.strictEqual(getInitials(''), '?');
+  assert.strictEqual(getInitials('   '), '?');
+  assert.strictEqual(getInitials(null), '?');
+  assert.strictEqual(getInitials(undefined), '?');
+  assert.strictEqual(getInitials(123), '?');
+  assert.strictEqual(getInitials({}), '?');
+  assert.strictEqual(getInitials([]), '?');
+});
+
+

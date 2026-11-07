@@ -215,6 +215,12 @@ function setUiLanguage(lang, persist = true) {
         document.documentElement.setAttribute('lang', currentUiLanguage);
         document.documentElement.setAttribute('dir', (currentUiLanguage === 'ar') ? 'rtl' : 'ltr');
       }
+      const uiFont = (currentUiLanguage === 'en')
+        ? '"Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif'
+        : '"Cairo", "Almarai", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      if (document.documentElement.style && typeof document.documentElement.style.setProperty === 'function') {
+        document.documentElement.style.setProperty('--font-ui', uiFont);
+      }
     }
 
     const sel = document.getElementById('select-ui-language');
@@ -223,6 +229,7 @@ function setUiLanguage(lang, persist = true) {
     }
 
     applyUiTranslations();
+    if (typeof updateExerciseFontPicker === 'function') updateExerciseFontPicker();
     if (typeof updateNavLabels === 'function') updateNavLabels();
     if (typeof updateExerciseHeader === 'function') updateExerciseHeader();
     if (typeof populateLessonsDropdown === 'function') populateLessonsDropdown(currentLanguage);
@@ -637,60 +644,101 @@ function renderUserHeader() {
   const profile = getActiveProfile();
   const nameEl = document.getElementById('user-display-name');
   const levelEl = document.getElementById('user-display-level');
-  if (nameEl) {
-    if (profile.name === 'المتدرب' || profile.name === 'Trainee') {
-      nameEl.textContent = (typeof t === 'function') ? t('users.default_name') : profile.name;
-    } else {
-      nameEl.textContent = profile.name;
-    }
-  }
+  const avatarEl = document.getElementById('user-avatar-initials');
+
+  const displayName = (profile.name === 'المتدرب' || profile.name === 'Trainee')
+    ? ((typeof t === 'function') ? t('users.default_name') : profile.name)
+    : profile.name;
+
+  if (nameEl) nameEl.textContent = displayName;
   if (levelEl) levelEl.textContent = formatLevel(profile.level);
+  if (avatarEl) {
+    const initials = (window.TypingCore && typeof window.TypingCore.getInitials === 'function')
+      ? window.TypingCore.getInitials(displayName)
+      : (displayName ? displayName.charAt(0) : '?');
+    avatarEl.textContent = initials;
+  }
   populateUsersDropdown();
 }
 
 function populateUsersDropdown() {
   const container = document.getElementById('users-list-container');
-  if (!container || !profileStore.profiles) return;
+  if (!profileStore || !Array.isArray(profileStore.profiles)) return;
 
+  const activeProfile = getActiveProfile();
+
+  // Update Trainee Menu Header
+  const headerAvatar = document.getElementById('trainee-header-avatar');
+  const headerName = document.getElementById('trainee-header-name');
+  const headerLevel = document.getElementById('trainee-header-level');
+  const headerStats = document.getElementById('trainee-header-stats');
+
+  const activeDisplayName = (activeProfile.name === 'المتدرب' || activeProfile.name === 'Trainee')
+    ? ((typeof t === 'function') ? t('users.default_name') : activeProfile.name)
+    : activeProfile.name;
+
+  const activeInitials = (window.TypingCore && typeof window.TypingCore.getInitials === 'function')
+    ? window.TypingCore.getInitials(activeDisplayName)
+    : (activeDisplayName ? activeDisplayName.charAt(0) : '?');
+
+  if (headerAvatar) headerAvatar.textContent = activeInitials;
+  if (headerName) {
+    headerName.textContent = activeDisplayName;
+    headerName.title = activeProfile.name;
+  }
+  if (headerLevel) headerLevel.textContent = formatLevel(activeProfile.level);
+  if (headerStats) {
+    const targetWpm = activeProfile.target_wpm || 30;
+    const sessions = (Array.isArray(activeProfile.history) ? activeProfile.history.length : 0);
+    const bestDisplay = (sessions > 0 && activeProfile.best_net_wpm > 0)
+      ? `${Math.round(activeProfile.best_net_wpm)} ${t('stats.wpm_unit')}`
+      : (t('users.stats_none') || '—');
+    headerStats.textContent = (typeof t === 'function')
+      ? t('users.stats_line', { target: targetWpm, best: bestDisplay })
+      : `Target ${targetWpm} WPM · Best ${bestDisplay}`;
+  }
+
+  if (!container) return;
   container.innerHTML = '';
+
   profileStore.profiles.forEach(p => {
     const isAct = p.name === profileStore.active_user;
-    const item = document.createElement('div');
-    item.className = `nav-dropdown-item user-item ${isAct ? 'active-user' : ''}`;
-    item.onclick = (e) => {
+    const row = document.createElement('div');
+    row.className = `trainee-row-item ${isAct ? 'active-user' : ''}`;
+    row.setAttribute('role', 'menuitem');
+    row.setAttribute('tabindex', '0');
+    row.setAttribute('data-user-name', p.name);
+
+    const displayName = (p.name === 'المتدرب' || p.name === 'Trainee')
+      ? ((typeof t === 'function') ? t('users.default_name') : p.name)
+      : p.name;
+
+    const rowInitials = (window.TypingCore && typeof window.TypingCore.getInitials === 'function')
+      ? window.TypingCore.getInitials(displayName)
+      : (displayName ? displayName.charAt(0) : '?');
+
+    const sessions = (Array.isArray(p.history) ? p.history.length : 0);
+    const speedDisplay = (sessions > 0 && p.best_net_wpm > 0)
+      ? `${Math.round(p.best_net_wpm)} ${t('stats.wpm_unit')}`
+      : (t('users.stats_none') || '—');
+
+    const escName = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(displayName) : displayName;
+    const escLevel = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(formatLevel(p.level)) : formatLevel(p.level);
+
+    row.innerHTML = `
+      <div class="trainee-row-avatar">${rowInitials}</div>
+      <span class="trainee-row-name" title="${escName}">${escName}</span>
+      <span class="user-level-tag">${escLevel}</span>
+      <span class="trainee-row-speed">${speedDisplay}</span>
+      <span class="trainee-check">${isAct ? '✓' : ''}</span>
+    `;
+
+    row.addEventListener('click', (e) => {
       e.stopPropagation();
       switchActiveUser(p.name);
-    };
+    });
 
-    const left = document.createElement('div');
-    left.className = 'user-item-meta';
-    const strongEl = document.createElement('strong');
-    strongEl.textContent = (p.name === 'المتدرب' || p.name === 'Trainee') ? t('users.default_name') : p.name;
-    const subEl = document.createElement('span');
-    subEl.className = 'user-sub';
-    subEl.textContent = ` ${formatLevel(p.level)} • ${formatWpmDisplay(p.best_net_wpm)} ${t('stats.wpm_unit')}`;
-    left.appendChild(strongEl);
-    left.appendChild(subEl);
-
-    const right = document.createElement('div');
-    right.className = 'user-item-actions';
-    if (isAct) {
-      right.innerHTML = `<span class="active-badge">نشط ✓</span>`;
-    } else if (profileStore.profiles.length > 1) {
-      const delBtn = document.createElement('button');
-      delBtn.className = 'btn-delete-user';
-      delBtn.title = 'حذف المتدرب';
-      delBtn.innerHTML = '&times;';
-      delBtn.onclick = (e) => {
-        e.stopPropagation();
-        deleteUser(p.name);
-      };
-      right.appendChild(delBtn);
-    }
-
-    item.appendChild(left);
-    item.appendChild(right);
-    container.appendChild(item);
+    container.appendChild(row);
   });
 }
 
@@ -709,10 +757,16 @@ function deleteUser(name) {
 
 function confirmDeleteTrainee(name) {
   if (profileStore.profiles.length <= 1) {
-    alert("لا يمكن حذف المتدرب الأخير في النظام. يجب أن يبقى متدرب واحد على الأقل.");
+    const msg = (typeof t === 'function' && t('trainees.cannot_delete_only'))
+      ? t('trainees.cannot_delete_only')
+      : "لا يمكن حذف المتدرب الأخير في النظام. يجب أن يبقى متدرب واحد على الأقل.";
+    alert(msg);
     return;
   }
-  if (!confirm(`هل أنت متأكد من حذف المتدرب "${name}" وكافة سجلاته وإحصائياته نهائياً؟`)) return;
+  const confirmMsg = (currentUiLanguage === 'en')
+    ? `Are you sure you want to permanently delete trainee "${name}" and all their records?`
+    : `هل أنت متأكد من حذف المتدرب "${name}" وكافة سجلاته وإحصائياته نهائياً؟`;
+  if (!confirm(confirmMsg)) return;
   profileStore.profiles = profileStore.profiles.filter(p => p.name !== name);
   if (profileStore.active_user === name) {
     profileStore.active_user = profileStore.profiles[0].name;
@@ -733,7 +787,7 @@ function renderTraineesManagementList() {
   if (window.DictationCore && DictationCore.renderTraineeCardHtml) {
     container.innerHTML = profiles.map(p => {
       const isActive = (p.name === activeUser);
-      return DictationCore.renderTraineeCardHtml(p, isActive, profiles.length);
+      return DictationCore.renderTraineeCardHtml(p, isActive, profiles.length, (typeof t === 'function' ? t : null));
     }).join('');
 
     container.querySelectorAll('.btn-switch-trainee').forEach(btn => {
@@ -824,7 +878,9 @@ function submitAddNewUser() {
 
   if (!name) {
     if (errorMsg) {
-      errorMsg.textContent = 'يرجى كتابة اسم المتدرب أولاً.';
+      errorMsg.textContent = (currentUiLanguage === 'en')
+        ? 'Please enter a trainee name first.'
+        : 'يرجى كتابة اسم المتدرب أولاً.';
       errorMsg.style.display = 'block';
     }
     return;
@@ -832,7 +888,9 @@ function submitAddNewUser() {
 
   if (profileStore.profiles.some(p => p.name.toLowerCase() === name.toLowerCase())) {
     if (errorMsg) {
-      errorMsg.textContent = 'اسم المتدرب مسجل مسبقاً، يرجى اختيار اسم آخر.';
+      errorMsg.textContent = (currentUiLanguage === 'en')
+        ? 'This trainee name is already registered, please choose another name.'
+        : 'اسم المتدرب مسجل مسبقاً، يرجى اختيار اسم آخر.';
       errorMsg.style.display = 'block';
     }
     return;
@@ -873,8 +931,14 @@ function openAnalyticsModal() {
   closeAllDropdowns();
   const profile = getActiveProfile();
 
-  document.getElementById('analytics-student-name').textContent = profile.name;
-  document.getElementById('analytics-target-badge').textContent = `الهدف: ${formatWpmDisplay(profile.target_wpm || 30)} ${t('stats.wpm_unit')}`;
+  const displayName = (profile.name === 'المتدرب' || profile.name === 'Trainee')
+    ? ((typeof t === 'function') ? t('users.default_name') : profile.name)
+    : profile.name;
+  document.getElementById('analytics-student-name').textContent = displayName;
+  const targetLabel = (currentUiLanguage === 'en')
+    ? `Target: ${formatWpmDisplay(profile.target_wpm || 30)} ${t('stats.wpm_unit')}`
+    : `الهدف: ${formatWpmDisplay(profile.target_wpm || 30)} ${t('stats.wpm_unit')}`;
+  document.getElementById('analytics-target-badge').textContent = targetLabel;
 
   // Aggregate stats
   const bestWpm = formatWpmDisplay(profile.best_net_wpm);
@@ -892,7 +956,8 @@ function openAnalyticsModal() {
   document.getElementById('stat-best-wpm').textContent = `${bestWpm} ${t('stats.wpm_unit')}`;
   document.getElementById('stat-avg-wpm').textContent = `${avgWpm} ${t('stats.wpm_unit')}`;
   document.getElementById('stat-avg-accuracy').textContent = `${avgAcc}%`;
-  document.getElementById('stat-total-time').textContent = `${totalMins} دقيقة`;
+  const minsUnit = (currentUiLanguage === 'en') ? 'min' : 'دقيقة';
+  document.getElementById('stat-total-time').textContent = `${totalMins} ${minsUnit}`;
 
   renderAnalyticsChart(profile);
   renderSessionsTable(profile);
@@ -907,7 +972,7 @@ function updateAnalyticsCertificateButton(profile) {
   const lbl = document.getElementById('lbl-analytics-certificate') || btn;
   if (!btn) return;
 
-  const isEn = (currentLanguage === 'english');
+  const isEn = (currentUiLanguage === 'en');
   const targetWpm = (profile && profile.target_wpm) || 30;
   const catalog = buildCatalog(currentLanguage);
   const achievements = (window.CertificateCore && window.CertificateCore.computeAchievements)
@@ -943,10 +1008,13 @@ function renderAnalyticsChart(profile) {
 
   const history = profile.history || [];
   if (history.length === 0) {
+    const emptyMsg = (currentUiLanguage === 'en')
+      ? 'No recorded sessions yet for this trainee.<br>Complete your first lesson to view your progress chart here!'
+      : 'لا توجد جلسات مسجلة حتى الآن لهذا المتدرب.<br>أكمل أول درس لترى منحنى تقدمك البياني هنا!';
     wrapper.innerHTML = `
       <div class="chart-empty-state">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-        <p>لا توجد جلسات مسجلة حتى الآن لهذا المتدرب.<br>أكمل أول درس لترى منحنى تقدمك البياني هنا!</p>
+        <p>${emptyMsg}</p>
       </div>
     `;
     return;
@@ -971,9 +1039,12 @@ function renderAnalyticsChart(profile) {
     const x = padL + i * stepX;
     const yNet = padT + (height - padT - padB) * (1 - (d.net_wpm || 0) / maxVal);
     netPoints.push(`${x},${yNet}`);
+    const tooltipText = (currentUiLanguage === 'en')
+      ? `Session ${i + 1}: ${Math.round(d.net_wpm)} WPM (Accuracy: ${Math.round(d.accuracy)}%)`
+      : `جلسة ${i + 1}: ${Math.round(d.net_wpm)} ك/د (دقة: ${Math.round(d.accuracy)}%)`;
     dotsSvg += `
       <circle cx="${x}" cy="${yNet}" r="4" fill="#0078d4" stroke="#ffffff" stroke-width="2">
-        <title>جلسة ${i + 1}: ${Math.round(d.net_wpm)} ك/د (دقة: ${Math.round(d.accuracy)}%)</title>
+        <title>${tooltipText}</title>
       </circle>
       <text x="${x}" y="${yNet - 8}" font-size="10" text-anchor="middle" fill="var(--text-main)" font-weight="600">${Math.round(d.net_wpm)}</text>
     `;
@@ -982,6 +1053,9 @@ function renderAnalyticsChart(profile) {
   // Target line
   const targetWpm = profile.target_wpm || 30;
   const targetY = padT + (height - padT - padB) * (1 - targetWpm / maxVal);
+  const targetLineText = (currentUiLanguage === 'en')
+    ? `Target Speed: ${targetWpm}`
+    : `هدف السرعة: ${targetWpm}`;
 
   const svgHtml = `
     <svg viewBox="0 0 ${width} ${height}" class="analytics-svg" preserveAspectRatio="none">
@@ -992,7 +1066,7 @@ function renderAnalyticsChart(profile) {
 
       <!-- Target line -->
       <line x1="${padL}" y1="${targetY}" x2="${width - padR}" y2="${targetY}" stroke="#ffaa00" stroke-width="1.5" stroke-dasharray="4 4"></line>
-      <text x="${width - padR - 5}" y="${targetY - 5}" font-size="10" text-anchor="end" fill="#ffaa00" font-weight="700">هدف السرعة: ${targetWpm}</text>
+      <text x="${width - padR - 5}" y="${targetY - 5}" font-size="10" text-anchor="end" fill="#ffaa00" font-weight="700">${targetLineText}</text>
 
       <!-- Polyline -->
       <polyline points="${netPoints.join(' ')}" fill="none" stroke="#0078d4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></polyline>
@@ -1016,7 +1090,10 @@ function renderSessionsTable(profile) {
 
   const history = profile.history || [];
   if (history.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-secondary);">لا توجد تدريبات مسجلة حتى الآن</td></tr>`;
+    const emptyRowMsg = (currentUiLanguage === 'en')
+      ? 'No recorded practice sessions yet'
+      : 'لا توجد تدريبات مسجلة حتى الآن';
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-secondary);">${emptyRowMsg}</td></tr>`;
     return;
   }
 
@@ -1025,19 +1102,23 @@ function renderSessionsTable(profile) {
     const secs = Math.round((h.duration_secs || 0) % 60);
     const timeStr = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
     const rawDate = h.date_iso || h.timestamp;
-    const dateStr = rawDate ? rawDate.split('T')[0] : 'اليوم';
+    const dateStr = rawDate ? rawDate.split('T')[0] : ((currentUiLanguage === 'en') ? 'Today' : 'اليوم');
     let displayTitle = h.lesson_title;
     if (!displayTitle) {
       if (h.exercise_type && typeof h.exercise_type === 'object') {
         const typeName = h.exercise_type.type;
         const num = h.exercise_type.number;
         if (num && num > 0) {
-          displayTitle = typeName === 'Test' ? `اختبار ${num}` : `الدرس ${num}`;
+          if (currentUiLanguage === 'en') {
+            displayTitle = typeName === 'Test' ? `Test ${num}` : `Lesson ${num}`;
+          } else {
+            displayTitle = typeName === 'Test' ? `اختبار ${num}` : `الدرس ${num}`;
+          }
         }
       }
     }
     if (!displayTitle) {
-      displayTitle = 'تمرين عام';
+      displayTitle = (currentUiLanguage === 'en') ? 'General Practice' : 'تمرين عام';
     }
     const escDate = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(dateStr) : dateStr;
     const escTitle = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(displayTitle) : displayTitle;
@@ -1544,7 +1625,7 @@ function populateLessonsDropdown(lang) {
   let html = `
     <div class="dropdown-search-box">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="dropdown-search-icon"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-      <input type="text" class="dropdown-search-input" placeholder="${t('dropdown.search_lessons')}" oninput="filterDropdownItems('dropdown-lessons', this.value)" onclick="event.stopPropagation()">
+      <input type="text" class="dropdown-search-input" placeholder="${t('dropdown.search_lessons')}">
     </div>
   `;
 
@@ -1554,7 +1635,7 @@ function populateLessonsDropdown(lang) {
       const numFormatted = l.id < 10 ? `0${l.id}` : `${l.id}`;
       const isActive = currentLessonId === l.id;
       html += `
-        <div class="nav-dropdown-item ${isActive ? 'active' : ''}" data-id="${l.id}" onclick="loadLesson(${l.id})">
+        <div class="nav-dropdown-item ${isActive ? 'active' : ''}" data-id="${l.id}">
           <div style="display:flex; align-items:center; overflow:hidden; text-overflow:ellipsis;">
             <span class="lesson-badge">${numFormatted}</span>
             <span>${l.title}</span>
@@ -1567,7 +1648,7 @@ function populateLessonsDropdown(lang) {
 
   html += `<div class="dropdown-divider"></div>`;
   html += `
-    <div class="nav-dropdown-item action-item" id="btn-weak-keys-drill" onclick="startWeakKeysDrill()">
+    <div class="nav-dropdown-item action-item" id="btn-weak-keys-drill" data-action="weak-keys">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
       <span>${t('dropdown.weak_keys')}</span>
     </div>
@@ -1584,11 +1665,11 @@ function populateTestsDropdown(lang) {
     <div class="timer-selector-bar">
       <span class="timer-label">${t('tests.duration_label')}</span>
       <div class="timer-chips">
-        <button class="chip-btn ${testTimeLimitSeconds === 0 ? 'active' : ''}" id="chip-time-0" onclick="setTestDuration(0)">${t('tests.duration_open')}</button>
-        <button class="chip-btn ${testTimeLimitSeconds === 60 ? 'active' : ''}" id="chip-time-60" onclick="setTestDuration(60)">${t('tests.duration_1min')}</button>
-        <button class="chip-btn ${testTimeLimitSeconds === 120 ? 'active' : ''}" id="chip-time-120" onclick="setTestDuration(120)">${t('tests.duration_2min')}</button>
-        <button class="chip-btn ${testTimeLimitSeconds === 180 ? 'active' : ''}" id="chip-time-180" onclick="setTestDuration(180)">${t('tests.duration_3min')}</button>
-        <button class="chip-btn ${testTimeLimitSeconds === 300 ? 'active' : ''}" id="chip-time-300" onclick="setTestDuration(300)">${t('tests.duration_5min')}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 0 ? 'active' : ''}" id="chip-time-0" data-duration="0">${t('tests.duration_open')}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 60 ? 'active' : ''}" id="chip-time-60" data-duration="60">${t('tests.duration_1min')}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 120 ? 'active' : ''}" id="chip-time-120" data-duration="120">${t('tests.duration_2min')}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 180 ? 'active' : ''}" id="chip-time-180" data-duration="180">${t('tests.duration_3min')}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 300 ? 'active' : ''}" id="chip-time-300" data-duration="300">${t('tests.duration_5min')}</button>
       </div>
     </div>
     <div class="dropdown-divider"></div>
@@ -1600,7 +1681,7 @@ function populateTestsDropdown(lang) {
     const numFormatted = tItem.id < 10 ? `0${tItem.id}` : `${tItem.id}`;
     const isActive = (currentLessonId === tItem.id && document.getElementById('nav-tab-tests')?.classList.contains('active'));
     return `
-      <div class="nav-dropdown-item ${isActive ? 'active' : ''}" data-id="${tItem.id}" onclick="loadTest(${tItem.id})">
+      <div class="nav-dropdown-item ${isActive ? 'active' : ''}" data-id="${tItem.id}">
         <div style="display:flex; align-items:center;">
           <span class="lesson-badge">${numFormatted}</span>
           <span>${tItem.title}</span>
@@ -1678,7 +1759,7 @@ function populateDictationDropdown(lang) {
     dropdown.innerHTML = `
       <div style="padding: 12px; font-size: 13px; color: var(--text-secondary); text-align: center;">
         <p style="margin: 0 0 8px 0;">${emptyMsg}</p>
-        <button class="btn btn-primary btn-sm" onclick="openSettingsModal('dictations')">${btnText}</button>
+        <button class="btn btn-primary btn-sm" data-action="open-dictation-settings">${btnText}</button>
       </div>
     `;
     return;
@@ -1719,6 +1800,7 @@ function toggleLanguage() {
   populateArticlesDropdown(currentLanguage);
   populateDictationDropdown(currentLanguage);
   updateTrainingLangToggleTooltip();
+  if (typeof updateExerciseFontPicker === 'function') updateExerciseFontPicker();
 
   // Reload the appropriate active mode in the newly selected language
   if (document.getElementById('nav-tab-articles')?.classList.contains('active')) {
@@ -2444,14 +2526,18 @@ function showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy) {
   document.getElementById('summary-errors').textContent = errorKeystrokes;
   document.getElementById('summary-total').textContent = totalKeystrokes;
 
-  let rating = 'ممتاز 🌟';
-  let tip = 'أداء رائع ومتميز! استمر على هذا المستوى لترسيخ عادات الطباعة الصحيحة.';
+  let rating = (typeof t === 'function' && t('stats.rating_excellent')) ? t('stats.rating_excellent') : 'ممتاز 🌟';
+  let tip = (typeof t === 'function' && t('summary.tip_default')) ? t('summary.tip_default') : 'أداء رائع ومتميز! استمر على هذا المستوى لترسيخ عادات الطباعة الصحيحة.';
   if (accuracy < 90) {
-    rating = 'يحتاج تركيز 🎯';
-    tip = 'التركيز على تقليل الأخطاء أهم من السرعة. حاول ألا تنظر إلى لوحة المفاتيح أثناء التمرين.';
+    rating = (typeof t === 'function' && t('stats.rating_needs_practice')) ? t('stats.rating_needs_practice') : 'يحتاج تركيز 🎯';
+    tip = (currentUiLanguage === 'en')
+      ? 'Focusing on minimizing errors is more important than speed. Try not to look down at the keyboard.'
+      : 'التركيز على تقليل الأخطاء أهم من السرعة. حاول ألا تنظر إلى لوحة المفاتيح أثناء التمرين.';
   } else if (netWpm < 25) {
-    rating = 'جيد ومبشر 👍';
-    tip = 'بداية جيدة جداً! كرر التمرين لزيادة سرعة انسياب أصابعك على المفاتيح.';
+    rating = (typeof t === 'function' && t('stats.rating_good')) ? t('stats.rating_good') : 'جيد ومبشر 👍';
+    tip = (currentUiLanguage === 'en')
+      ? 'Very good start! Repeat the exercise to increase finger flow and rhythm on the keys.'
+      : 'بداية جيدة جداً! كرر التمرين لزيادة سرعة انسياب أصابعك على المفاتيح.';
   }
 
   document.getElementById('summary-rating').textContent = rating;
@@ -2622,7 +2708,7 @@ function openCertificateModal(request, switcherOptions) {
 
   const profile = getActiveProfile();
   const targetWpm = (profile && profile.target_wpm) || 30;
-  const isEn = (currentLanguage === 'english');
+  const isEn = (currentUiLanguage === 'en');
   const catalog = buildCatalog(currentLanguage);
   const achievements = window.CertificateCore.computeAchievements(
     (profile && profile.history) || [],
@@ -2631,7 +2717,7 @@ function openCertificateModal(request, switcherOptions) {
     currentLanguage || 'arabic'
   );
 
-  const cert = window.CertificateCore.certificateFor(achievements, effectiveRequest, catalog);
+  const cert = window.CertificateCore.certificateFor(achievements, effectiveRequest, catalog, { uiLanguage: currentUiLanguage });
   if (!cert) return;
 
   const paperEl = document.getElementById('certificate-printable-area');
@@ -2676,7 +2762,10 @@ function openCertificateModal(request, switcherOptions) {
   }
 
   const nameEl = document.getElementById('cert-trainee-name');
-  if (nameEl) nameEl.textContent = (profile && profile.name) || '';
+  const certTraineeDisplayName = (profile && (profile.name === 'المتدرب' || profile.name === 'Trainee'))
+    ? ((typeof t === 'function') ? t('users.default_name') : profile.name)
+    : ((profile && profile.name) || '');
+  if (nameEl) nameEl.textContent = certTraineeDisplayName;
 
   const praiseEl = document.getElementById('cert-praise');
   const metricsBand = document.getElementById('cert-metrics-band');
@@ -2932,14 +3021,14 @@ function saveCustomArticle() {
   if (!title || title.length < 2) {
     if (feedback) {
       feedback.className = 'form-feedback error';
-      feedback.textContent = 'يرجى إدخال عنوان مناسب للمقال.';
+      feedback.textContent = (currentUiLanguage === 'en') ? 'Please enter a valid article title.' : 'يرجى إدخال عنوان مناسب للمقال.';
     }
     return;
   }
   if (!text || text.length < 15) {
     if (feedback) {
       feedback.className = 'form-feedback error';
-      feedback.textContent = 'يرجى كتابة نص المقال (15 حرفاً على الأقل).';
+      feedback.textContent = (currentUiLanguage === 'en') ? 'Please enter article text (at least 15 characters).' : 'يرجى كتابة نص المقال (15 حرفاً على الأقل).';
     }
     return;
   }
@@ -2958,7 +3047,7 @@ function saveCustomArticle() {
   } catch (e) {
     if (feedback) {
       feedback.className = 'form-feedback error';
-      feedback.textContent = 'تعذر الحفظ في الذاكرة المحلية.';
+      feedback.textContent = (currentUiLanguage === 'en') ? 'Failed to save to local storage.' : 'تعذر الحفظ في الذاكرة المحلية.';
     }
     return;
   }
@@ -2967,7 +3056,7 @@ function saveCustomArticle() {
   if (textEl) textEl.value = '';
   if (feedback) {
     feedback.className = 'form-feedback success';
-    feedback.textContent = 'تم حفظ المقال بنجاح وإضافته إلى قائمة المقالات!';
+    feedback.textContent = (currentUiLanguage === 'en') ? 'Article saved successfully and added to library!' : 'تم حفظ المقال بنجاح وإضافته إلى قائمة المقالات!';
     setTimeout(() => { if (feedback) feedback.textContent = ''; }, 3000);
   }
 
@@ -2976,7 +3065,8 @@ function saveCustomArticle() {
 }
 
 function deleteCustomArticle(id) {
-  if (!confirm('هل أنت متأكد من حذف هذا المقال المخصص؟')) return;
+  const confirmMsg = (currentUiLanguage === 'en') ? 'Are you sure you want to delete this custom article?' : 'هل أنت متأكد من حذف هذا المقال المخصص؟';
+  if (!confirm(confirmMsg)) return;
   let articles = getCustomArticles();
   articles = articles.filter(a => a.id !== id);
   try {
@@ -2991,12 +3081,13 @@ function renderCustomArticlesList() {
   if (!container) return;
   const articles = getCustomArticles();
   if (articles.length === 0) {
-    container.innerHTML = '<div style="font-size: 12px; color: var(--text-secondary); padding: 8px;">لا توجد مقالات مخصصة مضافة حالياً.</div>';
+    const noArtMsg = (currentUiLanguage === 'en') ? 'No custom articles added yet.' : 'لا توجد مقالات مخصصة مضافة حالياً.';
+    container.innerHTML = `<div style="font-size: 12px; color: var(--text-secondary); padding: 8px;">${noArtMsg}</div>`;
     return;
   }
 
   if (window.DictationCore && DictationCore.renderCustomArticleRowHtml) {
-    container.innerHTML = articles.map(a => DictationCore.renderCustomArticleRowHtml(a)).join('');
+    container.innerHTML = articles.map(a => DictationCore.renderCustomArticleRowHtml(a, (typeof t === 'function' ? t : null))).join('');
   } else {
     container.innerHTML = articles.map(a => {
       const escTitle = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(a.title) : a.title;
@@ -3090,8 +3181,14 @@ function showMigrationNotice(failedTitles) {
   const escapedTitles = failedTitles.map(t => (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(t) : t).join('، ');
   banner.innerHTML = `
     <div>⚠️ <strong>تنبيه استيراد البيانات القديمة:</strong> تعذر استيراد بعض المقاطع القديمة (${escapedTitles}). يمكنك إعادة رفعها كملفات صوتية مدعومة.</div>
-    <button class="btn btn-secondary btn-sm" style="padding: 2px 8px; font-size: 11px;" onclick="this.parentElement.remove()">إغلاق</button>
+    <button class="btn btn-secondary btn-sm" style="padding: 2px 8px; font-size: 11px;" data-action="close-banner">${t('common.close')}</button>
   `;
+  const closeBtn = banner.querySelector('[data-action="close-banner"]');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => {
+      banner.remove();
+    });
+  }
 }
 
 function switchDictationMode(mode) {
@@ -3452,7 +3549,7 @@ async function saveCustomDictation() {
 
     if (feedback) {
       feedback.className = 'form-feedback success';
-      feedback.textContent = 'تم حفظ الإملاء الصوتي بنجاح على القرص!';
+      feedback.textContent = (currentUiLanguage === 'en') ? 'Audio dictation saved successfully to disk!' : 'تم حفظ الإملاء الصوتي بنجاح على القرص!';
       setTimeout(() => { if (feedback) feedback.textContent = ''; }, 3000);
     }
 
@@ -3461,13 +3558,14 @@ async function saveCustomDictation() {
     console.error("Save dictation error:", err);
     if (feedback) {
       feedback.className = 'form-feedback error';
-      feedback.textContent = 'حدث خطأ أثناء إرسال البيانات إلى الخادم.';
+      feedback.textContent = (currentUiLanguage === 'en') ? 'An error occurred while sending data to server.' : 'حدث خطأ أثناء إرسال البيانات إلى الخادم.';
     }
   }
 }
 
 async function deleteCustomDictation(id) {
-  if (!confirm('هل أنت متأكد من حذف هذا المقطع الصوتي؟')) return;
+  const confirmMsg = (currentUiLanguage === 'en') ? 'Are you sure you want to delete this audio dictation?' : 'هل أنت متأكد من حذف هذا المقطع الصوتي؟';
+  if (!confirm(confirmMsg)) return;
   try {
     const res = await fetch(`/api/dictations/${encodeURIComponent(id)}`, {
       method: 'DELETE',
@@ -3488,12 +3586,13 @@ function renderCustomDictationsList() {
   const container = document.getElementById('custom-dictations-list');
   if (!container) return;
   if (!storedDictations || storedDictations.length === 0) {
-    container.innerHTML = '<div style="font-size: 12px; color: var(--text-secondary); padding: 8px;">لا توجد مقاطع إملاء صوتي محفوظة حالياً.</div>';
+    const noDicMsg = (currentUiLanguage === 'en') ? 'No audio dictations stored yet.' : 'لا توجد مقاطع إملاء صوتي محفوظة حالياً.';
+    container.innerHTML = `<div style="font-size: 12px; color: var(--text-secondary); padding: 8px;">${noDicMsg}</div>`;
     return;
   }
 
   if (window.DictationCore && DictationCore.renderCustomDictationRowHtml) {
-    container.innerHTML = storedDictations.map(d => DictationCore.renderCustomDictationRowHtml(d)).join('');
+    container.innerHTML = storedDictations.map(d => DictationCore.renderCustomDictationRowHtml(d, (typeof t === 'function' ? t : null))).join('');
   } else {
     container.innerHTML = storedDictations.map(d => {
       const escTitle = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(d.title) : d.title;
@@ -3967,10 +4066,90 @@ function selectLesson(type) {
    Font & UI Settings
    ========================================================================== */
 
-function changeFont(fontName) {
-  document.documentElement.style.setProperty('--font-main', `'${fontName}', sans-serif`);
+const ARABIC_FONTS = [
+  { value: 'Cairo', labelKey: 'fonts.cairo', defaultLabel: 'Cairo (كايرو)' },
+  { value: 'Amiri', labelKey: 'fonts.amiri', defaultLabel: 'Amiri (أميري)' },
+  { value: 'Almarai', labelKey: 'fonts.almarai', defaultLabel: 'Almarai (المراعي)' },
+  { value: 'Tajawal', labelKey: 'fonts.tajawal', defaultLabel: 'Tajawal (تجوال)' }
+];
+
+const ENGLISH_FONTS = [
+  { value: 'Segoe UI Variable', labelKey: 'fonts.segoe_ui_variable', defaultLabel: 'Segoe UI Variable' },
+  { value: 'Segoe UI', labelKey: 'fonts.segoe_ui', defaultLabel: 'Segoe UI' },
+  { value: 'Consolas', labelKey: 'fonts.consolas', defaultLabel: 'Consolas' }
+];
+
+function getExerciseFontsForLanguage(lang) {
+  return (lang === 'english') ? ENGLISH_FONTS : ARABIC_FONTS;
+}
+
+function getSavedExerciseFont(lang) {
+  const isEn = (lang === 'english');
+  const storageKey = isEn ? 'font_en' : 'font_ar';
+  const defaultFont = isEn ? 'Segoe UI Variable' : 'Cairo';
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem(storageKey);
+      const validFonts = (isEn ? ENGLISH_FONTS : ARABIC_FONTS).map(f => f.value);
+      if (saved && validFonts.includes(saved)) {
+        return saved;
+      }
+    }
+  } catch (_) {}
+  return defaultFont;
+}
+
+function saveExerciseFont(lang, fontName) {
+  const isEn = (lang === 'english');
+  const storageKey = isEn ? 'font_en' : 'font_ar';
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(storageKey, fontName);
+    }
+  } catch (_) {}
+}
+
+function applyExerciseFont(fontName) {
   const stream = document.getElementById('text-display');
-  if (stream) stream.style.fontFamily = `'${fontName}', sans-serif`;
+  if (stream) {
+    stream.style.fontFamily = `'${fontName}', sans-serif`;
+  }
+}
+
+function updateExerciseFontPicker() {
+  const fonts = getExerciseFontsForLanguage(currentLanguage);
+  const activeFont = getSavedExerciseFont(currentLanguage);
+
+  const mainSelect = document.getElementById('font-family-select');
+  const prefSelect = document.getElementById('select-exercise-font');
+
+  [mainSelect, prefSelect].forEach(sel => {
+    if (!sel) return;
+    sel.innerHTML = '';
+    fonts.forEach(f => {
+      const opt = document.createElement('option');
+      opt.value = f.value;
+      opt.textContent = (typeof t === 'function' && t(f.labelKey)) ? t(f.labelKey) : f.defaultLabel;
+      if (f.value === activeFont) {
+        opt.selected = true;
+      }
+      sel.appendChild(opt);
+    });
+    sel.value = activeFont;
+  });
+
+  applyExerciseFont(activeFont);
+}
+
+function changeFont(fontName, persist = true) {
+  if (persist) {
+    saveExerciseFont(currentLanguage, fontName);
+  }
+  const mainSelect = document.getElementById('font-family-select');
+  const prefSelect = document.getElementById('select-exercise-font');
+  if (mainSelect && mainSelect.value !== fontName) mainSelect.value = fontName;
+  if (prefSelect && prefSelect.value !== fontName) prefSelect.value = fontName;
+  applyExerciseFont(fontName);
 }
 
 function adjustFontSize(delta) {
@@ -4420,21 +4599,235 @@ window.addEventListener('DOMContentLoaded', () => {
   updateVisualGuide();
   setupKeyboardListener();
   setupGlobalClickHandlers();
-  setupExerciseActionButtons();
+  setupEventListeners();
+  updateExerciseFontPicker();
 });
 
-function setupExerciseActionButtons() {
+function setupTraineeMenuKeyboardNav() {
+  const dropdown = document.getElementById('dropdown-users');
+  const userPill = document.getElementById('user-profile-pill');
+  if (!dropdown) return;
+
+  dropdown.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeAllDropdowns();
+      if (userPill) userPill.focus();
+      return;
+    }
+
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const items = Array.from(dropdown.querySelectorAll('.trainee-row-item, .action-item'));
+      if (items.length === 0) return;
+      e.preventDefault();
+
+      const currentIndex = items.indexOf(document.activeElement);
+      let nextIndex = 0;
+      if (e.key === 'ArrowDown') {
+        nextIndex = (currentIndex >= 0 && currentIndex < items.length - 1) ? currentIndex + 1 : 0;
+      } else {
+        nextIndex = (currentIndex > 0) ? currentIndex - 1 : items.length - 1;
+      }
+      items[nextIndex].focus();
+      return;
+    }
+
+    if (e.key === 'Enter') {
+      if (document.activeElement && dropdown.contains(document.activeElement)) {
+        e.preventDefault();
+        document.activeElement.click();
+      }
+    }
+  });
+}
+
+function setupEventListeners() {
   const bindClick = (id, fn) => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('click', fn);
   };
-  bindClick('btn-header-repeat', repeatCurrentLesson);
-  bindClick('btn-inline-repeat', repeatCurrentLesson);
-  bindClick('btn-header-next', goToNextLesson);
-  bindClick('btn-inline-next', goToNextLesson);
-  bindClick('btn-header-summary', reopenSummaryModal);
-  bindClick('btn-inline-summary', reopenSummaryModal);
-  bindClick('btn-analytics-certificate', openAchievementsCertificateFromAnalytics);
+  const bindChange = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', fn);
+  };
+
+  // Trainee Pill & Dropdown Actions
+  bindClick('user-profile-pill', (e) => {
+    e.stopPropagation();
+    toggleDropdown('dropdown-users');
+  });
+  bindClick('btn-user-action-add', () => { closeAllDropdowns(); openAddUserModal(); });
+  bindClick('btn-user-action-manage', () => { closeAllDropdowns(); openSettingsModal('trainees'); });
+  bindClick('btn-user-action-performance', () => { closeAllDropdowns(); openAnalyticsModal(); });
+  bindClick('btn-user-action-analytics', () => { closeAllDropdowns(); openAnalyticsModal(); });
+
+  // Nav tabs & drills
+  bindClick('nav-tab-lessons', (e) => { e.stopPropagation(); toggleDropdown('dropdown-lessons'); });
+  bindClick('btn-weak-keys-drill', () => startWeakKeysDrill());
+  bindClick('nav-tab-tests', (e) => { e.stopPropagation(); toggleDropdown('dropdown-tests'); });
+  bindClick('nav-tab-articles', (e) => { e.stopPropagation(); toggleDropdown('dropdown-articles'); });
+  bindClick('nav-tab-dictation', (e) => { e.stopPropagation(); toggleDropdown('dropdown-dictation'); });
+  bindClick('nav-tab-game', () => startWordsWar());
+
+  // Delegated listeners on persistent dropdown containers (survives dynamic repopulation & language switches)
+  const dropdownLessons = document.getElementById('dropdown-lessons');
+  if (dropdownLessons) {
+    dropdownLessons.addEventListener('click', (e) => {
+      if (e.target && e.target.closest('.dropdown-search-input')) {
+        e.stopPropagation();
+        return;
+      }
+      const weakBtn = e.target && e.target.closest('#btn-weak-keys-drill, [data-action="weak-keys"]');
+      if (weakBtn) {
+        startWeakKeysDrill();
+        closeAllDropdowns();
+        return;
+      }
+      const item = e.target && e.target.closest('.nav-dropdown-item[data-id]');
+      if (item) {
+        const id = parseInt(item.getAttribute('data-id'), 10);
+        if (!isNaN(id)) {
+          loadLesson(id);
+          closeAllDropdowns();
+        }
+        return;
+      }
+    });
+
+    dropdownLessons.addEventListener('input', (e) => {
+      if (e.target && e.target.classList.contains('dropdown-search-input')) {
+        filterDropdownItems('dropdown-lessons', e.target.value);
+      }
+    });
+  }
+
+  const dropdownTests = document.getElementById('dropdown-tests');
+  if (dropdownTests) {
+    dropdownTests.addEventListener('click', (e) => {
+      const chip = e.target && e.target.closest('.chip-btn');
+      if (chip) {
+        const durAttr = chip.getAttribute('data-duration') || chip.id.replace('chip-time-', '');
+        const dur = parseInt(durAttr, 10);
+        if (!isNaN(dur)) {
+          setTestDuration(dur);
+        }
+        return;
+      }
+      const item = e.target && e.target.closest('.nav-dropdown-item[data-id]');
+      if (item) {
+        const id = parseInt(item.getAttribute('data-id'), 10);
+        if (!isNaN(id)) {
+          loadTest(id);
+          closeAllDropdowns();
+        }
+        return;
+      }
+    });
+  }
+
+  const dropdownDictation = document.getElementById('dropdown-dictation');
+  if (dropdownDictation) {
+    dropdownDictation.addEventListener('click', (e) => {
+      const openSettingsBtn = e.target && e.target.closest('[data-action="open-dictation-settings"]');
+      if (openSettingsBtn) {
+        closeAllDropdowns();
+        openSettingsModal('dictations');
+        return;
+      }
+      const item = e.target && e.target.closest('.nav-dropdown-item[data-dictation-id]');
+      if (item) {
+        const id = item.getAttribute('data-dictation-id');
+        if (id) {
+          loadDictation(id);
+          closeAllDropdowns();
+        }
+        return;
+      }
+    });
+  }
+
+  // Test duration timer chips (static markup)
+  document.querySelectorAll('.timer-chips .chip-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const durAttr = btn.getAttribute('data-duration') || (btn.dataset && btn.dataset.duration) || btn.id.replace('chip-time-', '');
+      const dur = parseInt(durAttr, 10);
+      setTestDuration(isNaN(dur) ? 0 : dur);
+    });
+  });
+
+  // Controls: Fonts, sounds, themes
+  bindChange('font-family-select', (e) => changeFont(e.target.value));
+  bindChange('select-exercise-font', (e) => changeFont(e.target.value));
+  bindClick('btn-font-smaller', () => adjustFontSize(-2));
+  bindClick('btn-font-larger', () => adjustFontSize(2));
+  bindClick('btn-toggle-sound', () => toggleSound());
+  bindClick('btn-toggle-lang', () => toggleLanguage());
+  bindClick('btn-toggle-theme', () => toggleTheme());
+  bindClick('btn-settings', () => openSettingsModal('trainees'));
+
+  // Dictation Player
+  bindClick('btn-dictation-replay', () => replayDictationAudio());
+  bindClick('btn-dictation-toggle', () => toggleDictationAudio());
+
+  // Words War Game Mode
+  bindClick('btn-exit-game', () => exitGameMode());
+
+  // Summary Modal Actions
+  bindClick('btn-modal-repeat', () => repeatCurrentLesson());
+  bindClick('btn-inline-repeat', () => repeatCurrentLesson());
+  bindClick('btn-header-repeat', () => repeatCurrentLesson());
+  bindClick('btn-modal-next', () => goToNextLesson());
+  bindClick('btn-inline-next', () => goToNextLesson());
+  bindClick('btn-header-next', () => goToNextLesson());
+  bindClick('btn-modal-weak-keys', () => startWeakKeysDrillFromSummary());
+  bindClick('btn-modal-certificate', () => openCertificateModal());
+  bindClick('btn-modal-close', () => closeSummaryModal());
+  bindClick('btn-header-summary', () => reopenSummaryModal());
+  bindClick('btn-inline-summary', () => reopenSummaryModal());
+
+  // Add User Modal
+  bindClick('btn-close-add-user', () => closeAddUserModal());
+  bindClick('btn-cancel-add-user', () => closeAddUserModal());
+  bindClick('btn-save-user', () => submitAddNewUser());
+
+  // Analytics Modal
+  bindClick('btn-close-analytics', () => closeAnalyticsModal());
+  bindClick('btn-analytics-close', () => closeAnalyticsModal());
+  bindClick('btn-analytics-certificate', () => openAchievementsCertificateFromAnalytics());
+
+  // Settings Modal Tabs & Actions
+  bindClick('btn-close-settings', () => closeSettingsModal());
+  bindClick('btn-close-settings-footer', () => closeSettingsModal());
+  bindClick('btn-settings-add-user', () => openAddUserModal());
+
+  document.querySelectorAll('.settings-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tab = btn.getAttribute('data-tab') || (btn.dataset && btn.dataset.tab) || btn.id.replace('btn-tab-', '');
+      switchSettingsTab(tab);
+    });
+  });
+
+  bindClick('btn-save-custom-article', () => saveCustomArticle());
+
+  bindClick('btn-mode-upload', () => switchDictationMode('upload'));
+  bindClick('btn-mode-record', () => switchDictationMode('record'));
+  bindClick('btn-record-dictation-start', () => startMicrophoneRecording());
+  bindClick('btn-record-dictation-stop', () => stopMicrophoneRecording());
+  bindClick('btn-record-dictation-reset', () => resetMicrophoneRecording());
+  bindClick('btn-save-custom-dictation', () => saveCustomDictation());
+
+  bindChange('select-sound-type', (e) => changeSoundType(e.target.value));
+  bindChange('toggle-pace-racer', (e) => togglePaceRacerVisibility(e.target.checked));
+  bindChange('toggle-auto-next', (e) => toggleAutoNext(e.target.checked));
+  bindChange('select-ui-language', (e) => setUiLanguage(e.target.value));
+
+  // Certificate Modal Actions
+  bindClick('btn-print-certificate', () => printCertificate());
+  bindClick('btn-close-certificate', () => closeCertificateModal());
+
+  // Trainee menu keyboard navigation
+  setupTraineeMenuKeyboardNav();
 }
 
 if (typeof window !== 'undefined') {
@@ -4449,6 +4842,16 @@ if (typeof window !== 'undefined') {
   window.showSummaryModal = showSummaryModal;
   window.formatLevel = formatLevel;
   window.updateExerciseHeader = updateExerciseHeader;
+  window.populateUsersDropdown = populateUsersDropdown;
+  window.renderUserHeader = renderUserHeader;
+  window.getActiveProfile = getActiveProfile;
+  window.getExerciseFontsForLanguage = getExerciseFontsForLanguage;
+  window.getSavedExerciseFont = getSavedExerciseFont;
+  window.saveExerciseFont = saveExerciseFont;
+  window.updateExerciseFontPicker = updateExerciseFontPicker;
+  window.changeFont = changeFont;
+  window.setupEventListeners = setupEventListeners;
+  window.setupTraineeMenuKeyboardNav = setupTraineeMenuKeyboardNav;
   try {
     Object.defineProperty(window, 'currentUiLanguage', {
       get: () => currentUiLanguage,
@@ -4458,6 +4861,11 @@ if (typeof window !== 'undefined') {
     Object.defineProperty(window, 'currentLanguage', {
       get: () => currentLanguage,
       set: (v) => { currentLanguage = v; },
+      configurable: true
+    });
+    Object.defineProperty(window, 'profileStore', {
+      get: () => profileStore,
+      set: (v) => { profileStore = v; },
       configurable: true
     });
   } catch (_) {}

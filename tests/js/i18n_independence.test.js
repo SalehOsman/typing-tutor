@@ -20,6 +20,17 @@ function createTestSandbox() {
     const attrs = new Map();
     const listeners = new Map();
     const children = [];
+    const elStyles = new Map();
+    const styleObj = {
+      display: 'none',
+      cssText: '',
+      width: '0%',
+      left: '0%',
+      fontFamily: '',
+      fontSize: '',
+      setProperty: (k, v) => elStyles.set(k, String(v)),
+      getPropertyValue: (k) => elStyles.get(k) || ''
+    };
     const el = {
       tagName: String(tagName).toUpperCase(),
       id,
@@ -28,15 +39,22 @@ function createTestSandbox() {
       value: '',
       dir: 'rtl',
       title: '',
-      style: { display: 'none', cssText: '', width: '0%', left: '0%' },
+      style: styleObj,
       children,
       classList: {
-        add: (...names) => names.forEach(n => classes.add(n)),
-        remove: (...names) => names.forEach(n => classes.delete(n)),
+        add: (...names) => {
+          names.forEach(n => classes.add(n));
+          el.className = Array.from(classes).join(' ');
+        },
+        remove: (...names) => {
+          names.forEach(n => classes.delete(n));
+          el.className = Array.from(classes).join(' ');
+        },
         toggle: (n, force) => {
           const next = force !== undefined ? Boolean(force) : !classes.has(n);
           if (next) classes.add(n);
           else classes.delete(n);
+          el.className = Array.from(classes).join(' ');
           return next;
         },
         contains: (n) => classes.has(n)
@@ -46,6 +64,11 @@ function createTestSandbox() {
         if (k === 'id') {
           el.id = String(v);
           elementsById.set(String(v), el);
+        }
+        if (k === 'class') {
+          classes.clear();
+          String(v).split(/\s+/).filter(Boolean).forEach(c => classes.add(c));
+          el.className = Array.from(classes).join(' ');
         }
       },
       getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
@@ -84,9 +107,19 @@ function createTestSandbox() {
           }
           return span;
         }
+        if (sel.startsWith('.')) {
+          const cls = sel.slice(1);
+          return children.find(c => c.classList && c.classList.contains(cls)) || null;
+        }
         return null;
       },
-      querySelectorAll: () => []
+      querySelectorAll: (sel) => {
+        if (sel.startsWith('.')) {
+          const cls = sel.slice(1);
+          return children.filter(c => c.classList && c.classList.contains(cls));
+        }
+        return [];
+      }
     };
     Object.defineProperty(el, 'innerHTML', {
       get() { return this._innerHTML || ''; },
@@ -132,7 +165,10 @@ function createTestSandbox() {
     'analytics-student-name', 'analytics-target-badge', 'tbody-user-sessions',
     'left-hand-card', 'right-hand-card', 'badge-left-finger', 'badge-right-finger',
     'hand-l-pinky', 'hand-l-ring', 'hand-l-middle', 'hand-l-index', 'hand-l-thumb',
-    'hand-r-thumb', 'hand-r-index', 'hand-r-middle', 'hand-r-ring', 'hand-r-pinky'
+    'hand-r-thumb', 'hand-r-index', 'hand-r-middle', 'hand-r-ring', 'hand-r-pinky',
+    'font-family-select', 'select-exercise-font', 'user-avatar-initials',
+    'trainee-header-avatar', 'trainee-header-name', 'trainee-header-level', 'trainee-header-stats',
+    'dropdown-users', 'btn-user-action-add', 'btn-user-action-manage', 'btn-user-action-performance', 'btn-user-action-analytics'
   ];
 
   for (const id of knownIds) {
@@ -144,10 +180,14 @@ function createTestSandbox() {
     elementsById.set(id, el);
   }
 
+  const customDocStyles = new Map();
   const docElement = {
     lang: 'ar',
     dir: 'rtl',
-    style: { setProperty: () => {} },
+    style: {
+      setProperty: (k, v) => customDocStyles.set(k, String(v)),
+      getPropertyValue: (k) => customDocStyles.get(k) || ''
+    },
     setAttribute: (k, v) => {
       if (k === 'lang') docElement.lang = String(v);
       if (k === 'dir') docElement.dir = String(v);
@@ -206,6 +246,10 @@ function createTestSandbox() {
       }
       if (sel === '[data-i18n-aria-label]') {
         return allEls.filter(el => el.getAttribute && el.getAttribute('data-i18n-aria-label'));
+      }
+      if (sel.startsWith('.')) {
+        const cls = sel.slice(1);
+        return allEls.filter(el => el.classList && el.classList.contains(cls));
       }
       if (sel === '.key.active, .key.shift-active' || sel === '.finger-col.active, .finger-col.shift-active') {
         return [];
@@ -527,3 +571,263 @@ test('test_finger_badge_and_level_translations_in_both_languages', () => {
   assert.equal(sandbox.formatLevel('Advanced'), 'متقدم');
   assert.equal(sandbox.formatLevel('Custom Level'), 'Custom Level', 'Unknown level must be shown as stored');
 });
+
+test('test_ui_font_follows_ui_language_and_separates_from_exercise_font', () => {
+  const { sandbox } = createTestSandbox();
+  const doc = sandbox.document;
+
+  // Arabic UI language sets Arabic UI font family
+  sandbox.setUiLanguage('ar', false);
+  assert.equal(doc.documentElement.lang, 'ar');
+  const arFont = doc.documentElement.style.getPropertyValue('--font-ui');
+  assert.ok(arFont.includes('Cairo'), `Arabic UI font must include Cairo, got "${arFont}"`);
+
+  // English UI language sets English UI font family
+  sandbox.setUiLanguage('en', false);
+  assert.equal(doc.documentElement.lang, 'en');
+  const enFont = doc.documentElement.style.getPropertyValue('--font-ui');
+  assert.ok(enFont.includes('Segoe UI Variable'), `English UI font must include Segoe UI Variable, got "${enFont}"`);
+
+  // Toggling training language does not alter the UI font
+  sandbox.toggleLanguage(); // Switch training language
+  const enFontAfterTrainingSwitch = doc.documentElement.style.getPropertyValue('--font-ui');
+  assert.equal(enFontAfterTrainingSwitch, enFont, 'Training language toggle must not alter UI font');
+});
+
+test('test_exercise_font_persistence_and_language_switch', () => {
+  const { sandbox, elementsById } = createTestSandbox();
+
+  // 1. In Arabic training mode:
+  sandbox.currentLanguage = 'arabic';
+  sandbox.updateExerciseFontPicker();
+  const arFonts = Array.from(sandbox.getExerciseFontsForLanguage('arabic')).map(f => f.value);
+  assert.deepStrictEqual(JSON.stringify(arFonts), JSON.stringify(['Cairo', 'Amiri', 'Almarai', 'Tajawal']));
+
+  // Default Arabic exercise font is Cairo
+  assert.equal(sandbox.getSavedExerciseFont('arabic'), 'Cairo');
+
+  // Change font to Amiri and verify persistence in font_ar
+  sandbox.changeFont('Amiri');
+  assert.equal(sandbox.localStorage.getItem('font_ar'), 'Amiri');
+  assert.equal(elementsById.get('text-display').style.fontFamily, "'Amiri', sans-serif");
+
+  // 2. Switch training language to English:
+  sandbox.toggleLanguage();
+  assert.equal(sandbox.currentLanguage, 'english');
+  const enFonts = Array.from(sandbox.getExerciseFontsForLanguage('english')).map(f => f.value);
+  assert.deepStrictEqual(JSON.stringify(enFonts), JSON.stringify(['Segoe UI Variable', 'Segoe UI', 'Consolas']));
+
+  // Default English exercise font is Segoe UI Variable
+  assert.equal(sandbox.getSavedExerciseFont('english'), 'Segoe UI Variable');
+
+  // Change font to Consolas and verify persistence in font_en
+  sandbox.changeFont('Consolas');
+  assert.equal(sandbox.localStorage.getItem('font_en'), 'Consolas');
+  assert.equal(elementsById.get('text-display').style.fontFamily, "'Consolas', sans-serif");
+
+  // Arabic font in localStorage must remain untouched
+  assert.equal(sandbox.localStorage.getItem('font_ar'), 'Amiri');
+
+  // Switch back to Arabic: restores Amiri
+  sandbox.toggleLanguage();
+  assert.equal(sandbox.currentLanguage, 'arabic');
+  assert.equal(elementsById.get('text-display').style.fontFamily, "'Amiri', sans-serif");
+});
+
+test('test_trainee_menu_rendering_and_stats_display', () => {
+  const { sandbox, elementsById } = createTestSandbox();
+
+  sandbox.profileStore = {
+    active_user: 'أحمد محمود',
+    profiles: [
+      {
+        name: 'أحمد محمود',
+        level: 'مبتدئ',
+        target_wpm: 35,
+        total_practice_time_secs: 0,
+        best_net_wpm: 0,
+        avg_accuracy: 100,
+        history: [] // 0 sessions
+      },
+      {
+        name: 'Sara Connor',
+        level: 'متوسط',
+        target_wpm: 45,
+        total_practice_time_secs: 300,
+        best_net_wpm: 52.4,
+        avg_accuracy: 97.2,
+        history: [{ net_wpm: 52.4, accuracy: 97.2 }] // 1 session
+      }
+    ]
+  };
+
+  // English UI
+  sandbox.setUiLanguage('en', false);
+  sandbox.renderUserHeader();
+
+  // Header verification
+  const avatarEl = elementsById.get('trainee-header-avatar');
+  const nameEl = elementsById.get('trainee-header-name');
+  const levelEl = elementsById.get('trainee-header-level');
+  const statsEl = elementsById.get('trainee-header-stats');
+
+  assert.equal(avatarEl.textContent, 'أم', 'Avatar initials for أحمد محمود must be أم');
+  assert.equal(nameEl.textContent, 'أحمد محمود');
+  assert.equal(levelEl.textContent, 'Beginner');
+  // 0 sessions: best speed is "—"
+  assert.ok(statsEl.textContent.includes('Target 35 WPM'), `Expected target 35 WPM, got: ${statsEl.textContent}`);
+  assert.ok(statsEl.textContent.includes('—'), `Expected "—" for 0 sessions, got: ${statsEl.textContent}`);
+
+  // List verification
+  const listContainer = elementsById.get('users-list-container');
+  const rows = listContainer.children;
+  assert.equal(rows.length, 2, 'Must render 2 trainee rows');
+  assert.ok(rows[0].className.includes('active-user'), 'Active trainee row must have active-user class');
+  assert.ok(rows[0].innerHTML.includes('✓'), 'Active trainee row must contain checkmark');
+  assert.ok(rows[0].innerHTML.includes('—'), '0 sessions trainee row must show — for speed');
+
+  // Switch to Sara Connor
+  sandbox.switchActiveUser('Sara Connor');
+  sandbox.renderUserHeader();
+
+  const avatar2 = elementsById.get('trainee-header-avatar');
+  assert.equal(avatar2.textContent, 'SC', 'Avatar initials for Sara Connor must be SC');
+  const stats2 = elementsById.get('trainee-header-stats');
+  assert.ok(stats2.textContent.includes('Target 45 WPM'));
+  assert.ok(stats2.textContent.includes('52 WPM'));
+});
+
+test('test_all_dialogs_zero_arabic_under_en_ui', () => {
+  // Test held-out inspection of dialog templates in index.html under English UI
+  const arabicRegex = /[\u0600-\u06FF]/;
+  const enDict = JSON.parse(fs.readFileSync(path.join(uiDir, 'i18n', 'en.json'), 'utf8'));
+
+  // Scan all data-i18n targets inside dialog and modal containers in index.html
+  const modalIds = [
+    'modal-add-user',
+    'modal-analytics',
+    'modal-settings',
+    'modal-summary',
+    'modal-certificate',
+    'game-container',
+    'dropdown-users'
+  ];
+
+  const html = fs.readFileSync(path.join(uiDir, 'index.html'), 'utf8');
+
+  for (const modalId of modalIds) {
+    const modalBlockMatch = html.match(new RegExp(`<[^>]+id=["']${modalId}["'][\\s\\S]*?</div>\\s*</div>`, 'i'));
+    assert.ok(modalBlockMatch, `Modal #${modalId} must be present in index.html`);
+    const modalHtml = modalBlockMatch[0];
+
+    // Find all data-i18n keys inside this modal
+    const keyMatches = [...modalHtml.matchAll(/data-i18n(?:-title|-placeholder)?=["']([^"']+)["']/g)];
+    for (const match of keyMatches) {
+      const key = match[1];
+      const translated = enDict[key];
+      assert.ok(translated, `Key "${key}" in #${modalId} must have an English translation in en.json`);
+      assert.ok(
+        !arabicRegex.test(translated),
+        `English translation for key "${key}" in #${modalId} must contain 0 Arabic characters, got: "${translated}"`
+      );
+    }
+  }
+});
+
+test('test_exercise_font_corrupted_local_storage_fallback', () => {
+  const { sandbox } = createTestSandbox();
+  sandbox.localStorage.setItem('font_ar', 'CorruptedFontName123');
+  sandbox.localStorage.setItem('font_en', 'UnknownInvalidFontXYZ');
+
+  // Safely falls back without throwing
+  assert.equal(sandbox.getSavedExerciseFont('arabic'), 'Cairo');
+  assert.equal(sandbox.getSavedExerciseFont('english'), 'Segoe UI Variable');
+});
+
+test('test_dialog_scanner_error_path_flags_injected_arabic', () => {
+  const arabicRegex = /[\u0600-\u06FF]/;
+  const cleanSnippet = '<div><span>Trainee Name:</span><input placeholder="Enter name"/></div>';
+  const dirtySnippet = '<div><span>Trainee Name:</span><input placeholder="أدخل الاسم"/></div>';
+
+  assert.equal(arabicRegex.test(cleanSnippet), false);
+  assert.equal(arabicRegex.test(dirtySnippet), true);
+});
+
+test('test_default_trainee_name_and_initials_localized_in_all_surfaces', () => {
+  const { sandbox } = createTestSandbox();
+
+  // Set English UI
+  sandbox.setUiLanguage('en', false);
+  sandbox.profileStore = {
+    active_user: 'المتدرب',
+    profiles: [
+      { name: 'المتدرب', level: 'مبتدئ', target_wpm: 30, history: [] },
+      { name: 'سارة أحمد', level: 'مبتدئ', target_wpm: 30, history: [] }
+    ]
+  };
+
+  // 1. Header user display under UI = en
+  sandbox.renderUserHeader();
+  const nameEl = sandbox.document.getElementById('user-display-name');
+  const avatarEl = sandbox.document.getElementById('user-avatar-initials');
+  assert.equal(nameEl.textContent, 'Trainee', 'Header name for default trainee must be translated to Trainee');
+  assert.equal(avatarEl.textContent, 'T', 'Header avatar for default trainee must be T under English UI');
+
+  // 2. Trainee dropdown header and list
+  sandbox.populateUsersDropdown();
+  const headerName = sandbox.document.getElementById('trainee-header-name');
+  const headerAvatar = sandbox.document.getElementById('trainee-header-avatar');
+  assert.equal(headerName.textContent, 'Trainee', 'Trainee menu header name must be Trainee');
+  assert.equal(headerAvatar.textContent, 'T', 'Trainee menu header avatar must be T');
+
+  // User-entered name (سارة أحمد) must NEVER be translated
+  sandbox.profileStore.active_user = 'سارة أحمد';
+  sandbox.renderUserHeader();
+  assert.equal(nameEl.textContent, 'سارة أحمد', 'User-entered Arabic name must not be translated in English UI');
+  assert.equal(avatarEl.textContent, 'سأ', 'User-entered Arabic name initials must be preserved');
+
+  // 3. Settings list cards via DictationCore.renderTraineeCardHtml
+  const defaultProfile = { name: 'المتدرب', level: 'مبتدئ', target_wpm: 30, history: [] };
+  const cardHtmlEn = sandbox.DictationCore.renderTraineeCardHtml(
+    defaultProfile,
+    true,
+    2,
+    sandbox.t,
+    sandbox.formatLevel
+  );
+  assert.ok(cardHtmlEn.includes('Trainee'), 'Settings card must display translated default name Trainee');
+  assert.ok(cardHtmlEn.includes('>T<'), 'Settings card avatar circle must display initials T for Trainee');
+  assert.ok(cardHtmlEn.includes('data-trainee-name="المتدرب"'), 'data-trainee-name attribute must preserve stored name');
+
+  // 4. Arabic UI
+  sandbox.setUiLanguage('ar', false);
+  sandbox.profileStore.active_user = 'المتدرب';
+  sandbox.renderUserHeader();
+  assert.equal(nameEl.textContent, 'المتدرب', 'Header name for default trainee must be المتدرب in Arabic UI');
+  assert.equal(avatarEl.textContent, 'ا', 'Header avatar for default trainee must be ا in Arabic UI');
+
+  const cardHtmlAr = sandbox.DictationCore.renderTraineeCardHtml(
+    defaultProfile,
+    true,
+    2,
+    sandbox.t,
+    sandbox.formatLevel
+  );
+  assert.ok(cardHtmlAr.includes('المتدرب'), 'Settings card must display المتدرب in Arabic UI');
+  assert.ok(cardHtmlAr.includes('>ا<'), 'Settings card avatar circle must display initials ا in Arabic UI');
+});
+
+test('test_trainee_card_error_path_handles_null_or_empty_profile_name', () => {
+  const { sandbox } = createTestSandbox();
+  const emptyProfile = { name: '', level: null, target_wpm: 30, history: [] };
+  const nullProfile = { name: null, level: undefined, target_wpm: null, history: null };
+
+  const html1 = sandbox.DictationCore.renderTraineeCardHtml(emptyProfile, false, 1, sandbox.t, sandbox.formatLevel);
+  assert.ok(html1.includes('trainee-card'));
+  assert.ok(html1.includes('>?<'));
+
+  const html2 = sandbox.DictationCore.renderTraineeCardHtml(nullProfile, false, 1, sandbox.t, sandbox.formatLevel);
+  assert.ok(html2.includes('trainee-card'));
+  assert.ok(html2.includes('>?<'));
+});
+

@@ -326,12 +326,16 @@ function splitStageTitle(rawStageTitle, stageIndex, isEn) {
  * @param {object} catalog
  * @returns {object|null}
  */
-function certificateFor(achievements, request, catalog) {
+function certificateFor(achievements, request, catalog, options) {
   if (!achievements || typeof achievements !== 'object') return null;
   if (!request || typeof request !== 'object') return null;
   if (!catalog || typeof catalog !== 'object') return null;
 
-  const isEn = isEnglishCatalog(catalog);
+  const isEn = (options && (options.uiLanguage === 'en' || options.isEn !== undefined))
+    ? (options.uiLanguage === 'en' || options.isEn === true)
+    : (request && (request.uiLanguage === 'en' || request.isEn === true))
+      ? true
+      : isEnglishCatalog(catalog);
   const safeStages = Array.isArray(catalog.stages) ? catalog.stages : [];
   const safeTests = Array.isArray(catalog.tests) ? catalog.tests : [];
   const effectiveTarget = (typeof achievements.targetWpm === 'number' && !Number.isNaN(achievements.targetWpm) && achievements.targetWpm > 0)

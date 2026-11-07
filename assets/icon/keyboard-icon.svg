@@ -1,0 +1,68 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0c2d69" />
+      <stop offset="100%" stop-color="#0078d4" />
+    </linearGradient>
+    <linearGradient id="chassisGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-opacity="0.3" />
+    </filter>
+  </defs>
+
+  <!-- Squircle Base -->
+  <rect x="12" y="12" width="232" height="232" rx="52" fill="url(#bgGrad)" filter="url(#shadow)" stroke="rgba(255,255,255,0.3)" stroke-width="3" />
+
+  <!-- Keyboard Chassis -->
+  <rect x="36" y="52" width="184" height="152" rx="20" fill="url(#chassisGrad)" stroke="#38bdf8" stroke-width="2.5" />
+
+  <!-- Function / Number Row (Row 1) -->
+  <g fill="#334155">
+    <rect x="48" y="66" width="20" height="18" rx="4" />
+    <rect x="73" y="66" width="20" height="18" rx="4" />
+    <rect x="98" y="66" width="20" height="18" rx="4" />
+    <rect x="123" y="66" width="20" height="18" rx="4" />
+    <rect x="148" y="66" width="20" height="18" rx="4" />
+    <rect x="173" y="66" width="35" height="18" rx="4" fill="#475569" />
+  </g>
+
+  <!-- Top Letter Row (Row 2) -->
+  <g fill="#334155">
+    <rect x="48" y="90" width="28" height="20" rx="4" fill="#475569" />
+    <rect x="81" y="90" width="20" height="20" rx="4" />
+    <rect x="106" y="90" width="20" height="20" rx="4" />
+    <rect x="131" y="90" width="20" height="20" rx="4" />
+    <rect x="156" y="90" width="20" height="20" rx="4" />
+    <rect x="181" y="90" width="27" height="20" rx="4" />
+  </g>
+
+  <!-- Home Row (Row 3 - Primary Accent) -->
+  <g>
+    <rect x="48" y="116" width="32" height="20" rx="4" fill="#475569" />
+    <rect x="85" y="116" width="20" height="20" rx="4" fill="#0284c7" />
+    <rect x="110" y="116" width="20" height="20" rx="4" fill="#38bdf8" />
+    <rect x="135" y="116" width="20" height="20" rx="4" fill="#38bdf8" />
+    <rect x="160" y="116" width="20" height="20" rx="4" fill="#0284c7" />
+    <rect x="185" y="116" width="23" height="20" rx="4" fill="#475569" />
+  </g>
+
+  <!-- Bottom Row (Row 4) -->
+  <g fill="#334155">
+    <rect x="48" y="142" width="38" height="20" rx="4" fill="#475569" />
+    <rect x="91" y="142" width="20" height="20" rx="4" />
+    <rect x="116" y="142" width="20" height="20" rx="4" />
+    <rect x="141" y="142" width="20" height="20" rx="4" />
+    <rect x="166" y="142" width="42" height="20" rx="4" fill="#475569" />
+  </g>
+
+  <!-- Spacebar Row (Row 5) -->
+  <g>
+    <rect x="48" y="168" width="24" height="20" rx="4" fill="#475569" />
+    <rect x="77" y="168" width="22" height="20" rx="4" fill="#475569" />
+    <rect x="104" y="168" width="80" height="20" rx="5" fill="#f59e0b" />
+    <rect x="189" y="168" width="19" height="20" rx="4" fill="#475569" />
+  </g>
+</svg>

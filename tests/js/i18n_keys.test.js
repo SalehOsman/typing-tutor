@@ -283,3 +283,126 @@ test('test_index_html_unkeyed_arabic_error_path_detects_injected_offenders', () 
   assert.equal(offenders[2].type, 'title');
   assert.equal(offenders[2].value, 'زر بدون مفتاح');
 });
+
+test('test_index_html_csp_script_src_no_unsafe_inline', () => {
+  const html = fs.readFileSync(indexHtmlPath, 'utf8');
+  const cspMatch = html.match(/<meta\s+http-equiv=["']Content-Security-Policy["']\s+content="([^"]+)"/i);
+  assert.ok(cspMatch, 'index.html must have a Content-Security-Policy meta tag');
+  const csp = cspMatch[1];
+
+  // Extract script-src directive
+  const scriptSrcMatch = csp.match(/script-src\s+([^;]+)/i);
+  assert.ok(scriptSrcMatch, 'CSP must contain script-src directive');
+  const scriptSrc = scriptSrcMatch[1];
+
+  assert.ok(scriptSrc.includes("'self'"), "script-src must include 'self'");
+  assert.ok(
+    !scriptSrc.includes("'unsafe-inline'"),
+    "script-src must NOT contain 'unsafe-inline' for secure execution"
+  );
+
+  // style-src must retain 'unsafe-inline' because index.html and dynamic elements use inline style attributes (e.g. style="display: none;")
+  const styleSrcMatch = csp.match(/style-src\s+([^;]+)/i);
+  assert.ok(styleSrcMatch, 'CSP must contain style-src directive');
+  assert.ok(
+    styleSrcMatch[1].includes("'unsafe-inline'"),
+    "style-src must retain 'unsafe-inline' for inline display:none attributes"
+  );
+});
+
+test('test_index_html_zero_inline_event_handlers', () => {
+  const html = fs.readFileSync(indexHtmlPath, 'utf8');
+  const inlineHandlerRegex = /\s(on[a-z]+)=["'][^"']*["']/gi;
+  const matches = [];
+  let m;
+  while ((m = inlineHandlerRegex.exec(html)) !== null) {
+    const line = html.substring(0, m.index).split('\n').length;
+    matches.push({ line, attr: m[1], match: m[0].trim() });
+  }
+
+  assert.deepStrictEqual(
+    matches,
+    [],
+    `Found ${matches.length} inline event handler(s) in index.html: ` +
+      matches.map(x => `Line ${x.line}: ${x.match}`).join(', ')
+  );
+});
+
+test('test_index_html_inline_event_handlers_error_path_detects_injected_handler', () => {
+  const testHtml = '<button id="btn-test" onclick="handleClick()">Click</button>';
+  const inlineHandlerRegex = /\s(on[a-z]+)=["'][^"']*["']/gi;
+  const matches = [];
+  let m;
+  while ((m = inlineHandlerRegex.exec(testHtml)) !== null) {
+    matches.push(m[1].toLowerCase());
+  }
+  assert.equal(matches.length, 1, 'Error path must catch injected onclick handler');
+  assert.equal(matches[0], 'onclick');
+});
+
+function scanJsForInlineHandlers(content, fileName = 'test.js') {
+  const lines = content.split('\n');
+  const violations = [];
+  const inlineAttrRegex = /\son[a-z]+\s*=/i;
+  lines.forEach((line, idx) => {
+    if (inlineAttrRegex.test(line)) {
+      violations.push({
+        file: fileName,
+        line: idx + 1,
+        text: line.trim()
+      });
+    }
+  });
+  return violations;
+}
+
+test('test_static_scan_assets_ui_js_files_contain_no_inline_event_handlers', () => {
+  const jsFiles = fs.readdirSync(uiDir).filter(f => f.endsWith('.js'));
+  assert.ok(jsFiles.length >= 4, `Expected at least 4 JS files in ${uiDir}, found: ${jsFiles.join(', ')}`);
+
+  const allViolations = [];
+  for (const jsFile of jsFiles) {
+    const fullPath = path.join(uiDir, jsFile);
+    const content = fs.readFileSync(fullPath, 'utf8');
+    const violations = scanJsForInlineHandlers(content, jsFile);
+    allViolations.push(...violations);
+  }
+
+  assert.deepStrictEqual(
+    allViolations,
+    [],
+    `Found ${allViolations.length} inline event handler(s) in assets/ui/*.js:\n` +
+      allViolations.map(v => `  ${v.file}:${v.line}: ${v.text}`).join('\n')
+  );
+});
+
+test('test_static_scan_error_path_detects_injected_inline_handler', () => {
+  const fakeJs = `
+    function renderButton() {
+      return '<button onclick="handleClick()">Click</button>';
+    }
+  `;
+  const violations = scanJsForInlineHandlers(fakeJs, 'fake.js');
+  assert.strictEqual(violations.length, 1, 'Scanner must detect injected inline handler');
+  assert.strictEqual(violations[0].file, 'fake.js');
+  assert.ok(violations[0].text.includes('onclick='));
+});
+
+test('test_migration_notice_banner_close_button_has_localized_t_label_and_no_inline_handler', () => {
+  const appJs = fs.readFileSync(appJsPath, 'utf8');
+  const bannerMatch = appJs.match(/function showMigrationNotice[\s\S]*?banner\.innerHTML\s*=\s*`([\s\S]*?)`/);
+  assert.ok(bannerMatch, 'showMigrationNotice function must exist in app.js');
+  const bannerMarkup = bannerMatch[1];
+
+  assert.doesNotMatch(bannerMarkup, /\son[a-z]+\s*=/i, 'Banner markup must not contain inline event handlers');
+  assert.ok(
+    bannerMarkup.includes("t('common.close')") || bannerMarkup.includes('t("common.close")'),
+    'Banner close button must use t("common.close")'
+  );
+  assert.ok(
+    bannerMarkup.includes('data-action="close-banner"'),
+    'Banner close button must have data-action="close-banner"'
+  );
+});
+
+

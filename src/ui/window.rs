@@ -22,6 +22,8 @@ use tao::{
     event_loop::{ControlFlow, EventLoop},
     window::WindowBuilder,
 };
+#[cfg(target_os = "windows")]
+use tao::platform::windows::IconExtWindows;
 use wry::{WebContext, WebViewBuilder};
 
 #[derive(Debug, Clone)]
@@ -521,11 +523,27 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let event_loop = EventLoop::new();
-    let window = match WindowBuilder::new()
+    let window_icon = {
+        #[cfg(target_os = "windows")]
+        {
+            tao::window::Icon::from_resource(1, None)
+                .map_err(|e| eprintln!("Warning: Failed to load window icon from resource: {}", e))
+                .ok()
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            None
+        }
+    };
+
+    let mut window_builder = WindowBuilder::new()
         .with_title("Typing Tutor")
-        .with_inner_size(tao::dpi::LogicalSize::new(1240.0, 840.0))
-        .build(&event_loop)
-    {
+        .with_inner_size(tao::dpi::LogicalSize::new(1240.0, 840.0));
+    if let Some(icon) = window_icon {
+        window_builder = window_builder.with_window_icon(Some(icon));
+    }
+
+    let window = match window_builder.build(&event_loop) {
         Ok(w) => w,
         Err(e) => {
             eprintln!("Window creation failed ({}), falling back to Universal Browser Mode...", e);

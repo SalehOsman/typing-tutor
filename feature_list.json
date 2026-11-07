@@ -151,6 +151,16 @@
     "review": "accepted"
   },
   {
+    "id": "FEAT-22",
+    "title": "Bilingual UI part 2 — mirrored layout, English fonts, trainee menu, remaining dialogs, app icon",
+    "description": "Mirrored layout with CSS logical properties (inset-inline, margin-inline, padding-inline, border-inline, text-align: start) and directional SVG flips; separate UI fonts (Cairo/Almarai for Arabic, Segoe UI Variable for English) and training language exercise fonts (Cairo/Amiri/Almarai/Tajawal vs Segoe UI Variable/Segoe UI/Consolas with separate localStorage font_ar/font_en persistence); professional trainee menu (round initials avatar via TypingCore.getInitials, full name with ellipsis, level chip, Target X WPM / Best Y WPM with em-dash for 0 sessions, active checkmark, and 4 unclipped actions); full bilingual dialog localization (Settings, Custom Article/Dictation, Analytics, Summary, Certificate); strict CSP script-src 'self' with zero inline on* handlers; and modern Fluent app icon with multi-res ICO/PNG and Tao window icon binding.",
+    "behavior": "Bilingual UI part 2: mirrored layout, English fonts, trainee menu, remaining dialogs, strict CSP, and modern Fluent app icon",
+    "verification": "cargo test --all-targets && node --test tests/js/*.test.js",
+    "status": "passing",
+    "evidence": "cargo build --release && cargo test --all-targets passed: 152 Rust tests passed across 28 test suites (0 failed) including window_icon_tests. node --test tests/js/*.test.js passed: 127/127 tests passed across 7 test suites (0 failed) including i18n_keys (0 runtime inline handlers across assets/ui/*.js, localized banner close), scripts_load_together (VM container event delegation for lessons/tests/dictation), and i18n_independence (default trainee name and initials avatar localized across all surfaces). Real WebView2 CDP verification confirmed 0 CSP violations across lessons, tests, duration chips, weak-keys drills, and dictation settings.",
+    "review": "accepted"
+  },
+  {
     "id": "GAP-01",
     "category": "quality",
     "behavior": "Windows Arabic 101/102 Ligature (KeyB / Lam-Alef 'لا', 'لآ', 'لأ', 'لإ') keystroke dropping. In app.js, e.key.length === 1 check drops 'لا' because length is 2. Keyboard event handler must accept multi-character ligatures, advance cursor by 2 graphemes, and highlight KeyB on virtual keyboard.",

@@ -13,6 +13,39 @@ function createDomAndWindowStub(options = {}) {
   const sessionStore = new Map();
   const localStore = new Map();
 
+  function matchesSelector(elem, sel) {
+    if (!elem || !sel) return false;
+    const parts = sel.split(',').map(s => s.trim());
+    return parts.some(part => {
+      const tagMatch = part.match(/^[a-zA-Z0-9_-]+/);
+      if (tagMatch) {
+        if (elem.tagName !== tagMatch[0].toUpperCase()) return false;
+      }
+      const idMatch = part.match(/#([a-zA-Z0-9_-]+)/);
+      if (idMatch) {
+        if (elem.id !== idMatch[1]) return false;
+      }
+      const classMatches = part.match(/\.([a-zA-Z0-9_-]+)/g);
+      if (classMatches) {
+        for (const cm of classMatches) {
+          if (!elem.classList || !elem.classList.contains(cm.slice(1))) return false;
+        }
+      }
+      const attrMatches = part.match(/\[([a-zA-Z0-9_-]+)(?:=["']?([^"']*)["']?)?\]/g);
+      if (attrMatches) {
+        for (const am of attrMatches) {
+          const m = am.match(/\[([a-zA-Z0-9_-]+)(?:=["']?([^"']*)["']?)?\]/);
+          const attrName = m[1];
+          const attrVal = m[2];
+          const val = elem.getAttribute(attrName);
+          if (val === null || val === undefined) return false;
+          if (attrVal !== undefined && val !== attrVal) return false;
+        }
+      }
+      return true;
+    });
+  }
+
   function makeElement(tagName = 'div', id = '') {
     const classes = new Set();
     const attrs = new Map();
@@ -30,13 +63,21 @@ function createDomAndWindowStub(options = {}) {
       parentNode: null,
       nextElementSibling: null,
       children,
+      _listeners: listeners,
       classList: {
-        add: (...names) => names.forEach(n => classes.add(n)),
-        remove: (...names) => names.forEach(n => classes.delete(n)),
+        add: (...names) => {
+          names.forEach(n => classes.add(n));
+          el.className = Array.from(classes).join(' ');
+        },
+        remove: (...names) => {
+          names.forEach(n => classes.delete(n));
+          el.className = Array.from(classes).join(' ');
+        },
         toggle: (n, force) => {
           const next = force !== undefined ? Boolean(force) : !classes.has(n);
           if (next) classes.add(n);
           else classes.delete(n);
+          el.className = Array.from(classes).join(' ');
           return next;
         },
         contains: (n) => classes.has(n)
@@ -46,6 +87,11 @@ function createDomAndWindowStub(options = {}) {
         if (k === 'id') {
           el.id = String(v);
           elementsById.set(String(v), el);
+        }
+        if (k === 'class') {
+          classes.clear();
+          String(v).split(/\s+/).filter(Boolean).forEach(c => classes.add(c));
+          el.className = Array.from(classes).join(' ');
         }
       },
       getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
@@ -69,19 +115,72 @@ function createDomAndWindowStub(options = {}) {
       removeChild: (child) => {
         const idx = children.indexOf(child);
         if (idx !== -1) children.splice(idx, 1);
+        child.parentNode = null;
         return child;
+      },
+      remove: () => {
+        if (el.parentNode) {
+          el.parentNode.removeChild(el);
+        }
       },
       addEventListener: (type, fn) => {
         if (!listeners.has(type)) listeners.set(type, []);
         listeners.get(type).push(fn);
       },
-      querySelector: () => null,
-      querySelectorAll: () => [],
+      closest: (sel) => {
+        let cur = el;
+        while (cur) {
+          if (matchesSelector(cur, sel)) return cur;
+          cur = cur.parentNode;
+        }
+        return null;
+      },
+      dispatchEvent: (event) => {
+        if (!event.target) event.target = el;
+        let cur = el;
+        while (cur) {
+          const fns = (cur._listeners && cur._listeners.get(event.type)) || [];
+          for (const fn of fns) {
+            fn(event);
+            if (event._propagationStopped) break;
+          }
+          if (event._propagationStopped) break;
+          cur = cur.parentNode;
+        }
+      },
+      querySelector: (sel) => {
+        function search(node) {
+          for (const child of node.children) {
+            if (matchesSelector(child, sel)) return child;
+            const found = search(child);
+            if (found) return found;
+          }
+          return null;
+        }
+        return search(el);
+      },
+      querySelectorAll: (sel) => {
+        const list = [];
+        function search(node) {
+          for (const child of node.children) {
+            if (matchesSelector(child, sel)) list.push(child);
+            search(child);
+          }
+        }
+        search(el);
+        return list;
+      },
       scrollIntoView: () => {},
       focus: () => {},
       click: () => {
-        const fns = listeners.get('click') || [];
-        fns.forEach(fn => fn({ stopPropagation: () => {}, preventDefault: () => {} }));
+        const ev = {
+          type: 'click',
+          target: el,
+          _propagationStopped: false,
+          stopPropagation: function() { this._propagationStopped = true; },
+          preventDefault: function() {}
+        };
+        el.dispatchEvent(ev);
       }
     };
     Object.defineProperty(el, 'innerHTML', {
@@ -90,8 +189,31 @@ function createDomAndWindowStub(options = {}) {
       },
       set(val) {
         this._innerHTML = String(val || '');
-        if (this._innerHTML === '') {
-          children.length = 0;
+        children.length = 0;
+        if (this._innerHTML) {
+          const tagRegex = /<([a-zA-Z0-9_-]+)([^>]*)>([\s\S]*?)<\/\1>|<([a-zA-Z0-9_-]+)([^>]*)\/?>/g;
+          let m;
+          while ((m = tagRegex.exec(this._innerHTML)) !== null) {
+            const tag = m[1] || m[4];
+            const rawAttrs = m[2] || m[5] || '';
+            const childEl = makeElement(tag);
+            childEl.parentNode = el;
+
+            const attrRegex = /([a-zA-Z0-9_-]+)(?:=["']([^"']*)["'])?/g;
+            let a;
+            while ((a = attrRegex.exec(rawAttrs)) !== null) {
+              const k = a[1];
+              const v = a[2] !== undefined ? a[2] : '';
+              childEl.setAttribute(k, v);
+            }
+            if (m[3]) {
+              childEl.innerHTML = m[3];
+            }
+            children.push(childEl);
+          }
+          el.textContent = this._innerHTML.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+        } else {
+          el.textContent = '';
         }
       }
     });
@@ -107,6 +229,8 @@ function createDomAndWindowStub(options = {}) {
     'btn-modal-certificate', 'modal-summary', 'modal-add-user', 'modal-analytics',
     'modal-settings', 'modal-certificate', 'game-container', 'main-workspace',
     'dropdown-lessons', 'dropdown-tests', 'dropdown-articles', 'dropdown-dictation',
+    'nav-tab-lessons', 'nav-tab-tests', 'nav-tab-articles', 'nav-tab-dictation', 'nav-tab-game',
+    'btn-weak-keys-drill', 'dictation-upload-panel', 'dictation-record-panel',
     'users-list-container', 'user-display-name', 'user-display-level',
     'pace-target-text', 'pace-delta-badge', 'pace-user-marker', 'pace-ghost-marker',
     'pace-track-fill', 'pace-user-marker-val', 'btn-analytics-certificate',
@@ -152,8 +276,25 @@ function createDomAndWindowStub(options = {}) {
       }
     }),
     getElementById: (id) => elementsById.get(id) || null,
-    querySelector: () => null,
-    querySelectorAll: () => []
+    querySelector: (sel) => {
+      for (const [id, node] of elementsById) {
+        if (matchesSelector(node, sel)) return node;
+        const found = node.querySelector(sel);
+        if (found) return found;
+      }
+      return null;
+    },
+    querySelectorAll: (sel) => {
+      const list = [];
+      for (const [id, node] of elementsById) {
+        if (matchesSelector(node, sel) && !list.includes(node)) list.push(node);
+        const sub = node.querySelectorAll(sel);
+        for (const s of sub) {
+          if (!list.includes(s)) list.push(s);
+        }
+      }
+      return list;
+    }
   };
 
   const defaultFetch = options.fetch || (async (url) => {
@@ -461,3 +602,110 @@ test('test_app_js_has_no_dead_netwpm_or_accuracy_fallbacks_and_no_second_collect
   assert.doesNotMatch(appCode, /t\.netWpm\s*\|\|/, 'app.js must not contain dead t.netWpm fallback');
   assert.doesNotMatch(appCode, /pendingKeypressCollector/, 'app.js must not keep its own copy of the keypress collector');
 });
+
+test('test_vm_scripts_loaded_together_dropdown_delegation_actions', () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext();
+
+  // Populate lessons and tests menus
+  vm.runInContext("populateLessonsDropdown('arabic')", context);
+  vm.runInContext("populateTestsDropdown('arabic')", context);
+
+  const dropdownLessons = sandbox.document.getElementById('dropdown-lessons');
+  const dropdownTests = sandbox.document.getElementById('dropdown-tests');
+  assert.ok(dropdownLessons, '#dropdown-lessons must exist');
+  assert.ok(dropdownTests, '#dropdown-tests must exist');
+
+  // 1. Click on generated lesson item [data-id="2"]
+  const lessonItem = dropdownLessons.querySelector('.nav-dropdown-item[data-id="2"]');
+  assert.ok(lessonItem, 'Generated lesson item with data-id="2" must exist');
+  lessonItem.click();
+
+  assert.equal(vm.runInContext('currentLessonId', context), 2, 'Clicking lesson item must load lesson 2');
+  assert.equal(vm.runInContext('currentExerciseType', context), 'lesson', 'Exercise type must be lesson');
+
+  // 2. Click on weak-keys drill button (with simulated mistakes)
+  sandbox.localStorage.setItem('user_mistakes_المتدرب', JSON.stringify({ 'ب': 5, 'ت': 4, 'ن': 3 }));
+  const weakKeysBtn = dropdownLessons.querySelector('#btn-weak-keys-drill');
+  assert.ok(weakKeysBtn, '#btn-weak-keys-drill must exist in lessons dropdown');
+  weakKeysBtn.click();
+  assert.equal(vm.runInContext('currentExerciseType', context), 'weak-keys', 'Clicking weak-keys drill must start weak-keys drill');
+
+  // 3. Search input live filtering
+  const searchInput = dropdownLessons.querySelector('.dropdown-search-input');
+  assert.ok(searchInput, '.dropdown-search-input must exist in lessons dropdown');
+  searchInput.value = 'الارتكاز';
+  const inputEvent = {
+    type: 'input',
+    target: searchInput,
+    _propagationStopped: false,
+    stopPropagation: function() { this._propagationStopped = true; }
+  };
+  dropdownLessons.dispatchEvent(inputEvent);
+
+  // 4. Click on test duration chip [data-duration="120"]
+  const chip120 = dropdownTests.querySelector('.chip-btn[data-duration="120"]');
+  assert.ok(chip120, 'Duration chip [data-duration="120"] must exist');
+  chip120.click();
+  assert.equal(vm.runInContext('testTimeLimitSeconds', context), 120, 'Clicking duration chip must update testTimeLimitSeconds to 120');
+
+  // 5. Click on generated test item [data-id="3"]
+  const testItem = dropdownTests.querySelector('.nav-dropdown-item[data-id="3"]');
+  assert.ok(testItem, 'Generated test item with data-id="3" must exist');
+  testItem.click();
+  assert.equal(vm.runInContext('currentLessonId', context), 3, 'Clicking test item must load test 3');
+  assert.equal(vm.runInContext('currentExerciseType', context), 'test', 'Exercise type must be test');
+
+  // 6. Delegated listeners survive menu re-renders (e.g. language toggle)
+  vm.runInContext("populateLessonsDropdown('english')", context);
+  vm.runInContext("populateTestsDropdown('english')", context);
+
+  const enLesson4 = dropdownLessons.querySelector('.nav-dropdown-item[data-id="4"]');
+  assert.ok(enLesson4, 'English lesson item with data-id="4" must exist after re-render');
+  enLesson4.click();
+  assert.equal(vm.runInContext('currentLessonId', context), 4, 'Delegated click on re-rendered lesson item must load lesson 4');
+
+  const enChip300 = dropdownTests.querySelector('.chip-btn[data-duration="300"]');
+  assert.ok(enChip300, 'Duration chip [data-duration="300"] must exist after re-render');
+  enChip300.click();
+  assert.equal(vm.runInContext('testTimeLimitSeconds', context), 300, 'Delegated click on re-rendered duration chip must update time to 300');
+
+  // 7. Dictation dropdown empty-state button delegation
+  vm.runInContext('storedDictations = []', context);
+  vm.runInContext("populateDictationDropdown('arabic')", context);
+  const dropdownDictation = sandbox.document.getElementById('dropdown-dictation');
+  assert.ok(dropdownDictation, '#dropdown-dictation must exist');
+  const dictationAddBtn = dropdownDictation.querySelector('button[data-action="open-dictation-settings"]');
+  assert.ok(dictationAddBtn, 'Empty state button with data-action="open-dictation-settings" must exist');
+  dictationAddBtn.click();
+  const settingsModal = sandbox.document.getElementById('modal-settings');
+  assert.ok(settingsModal, '#modal-settings must exist');
+  assert.equal(settingsModal.style.display, 'flex', 'Clicking dictation empty state button must open settings modal');
+});
+
+test('test_vm_dropdown_delegation_ignores_clicks_outside_actionable_items', () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext();
+
+  vm.runInContext("populateLessonsDropdown('arabic')", context);
+  const dropdownLessons = sandbox.document.getElementById('dropdown-lessons');
+  assert.ok(dropdownLessons);
+
+  const initialLesson = vm.runInContext('currentLessonId', context);
+
+  // Click on a stage header (not an item)
+  const header = dropdownLessons.querySelector('.stage-header');
+  if (header) {
+    header.click();
+  }
+
+  // Click on divider
+  const divider = dropdownLessons.querySelector('.dropdown-divider');
+  if (divider) {
+    divider.click();
+  }
+
+  // Click on random unmapped container
+  dropdownLessons.click();
+
+  assert.equal(vm.runInContext('currentLessonId', context), initialLesson, 'Non-actionable clicks must not alter state');
+});
+
