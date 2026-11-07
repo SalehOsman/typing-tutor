@@ -22,6 +22,8 @@ pub enum IpcRequest {
     },
     SaveSessionResult {
         #[serde(default)]
+        exercise_type: Option<ExerciseType>,
+        #[serde(default)]
         lesson_id: Option<u32>,
         #[serde(default)]
         lesson_title: Option<String>,
@@ -111,6 +113,7 @@ pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcRespo
             Err(e) => IpcResponse::Error(e.to_string()),
         },
         IpcRequest::SaveSessionResult {
+            exercise_type,
             lesson_id,
             lesson_title,
             language,
@@ -136,12 +139,13 @@ pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcRespo
                     Some(trimmed)
                 }
             });
+            let resolved_exercise_type = exercise_type.unwrap_or(if is_test {
+                ExerciseType::Test { number: num }
+            } else {
+                ExerciseType::Lesson { number: num }
+            });
             let record = SessionRecord {
-                exercise_type: if is_test {
-                    ExerciseType::Test { number: num }
-                } else {
-                    ExerciseType::Lesson { number: num }
-                },
+                exercise_type: resolved_exercise_type,
                 date_iso: date.clone(),
                 timestamp: Some(date),
                 lesson_id: stored_id,

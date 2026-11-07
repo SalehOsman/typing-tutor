@@ -1,6 +1,69 @@
 # Session Handoff - مدرب الطباعة (Arabic Typing Tutor)
 
-## Quality Gate Verification (FEAT-22 Fix Round 1: Task 015 — Runtime Inline Handlers, Default Trainee Name, Small Icon)
+## Quality Gate Verification (FEAT-21: Task 016 Round 1 Fixes — Speed Control, Visible Dialogs, Game Input)
+- **Branch**: `feature/FEAT-21` (active; never merged to main)
+- **Node.js Test Suite**: 159/159 tests passing (100% green) across all 8 suites in `tests/js/` (12 new tests added for Task 016).
+- **Rust Test Suite**: 153/153 tests passing (100% green) across all 28 test suites (`cargo test --all-targets`).
+- **Release Binary**: Standalone optimized executable built cleanly at `target/release/typing-tutor.exe`.
+- **Clippy**: 0 errors, 15 pre-existing warnings (0 new warnings) on `cargo clippy --all-targets`.
+- **Real App Verification**: Real WebView2 CDP manual verification with temp APPDATA/LOCALAPPDATA:
+  1. Dictation speed 0.75: stored value `'0.75'`, select value `'0.75'`, audio `playbackRate: 0.75`, `preservesPitch: true`.
+  2. In-app dialog: opened with `display: 'flex'`, `computedZIndex: '10050'`, deleted custom article from storage upon confirmation.
+  3. Words War input: typed "abc" successfully into `#game-word-input` (`value === "abc"`).
+  4. Multi-line article: typed line 1, pressed Enter on `\n`, typed line 2, pressed Enter on `\n`, typed line 3, completed exercise with `summaryVisible: true`.
+- **Key Accomplishments in Task 016 Round 1 Fixes**:
+  1. **Speed Control Boundary Conversion (Finding 1 - Blocking)**:
+     - Converted string inputs from `<select>` and `localStorage` using `Number(speed)` at the boundary in `setDictationSpeed(speed)` and `initDictationSpeed()`, keeping `DictationCore.normalizePlaybackRate` strictly typed for numbers.
+     - Playback rate (0.75, 0.8, 0.9, 1.0) sets `audio.playbackRate`, enforces `preservesPitch = true` and `webkitPreservesPitch = true`, persists in `localStorage['dictation_speed']`, survives track load, replay, restart, and pause/resume, and reflects in `#select-dictation-speed`.
+  2. **In-App Dialog Visibility, Layering & Focus Trap (Finding 2 - Blocking)**:
+     - Added `.modal-overlay.app-dialog-modal { z-index: 10050; }` and `.modal-overlay.app-dialog-modal.active, .modal-overlay.active { display: flex; }` in `style.css` so `#modal-app-dialog` renders above other modals (`z-index: 9999`) and cannot be hidden by inline style collisions.
+     - Added explicit `modal.style.display = 'flex'` / `'none'` in `showAppDialog` / `closeAppDialog`, Tab focus trap between `#btn-dialog-confirm` and `#btn-dialog-cancel`, Esc key cancellation, Enter key confirmation, and focus restoration to the previous active element on close.
+     - Verified with VM computed style tests and end-to-end tests for deleting custom articles and custom dictations.
+  3. **Words War Input & Editable Element Keyboard Gating (Finding 3 - Blocking)**:
+     - Added `isWordsWarActive()` and `isEditableElement(target)` helpers. Gated global `keydown`, `keypress`, and `keyup` listeners so they return immediately and never invoke `preventDefault()` or the collector when Words War is active or when an `<input>`, `<textarea>`, `<select>`, or contenteditable element is focused.
+     - Words War input receives "abc", settings inputs and textareas receive typing, while exercise typing (including Lam-Alef ligatures and Enter line breaks) continues to function seamlessly, even when focus rests on non-editable buttons (such as the Repeat button).
+  4. **Weak-Keys Localization Parity & Parametric Translation (Finding 4 - Should-Fix)**:
+     - Replaced hardcoded Arabic and English alert sentences in `startWeakKeysDrill` with `t('weak_keys.no_mistakes', { lang: langName })` in the current UI language.
+     - Added `common.language_arabic` and `common.language_english` to `ar.json` and `en.json`, and added `weak_keys.no_mistakes` with `{lang}` placeholder in both dictionaries.
+
+### How to Try It
+```powershell
+# 1. Run all Node.js unit and integration tests
+node --test tests/js/*.test.js
+
+# 2. Run all Rust unit and integration tests
+cargo test --all-targets
+
+# 3. Launch release binary with isolated clean AppData
+$env:APPDATA = "$env:TEMP\TypingTutor_Test_AppData"
+$env:LOCALAPPDATA = "$env:TEMP\TypingTutor_Test_LocalAppData"
+.\target\release\typing-tutor.exe
+```
+
+In the GUI:
+1. **Speed 75% Verification**:
+   - Open any dictation track (sample or custom).
+   - In the player bar, change the speed dropdown from 100% to 75%.
+   - Click Play or Replay: notice the audio plays at 0.75x speed with natural voice pitch preserved (no robotic chipmunk/demon artifact).
+   - Pause and resume or replay: speed stays at 75%. Restart the app: the dropdown restores 75%.
+2. **In-App Dialog Visibility & Deletion**:
+   - Open Settings gear -> "Articles" tab -> Add a custom article.
+   - Click the "حذف" (Delete) button on the custom article.
+   - The `#modal-app-dialog` appears clearly visible *above* the Settings modal (with z-index 10050).
+   - Press Cancel or Escape: the article is preserved. Click Delete again and press Confirm or Enter: the article is deleted, and focus returns to the articles container.
+3. **Words War Typing ("abc")**:
+   - Click "الألعاب" (Games) in the top navigation bar.
+   - Start the Words War game.
+   - Type "abc" in the word input field: letters are typed immediately into the input box without being swallowed or intercepted by the exercise typing listener.
+4. **Multi-line Article with Enter Progression**:
+   - Load an article with multiple paragraphs/lines.
+   - Type through line 1 until the cursor reaches the newline character (indicated by a red "↵" marker).
+   - Press Enter: the cursor advances cleanly to line 2.
+   - Complete line 2, press Enter, complete the final line: the exercise completion summary modal appears cleanly.
+
+---
+
+
 - **Branch**: `feature/FEAT-22` (active; never merged to main)
 - **Node.js Test Suite**: 127/127 tests passing (100% green) across all 7 suites in `tests/js/`.
 - **Rust Test Suite**: 152/152 tests passing (100% green) across all 28 test suites (`cargo test --all-targets`).

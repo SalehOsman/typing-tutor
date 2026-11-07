@@ -19,6 +19,8 @@ const {
   createKeyEventCollector,
   formatWpm,
   formatAccuracy,
+  normalizeExerciseText,
+  resolveRepeatTarget,
   LAM_ALEF_KEYS
 } = typingCore;
 
@@ -96,8 +98,9 @@ test('test_match_keystroke_cursor_out_of_bounds_ignored: cursor >= chars.length 
 
 test('test_match_keystroke_control_and_meta_keys_ignored: non-typing and multi-char key names are ignored', () => {
   const chars = Array.from('نص تجريبي');
+  // Note: FEAT-21 updated Enter to be a typing key matching \n (or returning error), so Enter is tested separately.
   const ignoredKeys = [
-    'Shift', 'Dead', 'Unidentified', 'Process', 'Enter', 'Tab',
+    'Shift', 'Dead', 'Unidentified', 'Process', 'Tab',
     'Backspace', 'Escape', 'Control', 'Alt', 'Meta', 'CapsLock',
     'ArrowLeft', 'ArrowRight', 'Home', 'End'
   ];
@@ -712,5 +715,139 @@ test('test_typing_core_get_initials_error_path_invalid_inputs', () => {
   assert.strictEqual(getInitials({}), '?');
   assert.strictEqual(getInitials([]), '?');
 });
+
+/* ==========================================================================
+   I. FEAT-21: normalizeExerciseText, matchKeystroke('Enter'), resolveRepeatTarget
+   ========================================================================== */
+
+test('test_normalize_exercise_text_line_breaks_and_whitespace: normalizes CRLF, CR, trailing spaces before newline, collapses consecutive newlines, and trims', () => {
+  assert.strictEqual(typeof normalizeExerciseText, 'function', 'normalizeExerciseText must be exported');
+
+  // 1. CRLF and CR -> LF
+  assert.strictEqual(normalizeExerciseText('Line 1\r\nLine 2\rLine 3'), 'Line 1\nLine 2\nLine 3');
+
+  // 2. Trailing spaces before \n stripped
+  assert.strictEqual(normalizeExerciseText('Line 1   \nLine 2\t\nLine 3'), 'Line 1\nLine 2\nLine 3');
+
+  // 3. More than one consecutive \n collapsed to one
+  assert.strictEqual(normalizeExerciseText('Line 1\n\n\nLine 2\n\nLine 3'), 'Line 1\nLine 2\nLine 3');
+
+  // 4. Leading / trailing whitespace of whole text trimmed
+  assert.strictEqual(normalizeExerciseText('   \n\n  Hello World!  \n\n  '), 'Hello World!');
+
+  // Combined complex realistic multiline text
+  const rawText = "   First paragraph with spaces   \r\n\r\n   \r\nSecond paragraph! \t \rThird paragraph.   \n\n\n ";
+  const expected = "First paragraph with spaces\nSecond paragraph!\nThird paragraph.";
+  assert.strictEqual(normalizeExerciseText(rawText), expected);
+});
+
+test('test_normalize_exercise_text_invalid_inputs_error_path: handles invalid and empty inputs safely', () => {
+  assert.strictEqual(typeof normalizeExerciseText, 'function');
+  assert.strictEqual(normalizeExerciseText(''), '');
+  assert.strictEqual(normalizeExerciseText('   '), '');
+  assert.strictEqual(normalizeExerciseText(null), '');
+  assert.strictEqual(normalizeExerciseText(undefined), '');
+  assert.strictEqual(normalizeExerciseText(123), '');
+  assert.strictEqual(normalizeExerciseText({}), '');
+  assert.strictEqual(normalizeExerciseText([]), '');
+});
+
+test('test_match_keystroke_enter_on_newline: Enter matches \\n and advances 1', () => {
+  const chars = Array.from('Line 1\nLine 2');
+  const newlineIndex = 6;
+  assert.strictEqual(chars[newlineIndex], '\n');
+
+  const res = matchKeystroke(chars, newlineIndex, 'Enter');
+  assert.deepStrictEqual(res, { status: 'correct', advance: 1 });
+});
+
+test('test_match_keystroke_enter_on_non_newline_error_path: Enter on regular character returns error with advance 0', () => {
+  const chars = Array.from('Line 1\nLine 2');
+  const res = matchKeystroke(chars, 0, 'Enter');
+  assert.deepStrictEqual(res, { status: 'error', advance: 0 });
+});
+
+test('test_match_keystroke_other_control_keys_stay_ignored: non-typing keys return ignored', () => {
+  const chars = Array.from('Line 1\nLine 2');
+  assert.deepStrictEqual(matchKeystroke(chars, 0, 'Shift'), { status: 'ignored', advance: 0 });
+  assert.deepStrictEqual(matchKeystroke(chars, 6, 'Shift'), { status: 'ignored', advance: 0 });
+  assert.deepStrictEqual(matchKeystroke(chars, 0, 'Backspace'), { status: 'ignored', advance: 0 });
+  assert.deepStrictEqual(matchKeystroke(chars, 0, 'Escape'), { status: 'ignored', advance: 0 });
+  assert.deepStrictEqual(matchKeystroke(chars, 0, 'Tab'), { status: 'ignored', advance: 0 });
+  assert.deepStrictEqual(matchKeystroke(chars, 0, 'Process'), { status: 'ignored', advance: 0 });
+  assert.deepStrictEqual(matchKeystroke(chars, 0, 'Dead'), { status: 'ignored', advance: 0 });
+});
+
+test('test_resolve_repeat_target_all_exercise_types: resolves state for each supported exercise type', () => {
+  assert.strictEqual(typeof resolveRepeatTarget, 'function', 'resolveRepeatTarget must be exported');
+
+  // Lesson
+  assert.deepStrictEqual(
+    resolveRepeatTarget({ currentExerciseType: 'lesson', currentLessonId: 4 }),
+    { kind: 'lesson', id: 4 }
+  );
+
+  // Test
+  assert.deepStrictEqual(
+    resolveRepeatTarget({ currentExerciseType: 'test', currentTestId: 2 }),
+    { kind: 'test', id: 2 }
+  );
+
+  // Standard Article
+  assert.deepStrictEqual(
+    resolveRepeatTarget({ currentExerciseType: 'article', currentArticleCat: 'history', currentArticleIdx: 3 }),
+    { kind: 'article', category: 'history', index: 3, key: 'history:3' }
+  );
+
+  // Custom Article
+  assert.deepStrictEqual(
+    resolveRepeatTarget({ currentExerciseType: 'custom-article', currentCustomArticleId: 'custom_art_1' }),
+    { kind: 'custom-article', id: 'custom_art_1' }
+  );
+
+  // User Dictation
+  assert.deepStrictEqual(
+    resolveRepeatTarget({ currentExerciseType: 'dictation', currentDictationId: 'dict_u1', isSampleDictation: false }),
+    { kind: 'dictation', id: 'dict_u1', isSample: false }
+  );
+
+  // Sample Dictation
+  assert.deepStrictEqual(
+    resolveRepeatTarget({ currentExerciseType: 'dictation', currentDictationId: 'ar-sample-01', isSampleDictation: true }),
+    { kind: 'dictation', id: 'ar-sample-01', isSample: true }
+  );
+
+  // Weak Keys Drill
+  assert.deepStrictEqual(
+    resolveRepeatTarget({ currentExerciseType: 'weak-keys' }),
+    { kind: 'weak-keys' }
+  );
+});
+
+test('test_resolve_repeat_target_dictation_then_article_then_repeat: reloads the exact article, never dictation', () => {
+  // Simulating state progression: dictation was selected, then article was selected
+  const state = {
+    currentExerciseType: 'article',
+    currentArticleCat: 'science',
+    currentArticleIdx: 1,
+    // Stale dictation id still sitting in memory
+    currentDictationId: 'ar-sample-01',
+    isSampleDictation: true
+  };
+
+  const target = resolveRepeatTarget(state);
+  assert.strictEqual(target.kind, 'article');
+  assert.strictEqual(target.category, 'science');
+  assert.strictEqual(target.index, 1);
+  assert.notStrictEqual(target.kind, 'dictation');
+});
+
+test('test_resolve_repeat_target_invalid_or_missing_state_error_path: defaults safely to lesson 1', () => {
+  assert.deepStrictEqual(resolveRepeatTarget(null), { kind: 'lesson', id: 1 });
+  assert.deepStrictEqual(resolveRepeatTarget(undefined), { kind: 'lesson', id: 1 });
+  assert.deepStrictEqual(resolveRepeatTarget({}), { kind: 'lesson', id: 1 });
+  assert.deepStrictEqual(resolveRepeatTarget('unknown'), { kind: 'lesson', id: 1 });
+});
+
 
 

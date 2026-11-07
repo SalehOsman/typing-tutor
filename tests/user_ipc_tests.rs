@@ -50,6 +50,7 @@ fn test_user_ipc_requests() {
 
     // 4. SaveSessionResult
     let save_req = IpcRequest::SaveSessionResult {
+        exercise_type: None,
         lesson_id: Some(1),
         lesson_title: Some("الدرس الأول".to_string()),
         language: Some("arabic".to_string()),

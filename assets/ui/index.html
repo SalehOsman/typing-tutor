@@ -258,6 +258,15 @@
             <span class="dictation-time-label" id="dictation-time-label">00:00 / 01:03</span>
           </div>
           <div class="dictation-controls">
+            <div class="dictation-speed-wrap" title="سرعة التشغيل" data-i18n-title="audio_player.speed_title">
+              <label for="select-dictation-speed" class="dictation-speed-label" data-i18n="audio_player.speed_label">السرعة:</label>
+              <select id="select-dictation-speed" class="dictation-speed-select">
+                <option value="1" data-i18n="audio_player.speed_100">100%</option>
+                <option value="0.9" data-i18n="audio_player.speed_90">90%</option>
+                <option value="0.8" data-i18n="audio_player.speed_80">80%</option>
+                <option value="0.75" data-i18n="audio_player.speed_75">75%</option>
+              </select>
+            </div>
             <button class="dictation-btn" id="btn-dictation-replay" title="إعادة المقطع الصوتي من البداية" data-i18n-title="audio_player.replay_title">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path></svg>
               <span data-i18n="header.repeat">إعادة</span>
@@ -799,6 +808,12 @@
             <div class="custom-items-list" id="custom-dictations-list">
               <!-- Dynamically populated list of custom audio dictations with delete button -->
             </div>
+            <div class="sample-dictations-section" style="margin-top: 16px;">
+              <h4 data-i18n="settings.dictations_samples_header">الإملاءات النموذجية المضمنة</h4>
+              <div class="custom-items-list" id="sample-dictations-list">
+                <!-- Dynamically populated list of read-only sample dictations without delete button -->
+              </div>
+            </div>
           </div>
         </div>
 
@@ -837,6 +852,18 @@
               </div>
               <label class="fluent-switch">
                 <input type="checkbox" id="toggle-auto-next" checked>
+                <span class="fluent-slider"></span>
+              </label>
+            </div>
+
+            <!-- Show Sample Dictations Setting -->
+            <div class="pref-row">
+              <div class="pref-info">
+                <span class="pref-title" data-i18n="settings.preferences.show_samples_title">عرض الإملاءات الصوتية النموذجية:</span>
+                <span class="pref-desc" data-i18n="settings.preferences.show_samples_desc">إظهار الإملاءات الصوتية النموذجية المضمنة في قائمة الإملاء الصوتي</span>
+              </div>
+              <label class="fluent-switch">
+                <input type="checkbox" id="toggle-show-samples" checked>
                 <span class="fluent-slider"></span>
               </label>
             </div>
@@ -942,6 +969,27 @@
           <span id="lbl-btn-print-cert" data-i18n="cert.btn_print">طباعة الشهادة أو حفظ كـ PDF (Ctrl+P)</span>
         </button>
         <button class="btn btn-secondary btn-lg" id="btn-close-certificate" data-i18n="common.close_esc">إغلاق (Esc)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-App Dialog Modal (Replaces alert & confirm) -->
+  <div class="modal-overlay app-dialog-modal" id="modal-app-dialog" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="app-dialog-message">
+    <div class="modal-card app-dialog-card">
+      <div class="app-dialog-body">
+        <div class="app-dialog-icon-wrap" id="app-dialog-icon-wrap">
+          <svg id="app-dialog-icon-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display: none;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+          <svg id="app-dialog-icon-confirm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display: none;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+        </div>
+        <p class="app-dialog-message" id="app-dialog-message"></p>
+      </div>
+      <div class="modal-actions app-dialog-actions" id="app-dialog-actions">
+        <button type="button" class="btn btn-secondary" id="btn-dialog-cancel" style="display: none;">
+          <span id="lbl-dialog-cancel" data-i18n="common.cancel">إلغاء</span>
+        </button>
+        <button type="button" class="btn btn-primary" id="btn-dialog-confirm">
+          <span id="lbl-dialog-confirm" data-i18n="common.ok">موافق</span>
+        </button>
       </div>
     </div>
   </div>

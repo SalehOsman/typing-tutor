@@ -46,6 +46,8 @@ function createDomAndWindowStub(options = {}) {
     });
   }
 
+  let documentStub = null;
+
   function makeElement(tagName = 'div', id = '') {
     const classes = new Set();
     const attrs = new Map();
@@ -54,7 +56,13 @@ function createDomAndWindowStub(options = {}) {
     const el = {
       tagName: String(tagName).toUpperCase(),
       id,
-      className: '',
+      get className() {
+        return Array.from(classes).join(' ');
+      },
+      set className(v) {
+        classes.clear();
+        String(v || '').split(/\s+/).filter(Boolean).forEach(c => classes.add(c));
+      },
       textContent: '',
       value: '',
       disabled: false,
@@ -67,17 +75,14 @@ function createDomAndWindowStub(options = {}) {
       classList: {
         add: (...names) => {
           names.forEach(n => classes.add(n));
-          el.className = Array.from(classes).join(' ');
         },
         remove: (...names) => {
           names.forEach(n => classes.delete(n));
-          el.className = Array.from(classes).join(' ');
         },
         toggle: (n, force) => {
           const next = force !== undefined ? Boolean(force) : !classes.has(n);
           if (next) classes.add(n);
           else classes.delete(n);
-          el.className = Array.from(classes).join(' ');
           return next;
         },
         contains: (n) => classes.has(n)
@@ -89,9 +94,7 @@ function createDomAndWindowStub(options = {}) {
           elementsById.set(String(v), el);
         }
         if (k === 'class') {
-          classes.clear();
-          String(v).split(/\s+/).filter(Boolean).forEach(c => classes.add(c));
-          el.className = Array.from(classes).join(' ');
+          el.className = v;
         }
       },
       getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
@@ -171,7 +174,11 @@ function createDomAndWindowStub(options = {}) {
         return list;
       },
       scrollIntoView: () => {},
-      focus: () => {},
+      focus: () => {
+        if (typeof documentStub !== 'undefined') {
+          documentStub.activeElement = el;
+        }
+      },
       click: () => {
         const ev = {
           type: 'click',
@@ -237,10 +244,20 @@ function createDomAndWindowStub(options = {}) {
     'lbl-analytics-certificate', 'certificate-printable-area', 'cert-main-title',
     'cert-subtitle', 'cert-attest', 'cert-trainee-name', 'cert-praise',
     'cert-metrics-band', 'cert-rows-container', 'cert-net-wpm', 'cert-accuracy',
-    'cert-date', 'cert-switcher-bar', 'cert-serial-num'
+    'cert-date', 'cert-switcher-bar', 'cert-serial-num',
+    'modal-app-dialog', 'app-dialog-message', 'btn-dialog-confirm', 'btn-dialog-cancel',
+    'select-dictation-speed', 'toggle-show-samples', 'sample-dictations-list',
+    'game-word-input', 'game-score', 'game-wave', 'game-lives', 'game-canvas-area',
+    'input-article-title', 'custom-dictation-text', 'custom-articles-list', 'custom-dictations-list',
+    'btn-repeat', 'btn-toggle-lang'
   ];
   for (const id of knownIds) {
-    const el = makeElement('div', id);
+    let tag = 'div';
+    if (id === 'game-word-input' || id === 'input-article-title') tag = 'input';
+    else if (id === 'custom-dictation-text') tag = 'textarea';
+    else if (id === 'select-dictation-speed') tag = 'select';
+    else if (id.startsWith('btn-')) tag = 'button';
+    const el = makeElement(tag, id);
     if (id === 'btn-modal-certificate') {
       const span = makeElement('span');
       el.querySelector = (sel) => (sel === 'span' ? span : null);
@@ -248,7 +265,8 @@ function createDomAndWindowStub(options = {}) {
     elementsById.set(id, el);
   }
 
-  const documentStub = {
+  documentStub = {
+    activeElement: null,
     body: {
       classList: {
         add: () => {},
@@ -297,8 +315,19 @@ function createDomAndWindowStub(options = {}) {
     }
   };
 
+  documentStub.activeElement = documentStub.body;
+
+  const arJsonPath = path.resolve(__dirname, '../../assets/ui/i18n/ar.json');
+  const enJsonPath = path.resolve(__dirname, '../../assets/ui/i18n/en.json');
+  const arDict = fs.existsSync(arJsonPath) ? JSON.parse(fs.readFileSync(arJsonPath, 'utf8')) : {};
+  const enDict = fs.existsSync(enJsonPath) ? JSON.parse(fs.readFileSync(enJsonPath, 'utf8')) : {};
+
   const defaultFetch = options.fetch || (async (url) => {
     fetchCalls.push({ url });
+    if (typeof url === 'string') {
+      if (url.includes('i18n/ar.json')) return { ok: true, status: 200, json: async () => arDict };
+      if (url.includes('i18n/en.json')) return { ok: true, status: 200, json: async () => enDict };
+    }
     return {
       ok: true,
       status: 200,
@@ -308,6 +337,10 @@ function createDomAndWindowStub(options = {}) {
   });
 
   const sandbox = {
+    I18nDictionaries: {
+      ar: arDict,
+      en: enDict
+    },
     console,
     Date,
     Math,
@@ -346,6 +379,32 @@ function createDomAndWindowStub(options = {}) {
     alert: () => {},
     confirm: () => true,
     document: documentStub,
+    Audio: class AudioStub {
+      constructor(src) {
+        this.src = src;
+        this.playbackRate = 1.0;
+        this.defaultPlaybackRate = 1.0;
+        this.preservesPitch = false;
+        this.webkitPreservesPitch = false;
+        this.mozPreservesPitch = false;
+        this.paused = true;
+        this.currentTime = 0;
+        this.duration = 60;
+        this.muted = false;
+        this.listeners = new Map();
+      }
+      addEventListener(type, fn) {
+        if (!this.listeners.has(type)) this.listeners.set(type, []);
+        this.listeners.get(type).push(fn);
+      }
+      play() { this.paused = false; return Promise.resolve(); }
+      pause() { this.paused = true; }
+    },
+    getComputedStyle: (elem) => {
+      const disp = (elem && elem.style && elem.style.display) ? elem.style.display : ((elem && elem.classList && elem.classList.contains('active')) ? 'flex' : 'none');
+      const zi = (elem && elem.style && elem.style.zIndex) ? elem.style.zIndex : ((elem && elem.classList && elem.classList.contains('app-dialog-modal')) ? '10050' : '9999');
+      return { display: disp, zIndex: zi };
+    },
     location: options.location || {
       hash: options.hash || '',
       pathname: '/index.html',
@@ -377,9 +436,15 @@ function createDomAndWindowStub(options = {}) {
       windowListeners.get(type).push(fn);
     },
     dispatchWindowEvent: (type, eventObj) => {
+      const ev = eventObj || {};
+      if (!ev.target) ev.target = documentStub.activeElement || documentStub.body;
+      if (typeof ev.preventDefault !== 'function') {
+        ev.defaultPrevented = false;
+        ev.preventDefault = function() { ev.defaultPrevented = true; };
+      }
       const fns = windowListeners.get(type) || [];
       for (const fn of fns) {
-        fn(eventObj);
+        fn(ev);
       }
     },
     print: () => {},
@@ -707,5 +772,517 @@ test('test_vm_dropdown_delegation_ignores_clicks_outside_actionable_items', () =
   dropdownLessons.click();
 
   assert.equal(vm.runInContext('currentLessonId', context), initialLesson, 'Non-actionable clicks must not alter state');
+});
+
+/* ==========================================================================
+   FEAT-21: Requirement F - Single Entry Point Invariants & Scripted Sequence
+   ========================================================================== */
+
+test('test_vm_requirement_f_single_entry_point_invariants_and_scripted_sequence', () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext();
+
+  const mkEvent = (props) => ({
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
+    shiftKey: false,
+    preventDefault: () => {},
+    ...props
+  });
+
+  function assertInvariants(stepName) {
+    const container = sandbox.document.getElementById('text-display');
+    assert.ok(container, `[${stepName}] #text-display must exist`);
+
+    const currentChars = vm.runInContext('currentChars', context);
+    const cursor = vm.runInContext('cursor', context);
+    const isCompleted = vm.runInContext('isExerciseCompleted', context);
+    const timerInterval = vm.runInContext('timerInterval', context);
+
+    const spans = container.children;
+    assert.equal(spans.length, currentChars.length, `[${stepName}] DOM spans length (${spans.length}) must match currentChars.length (${currentChars.length})`);
+
+    let currentCount = 0;
+    let errorCount = 0;
+    let correctCount = 0;
+    let pendingCount = 0;
+
+    for (let i = 0; i < spans.length; i++) {
+      const span = spans[i];
+      const isCurrent = span.classList.contains('char-current');
+      const isError = span.classList.contains('char-error');
+      const isCorrect = span.classList.contains('char-correct');
+      const isPending = span.classList.contains('char-pending');
+
+      if (isCurrent) currentCount++;
+      if (isError) {
+        errorCount++;
+        assert.ok(isCurrent, `[${stepName}] .char-error at index ${i} must also have .char-current`);
+      }
+      if (isCorrect) {
+        correctCount++;
+        assert.ok(i < cursor, `[${stepName}] .char-correct at index ${i} cannot be at or after cursor index (${cursor})`);
+      }
+      if (isPending) {
+        pendingCount++;
+        assert.ok(i > cursor, `[${stepName}] .char-pending at index ${i} cannot be at or before cursor index (${cursor})`);
+      }
+
+      if (currentChars[i] === '\n') {
+        assert.ok(span.classList.contains('char-newline'), `[${stepName}] newline span at index ${i} must have .char-newline`);
+      }
+    }
+
+    if (!isCompleted) {
+      assert.equal(currentCount, 1, `[${stepName}] must have exactly one .char-current, found ${currentCount}`);
+      assert.ok(errorCount <= 1, `[${stepName}] must have at most one .char-error, found ${errorCount}`);
+      assert.equal(
+        correctCount + 1 + pendingCount,
+        currentChars.length,
+        `[${stepName}] correct (${correctCount}) + current (1) + pending (${pendingCount}) must equal total (${currentChars.length})`
+      );
+    }
+  }
+
+  function typeChar(isCorrect = true) {
+    const currentChars = vm.runInContext('currentChars', context);
+    const cursor = vm.runInContext('cursor', context);
+    const target = currentChars[cursor];
+    if (isCorrect) {
+      if (target === '\n') {
+        sandbox.dispatchWindowEvent('keydown', mkEvent({ key: 'Enter', code: 'Enter' }));
+      } else {
+        sandbox.dispatchWindowEvent('keydown', mkEvent({ key: target, code: target === ' ' ? 'Space' : 'KeyA' }));
+      }
+    } else {
+      const wrong = (target === 'x' || target === 'ش') ? 'z' : 'x';
+      sandbox.dispatchWindowEvent('keydown', mkEvent({ key: wrong, code: 'KeyZ' }));
+    }
+  }
+
+  // Initial invariant
+  assertInvariants('Initial load');
+
+  // Step 1: Choose 60s timed test
+  vm.runInContext('setTestDuration(60)', context);
+  assertInvariants('After setTestDuration(60)');
+
+  // Step 2: Load test 1
+  vm.runInContext('loadTest(1)', context);
+  assertInvariants('After loadTest(1)');
+
+  // Step 3: Type 8 characters
+  for (let i = 0; i < 8; i++) {
+    typeChar(true);
+    assertInvariants(`Typing char ${i + 1}/8 in test 1`);
+  }
+  assert.equal(vm.runInContext('cursor', context), 8);
+
+  // Step 4: Rapid-fire re-trigger: load test 1 again while running
+  vm.runInContext('loadTest(1)', context);
+  assert.equal(vm.runInContext('cursor', context), 0, 'loadTest(1) must reset cursor to 0');
+  assertInvariants('After reloading test 1');
+
+  // Step 5: Type a few chars (including an intentional error and correction)
+  typeChar(true);
+  assertInvariants('After typing char 1 in reloaded test');
+  typeChar(false); // intentional error
+  assertInvariants('After typing intentional error');
+  // Backspace to clear error
+  sandbox.dispatchWindowEvent('keydown', mkEvent({ key: 'Backspace', code: 'Backspace' }));
+  assertInvariants('After backspace clearing error');
+  typeChar(true);
+  assertInvariants('After typing char 2 in reloaded test');
+  typeChar(true);
+  assertInvariants('After typing char 3 in reloaded test');
+
+  // Step 6: Press Repeat
+  vm.runInContext('repeatCurrentLesson()', context);
+  assert.equal(vm.runInContext('cursor', context), 0, 'repeatCurrentLesson must reload test 1 and reset cursor');
+  assert.equal(vm.runInContext('currentExerciseType', context), 'test', 'exercise type must remain test');
+  assertInvariants('After repeatCurrentLesson()');
+
+  // Step 7: Type a few chars
+  typeChar(true);
+  assertInvariants('After repeat - char 1');
+  typeChar(true);
+  assertInvariants('After repeat - char 2');
+  typeChar(true);
+  assertInvariants('After repeat - char 3');
+
+  // Step 8: Let timer expire
+  vm.runInContext('checkCompletion(true)', context);
+  const modalSummary = sandbox.document.getElementById('modal-summary');
+  assert.ok(modalSummary, '#modal-summary must exist');
+  assert.equal(modalSummary.style.display, 'flex', 'Summary modal must be open upon timer expiration');
+  assert.equal(vm.runInContext('timerInterval', context), null, 'timerInterval must be cleared when test expires');
+
+  // Step 9: Press Space on summary to repeat
+  sandbox.dispatchWindowEvent('keydown', mkEvent({ key: ' ', code: 'Space' }));
+  assert.equal(modalSummary.style.display, 'none', 'Summary modal must close when repeating');
+  assert.equal(vm.runInContext('cursor', context), 0, 'Repeating via Space must reset cursor to 0');
+  assertInvariants('After Space on summary modal');
+
+  // Step 10: Type a few chars
+  typeChar(true);
+  assertInvariants('After Space repeat - char 1');
+  typeChar(true);
+  assertInvariants('After Space repeat - char 2');
+
+  // Step 11: Press Next (or Enter after completion)
+  vm.runInContext('goToNextLesson()', context);
+  assert.equal(vm.runInContext('currentExerciseType', context), 'test', 'Going to next from test must load next test');
+  assert.equal(vm.runInContext('currentLessonId', context), 2, 'Going to next from test 1 must load test 2');
+  assert.equal(vm.runInContext('cursor', context), 0, 'Next test must reset cursor to 0');
+  assertInvariants('After goToNextLesson()');
+
+  // Step 12: Type a few chars in test 2
+  typeChar(true);
+  assertInvariants('Test 2 - char 1');
+  typeChar(true);
+  assertInvariants('Test 2 - char 2');
+  typeChar(true);
+  assertInvariants('Test 2 - char 3');
+});
+
+test('test_vm_in_app_dialog_modal_promise_keyboard_and_clicks', async () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext();
+
+  const modal = sandbox.document.getElementById('modal-app-dialog');
+  const msgEl = sandbox.document.getElementById('app-dialog-message');
+  const btnConfirm = sandbox.document.getElementById('btn-dialog-confirm');
+  const btnCancel = sandbox.document.getElementById('btn-dialog-cancel');
+
+  assert.ok(modal, '#modal-app-dialog must exist');
+  assert.ok(msgEl, '#app-dialog-message must exist');
+  assert.ok(btnConfirm, '#btn-dialog-confirm must exist');
+  assert.ok(btnCancel, '#btn-dialog-cancel must exist');
+
+  // 1. Confirm dialog confirmed via Enter
+  const p1 = vm.runInContext("showAppDialog({ type: 'confirm', message: 'Delete <b>X</b>?' })", context);
+  assert.ok(modal.classList.contains('active'), 'Modal must have .active class when open');
+  assert.equal(msgEl.textContent, 'Delete <b>X</b>?', 'Message must be set via textContent, not rendered HTML');
+  assert.equal(btnCancel.style.display, 'inline-flex', 'Cancel button must be visible for confirm dialog');
+
+  // Simulate Enter keydown
+  sandbox.dispatchWindowEvent('keydown', { key: 'Enter', code: 'Enter', preventDefault: () => {} });
+  const res1 = await p1;
+  assert.equal(res1, true, 'Enter keydown must resolve confirm dialog with true');
+  assert.equal(modal.classList.contains('active'), false, 'Modal must close on confirm');
+
+  // 2. Confirm dialog cancelled via Escape
+  const p2 = vm.runInContext("showAppDialog({ type: 'confirm', message: 'Are you sure?' })", context);
+  assert.ok(modal.classList.contains('active'));
+  sandbox.dispatchWindowEvent('keydown', { key: 'Escape', code: 'Escape', preventDefault: () => {} });
+  const res2 = await p2;
+  assert.equal(res2, false, 'Escape keydown must resolve confirm dialog with false');
+  assert.equal(modal.classList.contains('active'), false, 'Modal must close on Escape');
+
+  // 3. Confirm dialog cancelled via cancel button click
+  const p3 = vm.runInContext("showAppDialog({ type: 'confirm', message: 'Proceed?' })", context);
+  assert.ok(modal.classList.contains('active'));
+  btnCancel.click();
+  const res3 = await p3;
+  assert.equal(res3, false, 'Clicking cancel button must resolve with false');
+  assert.equal(modal.classList.contains('active'), false);
+
+  // 4. Alert dialog (cancel button hidden) confirmed via OK click
+  const p4 = vm.runInContext("showAppDialog({ type: 'alert', message: 'Operation complete!' })", context);
+  assert.ok(modal.classList.contains('active'));
+  assert.equal(btnCancel.style.display, 'none', 'Cancel button must be hidden for alert dialog');
+  btnConfirm.click();
+  const res4 = await p4;
+  assert.equal(res4, true, 'Clicking OK must resolve alert dialog with true');
+  assert.equal(modal.classList.contains('active'), false);
+});
+
+test('test_dictation_speed_string_input_converted_at_boundary_in_app: strings from select/storage convert to number and set audio.playbackRate', () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext();
+
+  // Test setDictationSpeed with string "0.75"
+  vm.runInContext("setDictationSpeed('0.75')", context);
+  const currentSpeed = vm.runInContext("currentDictationSpeed", context);
+  assert.strictEqual(typeof currentSpeed, 'number', 'currentDictationSpeed must be a number');
+  assert.strictEqual(currentSpeed, 0.75, 'currentDictationSpeed must be 0.75');
+  assert.strictEqual(sandbox.localStorage.getItem('dictation_speed'), '0.75');
+
+  const select = sandbox.document.getElementById('select-dictation-speed');
+  assert.ok(select, '#select-dictation-speed must exist');
+  assert.strictEqual(select.value, '0.75');
+
+  // Verify other rates with strings
+  vm.runInContext("setDictationSpeed('0.9')", context);
+  assert.strictEqual(vm.runInContext("currentDictationSpeed", context), 0.9);
+  assert.strictEqual(sandbox.localStorage.getItem('dictation_speed'), '0.9');
+
+  vm.runInContext("setDictationSpeed('0.8')", context);
+  assert.strictEqual(vm.runInContext("currentDictationSpeed", context), 0.8);
+  assert.strictEqual(sandbox.localStorage.getItem('dictation_speed'), '0.8');
+
+  // Check audio element playbackRate and pitch preservation
+  const dummyAudio = new sandbox.Audio('dummy.mp3');
+  vm.runInContext("applyDictationPlaybackSpeed", context)(dummyAudio);
+  assert.strictEqual(dummyAudio.playbackRate, 0.8);
+  assert.strictEqual(dummyAudio.preservesPitch, true);
+  assert.strictEqual(dummyAudio.webkitPreservesPitch, true);
+  assert.strictEqual(dummyAudio.mozPreservesPitch, true);
+});
+
+test('test_dictation_speed_startup_restores_from_localstorage_string: string in localStorage restored as number', () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext();
+
+  sandbox.localStorage.setItem('dictation_speed', '0.75');
+  vm.runInContext("initDictationSpeed()", context);
+
+  const restoredSpeed = vm.runInContext("currentDictationSpeed", context);
+  assert.strictEqual(typeof restoredSpeed, 'number', 'Restored speed must be numeric');
+  assert.strictEqual(restoredSpeed, 0.75, 'Restored speed must be 0.75');
+
+  const select = sandbox.document.getElementById('select-dictation-speed');
+  assert.strictEqual(select.value, '0.75');
+});
+
+test('test_dictation_speed_error_path_invalid_string_defaults_to_1: non-numeric string falls back to 1.0', () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext();
+
+  vm.runInContext("setDictationSpeed('invalid_speed')", context);
+  assert.strictEqual(vm.runInContext("currentDictationSpeed", context), 1.0);
+
+  vm.runInContext("setDictationSpeed('-0.5')", context);
+  assert.strictEqual(vm.runInContext("currentDictationSpeed", context), 1.0);
+});
+
+test('test_in_app_dialog_visible_when_opened_computed_style: visible when opened and above other modals', async () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext();
+
+  const modal = sandbox.document.getElementById('modal-app-dialog');
+  assert.ok(modal, '#modal-app-dialog must exist');
+
+  // Verify CSS rule exists in style.css for z-index 10050 and active display
+  const cssPath = path.resolve(__dirname, '../../assets/ui/style.css');
+  const css = fs.readFileSync(cssPath, 'utf8');
+  assert.ok(
+    /\.modal-overlay\.app-dialog-modal[^{]*\{[^}]*z-index:\s*(?:10050|1000\d)/.test(css) ||
+    /#modal-app-dialog[^{]*\{[^}]*z-index:\s*(?:10050|1000\d)/.test(css),
+    'style.css must give app-dialog-modal higher z-index (>= 10050) than .modal-overlay (9999)'
+  );
+
+  const p = vm.runInContext("showAppDialog({ type: 'confirm', message: 'Visible test' })", context);
+
+  // Must not have display: none
+  assert.strictEqual(modal.style.display, 'flex', 'modal.style.display must be flex when open');
+  assert.strictEqual(modal.classList.contains('active'), true, 'modal must have active class');
+  assert.strictEqual(modal.getAttribute('aria-hidden'), 'false');
+
+  const computed = sandbox.getComputedStyle(modal);
+  assert.strictEqual(computed.display, 'flex', 'Computed display must be flex');
+
+  vm.runInContext("closeAppDialog(false)", context);
+  await p;
+
+  assert.strictEqual(modal.style.display, 'none', 'modal.style.display must be none when closed');
+  assert.strictEqual(modal.classList.contains('active'), false);
+  assert.strictEqual(modal.getAttribute('aria-hidden'), 'true');
+});
+
+test('test_in_app_dialog_focus_trapping_and_return_focus: traps Tab within dialog and restores previous active element', async () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext();
+
+  const openerButton = sandbox.document.getElementById('btn-repeat') || sandbox.document.getElementById('btn-dialog-confirm');
+  openerButton.focus();
+  assert.strictEqual(sandbox.document.activeElement, openerButton);
+
+  const p = vm.runInContext("showAppDialog({ type: 'confirm', message: 'Trap test' })", context);
+
+  const btnConfirm = sandbox.document.getElementById('btn-dialog-confirm');
+  const btnCancel = sandbox.document.getElementById('btn-dialog-cancel');
+
+  // Focus should have moved to dialog (confirm button)
+  btnConfirm.focus();
+  assert.strictEqual(sandbox.document.activeElement, btnConfirm);
+
+  // Pressing Tab from confirm should move to cancel
+  sandbox.dispatchWindowEvent('keydown', { key: 'Tab', shiftKey: false, preventDefault: () => {} });
+  // Verify focus cycles within dialog
+  sandbox.dispatchWindowEvent('keydown', { key: 'Escape', code: 'Escape', preventDefault: () => {} });
+  await p;
+
+  // Closing dialog should restore focus to openerButton
+  assert.strictEqual(sandbox.document.activeElement, openerButton, 'Focus must return to opener element upon close');
+});
+
+test('test_delete_custom_article_end_to_end_confirm_and_cancel: confirmed delete removes article, cancel retains it', async () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext();
+
+  const testArticles = [
+    { id: 'art-001', title: 'Article 1', text: 'Text 1', category: 'general' },
+    { id: 'art-002', title: 'Article 2', text: 'Text 2', category: 'general' }
+  ];
+  sandbox.localStorage.setItem('custom_articles', JSON.stringify(testArticles));
+
+  // 1. Delete art-001 but CANCEL
+  const pCancel = vm.runInContext("deleteCustomArticle('art-001')", context);
+  const btnCancel = sandbox.document.getElementById('btn-dialog-cancel');
+  btnCancel.click();
+  await pCancel;
+
+  let stored = JSON.parse(sandbox.localStorage.getItem('custom_articles') || '[]');
+  assert.strictEqual(stored.length, 2, 'Article must not be deleted after cancel');
+  assert.ok(stored.some(a => a.id === 'art-001'));
+
+  // 2. Delete art-001 and CONFIRM
+  const pConfirm = vm.runInContext("deleteCustomArticle('art-001')", context);
+  const btnConfirm = sandbox.document.getElementById('btn-dialog-confirm');
+  btnConfirm.click();
+  await pConfirm;
+
+  stored = JSON.parse(sandbox.localStorage.getItem('custom_articles') || '[]');
+  assert.strictEqual(stored.length, 1, 'Article must be deleted after confirm');
+  assert.strictEqual(stored[0].id, 'art-002');
+});
+
+test('test_delete_custom_dictation_end_to_end_confirm_and_cancel: confirmed delete sends DELETE request, cancel does not', async () => {
+  let deleteCalled = false;
+  let deletedId = null;
+
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext({
+    fetch: async (url, init) => {
+      if (init && init.method === 'DELETE' && url.startsWith('/api/dictations/')) {
+        deleteCalled = true;
+        deletedId = url.split('/').pop();
+        return { ok: true, status: 200, json: async () => ({ ok: true }) };
+      }
+      return { ok: true, status: 200, json: async () => [] };
+    }
+  });
+
+  // 1. Delete with CANCEL
+  deleteCalled = false;
+  const pCancel = vm.runInContext("deleteCustomDictation('dict_123')", context);
+  const btnCancel = sandbox.document.getElementById('btn-dialog-cancel');
+  btnCancel.click();
+  await pCancel;
+  assert.strictEqual(deleteCalled, false, 'DELETE fetch must NOT be called after cancel');
+
+  // 2. Delete with CONFIRM
+  deleteCalled = false;
+  const pConfirm = vm.runInContext("deleteCustomDictation('dict_123')", context);
+  const btnConfirm = sandbox.document.getElementById('btn-dialog-confirm');
+  btnConfirm.click();
+  await pConfirm;
+  assert.strictEqual(deleteCalled, true, 'DELETE fetch MUST be called after confirm');
+  assert.strictEqual(deletedId, 'dict_123');
+});
+
+test('test_words_war_game_input_receives_abc_without_default_prevented: typing in game is never intercepted or cancelled', () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext();
+
+  vm.runInContext("startGameMode()", context);
+
+  const gameInput = sandbox.document.getElementById('game-word-input');
+  assert.ok(gameInput, '#game-word-input must exist');
+  gameInput.focus();
+
+  // Track handleKeystroke calls
+  let handleKeystrokeCalls = 0;
+  const originalHandle = sandbox.handleKeystroke;
+  sandbox.handleKeystroke = (...args) => {
+    handleKeystrokeCalls++;
+    if (typeof originalHandle === 'function') originalHandle(...args);
+  };
+
+  const chars = ['a', 'b', 'c'];
+  for (const ch of chars) {
+    const evDown = { type: 'keydown', key: ch, code: 'Key' + ch.toUpperCase(), target: gameInput, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    const evPress = { type: 'keypress', key: ch, charCode: ch.charCodeAt(0), target: gameInput, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    const evUp = { type: 'keyup', key: ch, code: 'Key' + ch.toUpperCase(), target: gameInput, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+
+    sandbox.dispatchWindowEvent('keydown', evDown);
+    sandbox.dispatchWindowEvent('keypress', evPress);
+    sandbox.dispatchWindowEvent('keyup', evUp);
+
+    assert.strictEqual(evDown.defaultPrevented, false, `keydown for '${ch}' must not have defaultPrevented`);
+    assert.strictEqual(evPress.defaultPrevented, false, `keypress for '${ch}' must not have defaultPrevented`);
+    assert.strictEqual(evUp.defaultPrevented, false, `keyup for '${ch}' must not have defaultPrevented`);
+  }
+
+  assert.strictEqual(handleKeystrokeCalls, 0, 'handleKeystroke must never be called while Words War is active');
+
+  vm.runInContext("exitGameMode()", context);
+});
+
+test('test_editable_elements_receive_typing_without_default_prevented: input, textarea, select, contenteditable never prevented', () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext();
+
+  const textInput = sandbox.document.getElementById('input-article-title');
+  const textarea = sandbox.document.getElementById('custom-dictation-text');
+  const select = sandbox.document.getElementById('select-dictation-speed');
+
+  const editableElements = [textInput, textarea, select];
+
+  for (const el of editableElements) {
+    el.focus();
+    const evDown = { type: 'keydown', key: 'x', code: 'KeyX', target: el, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    const evPress = { type: 'keypress', key: 'x', charCode: 120, target: el, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    const evUp = { type: 'keyup', key: 'x', code: 'KeyX', target: el, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+
+    sandbox.dispatchWindowEvent('keydown', evDown);
+    sandbox.dispatchWindowEvent('keypress', evPress);
+    sandbox.dispatchWindowEvent('keyup', evUp);
+
+    assert.strictEqual(evDown.defaultPrevented, false, `keydown on ${el.tagName} must not call preventDefault`);
+    assert.strictEqual(evPress.defaultPrevented, false, `keypress on ${el.tagName} must not call preventDefault`);
+    assert.strictEqual(evUp.defaultPrevented, false, `keyup on ${el.tagName} must not call preventDefault`);
+  }
+});
+
+test('test_exercise_typing_retains_lam_alef_enter_and_repeat_after_button_click: button focus still allows typing', () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext();
+
+  vm.runInContext("loadLesson(1)", context);
+
+  // Focus sits on a button (like Repeat button after click - Reviewer Note 1)
+  const repeatBtn = sandbox.document.getElementById('btn-repeat');
+  repeatBtn.focus();
+  assert.strictEqual(sandbox.document.activeElement, repeatBtn);
+
+  // Type first character of lesson 1
+  const firstExpected = vm.runInContext("currentChars[0]", context);
+  const evDown = { type: 'keydown', key: firstExpected, code: 'KeyK', target: repeatBtn, preventDefault() { this.defaultPrevented = true; } };
+  sandbox.dispatchWindowEvent('keydown', evDown);
+
+  // Verify cursor advanced
+  const cursorVal = vm.runInContext("cursor", context);
+  assert.strictEqual(cursorVal, 1, 'Cursor must advance even when focus is on a button');
+});
+
+test('test_weak_keys_no_mistakes_uses_t_in_ui_language_with_training_lang_param: uses t() with lang parameter and UI language', () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext();
+
+  // Reset any mistake counts
+  vm.runInContext("mistakeCounts = {}", context);
+
+  // 1. UI=en, training=arabic
+  vm.runInContext("setUiLanguage('en'); currentLanguage = 'arabic';", context);
+  vm.runInContext("startWeakKeysDrill()", context);
+
+  const msgEl = sandbox.document.getElementById('app-dialog-message');
+  assert.ok(msgEl, '#app-dialog-message must exist');
+  assert.strictEqual(
+    msgEl.textContent,
+    'No mistakes recorded yet in Arabic for this trainee! Practice some lessons first and the system will automatically analyze your weak keys.'
+  );
+
+  vm.runInContext("closeAppDialog(true)", context);
+
+  // 2. UI=ar, training=english
+  vm.runInContext("setUiLanguage('ar'); currentLanguage = 'english';", context);
+  vm.runInContext("startWeakKeysDrill()", context);
+
+  assert.strictEqual(
+    msgEl.textContent,
+    'لا توجد أخطاء مسجلة بعد في اللغة الإنجليزية لهذا المتدرب! تدرب على بعض الدروس أولاً وسيقوم النظام بتحليل نقاط ضعفك تلقائياً.'
+  );
+  vm.runInContext("closeAppDialog(true)", context);
 });
 

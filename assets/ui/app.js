@@ -17,6 +17,12 @@ let isSoundEnabled = true;
 let currentLanguage = "arabic";
 let currentLessonId = 1;
 let currentExerciseType = 'lesson';
+let currentArticleId = null;
+let currentExerciseRunId = 0;
+let currentDictationSpeed = 1.0;
+let sampleDictations = [];
+let appDialogResolver = null;
+let appDialogPreviousActiveElement = null;
 let currentFontSize = 24;
 
 function syncCurrentChars(forceRebuild = false) {
@@ -236,6 +242,7 @@ function setUiLanguage(lang, persist = true) {
     if (typeof populateTestsDropdown === 'function') populateTestsDropdown(currentLanguage);
     if (typeof populateArticlesDropdown === 'function') populateArticlesDropdown(currentLanguage);
     if (typeof populateDictationDropdown === 'function') populateDictationDropdown(currentLanguage);
+    if (typeof renderSampleDictationsList === 'function') renderSampleDictationsList();
     if (typeof updateTrainingLangToggleTooltip === 'function') updateTrainingLangToggleTooltip();
     if (typeof renderUserHeader === 'function') renderUserHeader();
     if (typeof updateStatsDisplay === 'function') updateStatsDisplay();
@@ -755,18 +762,87 @@ function deleteUser(name) {
   confirmDeleteTrainee(name);
 }
 
-function confirmDeleteTrainee(name) {
+function showAppDialog({ type = 'alert', message = '', confirmText = null, cancelText = null } = {}) {
+  return new Promise((resolve) => {
+    const modal = document.getElementById('modal-app-dialog');
+    const msgEl = document.getElementById('app-dialog-message');
+    const btnConfirm = document.getElementById('btn-dialog-confirm');
+    const btnCancel = document.getElementById('btn-dialog-cancel');
+    if (!modal || !msgEl || !btnConfirm || !btnCancel) {
+      resolve(type === 'confirm' ? false : true);
+      return;
+    }
+
+    if (typeof appDialogResolver === 'function') {
+      const prev = appDialogResolver;
+      appDialogResolver = null;
+      prev(false);
+    }
+
+    appDialogPreviousActiveElement = (document.activeElement && typeof document.activeElement.focus === 'function')
+      ? document.activeElement
+      : null;
+
+    msgEl.textContent = String(message || '');
+
+    const isEn = (currentUiLanguage === 'en');
+    const defaultOk = (typeof t === 'function' && t('common.ok') !== 'common.ok') ? t('common.ok') : (isEn ? 'OK' : 'موافق');
+    const defaultCancel = (typeof t === 'function' && t('common.cancel') !== 'common.cancel') ? t('common.cancel') : (isEn ? 'Cancel' : 'إلغاء');
+
+    btnConfirm.textContent = confirmText || defaultOk;
+    if (type === 'confirm') {
+      btnCancel.style.display = 'inline-flex';
+      btnCancel.textContent = cancelText || defaultCancel;
+    } else {
+      btnCancel.style.display = 'none';
+    }
+
+    modal.style.display = 'flex';
+    modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
+
+    appDialogResolver = resolve;
+
+    btnConfirm.focus();
+    setTimeout(() => {
+      try { btnConfirm.focus(); } catch (_) {}
+    }, 50);
+  });
+}
+
+function closeAppDialog(result = false) {
+  const modal = document.getElementById('modal-app-dialog');
+  if (modal) {
+    modal.style.display = 'none';
+    modal.classList.remove('active');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+  if (typeof appDialogResolver === 'function') {
+    const res = appDialogResolver;
+    appDialogResolver = null;
+    res(Boolean(result));
+  }
+  if (appDialogPreviousActiveElement && typeof appDialogPreviousActiveElement.focus === 'function') {
+    try {
+      appDialogPreviousActiveElement.focus();
+    } catch (_) {}
+    appDialogPreviousActiveElement = null;
+  }
+}
+
+async function confirmDeleteTrainee(name) {
   if (profileStore.profiles.length <= 1) {
     const msg = (typeof t === 'function' && t('trainees.cannot_delete_only'))
       ? t('trainees.cannot_delete_only')
       : "لا يمكن حذف المتدرب الأخير في النظام. يجب أن يبقى متدرب واحد على الأقل.";
-    alert(msg);
+    await showAppDialog({ type: 'alert', message: msg });
     return;
   }
   const confirmMsg = (currentUiLanguage === 'en')
     ? `Are you sure you want to permanently delete trainee "${name}" and all their records?`
     : `هل أنت متأكد من حذف المتدرب "${name}" وكافة سجلاته وإحصائياته نهائياً؟`;
-  if (!confirm(confirmMsg)) return;
+  const confirmed = await showAppDialog({ type: 'confirm', message: confirmMsg });
+  if (!confirmed) return;
   profileStore.profiles = profileStore.profiles.filter(p => p.name !== name);
   if (profileStore.active_user === name) {
     profileStore.active_user = profileStore.profiles[0].name;
@@ -1360,7 +1436,8 @@ const COMMON_SYMBOLS_MAP = {
   'ِ': { code: 'KeyA', hand: 'left', finger: 'pinky', shift: true },
   'ٍ': { code: 'KeyS', hand: 'left', finger: 'ring', shift: true },
   'ْ': { code: 'KeyX', hand: 'left', finger: 'ring', shift: true },
-  'ّ': { code: 'Backquote', hand: 'left', finger: 'pinky', shift: true }
+  'ّ': { code: 'Backquote', hand: 'left', finger: 'pinky', shift: true },
+  '\n': { code: 'Enter', hand: 'right', finger: 'pinky' }
 };
 
 const ENGLISH_DIGITS_MAP = {
@@ -1746,14 +1823,37 @@ function populateArticlesDropdown(lang) {
   });
 }
 
+function isShowSampleDictationsEnabled() {
+  try {
+    const val = localStorage.getItem('show_sample_dictations');
+    if (val === null) return true;
+    return val === 'true';
+  } catch (_) {
+    return true;
+  }
+}
+
+function setShowSampleDictationsEnabled(enabled) {
+  try {
+    localStorage.setItem('show_sample_dictations', String(Boolean(enabled)));
+  } catch (_) {}
+  const toggle = document.getElementById('toggle-show-samples');
+  if (toggle) toggle.checked = Boolean(enabled);
+  populateDictationDropdown(currentLanguage);
+}
+
 function populateDictationDropdown(lang) {
   const dropdown = document.getElementById('dropdown-dictation');
   if (!dropdown) return;
-  const filtered = window.DictationCore
-    ? DictationCore.filterDictationsByLanguage(storedDictations, lang)
-    : storedDictations.filter(d => (d.language || '').toLowerCase() === lang);
+  const showSamples = isShowSampleDictationsEnabled();
+  const merged = (window.DictationCore && typeof window.DictationCore.mergeDictationLists === 'function')
+    ? window.DictationCore.mergeDictationLists(sampleDictations, storedDictations, lang, showSamples)
+    : [
+        ...(showSamples ? sampleDictations.filter(d => (d.language || '').toLowerCase() === lang) : []),
+        ...storedDictations.filter(d => (d.language || '').toLowerCase() === lang)
+      ];
 
-  if (filtered.length === 0) {
+  if (merged.length === 0) {
     const emptyMsg = t('dictation.empty_msg');
     const btnText = t('dictation.add_btn');
     dropdown.innerHTML = `
@@ -1766,10 +1866,13 @@ function populateDictationDropdown(lang) {
   }
 
   let html = '';
-  filtered.forEach((item, idx) => {
+  merged.forEach((item, idx) => {
     const prefix = t('dictation.track_prefix', { num: idx + 1 });
     const titleEsc = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(item.title) : item.title;
-    html += `<div class="nav-dropdown-item" data-dictation-id="${item.id}"><span>${prefix}: ${titleEsc}</span></div>`;
+    const badge = item.is_sample
+      ? `<span class="dictation-sample-badge">${t('dictation.sample_badge')}</span>`
+      : '';
+    html += `<div class="nav-dropdown-item" data-dictation-id="${item.id}"><span>${prefix}: ${titleEsc}</span>${badge}</div>`;
   });
 
   dropdown.innerHTML = html;
@@ -1876,13 +1979,56 @@ function updateThemeIcon(theme) {
    Lesson Loading & Stream Rendering
    ========================================================================== */
 
-function loadLesson(num) {
+function startExercise(spec) {
+  if (!spec || typeof spec !== 'object') return 0;
+  const runId = ++currentExerciseRunId;
+
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+
   stopDictationAudio();
   exitGameMode();
   closeAllDropdowns();
+  closeSummaryModal();
+
+  if (spec.type) {
+    currentExerciseType = spec.type;
+  }
+  if (spec.id !== undefined) {
+    currentLessonId = spec.id;
+  }
+  if (spec.dictationId !== undefined) {
+    currentDictationId = spec.dictationId;
+  }
+  if (spec.articleId !== undefined) {
+    currentArticleId = spec.articleId;
+  }
+
+  const rawText = spec.text || '';
+  const normalized = (window.TypingCore && typeof window.TypingCore.normalizeExerciseText === 'function')
+    ? window.TypingCore.normalizeExerciseText(rawText)
+    : rawText;
+  currentText = normalized;
+  currentTextOriginal = normalized;
+
+  if (spec.title) {
+    const titleEl = document.getElementById('exercise-title');
+    if (titleEl) {
+      titleEl.textContent = spec.title;
+    }
+  }
+
+  resetExerciseState();
+  renderExerciseText(true);
+  updateVisualGuide();
+
+  return runId;
+}
+
+function loadLesson(num) {
   setActiveNavTab('nav-tab-lessons');
-  currentExerciseType = 'lesson';
-  currentLessonId = num;
   const isAr = currentLanguage === "arabic";
   const stages = getCurriculumStages(currentLanguage);
   let catalogTitle = null;
@@ -1893,20 +2039,20 @@ function loadLesson(num) {
       break;
     }
   }
-  const titleEl = document.getElementById('exercise-title');
-  if (titleEl) {
-    titleEl.textContent = catalogTitle || (isAr
-      ? `الدرس ${num}: تمرين تفاعلي مكثف`
-      : `Lesson ${num}: Interactive Speed Drill`);
-  }
+  const title = catalogTitle || (isAr
+    ? `الدرس ${num}: تمرين تفاعلي مكثف`
+    : `Lesson ${num}: Interactive Speed Drill`);
 
   const pool = isAr ? ARABIC_LESSONS : ENGLISH_LESSONS;
-  currentText = pool[num] || pool[1];
-  currentTextOriginal = currentText;
-  currentTextVersion++;
-  resetExerciseState();
-  renderExerciseText();
-  updateVisualGuide();
+  const text = pool[num] || pool[1];
+
+  startExercise({
+    type: 'lesson',
+    id: num,
+    title,
+    text
+  });
+
   updateActiveDropdownItem('dropdown-lessons', num);
 }
 
@@ -1966,6 +2112,9 @@ function renderExerciseText(forceRebuild = true) {
       const span = document.createElement('span');
       span.className = 'char-box';
       span.textContent = currentChars[idx];
+      if (currentChars[idx] === '\n') {
+        span.classList.add('char-newline');
+      }
 
       if (idx < cursor) {
         span.classList.add('char-correct');
@@ -1999,6 +2148,9 @@ function appendExerciseSpans(oldLength, newLength) {
     const span = document.createElement('span');
     span.className = 'char-box char-pending';
     span.textContent = currentChars[idx];
+    if (currentChars[idx] === '\n') {
+      span.classList.add('char-newline');
+    }
     fragment.appendChild(span);
   }
   container.appendChild(fragment);
@@ -2012,6 +2164,9 @@ function applySpanClassUpdates(updates) {
     const span = container.children[item.index];
     if (span) {
       span.className = 'char-box';
+      if (currentChars[item.index] === '\n') {
+        span.classList.add('char-newline');
+      }
       if (item.state === 'correct') {
         span.classList.add('char-correct');
       } else if (item.state === 'current') {
@@ -2104,7 +2259,15 @@ function updateVisualGuide() {
   const spaceLabel = (typeof t === 'function' && t('guide.space') !== 'guide.space')
     ? t('guide.space')
     : (currentUiLanguage === 'ar' ? 'مسافة' : 'Space');
-  const charLabel = (displayChar === ' ') ? spaceLabel : displayChar;
+  const enterLabel = (typeof t === 'function' && t('guide.enter') !== 'guide.enter')
+    ? t('guide.enter')
+    : (currentUiLanguage === 'ar' ? 'إدخال' : 'Enter');
+  let charLabel = displayChar;
+  if (displayChar === ' ') {
+    charLabel = spaceLabel;
+  } else if (displayChar === '\n') {
+    charLabel = enterLabel;
+  }
   const labelText = `${fingerName} (${charLabel})`;
 
   if (info.hand === 'left') {
@@ -2141,7 +2304,15 @@ function handleKeystroke(charEntered, isBackspace = false) {
 
   if (!startTime) {
     startTime = Date.now();
-    timerInterval = setInterval(updateStatsDisplay, 1000);
+    const runId = currentExerciseRunId;
+    timerInterval = setInterval(() => {
+      if (runId !== currentExerciseRunId) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        return;
+      }
+      updateStatsDisplay();
+    }, 1000);
   }
 
   if (isBackspace) {
@@ -2288,6 +2459,8 @@ function setTestDuration(secs) {
     if (el) el.classList.toggle('active', s === secs);
   });
   resetExerciseState();
+  renderExerciseText(true);
+  updateVisualGuide();
 }
 
 function updatePaceRacer(liveNetWpm, elapsedSecs) {
@@ -2456,15 +2629,33 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
   const profile = getActiveProfile();
   const isLesson = currentExerciseType === 'lesson';
   const isTest = currentExerciseType === 'test';
+  const isDictation = currentExerciseType === 'dictation';
+  const isArticle = currentExerciseType === 'article' || currentExerciseType === 'custom-article';
+  const isWeakKeys = currentExerciseType === 'weak-keys';
   const lessonId = (isLesson || isTest) ? (currentLessonId || null) : null;
   const titleEl = document.getElementById('exercise-title');
   const lessonTitle = titleEl ? titleEl.textContent.trim() : (isTest ? 'اختبار' : 'تمرين');
   const nowIso = new Date().toISOString();
   const sessionLang = currentLanguage || 'arabic';
 
-  const exerciseType = isTest
-    ? { type: 'Test', number: lessonId || 0 }
-    : { type: 'Lesson', number: lessonId || 0 };
+  let exerciseType = null;
+  if (isTest) {
+    exerciseType = { type: 'Test', number: lessonId || 0 };
+  } else if (isDictation) {
+    const dict = findDictationById(currentDictationId);
+    const isSample = dict ? (dict.is_sample || dict.isSample) : false;
+    let dictId = currentDictationId || 'unknown';
+    if (isSample && !dictId.startsWith('sample:')) {
+      dictId = 'sample:' + dictId;
+    }
+    exerciseType = { type: 'Dictation', id: dictId };
+  } else if (isArticle) {
+    exerciseType = { type: 'Article', title: lessonTitle };
+  } else if (isWeakKeys) {
+    exerciseType = { type: 'WeakKeys', target_keys: [] };
+  } else {
+    exerciseType = { type: 'Lesson', number: lessonId || 0 };
+  }
 
   const session = {
     exercise_type: exerciseType,
@@ -2499,7 +2690,8 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
       accuracy: accuracy,
       errors: errorKeystrokes,
       duration_seconds: durationSecs,
-      is_test: isTest
+      is_test: isTest,
+      exercise_type: exerciseType
     }
   });
 
@@ -2640,27 +2832,24 @@ function startWeakKeysDrill(silentIfEmpty = false) {
 
   if (!drill) {
     if (!silentIfEmpty) {
-      alert(
-        isEn
-          ? "No mistakes recorded yet in English for this trainee! Practice some English lessons first and the system will automatically analyze your weak keys."
-          : "لا توجد أخطاء مسجلة بعد في اللغة العربية لهذا المتدرب! تدرب على بعض الدروس العربية أولاً وسيقوم النظام بتحليل نقاط ضعفك تلقائياً."
-      );
+      const langKey = (currentLanguage === 'english') ? 'common.language_english' : 'common.language_arabic';
+      const langName = (typeof t === 'function' && t(langKey) !== langKey)
+        ? t(langKey)
+        : (currentLanguage === 'english' ? 'English' : 'العربية');
+      const msg = (typeof t === 'function' && t('weak_keys.no_mistakes') !== 'weak_keys.no_mistakes')
+        ? t('weak_keys.no_mistakes', { lang: langName })
+        : `No mistakes recorded yet in ${langName} for this trainee! Practice some lessons first and the system will automatically analyze your weak keys.`;
+      showAppDialog({ type: 'alert', message: msg });
     }
     return false;
   }
 
-  currentExerciseType = 'weak-keys';
-  const titleEl = document.getElementById('exercise-title');
-  if (titleEl) {
-    titleEl.textContent = drill.title;
-  }
-
-  currentText = drill.drillText;
-  currentTextOriginal = drill.drillText;
-  currentTextVersion++;
-  resetExerciseState();
-  renderExerciseText();
-  updateVisualGuide();
+  startExercise({
+    type: 'weak-keys',
+    id: 'weak-keys',
+    title: drill.title,
+    text: drill.drillText
+  });
   return true;
 }
 
@@ -3064,9 +3253,10 @@ function saveCustomArticle() {
   populateArticlesDropdown(currentLanguage);
 }
 
-function deleteCustomArticle(id) {
+async function deleteCustomArticle(id) {
   const confirmMsg = (currentUiLanguage === 'en') ? 'Are you sure you want to delete this custom article?' : 'هل أنت متأكد من حذف هذا المقال المخصص؟';
-  if (!confirm(confirmMsg)) return;
+  const confirmed = await showAppDialog({ type: 'confirm', message: confirmMsg });
+  if (!confirmed) return;
   let articles = getCustomArticles();
   articles = articles.filter(a => a.id !== id);
   try {
@@ -3117,18 +3307,15 @@ function loadCustomArticle(id) {
   const articles = getCustomArticles();
   const art = articles.find(a => a.id === id);
   if (!art) return;
-  stopDictationAudio();
-  exitGameMode();
-  closeAllDropdowns();
   setActiveNavTab('nav-tab-articles');
-  currentExerciseType = 'custom-article';
-  const titleEl = document.getElementById('exercise-title');
-  if (titleEl) titleEl.textContent = `مقال مخصص: ${art.title}`;
-  currentText = art.text;
-  currentTextOriginal = art.text;
-  resetExerciseState();
-  renderExerciseText();
-  updateVisualGuide();
+  const title = (currentUiLanguage === 'en') ? `Custom Article: ${art.title}` : `مقال مخصص: ${art.title}`;
+
+  startExercise({
+    type: 'custom-article',
+    articleId: id,
+    title,
+    text: art.text
+  });
 }
 
 let storedDictations = [];
@@ -3565,7 +3752,8 @@ async function saveCustomDictation() {
 
 async function deleteCustomDictation(id) {
   const confirmMsg = (currentUiLanguage === 'en') ? 'Are you sure you want to delete this audio dictation?' : 'هل أنت متأكد من حذف هذا المقطع الصوتي؟';
-  if (!confirm(confirmMsg)) return;
+  const confirmed = await showAppDialog({ type: 'confirm', message: confirmMsg });
+  if (!confirmed) return;
   try {
     const res = await fetch(`/api/dictations/${encodeURIComponent(id)}`, {
       method: 'DELETE',
@@ -3574,6 +3762,7 @@ async function deleteCustomDictation(id) {
     if (res.ok) {
       if (currentDictationId === id) {
         stopDictationAudio();
+        currentDictationId = null;
       }
       await refreshDictationsList();
     }
@@ -3703,24 +3892,25 @@ function reopenSummaryModal() {
 
 function goToNextLesson() {
   closeSummaryModal();
-  if (currentExerciseType === 'dictation' || document.getElementById('nav-tab-dictation')?.classList.contains('active')) {
-    const filtered = window.DictationCore
-      ? DictationCore.filterDictationsByLanguage(storedDictations, currentLanguage)
+  if (currentExerciseType === 'dictation') {
+    const showSamples = isShowSampleDictationsEnabled();
+    const merged = (window.DictationCore && typeof window.DictationCore.mergeDictationLists === 'function')
+      ? window.DictationCore.mergeDictationLists(sampleDictations, storedDictations, currentLanguage, showSamples)
       : storedDictations.filter(d => (d.language || '').toLowerCase() === currentLanguage);
-    if (filtered.length > 0) {
-      const currIdx = filtered.findIndex(d => d.id === currentDictationId);
-      const nextIdx = currIdx !== -1 ? (currIdx + 1) % filtered.length : 0;
-      loadDictation(filtered[nextIdx].id);
+    if (merged.length > 0) {
+      const currIdx = merged.findIndex(d => d.id === currentDictationId);
+      const nextIdx = currIdx !== -1 ? (currIdx + 1) % merged.length : 0;
+      loadDictation(merged[nextIdx].id);
     }
     return;
   }
-  if (currentExerciseType === 'article' || currentExerciseType === 'custom-article' || document.getElementById('nav-tab-articles')?.classList.contains('active')) {
+  if (currentExerciseType === 'article' || currentExerciseType === 'custom-article') {
     const articlesSource = (currentLanguage === 'english') ? ENGLISH_ARTICLES : ARABIC_ARTICLES;
     const catKeys = Object.keys(articlesSource);
     loadArticle(catKeys[0], Object.keys(articlesSource[catKeys[0]])[0]);
     return;
   }
-  if (currentExerciseType === 'test' || document.getElementById('nav-tab-tests')?.classList.contains('active')) {
+  if (currentExerciseType === 'test') {
     let nextTest = (currentLessonId || 1) + 1;
     const maxTests = currentLanguage === 'arabic' ? Object.keys(ARABIC_TESTS).length : Object.keys(ENGLISH_TESTS).length;
     if (nextTest > maxTests) nextTest = 1;
@@ -3739,22 +3929,41 @@ function nextLesson() {
 
 function repeatCurrentLesson() {
   closeSummaryModal();
-  if (currentExerciseType === 'dictation' || document.getElementById('nav-tab-dictation')?.classList.contains('active')) {
-    loadDictation(currentDictationId);
+  const target = (window.TypingCore && typeof window.TypingCore.resolveRepeatTarget === 'function')
+    ? window.TypingCore.resolveRepeatTarget({
+        currentExerciseType,
+        currentDictationId,
+        currentLessonId,
+        currentArticleId
+      })
+    : { kind: currentExerciseType || 'lesson', id: currentLessonId || 1 };
+
+  if (target.kind === 'dictation') {
+    loadDictation(target.id);
     return;
   }
-  if (currentExerciseType === 'article' || currentExerciseType === 'custom-article' || currentExerciseType === 'weak-keys' || document.getElementById('nav-tab-articles')?.classList.contains('active')) {
-    currentText = currentTextOriginal || currentText;
-    resetExerciseState();
-    renderExerciseText();
-    updateVisualGuide();
+  if (target.kind === 'test') {
+    loadTest(target.id);
     return;
   }
-  if (currentExerciseType === 'test' || document.getElementById('nav-tab-tests')?.classList.contains('active')) {
-    loadTest(currentLessonId || 1);
+  if (target.kind === 'article') {
+    if (typeof target.id === 'string' && target.id.includes('/')) {
+      const parts = target.id.split('/');
+      loadArticle(parts[0], parts[1]);
+    } else {
+      loadArticle();
+    }
     return;
   }
-  loadLesson(currentLessonId || 1);
+  if (target.kind === 'custom-article') {
+    loadCustomArticle(target.id);
+    return;
+  }
+  if (target.kind === 'weak-keys') {
+    startWeakKeysDrill();
+    return;
+  }
+  loadLesson(target.id || 1);
 }
 
 function repeatLesson() {
@@ -3786,52 +3995,47 @@ function setActiveNavTab(tabId) {
 }
 
 function loadTest(num) {
-  stopDictationAudio();
-  exitGameMode();
-  closeAllDropdowns();
   setActiveNavTab('nav-tab-tests');
-  currentExerciseType = 'test';
-  currentLessonId = num;
   const isAr = currentLanguage === 'arabic';
   const tests = getCurriculumTests(currentLanguage);
   const foundTest = (tests || []).find(t => t.id === num);
-  const titleEl = document.getElementById('exercise-title');
-  if (titleEl) {
-    titleEl.textContent = (foundTest && foundTest.title) || (isAr 
-      ? `اختبار ${num}: تدريب قياس السرعة والدقة`
-      : `Test ${num}: Speed & Accuracy Assessment`);
-  }
+  const title = (foundTest && foundTest.title) || (isAr 
+    ? `اختبار ${num}: تدريب قياس السرعة والدقة`
+    : `Test ${num}: Speed & Accuracy Assessment`);
+
   const pool = isAr ? ARABIC_TESTS : ENGLISH_TESTS;
-  currentText = pool[num] || pool[1];
-  currentTextOriginal = currentText;
-  resetExerciseState();
-  renderExerciseText();
-  updateVisualGuide();
+  const text = pool[num] || pool[1];
+
+  startExercise({
+    type: 'test',
+    id: num,
+    title,
+    text
+  });
+
   updateActiveDropdownItem('dropdown-tests', num);
 }
 
 function loadArticle(cat, idx) {
-  stopDictationAudio();
-  exitGameMode();
-  closeAllDropdowns();
   setActiveNavTab('nav-tab-articles');
-  currentExerciseType = 'article';
   const isEn = (currentLanguage === 'english');
   const articlesSource = isEn ? ENGLISH_ARTICLES : ARABIC_ARTICLES;
-  const catObj = articlesSource[cat] || articlesSource[Object.keys(articlesSource)[0]];
-  const art = catObj[idx] || catObj[Object.keys(catObj)[0]] || { 
+  const targetCat = cat || Object.keys(articlesSource)[0];
+  const catObj = articlesSource[targetCat] || articlesSource[Object.keys(articlesSource)[0]];
+  const targetIdx = idx || Object.keys(catObj)[0];
+  const art = catObj[targetIdx] || catObj[Object.keys(catObj)[0]] || { 
     title: isEn ? "General Article" : "مقال عام", 
     category: isEn ? "Culture" : "ثقافة", 
     text: isEn ? "Knowledge is the true foundation of human civilization and progress." : "العلم أساس التقدم والحضارة وبناء المجتمعات القوية." 
   };
-  const titleEl = document.getElementById('exercise-title');
-  if (titleEl) {
-    titleEl.textContent = isEn ? `Article (${art.category}): ${art.title}` : `مقال (${art.category}): ${art.title}`;
-  }
-  currentText = art.text;
-  resetExerciseState();
-  renderExerciseText();
-  updateVisualGuide();
+  const title = isEn ? `Article (${art.category}): ${art.title}` : `مقال (${art.category}): ${art.title}`;
+
+  startExercise({
+    type: 'article',
+    articleId: `${targetCat}/${targetIdx}`,
+    title,
+    text: art.text
+  });
 }
 
 /* ==========================================================================
@@ -3866,6 +4070,124 @@ function updateDictationPlayButton(isPlaying) {
 
 let dictationAbortController = null;
 let dictationPlayToken = 0;
+
+function initDictationSpeed() {
+  try {
+    const saved = localStorage.getItem('dictation_speed');
+    if (saved !== null && saved !== undefined && String(saved).trim() !== '') {
+      const num = Number(saved);
+      if (window.DictationCore && typeof window.DictationCore.normalizePlaybackRate === 'function') {
+        currentDictationSpeed = window.DictationCore.normalizePlaybackRate(num);
+      } else if (Number.isFinite(num) && num > 0) {
+        currentDictationSpeed = num;
+      }
+    }
+  } catch (_) {}
+  const select = document.getElementById('select-dictation-speed');
+  if (select) {
+    select.value = String(currentDictationSpeed);
+  }
+}
+
+function setDictationSpeed(speed) {
+  const num = Number(speed);
+  const normalized = (window.DictationCore && typeof window.DictationCore.normalizePlaybackRate === 'function')
+    ? window.DictationCore.normalizePlaybackRate(num)
+    : ((Number.isFinite(num) && num > 0) ? num : 1.0);
+  currentDictationSpeed = normalized;
+  try {
+    localStorage.setItem('dictation_speed', String(normalized));
+  } catch (_) {}
+  const select = document.getElementById('select-dictation-speed');
+  if (select && select.value !== String(normalized)) {
+    select.value = String(normalized);
+  }
+  if (dictationAudio) {
+    applyDictationPlaybackSpeed(dictationAudio);
+  }
+}
+
+function applyDictationPlaybackSpeed(audio) {
+  if (!audio) return;
+  const speed = currentDictationSpeed;
+  audio.playbackRate = speed;
+  audio.defaultPlaybackRate = speed;
+  audio.preservesPitch = true;
+  audio.webkitPreservesPitch = true;
+  audio.mozPreservesPitch = true;
+}
+
+async function loadSampleDictations() {
+  try {
+    const res = await fetch('dictation-samples/samples.json');
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        sampleDictations = data.map(d => ({ ...d, is_sample: true }));
+      }
+    }
+  } catch (e) {
+    console.warn("Failed to load sample dictations:", e);
+  }
+  populateDictationDropdown(currentLanguage);
+  renderSampleDictationsList();
+}
+
+function findDictationById(id) {
+  if (!id) return null;
+  const rawId = (typeof id === 'string' && id.startsWith('sample:')) ? id.substring(7) : id;
+  return sampleDictations.find(d => d.id === id || d.id === rawId) || storedDictations.find(d => d.id === id);
+}
+
+function getDictationAudioUrl(dict) {
+  if (!dict) return '';
+  if (dict.is_sample || dict.isSample) {
+    const file = dict.file || `${dict.id}.mp3`;
+    return `dictation-samples/${file}`;
+  }
+  return `/api/dictations/${encodeURIComponent(dict.id)}/audio`;
+}
+
+function renderSampleDictationsList() {
+  const container = document.getElementById('sample-dictations-list');
+  if (!container) return;
+  if (!sampleDictations || sampleDictations.length === 0) {
+    const noSamplesMsg = (currentUiLanguage === 'en') ? 'No sample dictations available.' : 'لا توجد نماذج إملاء جاهزة حالياً.';
+    container.innerHTML = `<div style="font-size: 12px; color: var(--text-secondary); padding: 8px;">${noSamplesMsg}</div>`;
+    return;
+  }
+
+  const isEn = (currentUiLanguage === 'en');
+  const practiceLabel = (typeof t === 'function' && t('common.practice')) ? t('common.practice') : (isEn ? 'Practice Now' : 'تدرب الآن');
+  const sampleBadge = (typeof t === 'function' && t('dictation.sample_badge')) ? t('dictation.sample_badge') : (isEn ? 'Sample' : 'نموذج جاهز');
+
+  container.innerHTML = sampleDictations.map(d => {
+    const escTitle = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(d.title) : d.title;
+    const langLabel = d.language === 'english' ? 'English' : 'عربي';
+    return `
+      <div class="custom-item-row">
+        <div>
+          <span class="custom-item-title">${escTitle}</span>
+          <span class="dictation-sample-badge">${sampleBadge}</span>
+          <span class="custom-item-meta">(${langLabel})</span>
+        </div>
+        <div style="display: flex; gap: 6px;">
+          <button class="btn btn-primary btn-sm btn-practice-sample-dictation" data-dictation-id="${d.id}">${practiceLabel}</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.querySelectorAll('.btn-practice-sample-dictation').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-dictation-id');
+      if (id) {
+        closeSettingsModal();
+        loadDictation(id);
+      }
+    });
+  });
+}
 
 async function playDictationTrack(filePath, title) {
   stopDictationAudio();
@@ -3905,6 +4227,7 @@ async function playDictationTrack(filePath, title) {
   if (playToken !== dictationPlayToken) return;
   dictationAudio = new Audio(audioSrc);
   dictationAudio.muted = !isSoundEnabled;
+  applyDictationPlaybackSpeed(dictationAudio);
 
   dictationAudio.addEventListener('loadedmetadata', () => {
     if (labelTime && dictationAudio) {
@@ -3919,6 +4242,7 @@ async function playDictationTrack(filePath, title) {
   });
 
   dictationAudio.addEventListener('play', () => {
+    applyDictationPlaybackSpeed(dictationAudio);
     updateDictationPlayButton(true);
   });
 
@@ -3956,13 +4280,14 @@ async function playDictationTrack(filePath, title) {
 
 function toggleDictationAudio() {
   if (!dictationAudio) {
-    const dict = storedDictations.find(d => d.id === currentDictationId) || storedDictations[0];
+    const dict = findDictationById(currentDictationId) || (sampleDictations[0] || storedDictations[0]);
     if (dict) {
-      playDictationTrack(`/api/dictations/${encodeURIComponent(dict.id)}/audio`, dict.title);
+      playDictationTrack(getDictationAudioUrl(dict), dict.title);
     }
     return;
   }
   if (dictationAudio.paused) {
+    applyDictationPlaybackSpeed(dictationAudio);
     dictationAudio.play().catch(e => console.warn(e));
   } else {
     dictationAudio.pause();
@@ -3971,13 +4296,14 @@ function toggleDictationAudio() {
 
 function replayDictationAudio() {
   if (!dictationAudio) {
-    const dict = storedDictations.find(d => d.id === currentDictationId) || storedDictations[0];
+    const dict = findDictationById(currentDictationId) || (sampleDictations[0] || storedDictations[0]);
     if (dict) {
-      playDictationTrack(`/api/dictations/${encodeURIComponent(dict.id)}/audio`, dict.title);
+      playDictationTrack(getDictationAudioUrl(dict), dict.title);
     }
     return;
   }
   dictationAudio.currentTime = 0;
+  applyDictationPlaybackSpeed(dictationAudio);
   dictationAudio.play().catch(e => console.warn(e));
 }
 
@@ -4012,27 +4338,22 @@ function stopDictationAudio() {
 }
 
 function loadDictation(id) {
-  stopDictationAudio();
-  exitGameMode();
-  closeAllDropdowns();
   setActiveNavTab('nav-tab-dictation');
-  currentExerciseType = 'dictation';
-
-  const dict = storedDictations.find(d => d.id === id);
+  const dict = findDictationById(id);
   if (!dict) return;
 
   currentDictationId = id;
   const isEn = (currentLanguage === 'english');
-  const titleEl = document.getElementById('exercise-title');
-  if (titleEl) {
-    titleEl.textContent = isEn ? `Audio Dictation: ${dict.title}` : `إملاء صوتي: ${dict.title}`;
-  }
-  currentText = dict.text;
-  currentTextOriginal = dict.text;
-  resetExerciseState();
-  renderExerciseText();
-  updateVisualGuide();
-  playDictationTrack(`/api/dictations/${encodeURIComponent(dict.id)}/audio`, dict.title);
+  const title = isEn ? `Audio Dictation: ${dict.title}` : `إملاء صوتي: ${dict.title}`;
+
+  startExercise({
+    type: 'dictation',
+    dictationId: id,
+    title,
+    text: dict.text
+  });
+
+  playDictationTrack(getDictationAudioUrl(dict), dict.title);
 }
 
 function speakText(text) {
@@ -4187,11 +4508,70 @@ function getAppKeyEventCollector() {
   return appKeyEventCollector;
 }
 
+function isWordsWarActive() {
+  const gameCont = document.getElementById('game-container');
+  return Boolean(gameCont && gameCont.style.display !== 'none');
+}
+
+function isEditableElement(target) {
+  if (!target || !target.tagName) return false;
+  const tag = target.tagName.toUpperCase();
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (target.isContentEditable) return true;
+  return false;
+}
+
 function setupKeyboardListener() {
   const collector = getAppKeyEventCollector();
 
   window.addEventListener('keydown', (e) => {
-    // 1. If summary modal is open, intercept Enter, Space, and Escape
+    // 0. If in-app dialog is open, intercept Escape, Enter, and Tab focus trapping
+    const modalAppDialog = document.getElementById('modal-app-dialog');
+    if (modalAppDialog && (modalAppDialog.classList.contains('active') || modalAppDialog.style.display !== 'none')) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeAppDialog(false);
+        return;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        closeAppDialog(true);
+        return;
+      }
+      if (e.key === 'Tab') {
+        const btnConfirm = document.getElementById('btn-dialog-confirm');
+        const btnCancel = document.getElementById('btn-dialog-cancel');
+        const isCancelVisible = btnCancel && btnCancel.style.display !== 'none';
+        if (isCancelVisible) {
+          e.preventDefault();
+          if (document.activeElement === btnConfirm) {
+            btnCancel.focus();
+          } else {
+            btnConfirm.focus();
+          }
+        } else if (btnConfirm) {
+          e.preventDefault();
+          btnConfirm.focus();
+        }
+        return;
+      }
+      return;
+    }
+
+    // 1. If Words War game mode is active, do not intercept typing so game-word-input functions normally
+    if (isWordsWarActive()) {
+      if (e.key === 'Escape') {
+        exitGameMode();
+      }
+      return;
+    }
+
+    // 2. If focus is inside an editable element, do nothing and never call preventDefault
+    if (isEditableElement(e.target)) {
+      return;
+    }
+
+    // 3. If summary modal is open, intercept Enter, Space, and Escape
     const modalSummary = document.getElementById('modal-summary');
     if (modalSummary && modalSummary.style.display !== 'none') {
       if (e.key === 'Enter') {
@@ -4209,7 +4589,7 @@ function setupKeyboardListener() {
       }
     }
 
-    // 2. If any other modal is open, allow normal modal typing / Escape
+    // 4. If any other modal is open, allow normal modal typing / Escape
     const modalAdd = document.getElementById('modal-add-user');
     const modalAnalytics = document.getElementById('modal-analytics');
     const modalSettings = document.getElementById('modal-settings');
@@ -4227,16 +4607,7 @@ function setupKeyboardListener() {
       return;
     }
 
-    // 3. If Words War game mode is active, do not intercept typing so game-word-input functions normally
-    const gameCont = document.getElementById('game-container');
-    if (gameCont && gameCont.style.display !== 'none') {
-      if (e.key === 'Escape') {
-        exitGameMode();
-      }
-      return;
-    }
-
-    // 4. If any dropdown menu is open, handle navigation & selection
+    // 5. If any dropdown menu is open, handle navigation & selection
     const openDropdown = document.querySelector('.nav-dropdown.show');
     if (openDropdown) {
       if (e.key === 'Escape') {
@@ -4270,10 +4641,10 @@ function setupKeyboardListener() {
       }
     }
 
-    // 5. Ignore control combinations
+    // 6. Ignore control combinations
     if (e.ctrlKey || e.altKey || e.metaKey) return;
 
-    // 6. If current exercise is already completed (inactive screen after closing summary modal),
+    // 7. If current exercise is already completed (inactive screen after closing summary modal),
     // allow Enter (next lesson) and Space (repeat lesson) directly!
     if (isExerciseCompleted) {
       if (e.key === 'Enter') {
@@ -4319,6 +4690,13 @@ function setupKeyboardListener() {
   });
 
   window.addEventListener('keypress', (e) => {
+    if (isWordsWarActive() || isEditableElement(e.target)) {
+      return;
+    }
+    const modalAppDialog = document.getElementById('modal-app-dialog');
+    if (modalAppDialog && (modalAppDialog.classList.contains('active') || modalAppDialog.style.display !== 'none')) {
+      return;
+    }
     if (!collector) return;
     const res = collector.keypress(e);
     if (res.preventDefault) {
@@ -4331,6 +4709,13 @@ function setupKeyboardListener() {
   });
 
   window.addEventListener('keyup', (e) => {
+    if (isWordsWarActive() || isEditableElement(e.target)) {
+      return;
+    }
+    const modalAppDialog = document.getElementById('modal-app-dialog');
+    if (modalAppDialog && (modalAppDialog.classList.contains('active') || modalAppDialog.style.display !== 'none')) {
+      return;
+    }
     if (!collector) return;
     const res = collector.keyup(e);
     if (res.preventDefault) {
@@ -4574,8 +4959,8 @@ function endGame() {
   const msg = isEn
     ? `Game Over! Your total score: ${gameScore}`
     : `انتهت اللعبة! مجموع نقاطك: ${gameScore}`;
-  setTimeout(() => {
-    alert(msg);
+  setTimeout(async () => {
+    await showAppDialog({ type: 'alert', message: msg });
     exitGameMode();
   }, 100);
 }
@@ -4588,8 +4973,10 @@ window.addEventListener('DOMContentLoaded', () => {
   initTheme();
   initProfileStore();
   initSoundPreference();
+  initDictationSpeed();
   preloadSoundSamples();
   initI18n();
+  loadSampleDictations();
   refreshDictationsList();
   migrateLegacyDictations().then(() => {
     refreshDictationsList();
@@ -4822,6 +5209,16 @@ function setupEventListeners() {
   bindChange('toggle-auto-next', (e) => toggleAutoNext(e.target.checked));
   bindChange('select-ui-language', (e) => setUiLanguage(e.target.value));
 
+  // App In-Modal Dialog Actions
+  bindClick('btn-dialog-confirm', () => closeAppDialog(true));
+  bindClick('btn-dialog-cancel', () => closeAppDialog(false));
+
+  // Dictation Speed
+  bindChange('select-dictation-speed', (e) => setDictationSpeed(e.target.value));
+
+  // Preferences: Show Sample Dictations
+  bindChange('toggle-show-samples', (e) => setShowSampleDictationsEnabled(e.target.checked));
+
   // Certificate Modal Actions
   bindClick('btn-print-certificate', () => printCertificate());
   bindClick('btn-close-certificate', () => closeCertificateModal());
@@ -4831,6 +5228,11 @@ function setupEventListeners() {
 }
 
 if (typeof window !== 'undefined') {
+  window.startExercise = startExercise;
+  window.showAppDialog = showAppDialog;
+  window.closeAppDialog = closeAppDialog;
+  window.setDictationSpeed = setDictationSpeed;
+  window.loadSampleDictations = loadSampleDictations;
   window.setUiLanguage = setUiLanguage;
   window.initI18n = initI18n;
   window.t = t;
@@ -4852,7 +5254,19 @@ if (typeof window !== 'undefined') {
   window.changeFont = changeFont;
   window.setupEventListeners = setupEventListeners;
   window.setupTraineeMenuKeyboardNav = setupTraineeMenuKeyboardNav;
+  window.isWordsWarActive = isWordsWarActive;
+  window.isEditableElement = isEditableElement;
+  window.deleteCustomArticle = deleteCustomArticle;
+  window.deleteCustomDictation = deleteCustomDictation;
+  window.renderCustomArticlesList = renderCustomArticlesList;
+  window.applyDictationPlaybackSpeed = applyDictationPlaybackSpeed;
+  window.initDictationSpeed = initDictationSpeed;
   try {
+    Object.defineProperty(window, 'currentDictationSpeed', {
+      get: () => currentDictationSpeed,
+      set: (v) => { currentDictationSpeed = v; },
+      configurable: true
+    });
     Object.defineProperty(window, 'currentUiLanguage', {
       get: () => currentUiLanguage,
       set: (v) => { currentUiLanguage = v; },

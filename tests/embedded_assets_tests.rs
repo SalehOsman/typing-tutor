@@ -39,3 +39,30 @@ fn test_embedded_assets_load() {
         "sounds/success.wav must be embedded"
     );
 }
+
+#[test]
+fn test_embedded_assets_include_dictation_samples() {
+    assert!(
+        EmbeddedAssets::get("dictation-samples/samples.json").is_some(),
+        "dictation-samples/samples.json must be embedded"
+    );
+    assert!(
+        EmbeddedAssets::get("dictation-samples/ar-sample-01.mp3").is_some(),
+        "dictation-samples/ar-sample-01.mp3 must be embedded"
+    );
+    assert!(
+        EmbeddedAssets::get("dictation-samples/en-sample-01.mp3").is_some(),
+        "dictation-samples/en-sample-01.mp3 must be embedded"
+    );
+    let readme = EmbeddedAssets::get("dictation-samples/README.md");
+    assert!(
+        readme.is_some(),
+        "dictation-samples/README.md must be embedded"
+    );
+    let readme_file = readme.unwrap();
+    let readme_text = String::from_utf8_lossy(&readme_file.data);
+    assert_eq!(
+        readme_text.trim(),
+        "Provided by the project owner, who holds the distribution rights."
+    );
+}

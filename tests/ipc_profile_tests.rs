@@ -168,3 +168,43 @@ fn test_ipc_save_session_result_round_trips_language_and_defaults_legacy_none() 
     assert_eq!(active2.history[1].language, None);
 }
 
+#[test]
+fn test_ipc_save_session_result_stores_sample_dictation_exercise_type() {
+    let mut store = ProfileStore::new();
+    let request_json = r#"{
+        "action": "SaveSessionResult",
+        "payload": {
+            "exercise_type": {
+                "type": "Dictation",
+                "id": "sample:ar-sample-01"
+            },
+            "lesson_title": "حين تنطق الأصابع",
+            "language": "arabic",
+            "date_iso": "2026-11-07T12:00:00Z",
+            "wpm": 35.0,
+            "net_wpm": 33.5,
+            "accuracy": 98.2,
+            "errors": 1,
+            "duration_seconds": 95.0,
+            "is_test": false
+        }
+    }"#;
+    let req: IpcRequest = serde_json::from_str(request_json).unwrap();
+    let res = handle_ipc_message(&mut store, req);
+    assert!(matches!(res, IpcResponse::Ok(_)));
+
+    let active = store.get_active_profile().unwrap();
+    assert_eq!(active.history.len(), 1);
+    let record = &active.history[0];
+    assert_eq!(
+        record.exercise_type,
+        ExerciseType::Dictation {
+            id: "sample:ar-sample-01".to_string()
+        }
+    );
+    assert_eq!(record.lesson_title.as_deref(), Some("حين تنطق الأصابع"));
+    assert_eq!(record.language.as_deref(), Some("arabic"));
+    assert_eq!(record.lesson_id, None);
+}
+
+

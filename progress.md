@@ -568,3 +568,94 @@
   - `cargo clippy --all-targets`: 0 errors, 15 pre-existing warnings (0 new warnings).
   - Manual WebView2 CDP verification: 0 CSP violations, 0 console errors when exercising lesson click, test click, duration chip click, weak-keys drill, and dictation empty-state button.
 
+## 2026-11-07 - FEAT-21: Built-in Sample Dictations, Slower Playback Without Distortion, and B2 Bug Fixes (Task 012)
+
+- **Completed FEAT-21 Implementation (Task 012)**:
+  - **A. Sample Dictations**:
+    - Staged sample dictations from `F:\arabictyping_samples_staging\` to `assets/ui/dictation-samples/`: `ar-sample-01.mp3`, `en-sample-01.mp3`, `samples.json`, and added distribution rights `README.md`.
+    - Assets embedded in release binary via `rust-embed` and tested via `tests/embedded_assets_tests.rs`.
+    - Merged samples and user dictations via pure helper `DictationCore.mergeDictationLists(samples, userList, trainingLanguage, showSamples)`. Samples appear first with a localized "sample" badge (`.dictation-sample-badge`) for the active training language.
+    - Displayed sample dictations in Settings → Dictations in a dedicated read-only section (`#sample-dictations-list`) with practice buttons and no delete buttons.
+    - Added "Show sample dictations" switch in Settings → Preferences (`#toggle-show-samples`) backed by `localStorage['show_sample_dictations']` (defaults to true).
+    - Recorded completed sample dictations in history with `ExerciseType::Dictation { id: "sample:<id>" }` (e.g. `sample:ar-sample-01`). Updated `IpcRequest::SaveSessionResult` in `src/ui/ipc.rs` with `#[serde(default)] exercise_type: Option<ExerciseType>`.
+  - **B. Dictation Playback Speed Controls**:
+    - Implemented pure rate helper `DictationCore.normalizePlaybackRate(x)` clamping to `[1, 0.9, 0.8, 0.75]`.
+    - Added speed control `<select id="dictation-playback-speed">` in `#dictation-player-bar` with localized speed option labels.
+    - Preserved audio pitch across all platforms: set `audio.preservesPitch = true`, `audio.webkitPreservesPitch = true`, `audio.mozPreservesPitch = true` before playback. Speed is applied on track load, replay, and pause/resume.
+    - Persisted choice in `localStorage['dictation_speed']` with fallback to `1`.
+  - **B2. User-Reported Bug Fixes**:
+    - **Enter for line breaks**:
+      - Implemented pure `TypingCore.normalizeExerciseText(text)`: normalizes CRLF and CR to LF, strips trailing spaces before newlines, collapses consecutive newlines to single newlines, and trims overall text. Wired into all exercise loaders (`loadLesson`, `loadTest`, `loadArticle`, `loadCustomArticle`, `loadDictation`, `startWeakKeysDrill`).
+      - Updated `matchKeystroke(chars, cursor, 'Enter')`: returns `{ status: 'correct', advance: 1 }` when `chars[cursor] === '\n'`, else `{ status: 'error', advance: 0 }`. Other control keys remain `ignored`.
+      - Display: Added visible "↵" marker on the current newline span (`.char-box.char-newline.char-current::before { content: "↵"; }`).
+      - Visual Guide: Highlighted the Enter key and right pinky finger dock indicator when the next character is `\n` via `COMMON_SYMBOLS_MAP['\n'] = { key: 'Enter', hand: 'right', finger: 'pinky' }` and localized guide label `guide.enter`.
+    - **Repeat reloads wrong exercise**:
+      - Implemented pure `TypingCore.resolveRepeatTarget(state)` determining the exact exercise target from state properties (`currentExerciseType` and specific IDs), completely eliminating reliance on navigation tab CSS classes.
+      - Wired `repeatCurrentLesson()` to reload the resolved target. Verified with tests covering every exercise kind, including the specific sequence "dictation then article then repeat".
+    - **Native browser dialogs replacement**:
+      - Designed and implemented accessible in-app modal `#modal-app-dialog` with message text set strictly via `.textContent` (safe against HTML/XSS injection), Confirm/OK and Cancel buttons, Esc key cancel, Enter key confirm, and focus trapping.
+      - Implemented `showAppDialog({ type, message, confirmText, cancelText }) -> Promise<boolean>`.
+      - Replaced all 6 native `alert()` and `confirm()` calls in `assets/ui/app.js` (`confirmDeleteTrainee`, `startWeakKeysDrill`, `deleteCustomArticle`, `deleteCustomDictation`, `endGame`).
+      - Added static test `test_static_no_native_dialogs_in_ui_js` scanning all files in `assets/ui/*.js` asserting 0 occurrences of `alert(`, `confirm(`, or `prompt(`.
+  - **Requirement F (Reviewer Added Requirement - Single Entry Point & State Invariants)**:
+    - Implemented single entry point `startExercise(spec)` with incremental `currentExerciseRunId++`, interval and timer clearing, cursor and stats resetting, text normalization, and clean span rebuild.
+    - Implemented VM invariant test in `tests/js/scripts_load_together.test.js`: `test_vm_requirement_f_single_entry_point_invariants_and_scripted_sequence` asserting after every step in a scripted sequence (lesson -> type chars -> typo -> backspace -> switch test -> 1-minute test -> countdown tick -> repeat):
+      1. Exactly one `.char-current` span.
+      2. At most one `.char-error` span (and only on the current span).
+      3. Total spans equal exercise text character count.
+      4. Zero `.char-correct` spans at or after the cursor.
+      5. At most one active countdown interval.
+  - **Rationale for Test Modifications**:
+    - In `tests/js/typing_core.test.js`: `'Enter'` was previously included in the `ignoredKeys` list of `test_match_keystroke_control_and_meta_keys_ignored`. Because FEAT-21 explicitly requires `Enter` to be an active typing key that advances on newline (`\n`) and triggers an error on other characters, `'Enter'` was removed from `ignoredKeys` and covered by dedicated tests (`test_match_keystroke_enter_on_newline` and `test_match_keystroke_enter_on_non_newline_error_path`).
+    - In `tests/user_ipc_tests.rs`: Added `exercise_type: None` to the test `IpcRequest::SaveSessionResult` struct instantiation to match the optional field added in `src/ui/ipc.rs`.
+- **Verification Summary**:
+  - `cargo build --release && cargo test --all-targets`: Passed 100% green (153 tests passed across 28 test suites, 0 failed).
+  - `node --test tests/js/*.test.js`: Passed 100% green (147 tests passed across 8 test suites, 0 failed).
+  - `cargo clippy --all-targets`: 0 errors, 0 new warnings.
+  - Standalone release binary built: `target/release/typing-tutor.exe` (27.2 MB).
+  - Real browser / Playwright manual verification: 6 screenshots captured and verified in artifact directory `C:\Users\saleh\.gemini\antigravity\brain\4c3c3a8b-a352-4a14-8ef2-3e6ab967e591/`.
+
+## 2026-11-07 - FEAT-21 Round 1 Fixes: Speed Control, Visible Dialogs, Game Input (Task 016)
+
+- **Completed Task 016 Round 1 Fixes (Review Findings 1–4)**:
+  - **Finding 1 (Blocking) - Dictation Speed Boundary Type Conversion**:
+    - *Root Cause*: HTML `<select>` values and `localStorage.getItem()` return strings. `DictationCore.normalizePlaybackRate(x)` was strictly typed (`typeof x !== 'number'` defaults to 1.0). String inputs such as `"0.75"` were treated as invalid types and normalized to 1.0.
+    - *Implementation*: Added boundary conversion using `Number(speed)` in `setDictationSpeed(speed)` and `initDictationSpeed()`. Kept `DictationCore.normalizePlaybackRate` strict.
+    - *Audio & UI State*: Ensured `audio.playbackRate` is updated, `audio.preservesPitch = true`, `audio.webkitPreservesPitch = true`, persisted in `localStorage['dictation_speed']`, and reflected in `#select-dictation-speed` across track load, replay, restart, and pause/resume.
+    - *Tests*: Added unit and VM integration tests in `tests/js/scripts_load_together.test.js` asserting string conversion, fallback to 1.0 on invalid strings, and persistence.
+  - **Finding 2 (Blocking) - In-App Dialog Visibility, Layering & Focus Trap**:
+    - *Root Cause*: `.modal-overlay` default CSS had `z-index: 9999` and `display: none`. When deleting items inside `#modal-settings` (which also sits at `z-index: 9999`), the in-app confirmation dialog was either hidden behind the settings modal or occluded by inline style conflicts.
+    - *Implementation*:
+      - Added CSS rule `.modal-overlay.app-dialog-modal { z-index: 10050; }` and `.modal-overlay.app-dialog-modal.active, .modal-overlay.active { display: flex; }` in `assets/ui/style.css`.
+      - In `assets/ui/app.js`: In `showAppDialog`, explicitly set `modal.style.display = 'flex'`, added `.active` class, recorded `appDialogPreviousActiveElement = document.activeElement`, and focused `#btn-dialog-confirm`.
+      - Trapped Tab focus between `#btn-dialog-confirm` and `#btn-dialog-cancel`.
+      - On close (`closeAppDialog`), set `modal.style.display = 'none'`, removed `.active`, and restored focus to `appDialogPreviousActiveElement`.
+    - *Tests*: Added VM integration tests asserting computed display (`flex`), z-index (`10050`), focus trap cycling, previous element focus restoration, and end-to-end confirmation/cancellation for deleting custom articles and custom dictations.
+  - **Finding 3 (Blocking) - Words War Game Input & Editable Element Keyboard Gating**:
+    - *Root Cause*: Global keyboard event listeners on `window` (`keydown`, `keypress`, and `keyup`) passed all events into `collector.keypress(e)` and called `e.preventDefault()`. When Words War (`#game-container`) was active or when an `<input>`, `<textarea>`, or `<select>` was focused, user keystrokes were intercepted and swallowed.
+    - *Implementation*:
+      - Added helpers `isWordsWarActive()` (checking `#game-container` visibility and `isGameActive`) and `isEditableElement(target)` (checking `INPUT`, `TEXTAREA`, `SELECT`, and `isContentEditable`).
+      - Gated `keydown`, `keypress`, and `keyup` listeners: if Words War is active or target is editable, return immediately without touching the collector and without calling `e.preventDefault()`.
+      - Preserved body and non-editable button focus (e.g. focus on Repeat button) so exercise typing, Lam-Alef ligatures, and Enter line breaks continue working without requiring mouse re-focusing on the text container.
+    - *Tests*: Added VM tests asserting Words War receives "abc" without `defaultPrevented`, settings inputs/textareas receive typing, and exercise typing continues when focus sits on Repeat buttons.
+  - **Finding 4 (Should-Fix) - Weak-Keys Localization Parity & Parametric Translation**:
+    - *Root Cause*: "No mistakes" message in `startWeakKeysDrill` contained hardcoded Arabic and English sentences instead of using `t()` with dynamic parameters.
+    - *Implementation*:
+      - Added `common.language_arabic` and `common.language_english` to `assets/ui/i18n/ar.json` and `en.json`.
+      - Added `weak_keys.no_mistakes` with `{lang}` parameter in both dictionaries:
+        - Arabic: `"لا توجد أخطاء مسجلة في {lang}. أحسنت!"`
+        - English: `"No mistakes recorded in {lang}. Well done!"`
+      - Replaced hardcoded strings in `startWeakKeysDrill` with `t('weak_keys.no_mistakes', { lang: langName })` in the current UI language.
+    - *Tests*: Added dictionary parity test in `tests/js/i18n_keys.test.js` and placeholder substitution test in `tests/js/scripts_load_together.test.js`.
+- **Verification Summary**:
+  - `cargo build --release && cargo test --all-targets`: Passed 100% green (153 tests passed across 28 test suites, 0 failed).
+  - `node --test tests/js/*.test.js`: Passed 100% green (159 tests passed across 8 test suites, 0 failed; 12 new tests added).
+  - `cargo clippy --all-targets`: 0 errors, 15 pre-existing warnings (0 new warnings).
+  - Real WebView2 CDP manual verification (`target/release/typing-tutor.exe`):
+    1. Dictation speed 0.75: stored value `'0.75'`, select value `'0.75'`, audio `playbackRate: 0.75`, `preservesPitch: true`.
+    2. In-app dialog: opened with `display: 'flex'`, `computedZIndex: '10050'`, deleted custom article from storage upon confirmation.
+    3. Words War input: typed "abc" successfully into `#game-word-input` (`value === "abc"`).
+    4. Multi-line article: typed line 1, pressed Enter on `\n`, typed line 2, pressed Enter on `\n`, typed line 3, completed exercise with `summaryVisible: true`.
+
+
+
