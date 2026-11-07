@@ -13,8 +13,12 @@ const {
   renderCustomDictationRowHtml,
   renderCustomArticleRowHtml,
   renderTraineeCardHtml,
+  normalizePlaybackRate,
+  mergeDictationLists,
   MAX_AUDIO_BYTES
 } = require('../../assets/ui/dictation-core.js');
+const fs = require('node:fs');
+const path = require('node:path');
 
 test('detectLanguageFromText detects Arabic correctly', () => {
   assert.strictEqual(detectLanguageFromText('السياحة الدولية في العصر الحديث'), 'arabic');
@@ -240,4 +244,137 @@ test('pure HTML rendering helpers escape XSS payload and omit inline onclick han
   assert.ok(!traineeCardHtml.includes('onclick'));
   assert.ok(traineeCardHtml.includes('&lt;img src=x onerror=alert(1)&gt;'));
   assert.ok(traineeCardHtml.includes(`data-trainee-name="${escapeHtml(xssPayload)}"`));
+});
+
+/* ==========================================================================
+   FEAT-21: Playback Speed & Sample Dictations Tests
+   ========================================================================== */
+
+test('test_normalize_playback_rate_exact_values: returns exact allowed values', () => {
+  assert.strictEqual(typeof normalizePlaybackRate, 'function', 'normalizePlaybackRate must be exported');
+  assert.strictEqual(normalizePlaybackRate(1), 1);
+  assert.strictEqual(normalizePlaybackRate(0.9), 0.9);
+  assert.strictEqual(normalizePlaybackRate(0.8), 0.8);
+  assert.strictEqual(normalizePlaybackRate(0.75), 0.75);
+});
+
+test('test_normalize_playback_rate_nearest_and_clamps: finds nearest allowed and clamps bounds', () => {
+  assert.strictEqual(typeof normalizePlaybackRate, 'function');
+  assert.strictEqual(normalizePlaybackRate(1.2), 1);
+  assert.strictEqual(normalizePlaybackRate(0.98), 1);
+  assert.strictEqual(normalizePlaybackRate(0.92), 0.9);
+  assert.strictEqual(normalizePlaybackRate(0.82), 0.8);
+  assert.strictEqual(normalizePlaybackRate(0.76), 0.75);
+  assert.strictEqual(normalizePlaybackRate(0.5), 0.75);
+  assert.strictEqual(normalizePlaybackRate(0.01), 0.75);
+});
+
+test('test_normalize_playback_rate_invalid_and_error_paths: handles invalid inputs safely with fallback 1', () => {
+  assert.strictEqual(typeof normalizePlaybackRate, 'function');
+  assert.strictEqual(normalizePlaybackRate(NaN), 1);
+  assert.strictEqual(normalizePlaybackRate(null), 1);
+  assert.strictEqual(normalizePlaybackRate(undefined), 1);
+  assert.strictEqual(normalizePlaybackRate('0.8'), 1);
+  assert.strictEqual(normalizePlaybackRate(0), 1);
+  assert.strictEqual(normalizePlaybackRate(-0.5), 1);
+  assert.strictEqual(normalizePlaybackRate({}), 1);
+});
+
+test('test_merge_dictation_lists_samples_first_with_badges: puts samples first with isSample true, then user dictations', () => {
+  assert.strictEqual(typeof mergeDictationLists, 'function', 'mergeDictationLists must be exported');
+  const samples = [
+    { id: 'ar-s1', language: 'arabic', title: 'عينة 1', file: 'ar-s1.mp3' },
+    { id: 'en-s1', language: 'english', title: 'Sample 1', file: 'en-s1.mp3' }
+  ];
+  const userDicts = [
+    { id: 'u1', language: 'arabic', title: 'مستخدم 1', created_at: '2026-11-01T10:00:00Z' },
+    { id: 'u2', language: 'arabic', title: 'مستخدم 2', created_at: '2026-11-02T10:00:00Z' }
+  ];
+
+  const merged = mergeDictationLists(samples, userDicts, 'arabic', true);
+  assert.strictEqual(merged.length, 3);
+  // Sample first
+  assert.strictEqual(merged[0].id, 'ar-s1');
+  assert.strictEqual(merged[0].isSample, true);
+  // User dictations newest first (u2 was created after u1)
+  assert.strictEqual(merged[1].id, 'u2');
+  assert.strictEqual(merged[1].isSample, false);
+  assert.strictEqual(merged[2].id, 'u1');
+  assert.strictEqual(merged[2].isSample, false);
+});
+
+test('test_merge_dictation_lists_show_samples_false: omits samples when showSamples is false', () => {
+  const samples = [
+    { id: 'ar-s1', language: 'arabic', title: 'عينة 1' }
+  ];
+  const userDicts = [
+    { id: 'u1', language: 'arabic', title: 'مستخدم 1', created_at: '2026-11-01T10:00:00Z' }
+  ];
+
+  const merged = mergeDictationLists(samples, userDicts, 'arabic', false);
+  assert.strictEqual(merged.length, 1);
+  assert.strictEqual(merged[0].id, 'u1');
+  assert.strictEqual(merged[0].isSample, false);
+});
+
+test('test_merge_dictation_lists_language_filtering: filters strictly by trainingLanguage', () => {
+  const samples = [
+    { id: 'ar-s1', language: 'arabic', title: 'عينة 1' },
+    { id: 'en-s1', language: 'english', title: 'Sample 1' }
+  ];
+  const userDicts = [
+    { id: 'u1', language: 'arabic', title: 'مستخدم عربي' },
+    { id: 'u2', language: 'english', title: 'English User' }
+  ];
+
+  const arMerged = mergeDictationLists(samples, userDicts, 'arabic', true);
+  assert.strictEqual(arMerged.length, 2);
+  assert.strictEqual(arMerged[0].id, 'ar-s1');
+  assert.strictEqual(arMerged[1].id, 'u1');
+
+  const enMerged = mergeDictationLists(samples, userDicts, 'english', true);
+  assert.strictEqual(enMerged.length, 2);
+  assert.strictEqual(enMerged[0].id, 'en-s1');
+  assert.strictEqual(enMerged[1].id, 'u2');
+});
+
+test('test_merge_dictation_lists_invalid_inputs_error_path: handles null/undefined/empty gracefully', () => {
+  assert.deepStrictEqual(mergeDictationLists(null, null, 'arabic', true), []);
+  assert.deepStrictEqual(mergeDictationLists(undefined, undefined, 'arabic', false), []);
+  assert.deepStrictEqual(mergeDictationLists([], [], 'arabic', true), []);
+  assert.deepStrictEqual(mergeDictationLists('not-array', 123, 'arabic', true), []);
+});
+
+test('test_samples_json_validity_and_audio_files_exist: validates schema, texts, and physical files', () => {
+  const samplesJsonPath = path.resolve(__dirname, '../../assets/ui/dictation-samples/samples.json');
+  assert.ok(fs.existsSync(samplesJsonPath), 'samples.json must exist');
+  const raw = fs.readFileSync(samplesJsonPath, 'utf8');
+  const samples = JSON.parse(raw);
+  assert.ok(Array.isArray(samples), 'samples.json must contain an array');
+  assert.strictEqual(samples.length, 2, 'samples.json must contain exactly 2 sample dictations');
+
+  const sampleDir = path.dirname(samplesJsonPath);
+
+  for (const s of samples) {
+    assert.ok(typeof s.id === 'string' && s.id.length > 0, `id must be non-empty string in ${s.id}`);
+    assert.ok(s.language === 'arabic' || s.language === 'english', `language must be arabic or english in ${s.id}`);
+    assert.ok(typeof s.title === 'string' && s.title.trim().length >= 2, `title must be valid in ${s.id}`);
+    assert.ok(typeof s.text === 'string' && s.text.trim().length >= 10, `text must be valid in ${s.id}`);
+    assert.ok(typeof s.file === 'string' && s.file.length > 0, `file must be valid in ${s.id}`);
+    assert.strictEqual(s.mime, 'audio/mpeg', `mime must be audio/mpeg in ${s.id}`);
+
+    // Verify text passes validateDictationInput
+    const valResult = validateDictationInput({
+      title: s.title,
+      text: s.text,
+      language: s.language
+    });
+    assert.strictEqual(valResult.valid, true, `Sample ${s.id} text must pass validateDictationInput`);
+
+    // Verify audio file exists on disk
+    const audioPath = path.join(sampleDir, s.file);
+    assert.ok(fs.existsSync(audioPath), `Audio file ${s.file} must exist on disk`);
+    const stats = fs.statSync(audioPath);
+    assert.ok(stats.size > 10000, `Audio file ${s.file} must be non-empty (got ${stats.size} bytes)`);
+  }
 });

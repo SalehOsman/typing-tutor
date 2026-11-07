@@ -1,0 +1,1 @@
+Provided by the project owner, who holds the distribution rights.

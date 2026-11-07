@@ -65,6 +65,68 @@ function filterDictationsByLanguage(dictationsList, currentLanguage) {
   return dictationsList.filter(d => (d.language || '').toLowerCase() === targetLang);
 }
 
+const ALLOWED_PLAYBACK_RATES = [1, 0.9, 0.8, 0.75];
+
+function normalizePlaybackRate(x) {
+  if (typeof x !== 'number' || Number.isNaN(x) || x <= 0) {
+    return 1;
+  }
+  if (x < 0.75) {
+    return 0.75;
+  }
+  if (x > 1) {
+    return 1;
+  }
+  let closest = ALLOWED_PLAYBACK_RATES[0];
+  let minDiff = Math.abs(x - closest);
+  for (let i = 1; i < ALLOWED_PLAYBACK_RATES.length; i++) {
+    const rate = ALLOWED_PLAYBACK_RATES[i];
+    const diff = Math.abs(x - rate);
+    if (diff < minDiff) {
+      minDiff = diff;
+      closest = rate;
+    }
+  }
+  return closest;
+}
+
+function mergeDictationLists(samples, userList, trainingLanguage, showSamples = true) {
+  const normLang = (trainingLanguage || 'arabic').trim().toLowerCase();
+  const result = [];
+
+  if (Boolean(showSamples) && Array.isArray(samples)) {
+    for (const s of samples) {
+      if (s && typeof s === 'object' && (s.language || '').trim().toLowerCase() === normLang) {
+        result.push({
+          ...s,
+          isSample: true
+        });
+      }
+    }
+  }
+
+  if (Array.isArray(userList)) {
+    const matchingUsers = userList.filter(u =>
+      u && typeof u === 'object' && (u.language || '').trim().toLowerCase() === normLang
+    );
+    // Sort newest first by created_at (ISO date string comparison)
+    matchingUsers.sort((a, b) => {
+      const dateA = a.created_at ? new Date(a.created_at).getTime() : 0;
+      const dateB = b.created_at ? new Date(b.created_at).getTime() : 0;
+      return dateB - dateA;
+    });
+
+    for (const u of matchingUsers) {
+      result.push({
+        ...u,
+        isSample: false
+      });
+    }
+  }
+
+  return result;
+}
+
 function getPendingMigrations(customDictations) {
   if (!Array.isArray(customDictations)) return [];
   return customDictations.map(item => {
@@ -247,7 +309,9 @@ const DictationCoreApi = {
   renderDictationDropdownItemHtml,
   renderCustomDictationRowHtml,
   renderCustomArticleRowHtml,
-  renderTraineeCardHtml
+  renderTraineeCardHtml,
+  normalizePlaybackRate,
+  mergeDictationLists
 };
 
 if (typeof module !== 'undefined' && module.exports) {

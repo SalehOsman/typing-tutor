@@ -1,6 +1,77 @@
 # Session Handoff - مدرب الطباعة (Arabic Typing Tutor)
 
-## Quality Gate Verification (FEAT-22 Fix Round 1: Task 015 — Runtime Inline Handlers, Default Trainee Name, Small Icon)
+## Quality Gate Verification (FEAT-21: Task 012 — Built-in Sample Dictations, Slower Playback Without Distortion, and B2 Bug Fixes)
+- **Branch**: `feature/FEAT-21` (active; never merged to main)
+- **Node.js Test Suite**: 147/147 tests passing (100% green) across all 8 suites in `tests/js/`.
+- **Rust Test Suite**: 153/153 tests passing (100% green) across all 28 test suites (`cargo test --all-targets`).
+- **Release Binary**: Standalone optimized executable built cleanly at `target/release/typing-tutor.exe` (27.2 MB).
+- **Clippy**: 0 errors, 0 new warnings on `cargo clippy --all-targets`.
+- **Real App Verification**: 6 screenshots captured and verified in artifact directory `C:\Users\saleh\.gemini\antigravity\brain\4c3c3a8b-a352-4a14-8ef2-3e6ab967e591/`.
+- **Key Accomplishments in FEAT-21**:
+  1. **Built-in Sample Dictations**:
+     - Embedded `ar-sample-01.mp3`, `en-sample-01.mp3`, and `samples.json` in release binary with distribution rights `README.md`.
+     - Samples appear first in dictation dropdown with localized "sample" badge (`.dictation-sample-badge`) matching current training language.
+     - Dedicated read-only group in Settings → Dictations with practice buttons and no delete buttons.
+     - "Show sample dictations" switch in Settings → Preferences backed by `localStorage['show_sample_dictations']`.
+     - Completed samples recorded in history as `ExerciseType::Dictation { id: "sample:<id>" }`.
+  2. **Pitch-Preserving Playback Speed Controls**:
+     - Allowed rates: `1`, `0.9`, `0.8`, `0.75` selectable via `#dictation-playback-speed` in player bar.
+     - Pitch preservation enforced via `preservesPitch`, `webkitPreservesPitch`, and `mozPreservesPitch` before playback.
+     - Playback rate applied on track load, replay, and pause/resume; persisted in `localStorage['dictation_speed']` with fallback to `1`.
+  3. **B2: Enter for Line Breaks**:
+     - Pure helper `TypingCore.normalizeExerciseText(text)` normalizes CRLF/CR to LF, strips trailing spaces before newlines, collapses consecutive newlines, and trims overall text across all exercise loaders.
+     - `matchKeystroke(chars, cursor, 'Enter')` advances 1 character on `\n` (`status: 'correct'`) and records an error on non-newline characters.
+     - Current newline span displays visual "↵" marker (`.char-box.char-newline.char-current::before`).
+     - Virtual keyboard visual guide highlights Enter key and right pinky finger when next character is `\n`.
+  4. **B2: Repeat Reloads Correct Target**:
+     - Pure helper `TypingCore.resolveRepeatTarget(state)` resolves the exact exercise target strictly from state properties (`currentExerciseType` and IDs), completely ignoring tab CSS classes.
+     - Tested across all exercise types, specifically verifying "dictation then article then repeat".
+  5. **B2: Replaced Native Browser Dialogs**:
+     - Replaced all 6 native `alert()` and `confirm()` calls with accessible in-app modal `#modal-app-dialog` using `.textContent` only (safe against XSS).
+     - Full keyboard navigation: Escape cancels, Enter confirms, tab focus trapped.
+     - Static test `test_static_no_native_dialogs_in_ui_js` guarantees 0 native dialog calls in `assets/ui/*.js`.
+  6. **Requirement F: Single Entry Point & State Invariants**:
+     - Unified single entry point `startExercise(spec)` with incremental `currentExerciseRunId++`, interval clearing, stats reset, and clean span rebuild.
+     - Scripted sequence invariant test verifies after every action: exactly 1 `.char-current`, at most 1 `.char-error`, total spans equal text length, no `.char-correct` at/after cursor, and at most 1 active countdown interval.
+
+### How to Try It
+```powershell
+# 1. Run all Node.js unit and integration tests
+node --test tests/js/*.test.js
+
+# 2. Run all Rust unit and integration tests
+cargo test --all-targets
+
+# 3. Launch release binary with isolated clean AppData
+$env:APPDATA = "$env:TEMP\TypingTutor_Test_AppData"
+$env:LOCALAPPDATA = "$env:TEMP\TypingTutor_Test_LocalAppData"
+.\target\release\typing-tutor.exe
+```
+
+In the GUI:
+1. **Sample Dictations**:
+   - In Arabic training mode: click "الإملاء الصوتي" (Dictation) dropdown. Notice "نص عربي نموذجي" is listed first with a distinct "نموذج" (Sample) badge.
+   - Switch training language to English in top menu. Open "Dictation" dropdown. Notice "English Sample Passage" is listed first with a "Sample" badge.
+   - Click Settings gear -> "Dictation" tab: notice the built-in sample is listed under "Sample dictations" with a "Practice" button and NO delete button.
+   - Click Settings gear -> "Preferences" tab: toggle off "Show sample dictations". Open the Dictation dropdown: the sample is hidden. Toggle it back on: the sample reappears.
+2. **Playback Speed Controls**:
+   - Open a dictation track. The playback bar appears with a speed dropdown defaulting to 100%.
+   - Select 75% speed. Click play or pause/resume. Listen to the playback: audio plays 25% slower while voice pitch remains natural and undistorted.
+   - Restart the app: the 75% speed setting is preserved.
+3. **Enter Key Line Breaks**:
+   - Open an article or custom text with line breaks.
+   - Type up to the end of a line. When the cursor lands on the newline, a visible "↵" marker appears on the character box, and the virtual keyboard highlights the Enter key and the right pinky finger.
+   - Press Enter: the cursor advances cleanly to the next line. Pressing any letter key instead flags an error.
+4. **Repeat Button Accuracy**:
+   - Open a dictation. Stop it, navigate to Articles, open an article, and press the "Repeat" button (Space or repeat icon).
+   - The article reloads cleanly under its own text and title (does not reload the dictation).
+5. **In-App Modal Dialogs**:
+   - Try deleting a custom article or clicking "Practice Weak Keys" when no mistakes exist.
+   - An in-app modal appears inside the app design without the browser "app.localhost says" title bar. Press Enter to confirm or Escape to cancel.
+
+---
+
+
 - **Branch**: `feature/FEAT-22` (active; never merged to main)
 - **Node.js Test Suite**: 127/127 tests passing (100% green) across all 7 suites in `tests/js/`.
 - **Rust Test Suite**: 152/152 tests passing (100% green) across all 28 test suites (`cargo test --all-targets`).

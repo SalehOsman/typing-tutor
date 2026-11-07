@@ -405,4 +405,64 @@ test('test_migration_notice_banner_close_button_has_localized_t_label_and_no_inl
   );
 });
 
+/* ==========================================================================
+   FEAT-21: Static Audit - No Native Browser Dialogs (alert, confirm, prompt)
+   ========================================================================== */
+
+function scanJsForNativeDialogs(content, fileName) {
+  const violations = [];
+  const lines = content.split(/\r?\n/);
+  const dialogRegex = /\b(alert|confirm|prompt)\s*\(/;
+
+  lines.forEach((line, lineIdx) => {
+    // Skip comments
+    const trimmed = line.trim();
+    if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) {
+      return;
+    }
+    if (dialogRegex.test(line)) {
+      violations.push({
+        file: fileName,
+        line: lineIdx + 1,
+        text: line.trim()
+      });
+    }
+  });
+
+  return violations;
+}
+
+test('test_static_no_native_dialogs_in_ui_js: asserts 0 alert/confirm/prompt in assets/ui/*.js', () => {
+  const jsFiles = fs.readdirSync(uiDir).filter(f => f.endsWith('.js'));
+  const allViolations = [];
+
+  for (const f of jsFiles) {
+    const fullPath = path.join(uiDir, f);
+    const content = fs.readFileSync(fullPath, 'utf8');
+    const violations = scanJsForNativeDialogs(content, f);
+    allViolations.push(...violations);
+  }
+
+  assert.deepStrictEqual(
+    allViolations,
+    [],
+    `Found ${allViolations.length} native browser dialog call(s) in assets/ui/*.js:\n` +
+      allViolations.map(v => `  ${v.file}:${v.line}: ${v.text}`).join('\n')
+  );
+});
+
+test('test_static_no_native_dialogs_scanner_detects_violation_error_path', () => {
+  const fakeContent = `
+    function checkDelete() {
+      if (!confirm("Are you sure?")) return;
+      alert("Deleted!");
+    }
+  `;
+  const violations = scanJsForNativeDialogs(fakeContent, 'mock.js');
+  assert.strictEqual(violations.length, 2, 'Scanner must detect injected alert and confirm');
+  assert.ok(violations.some(v => v.text.includes('confirm(')));
+  assert.ok(violations.some(v => v.text.includes('alert(')));
+});
+
+
 

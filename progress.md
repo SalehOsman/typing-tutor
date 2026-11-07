@@ -568,3 +568,51 @@
   - `cargo clippy --all-targets`: 0 errors, 15 pre-existing warnings (0 new warnings).
   - Manual WebView2 CDP verification: 0 CSP violations, 0 console errors when exercising lesson click, test click, duration chip click, weak-keys drill, and dictation empty-state button.
 
+## 2026-11-07 - FEAT-21: Built-in Sample Dictations, Slower Playback Without Distortion, and B2 Bug Fixes (Task 012)
+
+- **Completed FEAT-21 Implementation (Task 012)**:
+  - **A. Sample Dictations**:
+    - Staged sample dictations from `F:\arabictyping_samples_staging\` to `assets/ui/dictation-samples/`: `ar-sample-01.mp3`, `en-sample-01.mp3`, `samples.json`, and added distribution rights `README.md`.
+    - Assets embedded in release binary via `rust-embed` and tested via `tests/embedded_assets_tests.rs`.
+    - Merged samples and user dictations via pure helper `DictationCore.mergeDictationLists(samples, userList, trainingLanguage, showSamples)`. Samples appear first with a localized "sample" badge (`.dictation-sample-badge`) for the active training language.
+    - Displayed sample dictations in Settings → Dictations in a dedicated read-only section (`#sample-dictations-list`) with practice buttons and no delete buttons.
+    - Added "Show sample dictations" switch in Settings → Preferences (`#toggle-show-samples`) backed by `localStorage['show_sample_dictations']` (defaults to true).
+    - Recorded completed sample dictations in history with `ExerciseType::Dictation { id: "sample:<id>" }` (e.g. `sample:ar-sample-01`). Updated `IpcRequest::SaveSessionResult` in `src/ui/ipc.rs` with `#[serde(default)] exercise_type: Option<ExerciseType>`.
+  - **B. Dictation Playback Speed Controls**:
+    - Implemented pure rate helper `DictationCore.normalizePlaybackRate(x)` clamping to `[1, 0.9, 0.8, 0.75]`.
+    - Added speed control `<select id="dictation-playback-speed">` in `#dictation-player-bar` with localized speed option labels.
+    - Preserved audio pitch across all platforms: set `audio.preservesPitch = true`, `audio.webkitPreservesPitch = true`, `audio.mozPreservesPitch = true` before playback. Speed is applied on track load, replay, and pause/resume.
+    - Persisted choice in `localStorage['dictation_speed']` with fallback to `1`.
+  - **B2. User-Reported Bug Fixes**:
+    - **Enter for line breaks**:
+      - Implemented pure `TypingCore.normalizeExerciseText(text)`: normalizes CRLF and CR to LF, strips trailing spaces before newlines, collapses consecutive newlines to single newlines, and trims overall text. Wired into all exercise loaders (`loadLesson`, `loadTest`, `loadArticle`, `loadCustomArticle`, `loadDictation`, `startWeakKeysDrill`).
+      - Updated `matchKeystroke(chars, cursor, 'Enter')`: returns `{ status: 'correct', advance: 1 }` when `chars[cursor] === '\n'`, else `{ status: 'error', advance: 0 }`. Other control keys remain `ignored`.
+      - Display: Added visible "↵" marker on the current newline span (`.char-box.char-newline.char-current::before { content: "↵"; }`).
+      - Visual Guide: Highlighted the Enter key and right pinky finger dock indicator when the next character is `\n` via `COMMON_SYMBOLS_MAP['\n'] = { key: 'Enter', hand: 'right', finger: 'pinky' }` and localized guide label `guide.enter`.
+    - **Repeat reloads wrong exercise**:
+      - Implemented pure `TypingCore.resolveRepeatTarget(state)` determining the exact exercise target from state properties (`currentExerciseType` and specific IDs), completely eliminating reliance on navigation tab CSS classes.
+      - Wired `repeatCurrentLesson()` to reload the resolved target. Verified with tests covering every exercise kind, including the specific sequence "dictation then article then repeat".
+    - **Native browser dialogs replacement**:
+      - Designed and implemented accessible in-app modal `#modal-app-dialog` with message text set strictly via `.textContent` (safe against HTML/XSS injection), Confirm/OK and Cancel buttons, Esc key cancel, Enter key confirm, and focus trapping.
+      - Implemented `showAppDialog({ type, message, confirmText, cancelText }) -> Promise<boolean>`.
+      - Replaced all 6 native `alert()` and `confirm()` calls in `assets/ui/app.js` (`confirmDeleteTrainee`, `startWeakKeysDrill`, `deleteCustomArticle`, `deleteCustomDictation`, `endGame`).
+      - Added static test `test_static_no_native_dialogs_in_ui_js` scanning all files in `assets/ui/*.js` asserting 0 occurrences of `alert(`, `confirm(`, or `prompt(`.
+  - **Requirement F (Reviewer Added Requirement - Single Entry Point & State Invariants)**:
+    - Implemented single entry point `startExercise(spec)` with incremental `currentExerciseRunId++`, interval and timer clearing, cursor and stats resetting, text normalization, and clean span rebuild.
+    - Implemented VM invariant test in `tests/js/scripts_load_together.test.js`: `test_vm_requirement_f_single_entry_point_invariants_and_scripted_sequence` asserting after every step in a scripted sequence (lesson -> type chars -> typo -> backspace -> switch test -> 1-minute test -> countdown tick -> repeat):
+      1. Exactly one `.char-current` span.
+      2. At most one `.char-error` span (and only on the current span).
+      3. Total spans equal exercise text character count.
+      4. Zero `.char-correct` spans at or after the cursor.
+      5. At most one active countdown interval.
+  - **Rationale for Test Modifications**:
+    - In `tests/js/typing_core.test.js`: `'Enter'` was previously included in the `ignoredKeys` list of `test_match_keystroke_control_and_meta_keys_ignored`. Because FEAT-21 explicitly requires `Enter` to be an active typing key that advances on newline (`\n`) and triggers an error on other characters, `'Enter'` was removed from `ignoredKeys` and covered by dedicated tests (`test_match_keystroke_enter_on_newline` and `test_match_keystroke_enter_on_non_newline_error_path`).
+    - In `tests/user_ipc_tests.rs`: Added `exercise_type: None` to the test `IpcRequest::SaveSessionResult` struct instantiation to match the optional field added in `src/ui/ipc.rs`.
+- **Verification Summary**:
+  - `cargo build --release && cargo test --all-targets`: Passed 100% green (153 tests passed across 28 test suites, 0 failed).
+  - `node --test tests/js/*.test.js`: Passed 100% green (147 tests passed across 8 test suites, 0 failed).
+  - `cargo clippy --all-targets`: 0 errors, 0 new warnings.
+  - Standalone release binary built: `target/release/typing-tutor.exe` (27.2 MB).
+  - Real browser / Playwright manual verification: 6 screenshots captured and verified in artifact directory `C:\Users\saleh\.gemini\antigravity\brain\4c3c3a8b-a352-4a14-8ef2-3e6ab967e591/`.
+
+

@@ -149,9 +149,9 @@ function createKeyEventCollector() {
       return { strokes: flushed, preventDefault: false, collecting: true };
     }
 
-    if (Array.from(key).length === 1 || LAM_ALEF_KEYS.includes(key)) {
-      flushed.push({ key, code, shiftKey });
-      suppressKeypressForCode = code || '*';
+    if (Array.from(key).length === 1 || LAM_ALEF_KEYS.includes(key) || key === 'Enter') {
+      flushed.push({ key, code: code || (key === 'Enter' ? 'Enter' : ''), shiftKey });
+      suppressKeypressForCode = code || (key === 'Enter' ? 'Enter' : '*');
       return { strokes: flushed, preventDefault: true, collecting: false };
     }
 
@@ -269,6 +269,7 @@ function resolveInputKeyForExercise(e, chars, cursor, currentLanguage) {
   const rawKey = e.key || '';
   const code = e.code || '';
   if (rawKey === ' ' || code === 'Space') return ' ';
+  if (rawKey === 'Enter' || code === 'Enter') return 'Enter';
 
   const safeChars = Array.isArray(chars) ? chars : [];
   const safeCursor = (typeof cursor === 'number' && cursor >= 0) ? cursor : 0;
@@ -344,6 +345,14 @@ function matchKeystroke(chars, cursor, key) {
       return { status: 'error', advance: 0 };
     }
     // Only 1 character left, cannot match 2-character ligature
+    return { status: 'error', advance: 0 };
+  }
+
+  // Enter key for line breaks
+  if (key === 'Enter') {
+    if (chars[cursor] === '\n') {
+      return { status: 'correct', advance: 1 };
+    }
     return { status: 'error', advance: 0 };
   }
 
@@ -633,6 +642,69 @@ function getInitials(name) {
   return res || '?';
 }
 
+/**
+ * Pure exercise text normalizer:
+ * - \r\n and \r -> \n
+ * - trailing spaces before \n removed
+ * - 2+ consecutive \n collapsed to 1
+ * - leading and trailing whitespace of whole text trimmed
+ * @param {string} text
+ * @returns {string}
+ */
+function normalizeExerciseText(text) {
+  if (text === null || text === undefined || typeof text !== 'string') {
+    return '';
+  }
+  return text
+    .replace(/\r\n|\r/g, '\n')
+    .replace(/[ \t]+(?=\n)/g, '')
+    .replace(/\n{2,}/g, '\n')
+    .trim();
+}
+
+/**
+ * Pure repeat target resolver:
+ * Decides reload target strictly from state properties, never from nav tab CSS classes.
+ * @param {object} state
+ * @returns {{ kind: string, id?: any, category?: string, index?: any, key?: string, isSample?: boolean }}
+ */
+function resolveRepeatTarget(state) {
+  if (!state || typeof state !== 'object') {
+    return { kind: 'lesson', id: 1 };
+  }
+  const type = state.currentExerciseType || state.exerciseType || state.kind || state.type || 'lesson';
+
+  if (type === 'test') {
+    const id = state.currentTestId !== undefined ? state.currentTestId : (state.currentLessonId !== undefined ? state.currentLessonId : (state.id !== undefined ? state.id : 1));
+    return { kind: 'test', id };
+  }
+
+  if (type === 'article') {
+    const cat = state.currentArticleCat || state.category || null;
+    const idx = state.currentArticleIdx !== undefined ? state.currentArticleIdx : (state.index !== undefined ? state.index : null);
+    const key = state.currentArticleKey || state.key || (cat && idx !== null ? `${cat}:${idx}` : null);
+    return { kind: 'article', category: cat, index: idx, key };
+  }
+
+  if (type === 'custom-article') {
+    const id = state.currentCustomArticleId || state.customArticleId || state.id || null;
+    return { kind: 'custom-article', id };
+  }
+
+  if (type === 'dictation' || type === 'sample-dictation') {
+    const id = state.currentDictationId !== undefined ? state.currentDictationId : (state.dictationId !== undefined ? state.dictationId : (state.id !== undefined ? state.id : null));
+    const isSample = Boolean(state.isSampleDictation || state.isSample || (typeof id === 'string' && id.startsWith('sample:')));
+    return { kind: 'dictation', id, isSample };
+  }
+
+  if (type === 'weak-keys') {
+    return { kind: 'weak-keys' };
+  }
+
+  const id = state.currentLessonId !== undefined ? state.currentLessonId : (state.lessonId !== undefined ? state.lessonId : (state.id !== undefined ? state.id : 1));
+  return { kind: 'lesson', id };
+}
+
 const TypingCoreApi = {
   LAM_ALEF_KEYS,
   KEY_LABELS_ENGLISH,
@@ -653,7 +725,9 @@ const TypingCoreApi = {
   calculateTypingMetrics,
   formatWpm,
   formatAccuracy,
-  getInitials
+  getInitials,
+  normalizeExerciseText,
+  resolveRepeatTarget
 };
 
 if (typeof module !== 'undefined' && module.exports) {
