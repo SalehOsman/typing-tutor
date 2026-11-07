@@ -124,6 +124,14 @@
     "review": "accepted"
   },
   {
+    "id": "FEAT-17",
+    "title": "Truthful certificates (lesson, stage, course, test) and an achievements certificate",
+    "description": "Pure certificate-core.js module (isPassingSession, computeAchievements, certificateFor, resolveSummaryCertificateRequests) computing earned lesson, stage, course, speed test, and comprehensive trainee achievements certificates strictly from real history records and catalog without unmeasured claims or invented fallback values. Summary modal offers highest earned certificate with switcher for narrower ones; Analytics modal offers Issue Achievements Certificate button (disabled when no passes exist). Full bilingual Arabic and English UI support.",
+    "verification": "cargo build --release && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "cargo build --release && cargo test --all-targets passed: 129 tests passed across 27 Rust suites (100% green) and 61/61 Node.js unit tests in tests/js passed. Standalone release executable built at target/release/typing-tutor.exe."
+  },
+  {
     "id": "GAP-01",
     "category": "quality",
     "behavior": "Windows Arabic 101/102 Ligature (KeyB / Lam-Alef 'لا', 'لآ', 'لأ', 'لإ') keystroke dropping. In app.js, e.key.length === 1 check drops 'لا' because length is 2. Keyboard event handler must accept multi-character ligatures, advance cursor by 2 graphemes, and highlight KeyB on virtual keyboard.",

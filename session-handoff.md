@@ -76,6 +76,67 @@
   - F11: Fixed duplicate display style in preview player container.
   - F12: Updated `tests/js_tests.rs` with `CARGO_MANIFEST_DIR`.
 
+## Quality Gate Verification (FEAT-17: Task 008)
+- **Test Suite**: 27 Rust test suites, 129/129 tests passing (100% green).
+- **Node.js Test Suite**: 61/61 unit tests in `tests/js/` passing (including 12 new test suites in `tests/js/certificate_core.test.js`).
+- **Binary**: Standalone release executable at `target/release/typing-tutor.exe`.
+- **FEAT-17 Core Features Implemented**:
+  - Pure `assets/ui/certificate-core.js` module (`isPassingSession`, `computeAchievements`, `certificateFor`, `resolveSummaryCertificateRequests`) with CommonJS & Browser exports.
+  - Truthful certificates (`lesson`, `stage`, `course`, `test`, and `achievements`) built solely from real session records in `profile.history` without unmeasured claims or invented fallback values.
+  - Summary modal shows the certificate button only when a lesson or speed test session passed (`net_wpm >= target_wpm && accuracy >= 90`), opening the highest earned certificate (`course` > `stage` > `lesson`) with a switcher bar to view narrower ones.
+  - Trainee profile (`#modal-analytics`) includes «إصدار شهادة الإنجازات» (disabled with «لم تُسجَّل إنجازات بعد» when no passes exist).
+
+## How to try it (FEAT-17: Lesson, Stage, and Achievements Certificates)
+
+> **IMPORTANT**: Always set `APPDATA` and `LOCALAPPDATA` to an isolated temp folder when running the desktop app to safeguard the real user profile.
+
+1. **Run the Full Test Suite & Verify Command**:
+   ```powershell
+   cmd /c "cargo build --release && cargo test --all-targets"
+   node --test tests/js
+   ```
+   All 27 Rust test suites (129 tests) and all 61 Node.js unit tests will pass (100% green).
+
+2. **Launch Desktop GUI with a Fresh Trainee in an Isolated Temp Profile**:
+   ```powershell
+   $tempAppDir = Join-Path $env:TEMP ("TypingTutor_TryIt_" + [System.Guid]::NewGuid().ToString())
+   New-Item -ItemType Directory -Force -Path $tempAppDir
+   $env:APPDATA = $tempAppDir
+   $env:LOCALAPPDATA = $tempAppDir
+   .\target\release\typing-tutor.exe
+   ```
+
+3. **Verify Disabled Achievements Button on Fresh Trainee (Zero Passes)**:
+   - Click the chart/analytics icon in the top header to open `سجل أداء وتطور المتدرب` (`#modal-analytics`).
+   - Observe at the bottom that `#btn-analytics-certificate` is **disabled** and displays `لم تُسجَّل إنجازات بعد`.
+   - Close the analytics modal.
+
+4. **See a Lesson Certificate (Lesson 1)**:
+   - Optionally add a new trainee (via the user dropdown -> `+ إضافة متدرب جديد...`) with Target Speed (`الهدف المرجو`) set to `15` WPM for quick testing.
+   - Complete **Lesson 1** (`الدرس 1: صف الارتكاز (أصابع اليدين)`) with `net_wpm >= target_wpm` and `accuracy >= 90%`.
+   - In the Summary Modal, click `🏆 إصدار شهادة الإنجاز`.
+   - Verify the certificate title reads:
+     `شهادة اجتياز الدرس 1: صف الارتكاز (أصابع اليدين) — المرحلة الأولى: صف الارتكاز (الأساسيات)`
+     and shows only the measured speed, accuracy, and date of that pass.
+
+5. **See a Stage Certificate & Hierarchy Switcher (Complete Stage 1 by Passing Lesson 2)**:
+   - Close the certificate and click `الدرس التالي (Enter)` to load **Lesson 2** (`الدرس 2: صف الارتكاز مضافاً لحرفي الألف واللام`), which is the second and final lesson of Stage 1.
+   - Complete **Lesson 2** with `net_wpm >= target_wpm` and `accuracy >= 90%`.
+   - In the Summary Modal, click `🏆 إصدار شهادة الإنجاز`.
+   - Because passing Lesson 2 completed **Stage 1**, the modal automatically opens on the **highest** earned certificate:
+     `شهادة إتمام المرحلة الأولى كاملة: صف الارتكاز (الأساسيات)`
+     displaying a table of Lesson 1 and Lesson 2 with each lesson's best passing speed, best accuracy, and first-pass date.
+   - In the bottom action bar, notice the switcher buttons (`شهادة المرحلة 1` and `شهادة الدرس 2`): click `شهادة الدرس 2` to switch to the narrower Lesson 2 certificate, and click `شهادة المرحلة 1` to switch back to the Stage 1 certificate.
+
+6. **See the Achievements Certificate from the Trainee Profile**:
+   - Close the certificate and summary modals, then open the Trainee Profile / Analytics modal (`#modal-analytics`) from the top header.
+   - Notice the button at the bottom is now enabled and reads `🏆 إصدار شهادة الإنجازات`.
+   - Click `🏆 إصدار شهادة الإنجازات`.
+   - Verify it opens `شهادة الإنجازات التدريبية` showing:
+     - The training period (`فترة التدريب: YYYY-MM-DD ← YYYY-MM-DD`).
+     - Stage 1 marked `✔ مكتملة` with its completion date and passed lessons (Lesson 1 & Lesson 2).
+     - Unfinished Stages 2, 3, and 4 showing the neutral progress line `اجتاز 0 من X دروس` (never worded as an achievement).
+
 ## Quality Gate Verification (FEAT-16: Task 007)
 - **Test Suite**: 26 test suites, 123/123 tests passing (100% green).
 - **Node.js Test Suite**: 49/49 unit tests in `tests/js/` passing.

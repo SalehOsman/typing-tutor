@@ -2744,10 +2744,101 @@ html[dir="ltr"][data-theme="dark"] .nav-dropdown-item.active {
 
 .cert-metrics-band {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
-  margin: 0 auto 28px auto;
-  max-width: 720px;
+  margin: 0 auto 24px auto;
+  max-width: 680px;
+}
+
+.cert-rows-container {
+  max-width: 780px;
+  margin: 0 auto 18px auto;
+  text-align: inherit;
+}
+
+.cert-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.cert-table th,
+.cert-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: inherit;
+  color: #1e293b;
+}
+
+.cert-table th {
+  background: #f1f5f9;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.cert-achievements-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: inherit;
+}
+
+.cert-ach-stage-block {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #f8fafc;
+}
+
+.cert-ach-stage-block.is-completed {
+  border-color: #c9a050;
+  background: #fffdf5;
+}
+
+.cert-ach-stage-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: #1e293b;
+}
+
+.cert-ach-stage-status {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f766e;
+}
+
+.cert-ach-stage-block.is-unfinished .cert-ach-stage-status {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.cert-stage-lessons-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.cert-lesson-pill {
+  font-size: 11px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 2px 8px;
+  color: #334155;
+}
+
+.cert-switcher-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .cert-metric-card {
