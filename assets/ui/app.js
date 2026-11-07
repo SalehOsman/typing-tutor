@@ -12,6 +12,7 @@ let timerInterval = null;
 let isSoundEnabled = true;
 let currentLanguage = "arabic";
 let currentLessonId = 1;
+let currentExerciseType = 'lesson';
 let currentFontSize = 24;
 
 // Audio Context for sound effects with AutoPlay resume handling
@@ -461,11 +462,25 @@ function renderSessionsTable(profile) {
     const mins = Math.floor((h.duration_secs || 0) / 60);
     const secs = Math.round((h.duration_secs || 0) % 60);
     const timeStr = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-    const dateStr = h.timestamp ? h.timestamp.split('T')[0] : 'اليوم';
+    const rawDate = h.date_iso || h.timestamp;
+    const dateStr = rawDate ? rawDate.split('T')[0] : 'اليوم';
+    let displayTitle = h.lesson_title;
+    if (!displayTitle) {
+      if (h.exercise_type && typeof h.exercise_type === 'object') {
+        const typeName = h.exercise_type.type;
+        const num = h.exercise_type.number;
+        if (num && num > 0) {
+          displayTitle = typeName === 'Test' ? `اختبار ${num}` : `الدرس ${num}`;
+        }
+      }
+    }
+    if (!displayTitle) {
+      displayTitle = 'تمرين عام';
+    }
     return `
       <tr>
         <td>${dateStr}</td>
-        <td>${h.lesson_title || 'تمرين عام'}</td>
+        <td>${displayTitle}</td>
         <td style="font-weight:700; color:#0078d4;">${Math.round(h.net_wpm || 0)} ك/د</td>
         <td style="color:${(h.accuracy || 100) >= 95 ? '#107c41' : '#d83b01'}; font-weight:600;">${Math.round(h.accuracy || 100)}%</td>
         <td>${timeStr}</td>
@@ -1146,6 +1161,7 @@ function loadLesson(num) {
   exitGameMode();
   closeAllDropdowns();
   setActiveNavTab('nav-tab-lessons');
+  currentExerciseType = 'lesson';
   currentLessonId = num;
   const isAr = currentLanguage === "arabic";
   const titleEl = document.getElementById('exercise-title');
@@ -1528,14 +1544,22 @@ function checkCompletion(forceFinish = false) {
 
 function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
   const profile = getActiveProfile();
+  const isLesson = currentExerciseType === 'lesson';
+  const isTest = currentExerciseType === 'test' || document.getElementById('nav-tab-tests')?.classList.contains('active') || false;
+  const lessonId = (isLesson || isTest) ? (currentLessonId || null) : null;
+  const titleEl = document.getElementById('exercise-title');
+  const lessonTitle = titleEl ? titleEl.textContent.trim() : (isTest ? 'اختبار' : 'تمرين');
+  const nowIso = new Date().toISOString();
+
   const session = {
-    lesson_id: currentLessonId,
-    lesson_title: document.getElementById('exercise-title')?.textContent || 'تمرين',
+    lesson_id: lessonId,
+    lesson_title: lessonTitle,
     duration_secs: durationSecs,
     net_wpm: netWpm,
     gross_wpm: grossWpm,
     accuracy: accuracy,
-    timestamp: new Date().toISOString()
+    date_iso: nowIso,
+    timestamp: nowIso
   };
 
   profile.history = profile.history || [];
@@ -1549,12 +1573,15 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
   sendIpc({
     action: "SaveSessionResult",
     payload: {
+      lesson_id: lessonId,
+      lesson_title: lessonTitle,
+      date_iso: nowIso,
       wpm: grossWpm,
       net_wpm: netWpm,
       accuracy: accuracy,
       errors: errorKeystrokes,
       duration_seconds: durationSecs,
-      is_test: document.getElementById('nav-tab-tests')?.classList.contains('active') || false
+      is_test: isTest
     }
   });
 
@@ -1622,6 +1649,7 @@ function startWeakKeysDrillFromSummary() {
 
 function startWeakKeysDrill() {
   closeAllDropdowns();
+  currentExerciseType = 'weak-keys';
   const user = (profileStore && profileStore.active_user) || 'default';
   const storageKey = 'user_mistakes_' + user;
   let mistakes = {};
@@ -1815,6 +1843,7 @@ function loadCustomArticle(id) {
   exitGameMode();
   closeAllDropdowns();
   setActiveNavTab('nav-tab-articles');
+  currentExerciseType = 'custom-article';
   const titleEl = document.getElementById('exercise-title');
   if (titleEl) titleEl.textContent = `مقال مخصص: ${art.title}`;
   currentText = art.text;
@@ -1948,6 +1977,7 @@ function loadCustomDictation(id) {
   exitGameMode();
   closeAllDropdowns();
   setActiveNavTab('nav-tab-dictation');
+  currentExerciseType = 'custom-dictation';
   currentDictationId = id;
   const titleEl = document.getElementById('exercise-title');
   if (titleEl) titleEl.textContent = `إملاء صوتي مخصص: ${dict.title}`;
@@ -2065,6 +2095,7 @@ function loadTest(num) {
   exitGameMode();
   closeAllDropdowns();
   setActiveNavTab('nav-tab-tests');
+  currentExerciseType = 'test';
   currentLessonId = num;
   const isAr = currentLanguage === 'arabic';
   const titleEl = document.getElementById('exercise-title');
@@ -2087,6 +2118,7 @@ function loadArticle(cat, idx) {
   exitGameMode();
   closeAllDropdowns();
   setActiveNavTab('nav-tab-articles');
+  currentExerciseType = 'article';
   const isEn = (currentLanguage === 'english');
   const articlesSource = isEn ? ENGLISH_ARTICLES : ARABIC_ARTICLES;
   const catObj = articlesSource[cat] || articlesSource[Object.keys(articlesSource)[0]];
@@ -2267,6 +2299,7 @@ function loadDictation(id) {
   exitGameMode();
   closeAllDropdowns();
   setActiveNavTab('nav-tab-dictation');
+  currentExerciseType = 'dictation';
   const isEn = (currentLanguage === 'english');
   const dictSource = isEn ? ENGLISH_DICTATIONS : ARABIC_DICTATIONS;
   const defaultId = isEn ? 'ENGDICT1' : 'ARBDICT1';

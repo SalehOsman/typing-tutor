@@ -1,14 +1,15 @@
-use crate::model::profile::ProfileStore;
+use crate::model::profile::{LoadStatus, ProfileStore};
 use crate::storage::{
     get_legacy_webview2_candidates, migrate_webview2_dir, prepare_data_dir,
     should_allow_profile_save, APP_DIR_NAME, LEGACY_APP_DIR_NAME, PROFILES_FILE_NAME,
 };
 use crate::ui::assets_embed::EmbeddedAssets;
-use crate::ui::ipc::{handle_ipc_message, IpcRequest};
+use crate::ui::ipc::{handle_ipc_message, IpcRequest, IpcResponse};
 use std::borrow::Cow;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tao::{
     event::{Event, StartCause, WindowEvent},
@@ -16,6 +17,149 @@ use tao::{
     window::WindowBuilder,
 };
 use wry::{WebContext, WebViewBuilder};
+
+#[derive(Debug, Clone)]
+pub struct ResolvedAsset {
+    pub bytes: Cow<'static, [u8]>,
+    pub mime: &'static str,
+}
+
+pub fn get_mime_type(file_name: &str) -> &'static str {
+    let lower = file_name.to_lowercase();
+    if lower.ends_with(".html") {
+        "text/html; charset=utf-8"
+    } else if lower.ends_with(".css") {
+        "text/css; charset=utf-8"
+    } else if lower.ends_with(".js") {
+        "application/javascript; charset=utf-8"
+    } else if lower.ends_with(".svg") {
+        "image/svg+xml"
+    } else if lower.ends_with(".ttf") {
+        "font/ttf"
+    } else if lower.ends_with(".woff2") {
+        "font/woff2"
+    } else if lower.ends_with(".png") {
+        "image/png"
+    } else if lower.ends_with(".wav") {
+        "audio/wav"
+    } else if lower.ends_with(".mp3") {
+        "audio/mpeg"
+    } else if lower.ends_with(".json") {
+        "application/json; charset=utf-8"
+    } else {
+        "application/octet-stream"
+    }
+}
+
+fn percent_decode(s: &str) -> Option<String> {
+    let mut bytes = Vec::with_capacity(s.len());
+    let mut chars = s.as_bytes().iter().copied();
+    while let Some(b) = chars.next() {
+        if b == b'%' {
+            let h1 = chars.next()?;
+            let h2 = chars.next()?;
+            let v1 = match h1 {
+                b'0'..=b'9' => h1 - b'0',
+                b'a'..=b'f' => h1 - b'a' + 10,
+                b'A'..=b'F' => h1 - b'A' + 10,
+                _ => return None,
+            };
+            let v2 = match h2 {
+                b'0'..=b'9' => h2 - b'0',
+                b'a'..=b'f' => h2 - b'a' + 10,
+                b'A'..=b'F' => h2 - b'A' + 10,
+                _ => return None,
+            };
+            bytes.push((v1 << 4) | v2);
+        } else {
+            bytes.push(b);
+        }
+    }
+    String::from_utf8(bytes).ok()
+}
+
+pub fn resolve_asset(
+    uri_path: &str,
+    is_debug: bool,
+    exe_dir: Option<&Path>,
+) -> Option<ResolvedAsset> {
+    // Percent-decode first
+    let decoded = percent_decode(uri_path)?;
+
+    // Reject null bytes, drive letters, backslashes, absolute paths, and ..
+    if decoded.contains('\0') || decoded.contains('\\') || decoded.contains("..") {
+        return None;
+    }
+
+    // Clean leading slashes
+    let clean_path = decoded.trim_start_matches('/');
+    if clean_path.contains("..") || (clean_path.len() >= 2 && clean_path.as_bytes()[1] == b':') {
+        return None;
+    }
+
+    let target_file = if clean_path.is_empty() {
+        "index.html"
+    } else {
+        clean_path
+    };
+
+    // Check path segments for .. or empty or .
+    for segment in target_file.split('/') {
+        if segment == ".." || segment == "." || segment.is_empty() {
+            return None;
+        }
+    }
+
+    let mime = get_mime_type(target_file);
+
+    // In debug mode ONLY, allow disk lookups for hot editing
+    if is_debug {
+        // 1. Try local assets/ui
+        let local_path = PathBuf::from("assets").join("ui").join(target_file);
+        if local_path.is_file() {
+            if let Ok(bytes) = fs::read(&local_path) {
+                return Some(ResolvedAsset {
+                    bytes: Cow::Owned(bytes),
+                    mime,
+                });
+            }
+        }
+
+        // Fallback for direct assets folder (e.g. assets/audio)
+        let direct_assets_path = PathBuf::from("assets").join(target_file);
+        if direct_assets_path.is_file() {
+            if let Ok(bytes) = fs::read(&direct_assets_path) {
+                return Some(ResolvedAsset {
+                    bytes: Cow::Owned(bytes),
+                    mime,
+                });
+            }
+        }
+
+        // 2. Try next to exe
+        if let Some(parent) = exe_dir {
+            let exe_local = parent.join("assets").join("ui").join(target_file);
+            if exe_local.is_file() {
+                if let Ok(bytes) = fs::read(&exe_local) {
+                    return Some(ResolvedAsset {
+                        bytes: Cow::Owned(bytes),
+                        mime,
+                    });
+                }
+            }
+        }
+    }
+
+    // In release mode (and as fallback in debug mode), check embedded assets only
+    if let Some(asset) = EmbeddedAssets::get(target_file) {
+        return Some(ResolvedAsset {
+            bytes: Cow::from(asset.data),
+            mime,
+        });
+    }
+
+    None
+}
 
 fn get_appdata_paths() -> (PathBuf, PathBuf, bool) {
     let base = env::var("APPDATA")
@@ -73,10 +217,18 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
         .with_inner_size(tao::dpi::LogicalSize::new(1240.0, 840.0))
         .build(&event_loop)?;
 
-    let (profiles_path, webview2_dir, allow_save) = get_appdata_paths();
+    let (profiles_path, webview2_dir, initial_allow_save) = get_appdata_paths();
     let mut web_context = WebContext::new(Some(webview2_dir));
 
-    let initial_store = ProfileStore::load_or_default(&profiles_path);
+    let (initial_store, load_status) = ProfileStore::load_or_default_with_status(&profiles_path);
+    let mut allow_save = initial_allow_save;
+    if matches!(load_status, LoadStatus::TransientIoError { .. }) {
+        allow_save = false;
+        eprintln!(
+            "Warning: profiles.json could not be read due to an I/O error. Saves blocked for this session to protect user data."
+        );
+    }
+
     let store_json = serde_json::to_string(&initial_store).unwrap_or_else(|_| "{}".to_string());
     let init_script = format!("window.__INITIAL_PROFILE_STORE__ = {};", store_json);
 
@@ -84,116 +236,56 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
     let store_for_ipc = Arc::clone(&store_lock);
     let store_path_for_ipc = profiles_path.clone();
 
+    let blocked_logged = Arc::new(AtomicBool::new(false));
+    let blocked_logged_ipc = Arc::clone(&blocked_logged);
+
     let _webview = WebViewBuilder::new_with_web_context(&mut web_context)
         .with_custom_protocol("app".into(), move |_webview, req| {
             let path = req.uri().path();
-            let clean_path = path.trim_start_matches('/');
-            let target_file = if clean_path.is_empty() { "index.html" } else { clean_path };
+            let is_debug = cfg!(debug_assertions);
+            let exe_dir = env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf()));
 
-            let mime = if target_file.ends_with(".html") {
-                "text/html; charset=utf-8"
-            } else if target_file.ends_with(".css") {
-                "text/css; charset=utf-8"
-            } else if target_file.ends_with(".js") {
-                "application/javascript; charset=utf-8"
-            } else if target_file.ends_with(".svg") {
-                "image/svg+xml"
-            } else if target_file.ends_with(".ttf") {
-                "font/ttf"
-            } else if target_file.ends_with(".woff2") {
-                "font/woff2"
-            } else if target_file.ends_with(".png") {
-                "image/png"
-            } else if target_file.ends_with(".wav") || target_file.ends_with(".WAV") {
-                "audio/wav"
-            } else if target_file.ends_with(".mp3") {
-                "audio/mpeg"
-            } else if target_file.ends_with(".json") {
-                "application/json; charset=utf-8"
-            } else {
-                "application/octet-stream"
-            };
-
-            // 1. Try local disk path first (allows hot editing in development)
-            let local_path = PathBuf::from("assets").join("ui").join(target_file);
-            if local_path.exists() {
-                if let Ok(bytes) = fs::read(&local_path) {
-                    let len = bytes.len().to_string();
-                    return wry::http::Response::builder()
-                        .header("Content-Type", mime)
+            match resolve_asset(path, is_debug, exe_dir.as_deref()) {
+                Some(asset) => {
+                    let len = asset.bytes.len().to_string();
+                    wry::http::Response::builder()
+                        .header("Content-Type", asset.mime)
                         .header("Content-Length", len)
                         .header("Accept-Ranges", "bytes")
                         .header("Access-Control-Allow-Origin", "*")
-                        .body(Cow::Owned(bytes))
-                        .unwrap();
+                        .body(asset.bytes)
+                        .unwrap()
                 }
+                None => wry::http::Response::builder()
+                    .status(wry::http::StatusCode::NOT_FOUND)
+                    .body(Cow::from("404 Not Found".as_bytes()))
+                    .unwrap(),
             }
-
-            // Fallback for direct assets folder (e.g. assets/audio)
-            let direct_assets_path = PathBuf::from("assets").join(target_file);
-            if direct_assets_path.exists() {
-                if let Ok(bytes) = fs::read(&direct_assets_path) {
-                    let len = bytes.len().to_string();
-                    return wry::http::Response::builder()
-                        .header("Content-Type", mime)
-                        .header("Content-Length", len)
-                        .header("Accept-Ranges", "bytes")
-                        .header("Access-Control-Allow-Origin", "*")
-                        .body(Cow::Owned(bytes))
-                        .unwrap();
-                }
-            }
-
-            // 2. Try next to exe
-            if let Ok(exe) = env::current_exe() {
-                if let Some(parent) = exe.parent() {
-                    let exe_local = parent.join("assets").join("ui").join(target_file);
-                    if exe_local.exists() {
-                        if let Ok(bytes) = fs::read(&exe_local) {
-                            let len = bytes.len().to_string();
-                            return wry::http::Response::builder()
-                                .header("Content-Type", mime)
-                                .header("Content-Length", len)
-                                .header("Accept-Ranges", "bytes")
-                                .header("Access-Control-Allow-Origin", "*")
-                                .body(Cow::Owned(bytes))
-                                .unwrap();
-                        }
-                    }
-                }
-            }
-
-            // 3. Fall back to embedded assets bundled into the binary
-            if let Some(asset) = EmbeddedAssets::get(target_file) {
-                let len = asset.data.len().to_string();
-                return wry::http::Response::builder()
-                    .header("Content-Type", mime)
-                    .header("Content-Length", len)
-                    .header("Accept-Ranges", "bytes")
-                    .header("Access-Control-Allow-Origin", "*")
-                    .body(Cow::from(asset.data))
-                    .unwrap();
-            }
-
-            wry::http::Response::builder()
-                .status(wry::http::StatusCode::NOT_FOUND)
-                .body(Cow::from("404 Not Found".as_bytes()))
-                .unwrap()
         })
         .with_url("app://localhost/index.html")
         .with_initialization_script(&init_script)
         .with_ipc_handler(move |req: wry::http::Request<String>| {
             let msg = req.body();
-            if let Ok(ipc_req) = serde_json::from_str::<IpcRequest>(msg) {
-                if let Ok(mut store) = store_for_ipc.lock() {
-                    let _ = handle_ipc_message(&mut store, ipc_req);
-                    if allow_save {
-                        let _ = store.save_atomic(&store_path_for_ipc);
-                    } else {
-                        eprintln!(
-                            "Warning: Profile saving blocked because migration from legacy profiles failed. Legacy data preserved."
-                        );
+            match serde_json::from_str::<IpcRequest>(msg) {
+                Ok(ipc_req) => {
+                    if let Ok(mut store) = store_for_ipc.lock() {
+                        let res = handle_ipc_message(&mut store, ipc_req);
+                        if let IpcResponse::Error(err) = res {
+                            eprintln!("Error handling IPC message: {}", err);
+                        }
+                        if allow_save {
+                            if let Err(e) = store.save_atomic(&store_path_for_ipc) {
+                                eprintln!("Failed to save profile store atomically: {}", e);
+                            }
+                        } else if !blocked_logged_ipc.swap(true, Ordering::SeqCst) {
+                            eprintln!(
+                                "Warning: Profile saving blocked because migration from legacy profiles failed or file is unreadable. Legacy data preserved."
+                            );
+                        }
                     }
+                }
+                Err(err) => {
+                    eprintln!("Failed to parse IPC message: {}", err);
                 }
             }
         })

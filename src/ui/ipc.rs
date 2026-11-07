@@ -139,9 +139,12 @@ pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcRespo
             duration_seconds,
             is_test,
         } => {
-            let num = lesson_id.unwrap_or(1);
+            let (num, stored_id) = match lesson_id {
+                Some(id) => (id, Some(id)),
+                None => (0, None),
+            };
             let date = date_iso.unwrap_or_else(current_timestamp_iso);
-            let title = lesson_title.clone();
+            let title = lesson_title;
             let record = SessionRecord {
                 exercise_type: if is_test {
                     ExerciseType::Test { number: num }
@@ -150,7 +153,7 @@ pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcRespo
                 },
                 date_iso: date.clone(),
                 timestamp: Some(date),
-                lesson_id: Some(num),
+                lesson_id: stored_id,
                 lesson_title: title,
                 duration_secs: duration_seconds,
                 gross_wpm: wpm,

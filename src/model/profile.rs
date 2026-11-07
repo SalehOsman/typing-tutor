@@ -1,6 +1,30 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum LoadStatus {
+    LoadedValid,
+    NotFound,
+    Corrupted {
+        quarantined_as: PathBuf,
+        recovered_from_bak: bool,
+    },
+    TransientIoError {
+        error: String,
+        recovered_from_bak: bool,
+    },
+}
+
+fn read_valid_store<P: AsRef<Path>>(path: P) -> Option<ProfileStore> {
+    let content = fs::read_to_string(path).ok()?;
+    let store = serde_json::from_str::<ProfileStore>(&content).ok()?;
+    if !store.profiles.is_empty() {
+        Some(store)
+    } else {
+        None
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
@@ -110,7 +134,7 @@ impl UserProfile {
 
     pub fn add_record(&mut self, record: SessionRecord) {
         if let ExerciseType::Lesson { number } = record.exercise_type {
-            if !self.completed_lessons.contains(&number) {
+            if number > 0 && !self.completed_lessons.contains(&number) {
                 self.completed_lessons.push(number);
                 self.completed_lessons.sort_unstable();
             }
@@ -191,55 +215,27 @@ impl ProfileStore {
 
     pub fn load_or_create<P: AsRef<Path>>(path: P) -> Self {
         let path_ref = path.as_ref();
-        if path_ref.exists() {
-            if let Ok(content) = fs::read_to_string(path_ref) {
-                if let Ok(store) = serde_json::from_str::<ProfileStore>(&content) {
-                    if !store.profiles.is_empty() {
-                        return store;
-                    }
-                }
-            }
-        }
-
-        // Check for legacy single profile.json in same parent folder
-        if let Some(parent) = path_ref.parent() {
-            let legacy_path = parent.join("profile.json");
-            if legacy_path.exists() {
-                if let Ok(single_profile) = UserProfile::load_from_file(&legacy_path) {
-                    let store = ProfileStore {
-                        active_user: single_profile.name.clone(),
-                        profiles: vec![single_profile],
-                    };
-                    let _ = store.save_atomic(path_ref);
-                    let _ = fs::rename(&legacy_path, parent.join("profile.json.bak"));
-                    return store;
-                }
-            }
-        }
-
-        let store = Self::new();
+        let store = Self::load_or_default(path_ref);
         let _ = store.save_atomic(path_ref);
         store
     }
 
-    /// Loads a ProfileStore from the given path, or migrates a same-folder legacy profile.json.
-    /// If neither exists, returns a fresh default ProfileStore in-memory without saving it to disk.
-    /// This prevents writing an empty store when migration from legacy directories fails or has
-    /// not yet occurred.
-    pub fn load_or_default<P: AsRef<Path>>(path: P) -> Self {
+    /// Loads a ProfileStore from the given path along with the outcome status.
+    /// If reading profiles.json fails due to an I/O error (e.g. file lock or permissions),
+    /// the file is NOT quarantined (bytes may be valid) and TransientIoError is reported.
+    /// If the file is read but invalid JSON or has empty profiles, it is quarantined to
+    /// profiles.json.corrupted.<unix_seconds> and restored from .bak if valid.
+    pub fn load_or_default_with_status<P: AsRef<Path>>(path: P) -> (Self, LoadStatus) {
         let path_ref = path.as_ref();
-        if path_ref.exists() {
-            if let Ok(content) = fs::read_to_string(path_ref) {
-                if let Ok(store) = serde_json::from_str::<ProfileStore>(&content) {
-                    if !store.profiles.is_empty() {
-                        return store;
-                    }
-                }
-            }
-        }
+        let parent = path_ref.parent().unwrap_or(Path::new("."));
+        let file_name = path_ref
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("profiles.json");
+        let bak_path = parent.join(format!("{}.bak", file_name));
 
-        // Check for legacy single profile.json in same parent folder
-        if let Some(parent) = path_ref.parent() {
+        if !path_ref.exists() {
+            // Check legacy profile.json in same parent folder if present
             let legacy_path = parent.join("profile.json");
             if legacy_path.exists() {
                 if let Ok(single_profile) = UserProfile::load_from_file(&legacy_path) {
@@ -249,38 +245,149 @@ impl ProfileStore {
                     };
                     let _ = store.save_atomic(path_ref);
                     let _ = fs::rename(&legacy_path, parent.join("profile.json.bak"));
-                    return store;
+                    return (store, LoadStatus::NotFound);
+                }
+            }
+            return (Self::new(), LoadStatus::NotFound);
+        }
+
+        match fs::read_to_string(path_ref) {
+            Ok(content) => match serde_json::from_str::<ProfileStore>(&content) {
+                Ok(store) if !store.profiles.is_empty() => (store, LoadStatus::LoadedValid),
+                _ => {
+                    let unix_secs = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0);
+                    let mut quarantine_path =
+                        parent.join(format!("{}.corrupted.{}", file_name, unix_secs));
+                    let mut suffix = 1;
+                    while quarantine_path.exists() {
+                        quarantine_path =
+                            parent.join(format!("{}.corrupted.{}.{}", file_name, unix_secs, suffix));
+                        suffix += 1;
+                    }
+                    let _ = fs::rename(path_ref, &quarantine_path);
+
+                    if let Some(bak_store) = read_valid_store(&bak_path) {
+                        (
+                            bak_store,
+                            LoadStatus::Corrupted {
+                                quarantined_as: quarantine_path,
+                                recovered_from_bak: true,
+                            },
+                        )
+                    } else {
+                        (
+                            Self::new(),
+                            LoadStatus::Corrupted {
+                                quarantined_as: quarantine_path,
+                                recovered_from_bak: false,
+                            },
+                        )
+                    }
+                }
+            },
+            Err(e) => {
+                let err_msg = e.to_string();
+                if let Some(bak_store) = read_valid_store(&bak_path) {
+                    (
+                        bak_store,
+                        LoadStatus::TransientIoError {
+                            error: err_msg,
+                            recovered_from_bak: true,
+                        },
+                    )
+                } else {
+                    (
+                        Self::new(),
+                        LoadStatus::TransientIoError {
+                            error: err_msg,
+                            recovered_from_bak: false,
+                        },
+                    )
                 }
             }
         }
+    }
 
-        Self::new()
+    /// Loads a ProfileStore from the given path, or migrates a same-folder legacy profile.json.
+    /// If neither exists, returns a fresh default ProfileStore in-memory without saving it to disk.
+    pub fn load_or_default<P: AsRef<Path>>(path: P) -> Self {
+        Self::load_or_default_with_status(path).0
     }
 
     pub fn save_atomic<P: AsRef<Path>>(&self, path: P) -> std::io::Result<()> {
         let path_ref = path.as_ref();
-        if let Some(parent) = path_ref.parent() {
-            fs::create_dir_all(parent)?;
-        }
+        let parent = path_ref.parent().unwrap_or(Path::new("."));
+        fs::create_dir_all(parent)?;
 
         let json = serde_json::to_string_pretty(self)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
 
-        let tmp_path = path_ref.with_extension(format!(
-            "tmp.{}",
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(12345)
-        ));
+        let file_name = path_ref
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("profiles.json");
 
-        fs::write(&tmp_path, json)?;
+        let pid = std::process::id();
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(12345);
 
-        // Windows-safe atomic replacement: remove destination first if it exists
-        if path_ref.exists() {
-            let _ = fs::remove_file(path_ref);
+        let tmp_path = parent.join(format!(".{}.tmp.{}.{}", file_name, pid, nanos));
+
+        // Write and sync_all temp file
+        {
+            use std::io::Write;
+            let mut file = match fs::File::create(&tmp_path) {
+                Ok(f) => f,
+                Err(e) => {
+                    let _ = fs::remove_file(&tmp_path);
+                    return Err(e);
+                }
+            };
+            if let Err(e) = file.write_all(json.as_bytes()) {
+                drop(file);
+                let _ = fs::remove_file(&tmp_path);
+                return Err(e);
+            }
+            if let Err(e) = file.sync_all() {
+                drop(file);
+                let _ = fs::remove_file(&tmp_path);
+                return Err(e);
+            }
         }
-        fs::rename(&tmp_path, path_ref)
+
+        // Before replacing, if path currently holds a valid store, copy it to <file_name>.bak
+        // Write backup via temp file + atomic rename so a crash never leaves a half-written .bak
+        // Failure to write .bak must NOT block the real save (log to stderr and continue)
+        if read_valid_store(path_ref).is_some() {
+            let bak_path = parent.join(format!("{}.bak", file_name));
+            let bak_tmp = parent.join(format!(".{}.bak.tmp.{}.{}", file_name, pid, nanos));
+            let backup_res = (|| -> std::io::Result<()> {
+                fs::copy(path_ref, &bak_tmp)?;
+                fs::rename(&bak_tmp, &bak_path)?;
+                Ok(())
+            })();
+            if let Err(e) = backup_res {
+                let _ = fs::remove_file(&bak_tmp);
+                eprintln!(
+                    "Warning: failed to create profile backup {}: {}",
+                    bak_path.display(),
+                    e
+                );
+            }
+        }
+
+        // Atomically replace destination (never delete destination first)
+        if let Err(e) = fs::rename(&tmp_path, path_ref) {
+            let _ = fs::remove_file(&tmp_path);
+            return Err(e);
+        }
+
+        Ok(())
     }
 
     pub fn get_active_profile(&self) -> Option<&UserProfile> {
