@@ -582,6 +582,18 @@ function calculateTypingMetrics({ totalKeystrokes = 0, correctKeystrokes = 0, er
   };
 }
 
+function formatWpm(wpm) {
+  const num = Number(wpm);
+  if (!Number.isFinite(num)) return 0;
+  return Math.round(num);
+}
+
+function formatAccuracy(acc) {
+  const num = Number(acc);
+  if (!Number.isFinite(num)) return 0;
+  return Math.round(num);
+}
+
 const TypingCoreApi = {
   LAM_ALEF_KEYS,
   KEY_LABELS_ENGLISH,
@@ -599,7 +611,9 @@ const TypingCoreApi = {
   isCharForLanguage,
   filterWeakKeysByLanguage,
   buildWeakKeysDrill,
-  calculateTypingMetrics
+  calculateTypingMetrics,
+  formatWpm,
+  formatAccuracy
 };
 
 if (typeof module !== 'undefined' && module.exports) {

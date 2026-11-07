@@ -1,5 +1,55 @@
 # Session Handoff - مدرب الطباعة (Arabic Typing Tutor)
 
+## Quality Gate Verification (FEAT-19: Task 011)
+- **Branch**: `feature/FEAT-19`
+- **Node.js Test Suite**: 101/101 tests passing (100% green) across all suites in `tests/js/`.
+- **Rust Test Suite**: 147/147 tests passing (100% green) across all 27 test suites (`cargo test --all-targets`).
+- **Embedded Assets**: Verified in `tests/embedded_assets_tests.rs` (embedding `i18n-core.js`, `i18n/ar.json`, and `i18n/en.json`).
+- **Release Binary**: Standalone optimized executable built cleanly at `target/release/typing-tutor.exe`.
+- **Clippy**: 0 errors, 0 new warnings on `cargo clippy --all-targets`.
+- **Key Features Implemented**:
+  1. **i18n Core Engine (`assets/ui/i18n-core.js`)**:
+     - Strict IIFE exporting `I18nCore.createTranslator(primaryDict, fallbackDict)` and `I18nCore.detectDefaultLanguage(navigatorLanguages)`.
+     - Supports `{param}` placeholder substitution with safe retention of unbound tokens.
+     - Detects Arabic variants (`ar`, `ar-SA`, `ar-EG`) and defaults non-Arabic or empty lists to `'en'`.
+  2. **Bilingual Dictionaries (`assets/ui/i18n/ar.json` & `assets/ui/i18n/en.json`)**:
+     - 104 flat key-value pairs with 100% strict key parity and no empty strings.
+     - Covers titlebar, navigation tabs, dropdown actions/searches, timer options, custom article badges, pace racer, stats bar, and all curriculum stages, lessons, and tests.
+  3. **UI Language Setting & Direction Control**:
+     - Settings Preferences contains "Interface language / لغة الواجهة" selector (`#select-ui-language`).
+     - Stored in `localStorage.getItem('ui_language')` with fallback to `I18nCore.detectDefaultLanguage`.
+     - Switching updates `<html lang>` and `<html dir>` (`ar` -> `rtl`, `en` -> `ltr`) immediately without requiring app reload.
+     - Physical keyboard and hands layout invariance preserved (`#keyboard-view`, `.keyboard-card`, `.kbd-row`, and `.guide-section` enforce `dir="ltr"` and `direction: ltr !important`).
+  4. **Decoupled Training Language & UI Language**:
+     - UI language completely isolated from training language.
+     - Navigation tabs, curriculum and custom dropdowns, timer buttons, and action buttons follow active UI language.
+     - Training language toggle tooltip adapts dynamically to both training and UI languages (`updateTrainingLangToggleTooltip()`).
+  5. **Requirement E (Reviewer Checkpoint Resolution)**:
+     - Centralized formatting helpers `formatWpm(x)` and `formatAccuracy(x)` in `assets/ui/typing-core.js`.
+     - Applied to all UI display sites (stats bar, modal summary, trainee headers, analytics badges/tables, pace racer).
+     - Decimal numbers are never displayed on finished or active stats.
+     - Unrounded float math preserved in `calculateTypingMetrics` and `CertificateCore.isPassingSession` to protect strict pass gating against fractional threshold cheating.
+
+### How to Try It
+```powershell
+# 1. Run Node.js test suites
+node --test tests/js/*.test.js
+
+# 2. Run Rust test suites
+cargo test --all-targets
+
+# 3. Build and launch release app
+cargo build --release
+.\target\release\typing-tutor.exe
+```
+In the GUI:
+- Open Settings (gear icon) -> Preferences tab -> change Interface language to English. Notice instantaneous switch to LTR, all navigation tabs, menus, pace racer, and stats labels switch to English.
+- Notice keyboard view and hands stay strictly LTR.
+- Toggle training language (globe icon). Notice training text switches to English while interface stays in English (or vice versa).
+- Complete a lesson: notice Net WPM, Gross WPM, and Accuracy in the stats bar and summary modal are displayed as clean rounded integers with no decimal points.
+
+---
+
 ## Summary of Accomplishments & Newly Implemented Features
 
 ### 1. Comprehensive Settings & Content Hub (شاشة الإعدادات الشاملة وإدارة المحتوى)

@@ -17,6 +17,8 @@ const {
   combineCollectedKeypressChars,
   collectKeyEventsToKeystrokes,
   createKeyEventCollector,
+  formatWpm,
+  formatAccuracy,
   LAM_ALEF_KEYS
 } = typingCore;
 
@@ -652,3 +654,32 @@ test('test_stateful_key_event_collector_sequences_and_stray_keypress', async () 
   assert.deepStrictEqual(rStray.strokes, [{ key: 'ك', code: 'Semicolon', shiftKey: false }]);
   assert.strictEqual(rStray.preventDefault, true);
 });
+
+/* ==========================================================================
+   H. Display Formatting of Speed & Accuracy (Requirement E)
+   ========================================================================== */
+
+test('test_format_wpm_rounds_and_handles_edge_cases', () => {
+  assert.strictEqual(typeof formatWpm, 'function', 'formatWpm must be exported');
+  assert.strictEqual(formatWpm(16.400277970813065), 16);
+  assert.strictEqual(formatWpm(28.908964558721333), 29);
+  assert.strictEqual(formatWpm(29.5), 30);
+  assert.strictEqual(formatWpm(0), 0);
+  assert.strictEqual(formatWpm(null), 0);
+  assert.strictEqual(formatWpm(undefined), 0);
+  assert.strictEqual(formatWpm(NaN), 0);
+  assert.strictEqual(formatWpm('25.4'), 25);
+});
+
+test('test_format_accuracy_rounds_and_handles_edge_cases', () => {
+  assert.strictEqual(typeof formatAccuracy, 'function', 'formatAccuracy must be exported');
+  assert.strictEqual(formatAccuracy(98.6), 99);
+  assert.strictEqual(formatAccuracy(89.4), 89);
+  assert.strictEqual(formatAccuracy(89.5), 90);
+  assert.strictEqual(formatAccuracy(100), 100);
+  assert.strictEqual(formatAccuracy(null), 0);
+  assert.strictEqual(formatAccuracy(undefined), 0);
+  assert.strictEqual(formatAccuracy(NaN), 0);
+  assert.strictEqual(formatAccuracy('95.2'), 95);
+});
+

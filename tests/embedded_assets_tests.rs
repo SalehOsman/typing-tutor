@@ -12,6 +12,12 @@ fn test_embedded_assets_load() {
     assert!(typing_core.is_some(), "typing-core.js must be embedded");
     let cert_core = EmbeddedAssets::get("certificate-core.js");
     assert!(cert_core.is_some(), "certificate-core.js must be embedded");
+    let i18n_core = EmbeddedAssets::get("i18n-core.js");
+    assert!(i18n_core.is_some(), "i18n-core.js must be embedded");
+    let i18n_ar = EmbeddedAssets::get("i18n/ar.json");
+    assert!(i18n_ar.is_some(), "i18n/ar.json must be embedded");
+    let i18n_en = EmbeddedAssets::get("i18n/en.json");
+    assert!(i18n_en.is_some(), "i18n/en.json must be embedded");
     assert!(
         EmbeddedAssets::get("sounds/mechanical.wav").is_some(),
         "sounds/mechanical.wav must be embedded"
