@@ -124,34 +124,41 @@
 
 ### 5.2 English — Beginner (letters)
 
-> **Updated 2026-11-08:** order checked against the standard home-row-first sequence used by
-> TypingClub ("Typing Jungle") and other established tutors (f j → d k → s l → a ; → g h, then top row,
-> bottom row, numbers, symbols). Lesson 9 is split so no lesson introduces more than four keys.
-> Only the order is taken from these references; all exercise texts are original.
+> **Updated 2026-11-08:** order taken from TypingClub "Typing Jungle" (checked in the course outline on
+> typingclub.com): two keys per lesson — home row f j, d k, s l, a ;, g h; top row t y, r u, e i, w o, q p;
+> bottom row v m, c ,, z n, x b; then capitals with Shift, punctuation, numbers. Only the order is taken;
+> all exercise texts are original.
 
 Finger map from `ENGLISH_MAPPINGS`.
 
-| # | Unit | New keys | Fingers | Possible words |
-|---|---|---|---|---|
-| 0 | Introduction | — | — | — |
-| 1 | Home row | `f j d k` | indexes, middles | (letter groups only) |
-| 2 | Home row | `s l a ;` | rings, pinkies | ask lad sad fall salad |
-| 3 | Home row | `g h` | index stretches | glad flash half dash |
-| 4 | Top row | `e i` | middles | idea fields like |
-| 5 | Top row | `r u` | indexes | rule sugar dear |
-| 6 | Top row | `t y` | index stretches | they try yet |
-| 7 | Top row | `w o q p` | rings, pinkies | power word quiet |
-| 8 | Bottom row | `v m c ,` | index, middle | come move voice |
-| 9 | Bottom row | `b n` | index stretches | bank been brave |
-| 10 | Bottom row | `x z . /` | ring, pinky | next zone size |
-| 11 | Shift & apostrophe | Capitals, `'` | opposite-hand pinky on Shift | Sara's Book |
-| 12 | Punctuation | `? ! : " ; -` | right pinky + Shift | short punctuated sentences |
-| 13 | Numbers | `0–9` | column finger | dates, prices, phone numbers |
-| 14 | Review | — | — | full review + **beginner level test** |
+| # | Unit | New keys | Fingers |
+|---|---|---|---|
+| 0 | intro | — | posture, hands, home row, finger map, trial exercise |
+| 1 | home-row | `f j` (+ space) | indexes |
+| 2 | home-row | `d k` | middles |
+| 3 | home-row | `s l` | rings |
+| 4 | home-row | `a ;` | pinkies |
+| 5 | home-row | `g h` | index stretches |
+| 6 | top-row | `t y` | index stretches |
+| 7 | top-row | `r u` | indexes |
+| 8 | top-row | `e i` | middles |
+| 9 | top-row | `w o` | rings |
+| 10 | top-row | `q p` | pinkies |
+| 11 | bottom-row | `v m` | indexes |
+| 12 | bottom-row | `c ,` | middles |
+| 13 | bottom-row | `z n` | left pinky, right index |
+| 14 | bottom-row | `x b` | left ring, left index stretch |
+| 15 | bottom-row | `. /` | right ring, right pinky |
+| 16 | shift-symbols | Capitals, `'` | opposite-hand pinky on Shift |
+| 17 | shift-symbols | `? ! : " -` | right pinky + Shift |
+| 18 | numbers | `0–9` | column finger |
+| 19 | review | — | full review + **beginner level test** |
+
+Real words become possible from lesson 4 (`a ;` gives "fall", "ask", "lad"…); lessons 1–3 use letter
+groups only.
 
 Both languages share the same **units** in the same order — `intro`, `home-row`, `top-row`,
-`bottom-row`, `shift-symbols`, `numbers`, `review` — while the number of lessons per unit may differ
-(Arabic has more letters).
+`bottom-row`, `shift-symbols`, `numbers`, `review` — while the number of lessons per unit may differ.
 
 ### 5.3 المستوى المتوسط — في اللغتين (الطلاقة)
 

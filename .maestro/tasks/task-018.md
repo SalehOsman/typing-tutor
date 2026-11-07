@@ -6,7 +6,7 @@
 - Kind: feature
 - Base: `main` at `d917a52`. Work on branch `feature/FEAT-24`. Never commit on `main`, never merge.
 - **Read first:** `docs/curriculum-spec.md` (approved by the user; §5.1, §5.2, §6.2, §7 and §11 were
-  UPDATED on 2026-11-08 — Arabic order now follows tybaa.com in 20 lessons, English 15 lessons; take
+  UPDATED on 2026-11-08 — Arabic order now follows tybaa.com in 20 lessons, English 20 lessons (TypingClub order); take
   only the order from references, never copy their texts). Sections 2, 3.2, 5.1, 5.2, 6, 7, 8 and
   11 are requirements for this task. Section 9/9b (lesson engine, stars, level certificates) is a
   later feature — do not build it here.
@@ -31,8 +31,8 @@
                            … ],
                 "test": "ar-beginner-test" } ] }
 ```
-      Lesson ids `ar-beginner-00` … `ar-beginner-19` (20 lessons) / `en-beginner-00` … `en-beginner-14`
-      (15 lessons) — spec §5.1/§5.2 as updated 2026-11-08; files `<language>/beginner-NN.json`; level test `<language>/beginner-test.json`.
+      Lesson ids `ar-beginner-00` … `ar-beginner-19` (20 lessons) / `en-beginner-00` … `en-beginner-19`
+      (20 lessons) — spec §5.1/§5.2 as updated 2026-11-08; files `<language>/beginner-NN.json`; level test `<language>/beginner-test.json`.
 - [ ] Lesson files follow spec §6.2 (`id, language, level, order, unit, new_keys, goal, i18n, stages`).
       Units and `new_keys` per spec §5.1 (Arabic) and §5.2 (English). The last lesson of each language = review (no new keys). Units, in this order for both languages:
       `intro`, `home-row`, `top-row`, `bottom-row`, `shift-symbols`, `numbers`, `review`.
@@ -83,7 +83,7 @@
 ### F. Tests and verification
 - [ ] Red before green. Verify: `cargo build --release && cargo test --all-targets`; clippy no new warnings.
 - [ ] **Manual check in the report** (release build, temp APPDATA/LOCALAPPDATA, real WebView2): both
-      training languages, lesson menu shows 20 Arabic / 15 English lessons in 7 units, lesson 1 and the level test can be
+      training languages, lesson menu shows 20 Arabic / 20 English lessons in 7 units, lesson 1 and the level test can be
       typed to completion (Enter between stages), special-key labels follow the UI language.
 
 ## Constraints
