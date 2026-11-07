@@ -116,3 +116,33 @@
   - Full release build and test pass: 43 tests across 21 test suites passed (100% green).
   - Standalone release binary built: `target/release/typing-tutor.exe` (27.2 MB).
 
+## FEAT-13 Round 1 Fixes: Migration Data-Safety Findings (Task 002) (2026-11-07)
+- **F1 (Blocking) - Startup Load Non-Persistence & IPC Save Gate**:
+  - Added `ProfileStore::load_or_default<P: AsRef<Path>>(path: P) -> Self` in `src/model/profile.rs`. When neither target `profiles.json` nor legacy same-folder `profile.json` exists, it constructs `Self::new()` purely in memory without persisting to disk.
+  - In `src/ui/window.rs`, replaced `load_or_create` with `load_or_default`. If `prepare_data_dir` fails or migration is delayed, no empty default store is written to `TypingTutor\profiles.json`.
+  - Added pure decision helper `should_allow_profile_save(migration_failed, legacy_profiles_exist) -> bool` in `src/storage.rs`. In `src/ui/window.rs`, if migration failed and legacy profiles exist, IPC saves are blocked during the session (logging to stderr), guaranteeing that legacy profiles cannot be stranded by an instance started during a file lock.
+- **F2 - Non-Replacing Atomic Publish & Sibling Fallback**:
+  - Implemented `publish_temp_file` in `src/storage.rs` using `fs::hard_link` with `AlreadyExists` treated as benign concurrent success, and temp files deleted on every exit path.
+  - Implemented portable fallback `publish_temp_file_via_create_new` using `OpenOptions::new().write(true).create_new(true)` to support FAT32, exFAT, and network shares where hard links are unsupported.
+  - Exposed `publish_temp_file` and `publish_temp_file_via_create_new` for deterministic unit testing.
+- **F3 - Atomic WebView2 Sibling Migration**:
+  - Implemented `migrate_webview2_dir(src, target_webview2_dir)` in `src/storage.rs`. Copies into a sibling temp directory (`<target>.migrating`) and renames to target only upon complete successful copy.
+  - On any copy or rename failure, removes the temp folder and leaves no target directory behind, ensuring the next startup retries without leaving corrupted partial localStorage data.
+- **F4 - Deterministic Legacy WebView2 Candidate Search**:
+  - Defined `pub const LEGACY_INSTALL_DIR_NAME: &str = "ArabicTyping";` in `src/storage.rs` meeting the `LEGACY` name requirement and line rule in `tests/rebranding_tests.rs`.
+  - Implemented pure candidate list resolution `get_legacy_webview2_candidates(exe_dir, local_app_data, program_files)` checking in priority order: (1) next to exe, (2) `%LOCALAPPDATA%\Programs\ArabicTyping\`, (3) `%ProgramFiles%\ArabicTyping\`.
+  - Wired candidate discovery into `src/ui/window.rs` to migrate the first existing candidate.
+- **F5 - Strict SessionRecord Deserialization & Timestamp Fidelity**:
+  - Updated custom serde `Deserialize` for `SessionRecord` in `src/model/profile.rs`:
+    - Absence of both `date_iso` and `timestamp` returns a `missing_field("date_iso")` error.
+    - Presence of only `date_iso` leaves `timestamp` as `None` rather than fabricating a timestamp.
+  - Updated test case 3 in `tests/profile_tests.rs`: changed `rec3.timestamp` expectation from `Some(...)` to `None`.
+    - *Reason for test change*: Deserializing a record with only `date_iso` must not synthesize a non-existent `timestamp`; doing so corrupts legacy record fidelity and invents timestamp data that was never recorded.
+  - Added unit test `test_session_record_deserialization_missing_both_errors`.
+- **F7 - Stale Temp Files Cleanup**:
+  - At the start of `prepare_data_dir`, scan `target_dir` and remove any stale `.profiles.json.tmp.*` files left by crashed processes.
+- **Feature List & Suite Health**:
+  - Merged duplicate `FEAT-13` entries in `feature_list.json` into a single entry, keeping `"review": "changes-requested"` intact.
+  - Full verify command passed: `cargo build --release && cargo test --all-targets` (55 tests passed across 22 suites, 100% green).
+
+

@@ -90,18 +90,11 @@
   {
     "id": "FEAT-13",
     "title": "Rename to Typing Tutor and restore a green test suite",
-    "description": "Product rebranded to Typing Tutor across metadata, window, CLI banner, launchers, and installer; zero legacy brand occurrences except migration constants; legacy %APPDATA%/ArabicTyping profiles byte-identical migration without data loss; explicit %APPDATA%/TypingTutor/WebView2 context with best-effort migration; test suite compilation restored and all 44 tests green.",
+    "description": "Product rebranded to Typing Tutor across metadata, window, CLI banner, launchers, and installer; zero legacy brand occurrences except migration constants; legacy %APPDATA%/ArabicTyping profiles byte-identical migration without data loss; explicit %APPDATA%/TypingTutor/WebView2 context with atomic sibling migration; round 1 migration data-safety findings (F1-F7) resolved; test suite compilation restored and all 55 tests green.",
     "verification": "cargo build --release && cargo test --all-targets",
     "status": "passing",
-    "evidence": "cargo build --release && cargo test --all-targets passed: 44 tests passed across 22 suites (100% green). Binary built at target/release/typing-tutor.exe (27.2 MB)."
-  },
-  {
-    "id": "FEAT-13",
-    "title": "Rename to Typing Tutor and restore a green test suite",
-    "description": "Rebrand application to Typing Tutor across crate, window, CLI banner, launchers, and installer; restore green baseline tests; implement atomic profile migration from legacy ArabicTyping and best-effort WebView2 migration.",
-    "verification": "cargo build --release && cargo test --all-targets",
-    "status": "passing",
-    "evidence": "Finished `release` profile [optimized] target(s) in 30.26s (target/release/typing-tutor.exe). Finished `test` profile [unoptimized + debuginfo] in 30.19s across 21 test suites: 43 passed; 0 failed; 0 warnings."
+    "evidence": "cargo build --release && cargo test --all-targets passed: 55 tests passed across 22 suites (100% green). Binary built at target/release/typing-tutor.exe (27.2 MB).",
+    "review": "changes-requested"
   },
   {
     "id": "GAP-01",

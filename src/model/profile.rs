@@ -53,11 +53,13 @@ impl<'de> Deserialize<'de> for SessionRecord {
         }
 
         let raw = RawRecord::deserialize(deserializer)?;
-        let date_iso = raw
-            .date_iso
-            .or_else(|| raw.timestamp.clone())
-            .unwrap_or_default();
-        let timestamp = raw.timestamp.or_else(|| Some(date_iso.clone()));
+        use serde::de::Error;
+        let date_iso = match (raw.date_iso, raw.timestamp.as_ref()) {
+            (Some(d), _) => d,
+            (None, Some(t)) => t.clone(),
+            (None, None) => return Err(D::Error::missing_field("date_iso")),
+        };
+        let timestamp = raw.timestamp;
 
         Ok(SessionRecord {
             exercise_type: raw.exercise_type,
@@ -218,6 +220,41 @@ impl ProfileStore {
         let store = Self::new();
         let _ = store.save_atomic(path_ref);
         store
+    }
+
+    /// Loads a ProfileStore from the given path, or migrates a same-folder legacy profile.json.
+    /// If neither exists, returns a fresh default ProfileStore in-memory without saving it to disk.
+    /// This prevents writing an empty store when migration from legacy directories fails or has
+    /// not yet occurred.
+    pub fn load_or_default<P: AsRef<Path>>(path: P) -> Self {
+        let path_ref = path.as_ref();
+        if path_ref.exists() {
+            if let Ok(content) = fs::read_to_string(path_ref) {
+                if let Ok(store) = serde_json::from_str::<ProfileStore>(&content) {
+                    if !store.profiles.is_empty() {
+                        return store;
+                    }
+                }
+            }
+        }
+
+        // Check for legacy single profile.json in same parent folder
+        if let Some(parent) = path_ref.parent() {
+            let legacy_path = parent.join("profile.json");
+            if legacy_path.exists() {
+                if let Ok(single_profile) = UserProfile::load_from_file(&legacy_path) {
+                    let store = ProfileStore {
+                        active_user: single_profile.name.clone(),
+                        profiles: vec![single_profile],
+                    };
+                    let _ = store.save_atomic(path_ref);
+                    let _ = fs::rename(&legacy_path, parent.join("profile.json.bak"));
+                    return store;
+                }
+            }
+        }
+
+        Self::new()
     }
 
     pub fn save_atomic<P: AsRef<Path>>(&self, path: P) -> std::io::Result<()> {

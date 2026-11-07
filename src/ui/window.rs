@@ -1,13 +1,14 @@
 use crate::model::profile::ProfileStore;
 use crate::storage::{
-    copy_dir_all, prepare_data_dir, APP_DIR_NAME, LEGACY_WEBVIEW2_DIR_NAME, PROFILES_FILE_NAME,
+    get_legacy_webview2_candidates, migrate_webview2_dir, prepare_data_dir,
+    should_allow_profile_save, APP_DIR_NAME, LEGACY_APP_DIR_NAME, PROFILES_FILE_NAME,
 };
 use crate::ui::assets_embed::EmbeddedAssets;
 use crate::ui::ipc::{handle_ipc_message, IpcRequest};
 use std::borrow::Cow;
 use std::env;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tao::{
     event::{Event, StartCause, WindowEvent},
@@ -16,41 +17,53 @@ use tao::{
 };
 use wry::{WebContext, WebViewBuilder};
 
-fn get_appdata_paths() -> (PathBuf, PathBuf) {
+fn get_appdata_paths() -> (PathBuf, PathBuf, bool) {
     let base = env::var("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from("."));
 
-    let data_dir = match prepare_data_dir(&base) {
-        Ok(dir) => dir,
+    let (data_dir, migration_failed) = match prepare_data_dir(&base) {
+        Ok(dir) => (dir, false),
         Err(e) => {
             eprintln!("Error preparing data directory: {}", e);
-            base.join(APP_DIR_NAME)
+            (base.join(APP_DIR_NAME), true)
         }
     };
+
+    let legacy_profiles_exist = base.join(LEGACY_APP_DIR_NAME).join(PROFILES_FILE_NAME).exists();
+    let allow_save = should_allow_profile_save(migration_failed, legacy_profiles_exist);
 
     let profiles_path = data_dir.join(PROFILES_FILE_NAME);
     let webview2_dir = data_dir.join("WebView2");
 
-    // Best-effort migration of WebView2 data
+    // Best-effort atomic migration of WebView2 data
     if !webview2_dir.exists() {
-        if let Ok(exe) = env::current_exe() {
-            if let Some(exe_dir) = exe.parent() {
-                let legacy_wv2 = exe_dir.join(LEGACY_WEBVIEW2_DIR_NAME);
-                if legacy_wv2.exists() {
-                    if let Err(e) = copy_dir_all(&legacy_wv2, &webview2_dir) {
-                        eprintln!(
-                            "Warning: failed to migrate WebView2 data from {}: {}",
-                            legacy_wv2.display(),
-                            e
-                        );
-                    }
+        let exe_buf = env::current_exe().ok();
+        let exe_dir = exe_buf.as_deref().and_then(|p| p.parent());
+        let local_app_data = env::var_os("LOCALAPPDATA");
+        let program_files = env::var_os("ProgramFiles");
+
+        let candidates = get_legacy_webview2_candidates(
+            exe_dir,
+            local_app_data.as_deref().map(Path::new),
+            program_files.as_deref().map(Path::new),
+        );
+
+        for candidate in candidates {
+            if candidate.exists() {
+                if let Err(e) = migrate_webview2_dir(&candidate, &webview2_dir) {
+                    eprintln!(
+                        "Warning: failed to migrate WebView2 data from {}: {}",
+                        candidate.display(),
+                        e
+                    );
                 }
+                break;
             }
         }
     }
 
-    (profiles_path, webview2_dir)
+    (profiles_path, webview2_dir, allow_save)
 }
 
 pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
@@ -60,10 +73,10 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
         .with_inner_size(tao::dpi::LogicalSize::new(1240.0, 840.0))
         .build(&event_loop)?;
 
-    let (profiles_path, webview2_dir) = get_appdata_paths();
+    let (profiles_path, webview2_dir, allow_save) = get_appdata_paths();
     let mut web_context = WebContext::new(Some(webview2_dir));
 
-    let initial_store = ProfileStore::load_or_create(&profiles_path);
+    let initial_store = ProfileStore::load_or_default(&profiles_path);
     let store_json = serde_json::to_string(&initial_store).unwrap_or_else(|_| "{}".to_string());
     let init_script = format!("window.__INITIAL_PROFILE_STORE__ = {};", store_json);
 
@@ -174,7 +187,13 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
             if let Ok(ipc_req) = serde_json::from_str::<IpcRequest>(msg) {
                 if let Ok(mut store) = store_for_ipc.lock() {
                     let _ = handle_ipc_message(&mut store, ipc_req);
-                    let _ = store.save_atomic(&store_path_for_ipc);
+                    if allow_save {
+                        let _ = store.save_atomic(&store_path_for_ipc);
+                    } else {
+                        eprintln!(
+                            "Warning: Profile saving blocked because migration from legacy profiles failed. Legacy data preserved."
+                        );
+                    }
                 }
             }
         })

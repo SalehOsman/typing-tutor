@@ -109,5 +109,25 @@ fn test_session_record_deserialization_legacy_timestamp_compatibility() {
     }"#;
     let rec3: SessionRecord = serde_json::from_str(date_only_json).expect("date_iso only record should deserialize");
     assert_eq!(rec3.date_iso, "2026-11-07T08:00:00Z");
-    assert_eq!(rec3.timestamp, Some("2026-11-07T08:00:00Z".to_string()));
+    assert_eq!(rec3.timestamp, None);
+}
+
+#[test]
+fn test_session_record_deserialization_missing_both_errors() {
+    let missing_both_json = r#"{
+        "exercise_type": { "type": "Lesson", "number": 4 },
+        "duration_secs": 60.0,
+        "gross_wpm": 35.0,
+        "net_wpm": 34.0,
+        "accuracy": 99.0,
+        "error_count": 0
+    }"#;
+    let res: Result<SessionRecord, _> = serde_json::from_str(missing_both_json);
+    assert!(res.is_err(), "Must fail when both date_iso and timestamp are absent");
+    let err = res.unwrap_err().to_string();
+    assert!(
+        err.contains("date_iso"),
+        "Error should indicate missing date_iso field, got: {}",
+        err
+    );
 }

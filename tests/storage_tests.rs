@@ -1,6 +1,11 @@
 use std::fs;
 use std::path::PathBuf;
-use typing_tutor::storage::{prepare_data_dir, APP_DIR_NAME, LEGACY_APP_DIR_NAME, PROFILES_FILE_NAME};
+use typing_tutor::model::profile::ProfileStore;
+use typing_tutor::storage::{
+    get_legacy_webview2_candidates, migrate_webview2_dir, prepare_data_dir, publish_temp_file,
+    publish_temp_file_via_create_new, should_allow_profile_save, APP_DIR_NAME, LEGACY_APP_DIR_NAME,
+    LEGACY_INSTALL_DIR_NAME, LEGACY_WEBVIEW2_DIR_NAME, PROFILES_FILE_NAME,
+};
 
 fn unique_temp_dir(suffix: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("tt_storage_test_{}_{}", suffix, std::process::id()));
@@ -133,4 +138,247 @@ fn test_prepare_data_dir_handles_invalid_root() {
     assert!(result.is_err(), "Must return error when data directory cannot be created");
 
     let _ = fs::remove_dir_all(&appdata);
+}
+
+#[test]
+fn test_startup_load_or_default_does_not_persist_when_missing() {
+    let temp_dir = unique_temp_dir("load_or_default_no_persist");
+    let target_file = temp_dir.join(APP_DIR_NAME).join(PROFILES_FILE_NAME);
+
+    // Call load_or_default on non-existent path
+    let store = ProfileStore::load_or_default(&target_file);
+    assert_eq!(store.active_user, "المتدرب");
+    assert!(!target_file.exists(), "load_or_default must not persist empty store to disk at startup");
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn test_failed_migration_leaves_no_profiles_and_subsequent_run_succeeds() {
+    let appdata = unique_temp_dir("failed_migration_retry");
+    let legacy_dir = appdata.join(LEGACY_APP_DIR_NAME);
+    fs::create_dir_all(&legacy_dir).unwrap();
+
+    let legacy_file = legacy_dir.join(PROFILES_FILE_NAME);
+    let sample_payload = b"{\"active_user\": \"legacy_user\", \"profiles\": []}";
+    fs::write(&legacy_file, sample_payload).unwrap();
+
+    // Block prepare_data_dir by placing a regular file where the target directory should be
+    let blocking_target_file = appdata.join(APP_DIR_NAME);
+    fs::write(&blocking_target_file, b"I am a file, blocking dir creation").unwrap();
+
+    let first_result = prepare_data_dir(&appdata);
+    assert!(first_result.is_err(), "prepare_data_dir must fail when target dir is blocked");
+
+    // Startup profile loading using load_or_default must NOT persist an empty store
+    let target_file = appdata.join(APP_DIR_NAME).join(PROFILES_FILE_NAME);
+    let _ = ProfileStore::load_or_default(&target_file);
+    assert!(!target_file.exists(), "No profiles.json should be written when migration failed");
+
+    // Fix the cause: remove the blocking file
+    fs::remove_file(&blocking_target_file).unwrap();
+
+    // Second startup: prepare_data_dir succeeds and migrates legacy data
+    let second_result = prepare_data_dir(&appdata);
+    assert!(second_result.is_ok(), "Second migration attempt must succeed after unblocking");
+    assert!(target_file.exists(), "Target profiles.json must now exist");
+    let migrated_bytes = fs::read(&target_file).unwrap();
+    assert_eq!(migrated_bytes, sample_payload, "Legacy profile bytes must be migrated intact");
+
+    let _ = fs::remove_dir_all(&appdata);
+}
+
+#[test]
+fn test_should_allow_profile_save_logic() {
+    // Normal cases
+    assert!(should_allow_profile_save(false, false));
+    assert!(should_allow_profile_save(false, true));
+
+    // Migration failed but no legacy file existed anyway
+    assert!(should_allow_profile_save(true, false));
+
+    // Migration failed AND legacy file exists: MUST block saving to prevent stranding data
+    assert!(!should_allow_profile_save(true, true));
+}
+
+#[test]
+fn test_publish_temp_file_preexisting_target_leaves_bytes_unchanged_and_cleans_temp() {
+    let temp_dir = unique_temp_dir("publish_temp_preexisting");
+    let target_path = temp_dir.join("profiles.json");
+    let temp_path = temp_dir.join(".profiles.json.tmp.123");
+
+    let original_bytes = b"ORIGINAL_TARGET_BYTES";
+    let temp_bytes = b"NEW_TEMP_BYTES";
+    fs::write(&target_path, original_bytes).unwrap();
+    fs::write(&temp_path, temp_bytes).unwrap();
+
+    // Call publish helper directly with pre-existing target
+    let res = publish_temp_file(&temp_path, &target_path);
+    assert!(res.is_ok(), "publish_temp_file should succeed when target exists");
+    assert!(!temp_path.exists(), "Temp file must be removed even when target exists");
+
+    let current_bytes = fs::read(&target_path).unwrap();
+    assert_eq!(current_bytes, original_bytes, "Pre-existing target bytes must remain completely unchanged");
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn test_publish_temp_file_via_create_new_fallback() {
+    let temp_dir = unique_temp_dir("publish_create_new_fallback");
+
+    // 1. Target doesn't exist: writes bytes and deletes temp
+    let target_path = temp_dir.join("published.json");
+    let temp_path = temp_dir.join(".temp_for_create_new");
+    let content = b"FALLBACK_BYTES";
+    fs::write(&temp_path, content).unwrap();
+
+    let res = publish_temp_file_via_create_new(&temp_path, &target_path);
+    assert!(res.is_ok());
+    assert!(!temp_path.exists(), "Temp file must be removed after create_new publish");
+    assert_eq!(fs::read(&target_path).unwrap(), content);
+
+    // 2. Target exists: keeps target bytes and deletes temp
+    let temp_path2 = temp_dir.join(".temp_for_create_new_2");
+    fs::write(&temp_path2, b"DIFFERENT_BYTES").unwrap();
+
+    let res2 = publish_temp_file_via_create_new(&temp_path2, &target_path);
+    assert!(res2.is_ok());
+    assert!(!temp_path2.exists(), "Temp file must be removed when target already exists");
+    assert_eq!(fs::read(&target_path).unwrap(), content, "Target must remain unchanged");
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn test_prepare_data_dir_removes_stale_temp_files() {
+    let appdata = unique_temp_dir("clean_stale_temp");
+    let target_dir = appdata.join(APP_DIR_NAME);
+    fs::create_dir_all(&target_dir).unwrap();
+
+    let stale1 = target_dir.join(".profiles.json.tmp.11111");
+    let stale2 = target_dir.join(".profiles.json.tmp.22222");
+    fs::write(&stale1, b"stale data 1").unwrap();
+    fs::write(&stale2, b"stale data 2").unwrap();
+
+    let res = prepare_data_dir(&appdata);
+    assert!(res.is_ok());
+
+    assert!(!stale1.exists(), "Stale temp file 1 must be cleaned up");
+    assert!(!stale2.exists(), "Stale temp file 2 must be cleaned up");
+
+    let _ = fs::remove_dir_all(&appdata);
+}
+
+#[test]
+fn test_get_legacy_webview2_candidates_ordering_and_filtering() {
+    let exe_dir = PathBuf::from(r"C:\TypingTutor\bin");
+    let local_app_data = PathBuf::from(r"C:\Users\Alice\AppData\Local");
+    let program_files = PathBuf::from(r"C:\Program Files");
+
+    // All 3 present
+    let candidates = get_legacy_webview2_candidates(
+        Some(&exe_dir),
+        Some(&local_app_data),
+        Some(&program_files),
+    );
+    assert_eq!(candidates.len(), 3);
+    assert_eq!(candidates[0], exe_dir.join(LEGACY_WEBVIEW2_DIR_NAME));
+    assert_eq!(
+        candidates[1],
+        local_app_data
+            .join("Programs")
+            .join(LEGACY_INSTALL_DIR_NAME)
+            .join(LEGACY_WEBVIEW2_DIR_NAME)
+    );
+    assert_eq!(
+        candidates[2],
+        program_files
+            .join(LEGACY_INSTALL_DIR_NAME)
+            .join(LEGACY_WEBVIEW2_DIR_NAME)
+    );
+
+    // Filter None values
+    let filtered = get_legacy_webview2_candidates(None, None, Some(&program_files));
+    assert_eq!(filtered.len(), 1);
+    assert_eq!(
+        filtered[0],
+        program_files
+            .join(LEGACY_INSTALL_DIR_NAME)
+            .join(LEGACY_WEBVIEW2_DIR_NAME)
+    );
+}
+
+#[test]
+fn test_migrate_webview2_dir_nested_tree_copied_byte_identical() {
+    let temp_dir = unique_temp_dir("wv2_nested_success");
+    let src = temp_dir.join("legacy_wv2_src");
+    let target = temp_dir.join("WebView2");
+
+    // Create nested directory structure in src
+    let sub1 = src.join("EBWebView").join("Default").join("IndexedDB");
+    let sub2 = src.join("EBWebView").join("Crashpad");
+    fs::create_dir_all(&sub1).unwrap();
+    fs::create_dir_all(&sub2).unwrap();
+
+    let file1 = sub1.join("data.txt");
+    let file2 = sub2.join("settings.dat");
+    fs::write(&file1, b"INDEXED_DB_PAYLOAD_12345").unwrap();
+    fs::write(&file2, b"SETTINGS_BINARY_DATA_67890").unwrap();
+
+    let res = migrate_webview2_dir(&src, &target);
+    assert!(res.is_ok(), "migrate_webview2_dir should succeed");
+    assert!(target.exists(), "Target WebView2 directory must be created");
+
+    // Verify byte-identical copies
+    let target_file1 = target.join("EBWebView").join("Default").join("IndexedDB").join("data.txt");
+    let target_file2 = target.join("EBWebView").join("Crashpad").join("settings.dat");
+    assert!(target_file1.exists());
+    assert!(target_file2.exists());
+    assert_eq!(fs::read(&target_file1).unwrap(), b"INDEXED_DB_PAYLOAD_12345");
+    assert_eq!(fs::read(&target_file2).unwrap(), b"SETTINGS_BINARY_DATA_67890");
+
+    // Verify temp sibling folder does not exist
+    let sibling_temp = temp_dir.join("WebView2.migrating");
+    assert!(!sibling_temp.exists(), "Sibling temp folder must not exist after success");
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn test_migrate_webview2_dir_failure_leaves_no_target_and_cleans_temp() {
+    let temp_dir = unique_temp_dir("wv2_failure");
+    let non_existent_src = temp_dir.join("does_not_exist_source");
+    let target = temp_dir.join("WebView2");
+
+    let res = migrate_webview2_dir(&non_existent_src, &target);
+    assert!(res.is_err(), "Migration must fail when source does not exist");
+
+    assert!(!target.exists(), "Target WebView2 must not be created on failure");
+    let sibling_temp = temp_dir.join("WebView2.migrating");
+    assert!(!sibling_temp.exists(), "Sibling temp folder must be removed on failure");
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn test_migrate_webview2_dir_skips_when_target_already_exists() {
+    let temp_dir = unique_temp_dir("wv2_already_exists");
+    let src = temp_dir.join("legacy_wv2_src");
+    let target = temp_dir.join("WebView2");
+    fs::create_dir_all(&src).unwrap();
+    fs::create_dir_all(&target).unwrap();
+
+    let target_file = target.join("existing_file.txt");
+    let src_file = src.join("should_not_copy.txt");
+    fs::write(&target_file, b"EXISTING_DATA").unwrap();
+    fs::write(&src_file, b"NEW_DATA").unwrap();
+
+    let res = migrate_webview2_dir(&src, &target);
+    assert!(res.is_ok(), "migrate_webview2_dir should succeed without action if target exists");
+
+    assert!(target_file.exists());
+    assert!(!target.join("should_not_copy.txt").exists(), "Existing WebView2 directory must not be modified");
+
+    let _ = fs::remove_dir_all(&temp_dir);
 }
