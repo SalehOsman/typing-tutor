@@ -157,7 +157,8 @@
     "behavior": "Bilingual UI part 2: mirrored layout, English fonts, trainee menu, remaining dialogs, strict CSP, and modern Fluent app icon",
     "verification": "cargo test --all-targets && node --test tests/js/*.test.js",
     "status": "passing",
-    "evidence": "cargo build --release && cargo test --all-targets passed: 152 Rust tests passed across 28 test suites (0 failed) including window_icon_tests. node --test tests/js/*.test.js passed: 127/127 tests passed across 7 test suites (0 failed) including i18n_keys (0 runtime inline handlers across assets/ui/*.js, localized banner close), scripts_load_together (VM container event delegation for lessons/tests/dictation), and i18n_independence (default trainee name and initials avatar localized across all surfaces). Real WebView2 CDP verification confirmed 0 CSP violations across lessons, tests, duration chips, weak-keys drills, and dictation settings."
+    "evidence": "cargo build --release && cargo test --all-targets passed: 152 Rust tests passed across 28 test suites (0 failed) including window_icon_tests. node --test tests/js/*.test.js passed: 127/127 tests passed across 7 test suites (0 failed) including i18n_keys (0 runtime inline handlers across assets/ui/*.js, localized banner close), scripts_load_together (VM container event delegation for lessons/tests/dictation), and i18n_independence (default trainee name and initials avatar localized across all surfaces). Real WebView2 CDP verification confirmed 0 CSP violations across lessons, tests, duration chips, weak-keys drills, and dictation settings.",
+    "review": "accepted"
   },
   {
     "id": "GAP-01",
