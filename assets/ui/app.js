@@ -954,6 +954,38 @@ function updateNavLabels(lang) {
 
   const tabGame = document.querySelector('#nav-tab-game span');
   if (tabGame) tabGame.textContent = isEn ? 'Words War' : 'حرب الكلمات';
+
+  const exInst = document.getElementById('exercise-instruction');
+  if (exInst) {
+    exInst.textContent = isEn
+      ? 'Start typing directly on your keyboard to launch the timer and measure your accuracy'
+      : 'ابدأ بالكتابة مباشرة على لوحة المفاتيح لتشغيل المؤقت وحساب سرعتك ودقتك';
+  }
+
+  const lblHeaderRepeat = document.getElementById('lbl-header-repeat');
+  if (lblHeaderRepeat) lblHeaderRepeat.textContent = isEn ? 'Repeat' : 'إعادة';
+
+  const lblHeaderSummary = document.getElementById('lbl-header-summary');
+  if (lblHeaderSummary) lblHeaderSummary.textContent = isEn ? 'Result' : 'النتيجة';
+
+  const lblHeaderNext = document.getElementById('lbl-header-next');
+  if (lblHeaderNext) lblHeaderNext.textContent = isEn ? 'Next' : 'التالي';
+
+  const lblCompletedMsg = document.getElementById('lbl-completed-bar-msg');
+  if (lblCompletedMsg) {
+    lblCompletedMsg.textContent = isEn
+      ? 'Exercise completed! Choose your next step:'
+      : 'انتهى التمرين بنجاح! يمكنك اختيار خطوتك التالية:';
+  }
+
+  const lblInlineRepeat = document.getElementById('lbl-inline-repeat');
+  if (lblInlineRepeat) lblInlineRepeat.textContent = isEn ? 'Repeat Lesson (Space)' : 'إعادة التمرين (المسافة)';
+
+  const lblInlineSummary = document.getElementById('lbl-inline-summary');
+  if (lblInlineSummary) lblInlineSummary.textContent = isEn ? 'View Result & Certificate' : 'عرض النتيجة والشهادة';
+
+  const lblInlineNext = document.getElementById('lbl-inline-next');
+  if (lblInlineNext) lblInlineNext.textContent = isEn ? 'Next Lesson (Enter)' : 'التمرين التالي (Enter)';
 }
 
 function filterDropdownItems(dropdownId, query) {
@@ -1369,6 +1401,20 @@ function loadLesson(num) {
   updateActiveDropdownItem('dropdown-lessons', num);
 }
 
+let isExerciseCompleted = false;
+
+function setExerciseCompletedUi(completed) {
+  isExerciseCompleted = Boolean(completed);
+  const completedBar = document.getElementById('exercise-completed-bar');
+  if (completedBar) {
+    completedBar.style.display = isExerciseCompleted ? 'flex' : 'none';
+  }
+  const btnHeaderSummary = document.getElementById('btn-header-summary');
+  if (btnHeaderSummary) {
+    btnHeaderSummary.style.display = isExerciseCompleted ? 'inline-flex' : 'none';
+  }
+}
+
 function resetExerciseState() {
   cursor = 0;
   totalKeystrokes = 0;
@@ -1376,6 +1422,7 @@ function resetExerciseState() {
   errorKeystrokes = 0;
   pendingError = false;
   startTime = null;
+  setExerciseCompletedUi(false);
   if (timerInterval) {
     clearInterval(timerInterval);
     timerInterval = null;
@@ -1853,6 +1900,7 @@ function checkCompletion(forceFinish = false) {
     timerInterval = null;
   }
 
+  setExerciseCompletedUi(true);
   playSound('success');
 
   const elapsedSecs = startTime ? Math.max((Date.now() - startTime) / 1000, 1) : 1;
@@ -3032,9 +3080,14 @@ function closeSummaryModal() {
   if (modal) modal.style.display = 'none';
 }
 
+function reopenSummaryModal() {
+  const modal = document.getElementById('modal-summary');
+  if (modal) modal.style.display = 'flex';
+}
+
 function goToNextLesson() {
   closeSummaryModal();
-  if (document.getElementById('nav-tab-dictation')?.classList.contains('active')) {
+  if (currentExerciseType === 'dictation' || document.getElementById('nav-tab-dictation')?.classList.contains('active')) {
     const filtered = window.DictationCore
       ? DictationCore.filterDictationsByLanguage(storedDictations, currentLanguage)
       : storedDictations.filter(d => (d.language || '').toLowerCase() === currentLanguage);
@@ -3045,13 +3098,20 @@ function goToNextLesson() {
     }
     return;
   }
-  if (document.getElementById('nav-tab-articles')?.classList.contains('active')) {
+  if (currentExerciseType === 'article' || currentExerciseType === 'custom-article' || document.getElementById('nav-tab-articles')?.classList.contains('active')) {
     const articlesSource = (currentLanguage === 'english') ? ENGLISH_ARTICLES : ARABIC_ARTICLES;
     const catKeys = Object.keys(articlesSource);
     loadArticle(catKeys[0], Object.keys(articlesSource[catKeys[0]])[0]);
     return;
   }
-  let nextLesson = currentLessonId + 1;
+  if (currentExerciseType === 'test' || document.getElementById('nav-tab-tests')?.classList.contains('active')) {
+    let nextTest = (currentLessonId || 1) + 1;
+    const maxTests = currentLanguage === 'arabic' ? Object.keys(ARABIC_TESTS).length : Object.keys(ENGLISH_TESTS).length;
+    if (nextTest > maxTests) nextTest = 1;
+    loadTest(nextTest);
+    return;
+  }
+  let nextLesson = (currentLessonId || 1) + 1;
   const maxLessons = currentLanguage === 'arabic' ? Object.keys(ARABIC_LESSONS).length : Object.keys(ENGLISH_LESSONS).length;
   if (nextLesson > maxLessons) nextLesson = 1;
   loadLesson(nextLesson);
@@ -3063,17 +3123,22 @@ function nextLesson() {
 
 function repeatCurrentLesson() {
   closeSummaryModal();
-  if (document.getElementById('nav-tab-dictation')?.classList.contains('active')) {
+  if (currentExerciseType === 'dictation' || document.getElementById('nav-tab-dictation')?.classList.contains('active')) {
     loadDictation(currentDictationId);
     return;
   }
-  if (document.getElementById('nav-tab-articles')?.classList.contains('active')) {
+  if (currentExerciseType === 'article' || currentExerciseType === 'custom-article' || currentExerciseType === 'weak-keys' || document.getElementById('nav-tab-articles')?.classList.contains('active')) {
+    currentText = currentTextOriginal || currentText;
     resetExerciseState();
     renderExerciseText();
     updateVisualGuide();
     return;
   }
-  loadLesson(currentLessonId);
+  if (currentExerciseType === 'test' || document.getElementById('nav-tab-tests')?.classList.contains('active')) {
+    loadTest(currentLessonId || 1);
+    return;
+  }
+  loadLesson(currentLessonId || 1);
 }
 
 function repeatLesson() {
@@ -3477,6 +3542,21 @@ function setupKeyboardListener() {
     // 5. Ignore control combinations
     if (e.ctrlKey || e.altKey || e.metaKey) return;
 
+    // 6. If current exercise is already completed (inactive screen after closing summary modal),
+    // allow Enter (next lesson) and Space (repeat lesson) directly!
+    if (isExerciseCompleted) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        goToNextLesson();
+        return;
+      } else if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault();
+        repeatCurrentLesson();
+        return;
+      }
+      return;
+    }
+
     if (e.key === 'Backspace') {
       e.preventDefault();
       handleKeystroke(null, true);
@@ -3801,4 +3881,18 @@ window.addEventListener('DOMContentLoaded', () => {
   updateVisualGuide();
   setupKeyboardListener();
   setupGlobalClickHandlers();
+  setupExerciseActionButtons();
 });
+
+function setupExerciseActionButtons() {
+  const bindClick = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', fn);
+  };
+  bindClick('btn-header-repeat', repeatCurrentLesson);
+  bindClick('btn-inline-repeat', repeatCurrentLesson);
+  bindClick('btn-header-next', goToNextLesson);
+  bindClick('btn-inline-next', goToNextLesson);
+  bindClick('btn-header-summary', reopenSummaryModal);
+  bindClick('btn-inline-summary', reopenSummaryModal);
+}

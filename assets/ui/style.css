@@ -789,8 +789,23 @@ html[dir="ltr"][data-theme="dark"] .nav-dropdown-item.active {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
   border-bottom: 1px solid rgba(0,0,0,0.05);
   padding-bottom: 8px;
+}
+
+.exercise-header-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.exercise-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .exercise-title {
@@ -802,6 +817,37 @@ html[dir="ltr"][data-theme="dark"] .nav-dropdown-item.active {
 .exercise-instruction {
   font-size: 12px;
   color: var(--text-secondary);
+}
+
+.exercise-completed-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(16, 124, 65, 0.08);
+  border: 1px solid rgba(16, 124, 65, 0.28);
+  animation: fadeIn 0.2s ease;
+}
+
+[data-theme="dark"] .exercise-completed-bar {
+  background: rgba(39, 174, 96, 0.14);
+  border-color: rgba(39, 174, 96, 0.35);
+}
+
+.completed-bar-msg {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--correct-color);
+}
+
+.completed-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 /* Non-Destructive Arabic Text Stream */

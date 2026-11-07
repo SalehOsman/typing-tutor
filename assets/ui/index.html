@@ -238,8 +238,21 @@
       <!-- Exercise Card -->
       <section class="exercise-card">
         <div class="exercise-header">
-          <div class="exercise-title" id="exercise-title">الدرس 1: تمرين تفاعلي</div>
-          <div class="exercise-instruction">انظر إلى الحرف المستهدف والمفتاح المضاء وضع أصابعك في مواضعها الصحيحة</div>
+          <div class="exercise-header-info">
+            <div class="exercise-title" id="exercise-title">الدرس 1: تمرين تفاعلي</div>
+            <div class="exercise-instruction" id="exercise-instruction">انظر إلى الحرف المستهدف والمفتاح المضاء وضع أصابعك في مواضعها الصحيحة</div>
+          </div>
+          <div class="exercise-header-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-header-repeat" title="إعادة التمرين الحالي من البداية">
+              <span id="lbl-header-repeat">🔄 إعادة الدرس</span>
+            </button>
+            <button type="button" class="btn btn-gold btn-sm" id="btn-header-summary" style="display: none;" title="عرض نافذة النتيجة والشهادة">
+              <span id="lbl-header-summary">📊 النتيجة والشهادة</span>
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-header-next" title="الانتقال إلى الدرس التالي">
+              <span id="lbl-header-next">⏭️ الدرس التالي</span>
+            </button>
+          </div>
         </div>
 
         <!-- Audio Dictation Interactive Player -->
@@ -270,6 +283,22 @@
         <!-- Non-Destructive Arabic Text Stream -->
         <div class="text-stream-container" id="text-display">
           <!-- Populated by JavaScript intact continuous stream -->
+        </div>
+
+        <!-- Completed Exercise Inline Action Bar (Shown when exercise finishes) -->
+        <div class="exercise-completed-bar" id="exercise-completed-bar" style="display: none;">
+          <span class="completed-bar-msg" id="lbl-completed-bar-msg">✅ اكتمل التمرين! اختر الإجراء التالي أو اضغط (Space للإعادة / Enter للدرس التالي):</span>
+          <div class="completed-bar-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-inline-repeat">
+              <span id="lbl-inline-repeat">🔄 إعادة التمرين (Space)</span>
+            </button>
+            <button type="button" class="btn btn-gold btn-sm" id="btn-inline-summary">
+              <span id="lbl-inline-summary">📊 النتيجة والشهادة</span>
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-inline-next">
+              <span id="lbl-inline-next">⏭️ الدرس التالي (Enter)</span>
+            </button>
+          </div>
         </div>
       </section>
 
