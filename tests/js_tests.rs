@@ -2,7 +2,13 @@ use std::process::Command;
 
 #[test]
 fn test_run_node_js_test_suite() {
-    let output = match Command::new("node").arg("--test").arg("tests/js").output() {
+    let manifest_dir = env!("CARGO_MANIFEST_DIR");
+    let output = match Command::new("node")
+        .arg("--test")
+        .arg("tests/js")
+        .current_dir(manifest_dir)
+        .output()
+    {
         Ok(out) => out,
         Err(e) => {
             panic!(

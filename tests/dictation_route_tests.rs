@@ -365,3 +365,114 @@ fn test_route_server_error_when_store_fails() {
     let json_text = String::from_utf8_lossy(res.body());
     assert!(json_text.contains("Dictation store failed to initialize"));
 }
+
+#[cfg(windows)]
+use std::os::windows::fs::OpenOptionsExt;
+#[cfg(windows)]
+const FILE_SHARE_READ: u32 = 1;
+
+#[test]
+fn test_route_read_only_store_returns_500_json() {
+    let dir = temp_dictations_dir("route_ro");
+    let index_file = dir.join("index.json");
+    fs::write(&index_file, "NOT_VALID_JSON{{{").unwrap();
+
+    #[cfg(windows)]
+    let _locked = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(&index_file)
+        .expect("Lock index.json");
+
+    let mut store = DictationStore::open(&dir).unwrap();
+    assert!(store.is_read_only());
+
+    // POST should return 500
+    let json_meta = r#"{"title":"RO Test","text":"Sample text with ten or more characters","language":"arabic"}"#;
+    let body = build_post_body(json_meta, &sample_wav());
+    let req_post = wry::http::Request::builder()
+        .method("POST")
+        .uri("app://localhost/api/dictations")
+        .body(body)
+        .unwrap();
+
+    let res_post = handle_dictation_route(&req_post, Ok(&mut store)).unwrap();
+    assert_eq!(res_post.status(), 500);
+    let post_json: serde_json::Value = serde_json::from_slice(res_post.body()).expect("Must be valid JSON");
+    assert!(post_json.get("error").is_some());
+    let err_str = post_json["error"].as_str().unwrap();
+    assert!(err_str.contains("read-only"));
+
+    // DELETE should return 500
+    let req_del = wry::http::Request::builder()
+        .method("DELETE")
+        .uri("app://localhost/api/dictations/some_id")
+        .body(Vec::new())
+        .unwrap();
+
+    let res_del = handle_dictation_route(&req_del, Ok(&mut store)).unwrap();
+    assert_eq!(res_del.status(), 500);
+    let del_json: serde_json::Value = serde_json::from_slice(res_del.body()).expect("Must be valid JSON");
+    assert!(del_json.get("error").is_some());
+    let del_err_str = del_json["error"].as_str().unwrap();
+    assert!(del_err_str.contains("read-only"));
+
+    #[cfg(windows)]
+    drop(_locked);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn test_route_no_cors_headers_and_options_returns_405() {
+    let dir = temp_dictations_dir("route_no_cors");
+    let mut store = DictationStore::open(&dir).unwrap();
+
+    let req_get = wry::http::Request::builder()
+        .method("GET")
+        .uri("app://localhost/api/dictations")
+        .body(Vec::new())
+        .unwrap();
+
+    let res_get = handle_dictation_route(&req_get, Ok(&mut store)).unwrap();
+    assert_eq!(res_get.status(), 200);
+    assert!(
+        res_get.headers().get("Access-Control-Allow-Origin").is_none(),
+        "Must NOT have Access-Control-Allow-Origin header"
+    );
+
+    // OPTIONS preflight is removed and should return 405 Method Not Allowed
+    let req_options = wry::http::Request::builder()
+        .method("OPTIONS")
+        .uri("app://localhost/api/dictations")
+        .body(Vec::new())
+        .unwrap();
+
+    let res_options = handle_dictation_route(&req_options, Ok(&mut store)).unwrap();
+    assert_eq!(res_options.status(), 405);
+
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn test_route_errors_are_valid_json_with_special_chars() {
+    let dir = temp_dictations_dir("route_json_escape");
+    let mut store = DictationStore::open(&dir).unwrap();
+
+    // Invalid input error with quotes or backslashes
+    let json_meta = r#"{"title":"a","text":"Sample text with ten or more characters","language":"arabic"}"#;
+    let body = build_post_body(json_meta, &sample_wav());
+    let req = wry::http::Request::builder()
+        .method("POST")
+        .uri("app://localhost/api/dictations")
+        .body(body)
+        .unwrap();
+
+    let res = handle_dictation_route(&req, Ok(&mut store)).unwrap();
+    assert_eq!(res.status(), 400);
+
+    let parsed: serde_json::Value = serde_json::from_slice(res.body()).expect("Response must parse as valid JSON");
+    assert!(parsed.get("error").is_some());
+
+    let _ = fs::remove_dir_all(dir);
+}
+

@@ -140,7 +140,13 @@ function populateUsersDropdown() {
 
     const left = document.createElement('div');
     left.className = 'user-item-meta';
-    left.innerHTML = `<strong>${p.name}</strong> <span class="user-sub">${p.level} • ${p.best_net_wpm || 0} ك/د</span>`;
+    const strongEl = document.createElement('strong');
+    strongEl.textContent = p.name;
+    const subEl = document.createElement('span');
+    subEl.className = 'user-sub';
+    subEl.textContent = ` ${p.level} • ${p.best_net_wpm || 0} ك/د`;
+    left.appendChild(strongEl);
+    left.appendChild(subEl);
 
     const right = document.createElement('div');
     right.className = 'user-item-actions';
@@ -200,39 +206,35 @@ function renderTraineesManagementList() {
   const profiles = (profileStore && profileStore.profiles) || [];
   const activeUser = (profileStore && profileStore.active_user) || '';
 
-  profiles.forEach(p => {
-    const card = document.createElement('div');
-    const isActive = (p.name === activeUser);
-    card.className = 'trainee-card' + (isActive ? ' is-active' : '');
+  if (window.DictationCore && DictationCore.renderTraineeCardHtml) {
+    container.innerHTML = profiles.map(p => {
+      const isActive = (p.name === activeUser);
+      return DictationCore.renderTraineeCardHtml(p, isActive, profiles.length);
+    }).join('');
 
-    const totalSessions = p.history ? p.history.length : 0;
-    const bestWpm = Math.round(p.best_net_wpm || 0);
+    container.querySelectorAll('.btn-switch-trainee').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const name = btn.getAttribute('data-trainee-name');
+        if (name) switchActiveUser(name);
+      });
+    });
 
-    card.innerHTML = `
-      <div class="trainee-card-head">
-        <div class="trainee-avatar-title">
-          <div class="trainee-avatar-circle">👤</div>
-          <div>
-            <div class="trainee-name-bold">${p.name}</div>
-            <div style="font-size: 11px; color: var(--text-secondary);">${p.level || 'مبتدئ'} • الهدف: ${p.target_wpm || 40} ك/د</div>
-          </div>
-        </div>
-        ${isActive ? '<span class="trainee-active-pill">المتدرب النشط</span>' : ''}
-      </div>
-      <div class="trainee-stats-row">
-        <span>الجلسات: <strong>${totalSessions}</strong></span>
-        <span>أفضل سرعة: <strong>${bestWpm} ك/د</strong></span>
-      </div>
-      <div class="trainee-actions-bar">
-        ${!isActive ? `<button class="btn btn-secondary btn-sm" onclick="switchActiveUser('${p.name}')">تبديل للمتدرب</button>` : ''}
-        <button class="btn-delete-trainee" ${profiles.length <= 1 ? 'disabled title="لا يمكن حذف المتدرب الوحيد في النظام"' : ''} onclick="confirmDeleteTrainee('${p.name}')">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 12px; height: 12px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-          <span>حذف المتدرب</span>
-        </button>
-      </div>
-    `;
-    container.appendChild(card);
-  });
+    container.querySelectorAll('.btn-delete-trainee').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const name = btn.getAttribute('data-trainee-name');
+        if (name) confirmDeleteTrainee(name);
+      });
+    });
+  } else {
+    profiles.forEach(p => {
+      const card = document.createElement('div');
+      const isActive = (p.name === activeUser);
+      card.className = 'trainee-card' + (isActive ? ' is-active' : '');
+      const nameEsc = DictationCore ? DictationCore.escapeHtml(p.name) : p.name;
+      card.innerHTML = `<div class="trainee-name-bold">${nameEsc}</div>`;
+      container.appendChild(card);
+    });
+  }
 }
 
 function openSettingsModal(tabName) {
@@ -243,6 +245,7 @@ function openSettingsModal(tabName) {
 }
 
 function closeSettingsModal() {
+  stopMicrophoneRecording();
   const modal = document.getElementById('modal-settings');
   if (modal) modal.style.display = 'none';
 }
@@ -261,6 +264,10 @@ function switchSettingsTab(tabName) {
   } else if (tabName === 'articles') {
     renderCustomArticlesList();
   } else if (tabName === 'dictations') {
+    const langSelect = document.getElementById('select-custom-dictation-lang');
+    if (langSelect) langSelect.value = currentLanguage || 'arabic';
+    refreshDictationsList();
+    renderCustomDictationsList();
     renderCustomDictationsList();
   }
 }
@@ -477,10 +484,12 @@ function renderSessionsTable(profile) {
     if (!displayTitle) {
       displayTitle = 'تمرين عام';
     }
+    const escDate = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(dateStr) : dateStr;
+    const escTitle = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(displayTitle) : displayTitle;
     return `
       <tr>
-        <td>${dateStr}</td>
-        <td>${displayTitle}</td>
+        <td>${escDate}</td>
+        <td>${escTitle}</td>
         <td style="font-weight:700; color:#0078d4;">${Math.round(h.net_wpm || 0)} ك/د</td>
         <td style="color:${(h.accuracy || 100) >= 95 ? '#107c41' : '#d83b01'}; font-weight:600;">${Math.round(h.accuracy || 100)}%</td>
         <td>${timeStr}</td>
@@ -1024,7 +1033,10 @@ function populateArticlesDropdown(lang) {
   let html = '';
   for (const [catKey, catItems] of Object.entries(articlesMap)) {
     for (const [idx, item] of Object.entries(catItems)) {
-      html += `<div class="nav-dropdown-item" onclick="loadArticle('${catKey}', ${idx})"><span>${item.category}: ${item.title}</span></div>`;
+      const escCat = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(item.category) : item.category;
+      const escTitle = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(item.title) : item.title;
+      const escKey = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(catKey) : catKey;
+      html += `<div class="nav-dropdown-item btn-load-article" data-cat-key="${escKey}" data-cat-idx="${idx}"><span>${escCat}: ${escTitle}</span></div>`;
     }
   }
 
@@ -1033,11 +1045,28 @@ function populateArticlesDropdown(lang) {
   if (customArticles.length > 0) {
     html += `<div class="dropdown-divider"></div><div class="user-dropdown-header">${isEn ? 'Custom Articles' : 'المقالات المخصصة'}</div>`;
     customArticles.forEach(item => {
-      html += `<div class="nav-dropdown-item" onclick="loadCustomArticle('${item.id}')"><span>✨ [${isEn ? 'Custom' : 'مخصص'}] ${item.title}</span></div>`;
+      const escTitle = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(item.title) : item.title;
+      const escId = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(item.id) : item.id;
+      html += `<div class="nav-dropdown-item btn-load-custom-article" data-article-id="${escId}"><span>✨ [${isEn ? 'Custom' : 'مخصص'}] ${escTitle}</span></div>`;
     });
   }
 
   dropdown.innerHTML = html;
+
+  dropdown.querySelectorAll('.btn-load-article').forEach(el => {
+    el.addEventListener('click', () => {
+      const k = el.getAttribute('data-cat-key');
+      const i = parseInt(el.getAttribute('data-cat-idx'), 10);
+      if (k && !isNaN(i)) loadArticle(k, i);
+    });
+  });
+
+  dropdown.querySelectorAll('.btn-load-custom-article').forEach(el => {
+    el.addEventListener('click', () => {
+      const id = el.getAttribute('data-article-id');
+      if (id) loadCustomArticle(id);
+    });
+  });
 }
 
 function populateDictationDropdown(lang) {
@@ -1054,7 +1083,7 @@ function populateDictationDropdown(lang) {
     dropdown.innerHTML = `
       <div style="padding: 12px; font-size: 13px; color: var(--text-secondary); text-align: center;">
         <p style="margin: 0 0 8px 0;">${emptyMsg}</p>
-        <button class="btn btn-primary btn-sm" onclick="openSettings('dictations')">${btnText}</button>
+        <button class="btn btn-primary btn-sm" onclick="openSettingsModal('dictations')">${btnText}</button>
       </div>
     `;
     return;
@@ -1062,11 +1091,23 @@ function populateDictationDropdown(lang) {
 
   let html = '';
   filtered.forEach((item, idx) => {
-    const prefix = isEn ? `Track ${idx + 1}` : `مقطع ${idx + 1}`;
-    html += `<div class="nav-dropdown-item" onclick="loadDictation('${item.id}')"><span>${prefix}: ${item.title}</span></div>`;
+    if (window.DictationCore && DictationCore.renderDictationDropdownItemHtml) {
+      html += DictationCore.renderDictationDropdownItemHtml(item, idx, isEn);
+    } else {
+      const prefix = isEn ? `Track ${idx + 1}` : `مقطع ${idx + 1}`;
+      const titleEsc = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(item.title) : item.title;
+      html += `<div class="nav-dropdown-item" data-dictation-id="${item.id}"><span>${prefix}: ${titleEsc}</span></div>`;
+    }
   });
 
   dropdown.innerHTML = html;
+
+  dropdown.querySelectorAll('.nav-dropdown-item[data-dictation-id]').forEach(el => {
+    el.addEventListener('click', () => {
+      const id = el.getAttribute('data-dictation-id');
+      if (id) loadDictation(id);
+    });
+  });
 }
 
 function toggleLanguage() {
@@ -1821,15 +1862,31 @@ function renderCustomArticlesList() {
     return;
   }
 
-  container.innerHTML = articles.map(a => `
-    <div class="custom-item-row">
-      <div>
-        <span class="custom-item-title">${a.title}</span>
-        <span class="custom-item-meta">(${a.category})</span>
-      </div>
-      <button class="btn btn-secondary btn-sm" onclick="deleteCustomArticle('${a.id}')">حذف</button>
-    </div>
-  `).join('');
+  if (window.DictationCore && DictationCore.renderCustomArticleRowHtml) {
+    container.innerHTML = articles.map(a => DictationCore.renderCustomArticleRowHtml(a)).join('');
+  } else {
+    container.innerHTML = articles.map(a => {
+      const escTitle = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(a.title) : a.title;
+      const escCat = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(a.category) : a.category;
+      const escId = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(a.id) : a.id;
+      return `
+        <div class="custom-item-row">
+          <div>
+            <span class="custom-item-title">${escTitle}</span>
+            <span class="custom-item-meta">(${escCat})</span>
+          </div>
+          <button class="btn btn-secondary btn-sm btn-delete-custom-article" data-article-id="${escId}">حذف</button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  container.querySelectorAll('.btn-delete-custom-article').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-article-id');
+      if (id) deleteCustomArticle(id);
+    });
+  });
 }
 
 function loadCustomArticle(id) {
@@ -1863,6 +1920,47 @@ function getCustomDictations() {
   return storedDictations;
 }
 
+let activeMicStream = null;
+let currentPreviewBlobUrl = null;
+
+function stopAllMicTracks() {
+  if (activeMicStream) {
+    try {
+      activeMicStream.getTracks().forEach(t => {
+        try { t.stop(); } catch (_) {}
+      });
+    } catch (_) {}
+    activeMicStream = null;
+  }
+}
+
+function revokeCurrentPreviewUrl() {
+  if (currentPreviewBlobUrl) {
+    try {
+      URL.revokeObjectURL(currentPreviewBlobUrl);
+    } catch (_) {}
+    currentPreviewBlobUrl = null;
+  }
+}
+
+function showMigrationNotice(failedTitles) {
+  if (!failedTitles || failedTitles.length === 0) return;
+  let banner = document.getElementById('dictation-migration-notice');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'dictation-migration-notice';
+    banner.className = 'migration-notice-banner';
+    banner.style.cssText = 'background: #fff4ce; color: #3b3a39; border-bottom: 1px solid #edebe9; padding: 8px 16px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; z-index: 1000;';
+    const mainFrame = document.querySelector('.win-frame') || document.body;
+    mainFrame.insertBefore(banner, mainFrame.firstChild);
+  }
+  const escapedTitles = failedTitles.map(t => (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(t) : t).join('، ');
+  banner.innerHTML = `
+    <div>⚠️ <strong>تنبيه استيراد البيانات القديمة:</strong> تعذر استيراد بعض المقاطع القديمة (${escapedTitles}). يمكنك إعادة رفعها كملفات صوتية مدعومة.</div>
+    <button class="btn btn-secondary btn-sm" style="padding: 2px 8px; font-size: 11px;" onclick="this.parentElement.remove()">إغلاق</button>
+  `;
+}
+
 function switchDictationMode(mode) {
   currentDictationMode = mode;
   const btnUpload = document.getElementById('btn-mode-upload');
@@ -1890,26 +1988,67 @@ async function startMicrophoneRecording() {
     errEl.textContent = '';
   }
 
+  revokeCurrentPreviewUrl();
+  recordedAudioBlob = null;
+  recordAudioChunks = [];
+
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     if (errEl) {
       errEl.style.display = 'block';
-      errEl.textContent = 'الميكروفون غير متوفر أو غير مدعوم في هذا النظام. يمكنك استخدام ميزة رفع ملف صوتي بدلاً من ذلك.';
+      errEl.textContent = 'المتصفح أو النظام لا يدعم التسجيل الصوتي. يمكنك استخدام ميزة رفع ملف صوتي بدلاً من ذلك.';
+    }
+    return;
+  }
+
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    activeMicStream = stream;
+  } catch (err) {
+    console.warn("Microphone access error:", err);
+    if (errEl) {
+      errEl.style.display = 'block';
+      const name = err.name || '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        errEl.textContent = 'تم رفض الإذن للوصول إلى الميكروفون. يرجى تفعيل إذن الميكروفون والمحاولة مجدداً.';
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        errEl.textContent = 'لم يتم العثور على ميكروفون متصل بالنظام. يرجى توصيل ميكروفون أو رفع ملف صوتي.';
+      } else if (name === 'NotSupportedError') {
+        errEl.textContent = 'المتصفح أو النظام لا يدعم التسجيل الصوتي.';
+      } else {
+        errEl.textContent = 'تعذر الوصول إلى الميكروفون (' + (err.message || 'خطأ غير معروف') + '). يمكنك رفع ملف صوتي بدلاً من ذلك.';
+      }
     }
     return;
   }
 
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    recordAudioChunks = [];
-    recordedAudioBlob = null;
-
     let mimeType = '';
     if (typeof MediaRecorder !== 'undefined') {
       if (MediaRecorder.isTypeSupported('audio/webm')) mimeType = 'audio/webm';
       else if (MediaRecorder.isTypeSupported('audio/ogg')) mimeType = 'audio/ogg';
     }
 
-    mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    try {
+      mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    } catch (ctorErr) {
+      console.warn("MediaRecorder constructor failure:", ctorErr);
+      stopAllMicTracks();
+      if (errEl) {
+        errEl.style.display = 'block';
+        errEl.textContent = 'فشل تهيئة مسجل الصوت أو صيغة التسجيل غير مدعومة في هذا النظام.';
+      }
+      return;
+    }
+
+    mediaRecorder.onerror = (e) => {
+      console.warn("MediaRecorder runtime error:", e);
+      stopMicrophoneRecording();
+      if (errEl) {
+        errEl.style.display = 'block';
+        errEl.textContent = 'حدث خطأ أثناء تسجيل الصوت. تم إيقاف التسجيل.';
+      }
+    };
 
     mediaRecorder.ondataavailable = (e) => {
       if (e.data && e.data.size > 0) {
@@ -1918,12 +2057,15 @@ async function startMicrophoneRecording() {
     };
 
     mediaRecorder.onstop = () => {
+      stopAllMicTracks();
       const type = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
       recordedAudioBlob = new Blob(recordAudioChunks, { type });
       const previewContainer = document.getElementById('dictation-record-preview-container');
       const audioPreview = document.getElementById('dictation-record-audio-preview');
+      revokeCurrentPreviewUrl();
+      currentPreviewBlobUrl = URL.createObjectURL(recordedAudioBlob);
       if (audioPreview) {
-        audioPreview.src = URL.createObjectURL(recordedAudioBlob);
+        audioPreview.src = currentPreviewBlobUrl;
       }
       if (previewContainer) previewContainer.style.display = 'flex';
 
@@ -1957,10 +2099,11 @@ async function startMicrophoneRecording() {
     }, 500);
 
   } catch (err) {
-    console.warn("Microphone access error:", err);
+    console.warn("Recording initialization error:", err);
+    stopAllMicTracks();
     if (errEl) {
       errEl.style.display = 'block';
-      errEl.textContent = 'تعذر الوصول إلى الميكروفون (تم رفض الإذن أو لا يوجد ميكروفون متصل). يمكنك رفع ملف صوتي بدلاً من ذلك.';
+      errEl.textContent = 'تعذر بدء التسجيل الصوتي.';
     }
   }
 }
@@ -1973,11 +2116,9 @@ function stopMicrophoneRecording() {
   if (mediaRecorder && mediaRecorder.state !== 'inactive') {
     try {
       mediaRecorder.stop();
-      if (mediaRecorder.stream) {
-        mediaRecorder.stream.getTracks().forEach(track => track.stop());
-      }
     } catch (_) {}
   }
+  stopAllMicTracks();
   const btnStart = document.getElementById('btn-record-dictation-start');
   const btnStop = document.getElementById('btn-record-dictation-stop');
   if (btnStart) btnStart.style.display = 'inline-flex';
@@ -1986,6 +2127,7 @@ function stopMicrophoneRecording() {
 
 function resetMicrophoneRecording() {
   stopMicrophoneRecording();
+  revokeCurrentPreviewUrl();
   recordedAudioBlob = null;
   recordAudioChunks = [];
   const previewContainer = document.getElementById('dictation-record-preview-container');
@@ -2019,16 +2161,25 @@ async function migrateLegacyDictations() {
 
     const pending = window.DictationCore ? DictationCore.getPendingMigrations(parsed) : [];
     let remaining = [...parsed];
+    const failedTitles = [];
 
     for (const item of pending) {
+      if (item.migration_failed_permanent) {
+        failedTitles.push(item.title || item.id);
+        continue;
+      }
       if (!item.audioDataUrl) {
-        remaining = window.DictationCore ? DictationCore.removeMigratedDictation(remaining, item.id) : remaining.filter(d => d.id !== item.id);
+        const idx = remaining.findIndex(d => d.id === item.id);
+        if (idx !== -1) remaining[idx].migration_failed_permanent = true;
+        failedTitles.push(item.title || item.id);
         continue;
       }
       try {
         const audioBytes = DictationCore.decodeDataUrlToUint8Array(item.audioDataUrl);
         if (audioBytes.length === 0) {
-          remaining = DictationCore.removeMigratedDictation(remaining, item.id);
+          const idx = remaining.findIndex(d => d.id === item.id);
+          if (idx !== -1) remaining[idx].migration_failed_permanent = true;
+          failedTitles.push(item.title || item.id);
           continue;
         }
         const payload = DictationCore.encodeDictationPayload({
@@ -2045,7 +2196,10 @@ async function migrateLegacyDictations() {
 
         if (res.ok) {
           remaining = DictationCore.removeMigratedDictation(remaining, item.id);
-          localStorage.setItem('custom_dictations', JSON.stringify(remaining));
+        } else if (res.status >= 400 && res.status < 500) {
+          const idx = remaining.findIndex(d => d.id === item.id);
+          if (idx !== -1) remaining[idx].migration_failed_permanent = true;
+          failedTitles.push(item.title || item.id);
         }
       } catch (err) {
         console.warn("Migration error for item:", item.id, err);
@@ -2056,6 +2210,10 @@ async function migrateLegacyDictations() {
       localStorage.removeItem('custom_dictations');
     } else {
       localStorage.setItem('custom_dictations', JSON.stringify(remaining));
+    }
+
+    if (failedTitles.length > 0) {
+      showMigrationNotice(failedTitles);
     }
   } catch (e) {
     console.warn("Legacy dictations migration exception:", e);
@@ -2105,7 +2263,22 @@ async function saveCustomDictation() {
   if (!validation.valid) {
     if (feedback) {
       feedback.className = 'form-feedback error';
-      feedback.textContent = validation.error;
+      let msg = 'بيانات الإدخال غير صالحة.';
+      switch (validation.code) {
+        case 'ERR_TITLE_TOO_SHORT':
+          msg = 'يرجى إدخال عنوان للإملاء الصوتي (حرفان على الأقل) / Title must be at least 2 characters.';
+          break;
+        case 'ERR_TEXT_TOO_SHORT':
+          msg = 'يرجى إدخال النص المطابق للمقطع الصوتي (10 أحرف على الأقل) / Text must be at least 10 characters.';
+          break;
+        case 'ERR_INVALID_LANGUAGE':
+          msg = 'اللغة المحددة غير مدعومة (يجب اختيار العربية أو الإنجليزية) / Language must be arabic or english.';
+          break;
+        case 'ERR_AUDIO_TOO_LARGE':
+          msg = 'حجم الملف الصوتي كبير جداً (الحد الأقصى 20 ميجابايت) / Audio exceeds maximum size of 20MB.';
+          break;
+      }
+      feedback.textContent = msg;
     }
     return;
   }
@@ -2121,7 +2294,15 @@ async function saveCustomDictation() {
       const errJson = await response.json().catch(() => ({}));
       if (feedback) {
         feedback.className = 'form-feedback error';
-        feedback.textContent = errJson.error || 'تعذر حفظ الإملاء الصوتي.';
+        let msg = errJson.error;
+        if (response.status === 413) {
+          msg = 'حجم الملف الصوتي كبير جداً (تجاوز الحد الأقصى 20 ميجابايت).';
+        } else if (response.status === 400) {
+          msg = errJson.error || 'صيغة الصوت غير مدعومة أو بيانات الإملاء غير صالحة.';
+        } else if (response.status === 500) {
+          msg = errJson.error || 'تعذر حفظ الإملاء بسبب خطأ في الخادم أو أن المكتبة للقراءة فقط.';
+        }
+        feedback.textContent = msg || 'تعذر حفظ الإملاء الصوتي.';
       }
       return;
     }
@@ -2129,6 +2310,7 @@ async function saveCustomDictation() {
     if (titleEl) titleEl.value = '';
     if (fileEl) fileEl.value = '';
     if (textEl) textEl.value = '';
+    revokeCurrentPreviewUrl();
     resetMicrophoneRecording();
 
     if (feedback) {
@@ -2172,18 +2354,41 @@ function renderCustomDictationsList() {
     return;
   }
 
-  container.innerHTML = storedDictations.map(d => `
-    <div class="custom-item-row">
-      <div>
-        <span class="custom-item-title">${d.title}</span>
-        <span class="custom-item-meta">(${d.language === 'english' ? 'English' : 'عربي'} - ${(d.size_bytes / 1024).toFixed(1)} KB)</span>
-      </div>
-      <div style="display: flex; gap: 6px;">
-        <button class="btn btn-primary btn-sm" onclick="loadDictation('${d.id}')">تدرب الآن</button>
-        <button class="btn btn-secondary btn-sm" onclick="deleteCustomDictation('${d.id}')">حذف</button>
-      </div>
-    </div>
-  `).join('');
+  if (window.DictationCore && DictationCore.renderCustomDictationRowHtml) {
+    container.innerHTML = storedDictations.map(d => DictationCore.renderCustomDictationRowHtml(d)).join('');
+  } else {
+    container.innerHTML = storedDictations.map(d => {
+      const escTitle = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(d.title) : d.title;
+      const langLabel = d.language === 'english' ? 'English' : 'عربي';
+      const sizeKb = ((d.size_bytes || 0) / 1024).toFixed(1);
+      return `
+        <div class="custom-item-row">
+          <div>
+            <span class="custom-item-title">${escTitle}</span>
+            <span class="custom-item-meta">(${langLabel} - ${sizeKb} KB)</span>
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn btn-primary btn-sm btn-practice-dictation" data-dictation-id="${d.id}">تدرب الآن</button>
+            <button class="btn btn-secondary btn-sm btn-delete-dictation" data-dictation-id="${d.id}">حذف</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  container.querySelectorAll('.btn-practice-dictation').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-dictation-id');
+      if (id) loadDictation(id);
+    });
+  });
+
+  container.querySelectorAll('.btn-delete-dictation').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-dictation-id');
+      if (id) deleteCustomDictation(id);
+    });
+  });
 }
 
 function loadCustomDictation(id) {

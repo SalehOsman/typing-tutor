@@ -111,7 +111,8 @@
     "description": "Removal of legacy built-in dictation files; disk storage via DictationStore in %APPDATA%/TypingTutor/dictations with atomic index persistence and corrupted index quarantine; magic-byte audio sniffing for WAV, MP3, OGG, WebM; RESTful transport routes over app://localhost custom protocol with binary length prefix framing; in-app microphone recording with 10-minute auto-stop timer and audio preview; automatic startup localStorage migration without duplicate creation; pure JS core logic with native Node.js test runner.",
     "verification": "cargo build --release && cargo test --all-targets",
     "status": "passing",
-    "evidence": "cargo build --release && cargo test --all-targets passed: 111 tests passed across 25 suites (100% green). All 20 dictation_store_tests, 15 dictation_route_tests, and js_tests (12 Node.js unit tests in tests/js) passed."
+    "evidence": "cargo build --release && cargo test --all-targets passed: 122 tests passed across 26 suites (100% green). All 26 dictation_store_tests, 18 dictation_route_tests, 2 ui_security_tests, and js_tests (17 Node.js unit tests in tests/js) passed.",
+    "review": "changes-requested"
   },
   {
     "id": "GAP-01",

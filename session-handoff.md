@@ -58,17 +58,23 @@
   - F8: Legacy same-folder `profile.json` renamed to `profile.json.bak` only if `save_atomic` succeeds.
 - **Rebranding Compliance**: Zero occurrences of legacy brand names across all code, UI, installer, and launchers (except migration constants in `src/storage.rs`).
 
-## Quality Gate Verification (FEAT-15: User-Only Audio Dictations on Disk)
-- **Test Suite**: 25 test suites, 111/111 tests passing (100% green).
-- **Node.js Test Suite**: 12/12 unit tests in `tests/js/dictation_core.test.js` passing.
+## Quality Gate Verification (FEAT-15 Round 1 Fixes: Task 006)
+- **Test Suite**: 26 test suites, 122/122 tests passing (100% green).
+- **Node.js Test Suite**: 17/17 unit tests in `tests/js/dictation_core.test.js` passing.
 - **Binary**: Standalone release executable at `target/release/typing-tutor.exe` (2.88 MB).
-- **FEAT-15 Delivery Details**:
-  - Legacy built-in dictation files removed (`assets/ui/audio/*.WAV`, `assets/dictations/dictations.json`, `src/model/dictation.rs`).
-  - Pure disk storage (`DictationStore`) in `%APPDATA%\TypingTutor\dictations\` with atomic `index.json` writes and corrupted file quarantine.
-  - Magic-byte audio sniffing (WAV, MP3, OGG, WebM) up to 20MB (`MAX_AUDIO_BYTES`).
-  - RESTful routes over `app://localhost/api/dictations` using 4-byte big-endian length prefix framing.
-  - In-app microphone recording with 10-minute auto-stop timer, audio preview player, and reset.
-  - Startup migration from `localStorage.custom_dictations` with deduplication support via `legacy_id`.
+- **FEAT-15 Round 1 Resolutions (Findings 1-12)**:
+  - F1: Fixed empty-state button to call `openSettingsModal('dictations')`. Regression tested in `tests/ui_security_tests.rs`.
+  - F2: Replaced all unescaped user string interpolations and dynamic inline `onclick` attributes with `escapeHtml` / `textContent` and `data-*` listeners. Added strict app-origin Content-Security-Policy meta tag in `index.html`.
+  - F3: Non-quarantining read-only mode for `DictationStore` on transient read I/O errors; quarantine rename failures also set read-only. Read-only mutations return clear 500 JSON errors.
+  - F4: Validated `id` (`^[a-z0-9_]+$`) and `file_name` (`^[a-z0-9_]+\.(wav|mp3|ogg|webm)$`) dropping tampered/traversal entries on load.
+  - F5: Save index first before deleting audio file from disk; preserves audio file if index save fails.
+  - F6: Formatted `created_at` as true ISO 8601 UTC (`YYYY-MM-DDTHH:MM:SSZ`) via shared `current_timestamp_iso`.
+  - F7: Formatted all API route errors via `serde_json::json!`; removed redundant CORS headers and OPTIONS preflight branch.
+  - F8: Stopped microphone tracks on all exit paths (modal close, stop, reset, auto-stop, constructor/runtime errors); distinguished mic error states; revoked blob preview URLs.
+  - F9: Handled permanently rejected legacy migrations (4xx) with non-blocking UI notice and prevented infinite retries; tested `atob` fallback and `legacy_id` dedup.
+  - F10: Updated validator to return programmatic error codes mapped in UI; preset training language selector on opening tab.
+  - F11: Fixed duplicate display style in preview player container.
+  - F12: Updated `tests/js_tests.rs` with `CARGO_MANIFEST_DIR`.
 
 ## How to try it
 
@@ -78,26 +84,32 @@
    ```powershell
    cargo test --all-targets
    ```
-   All 25 test suites and 111 tests will pass (100% green).
+   All 26 test suites and 122 tests will pass (100% green).
 
 2. **Verify Dictation Store Tests**:
    ```powershell
    cargo test --test dictation_store_tests
    ```
-   All 20 magic-byte detection, atomic index save, quarantine, and validation tests will pass.
+   All 26 tests (read I/O error read-only mode, quarantine failure, traversal validation, delete ordering, ISO 8601 format, and magic-byte detection) will pass.
 
 3. **Verify Protocol Route Tests**:
    ```powershell
    cargo test --test dictation_route_tests
    ```
-   All 15 GET/POST/DELETE/audio streaming route tests will pass.
+   All 18 GET/POST/DELETE/audio streaming, read-only 500 error, and CORS-free route tests will pass.
 
 4. **Verify JavaScript Core Unit Tests**:
    ```powershell
    node --test tests/js
    cargo test --test js_tests
    ```
-   All 12 Node.js unit tests and the Rust integration wrapper will pass.
+   All 17 Node.js unit tests (escapeHtml, validator error codes, atob fallback, legacy_id dedup, XSS escaping) and the Rust integration wrapper will pass.
+
+5. **Verify UI Security Tests**:
+   ```powershell
+   cargo test --test ui_security_tests
+   ```
+   All 2 tests (openSettingsModal handler verification and CSP meta tag) will pass.
 
 5. **Launch Desktop GUI with Isolated Temp Profile & Test Microphone Recording / Upload**:
    ```powershell

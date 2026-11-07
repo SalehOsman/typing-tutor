@@ -35,7 +35,54 @@
   - `GAP-09` [Major / Quality]: Silent process termination when Evergreen WebView2 runtime is absent on host.
   - `GAP-10` [Major / Architecture]: UI event-loop blocked by synchronous file I/O inside Wry IPC handler.
 
-## Quality Gates & Verification Evidence
+## FEAT-15 Round 1 Fixes: XSS, Store Safety, Recorder Lifecycle (Task 006) (2026-11-07)
+- **F1 (Blocking) - Dictations Empty-State Navigation**:
+  - Replaced undefined `openSettings('dictations')` with `openSettingsModal('dictations')` in `assets/ui/app.js`.
+  - Added regression test in `tests/ui_security_tests.rs::test_open_settings_modal_handler_exists_and_no_stale_open_settings` asserting zero occurrences of `openSettings(`.
+- **F2 (Blocking) - XSS Elimination, Pure Escaping, and Origin-Only CSP**:
+  - Created pure `escapeHtml(str)` in `assets/ui/dictation-core.js` covering `<`, `>`, `&`, `"`, `'`, null, undefined, and non-string inputs.
+  - Replaced unescaped `innerHTML` interpolations and inline `onclick="...('${userStr}')"` across `renderUsersDropdown`, `renderTraineesManagementList`, `populateArticlesDropdown`, `renderCustomArticlesList`, `populateDictationDropdown`, `renderCustomDictationsList`, and `renderSessionsTable`.
+  - Switched user-controlled actions to `data-*` attributes (`data-id`, `data-trainee-name`, `data-cat-key`, `data-cat-idx`, `data-article-id`) with event delegation and explicit click listeners.
+  - Added pure HTML building helpers (`renderDictationDropdownItemHtml`, `renderCustomDictationRowHtml`, `renderCustomArticleRowHtml`, `renderTraineeCardHtml`) and verified with test cases asserting XSS injection strings like `<img src=x onerror=alert(1)>` are properly escaped with 0 inline event handlers.
+  - Added Content-Security-Policy meta tag in `assets/ui/index.html`: `default-src 'self' app:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' app:; img-src 'self' data:; media-src 'self' blob: app:; connect-src 'self' app:;`.
+  - *Follow-up noted*: As requested by reviewer note 1, move remaining inline handlers to addEventListener and drop `'unsafe-inline'` from script-src as a follow-up for the bilingual-UI feature.
+- **F3 (Blocking) - DictationStore Non-Quarantining Read-Only Mode & Safety Invariants**:
+  - In `src/dictations.rs`, distinguished `NotFound` (creates empty writable store) from transient read I/O errors (e.g. sharing violation, antivirus locks).
+  - Transient read errors open the store empty and read-only (`read_only: true`) without quarantining or corrupting the existing `index.json`.
+  - Corrupted JSON triggers quarantine to `index.json.corrupted.<timestamp>`. If the quarantine rename fails (e.g. locked file), the store opens empty and read-only (`read_only: true`).
+  - Read-only stores reject `add` with `DictationError::ReadOnly` and `delete` with an error mapped in `src/ui/window.rs` to a 500 JSON response informing the user that the library is temporarily read-only and to restart the app.
+- **F4 (Should-Fix) - Strict ID and File Name Traversal Validation**:
+  - Validated `id` (`^[a-z0-9_]+$`) and `file_name` (`^[a-z0-9_]+\.(wav|mp3|ogg|webm)$`) on index load in `DictationStore::open`.
+  - Any tampered entry containing traversal sequences (`..`, `/`, `\`) or invalid characters is dropped and logged to stderr, preventing unauthorized file access or deletion.
+- **F5 (Should-Fix) - Delete Ordering: Index First, File Second**:
+  - In `DictationStore::delete`, atomic `save_index_atomic` is performed before deleting the physical audio file from disk.
+  - If saving the index fails, the entry is restored in the store and the audio file is left intact on disk.
+- **F6 (Should-Fix) - ISO 8601 UTC Timestamp**:
+  - Replaced unix seconds string (`"<unix>Z"`) with true ISO 8601 UTC format (`YYYY-MM-DDTHH:MM:SSZ`) via shared `current_timestamp_iso()` in `src/storage.rs`.
+- **F7 (Should-Fix) - JSON Errors and CORS Header Removal**:
+  - In `src/ui/window.rs`, generated all error bodies using `serde_json::json!({ "error": msg })` preventing JSON syntax corruption from quotes or backslashes.
+  - Dropped unnecessary `Access-Control-Allow-*` headers from `/api/` responses and removed the `OPTIONS` preflight branch.
+- **F8 (Should-Fix) - Full Microphone Stream Lifecycle and URL Revocation**:
+  - Tracked `activeMicStream` and ensured all media tracks are explicitly stopped on every exit path: normal stop, cancel/reset, MediaRecorder constructor failure, MediaRecorder runtime `onerror`, 10-minute timeout auto-stop, and closing the settings modal (`closeSettingsModal`).
+  - Implemented distinct user feedback for NotSupported, PermissionDenied, NotFound, and Constructor/MIME failures.
+  - Revoked audio preview object URLs via `URL.revokeObjectURL(currentPreviewBlobUrl)` on reset, starting new recordings, and successful saving.
+- **F9 (Should-Fix) - Migration Rejection Notice & Core Hardening**:
+  - Updated `migrateLegacyDictations()`: permanently rejected entries (HTTP 4xx or malformed audio data) are retained without silent infinite retries on startup.
+  - Added non-blocking banner notice (`showMigrationNotice`) listing unmigrated titles. Retries are restricted strictly to network errors or 5xx server errors.
+  - Hardened `decodeDataUrlToUint8Array` to catch `atob` exceptions gracefully on malformed URLs.
+  - Tested `removeMigratedDictation` matching on `legacy_id`.
+- **F10 (Should-Fix) - Pure Validator Error Codes & Language Preset**:
+  - Updated `validateDictationInput` to return programmatic error codes (`ERR_TITLE_TOO_SHORT`, `ERR_TEXT_TOO_SHORT`, `ERR_INVALID_LANGUAGE`, `ERR_AUDIO_TOO_LARGE`).
+  - Mapped error codes to user-facing bilingual messages in `app.js`.
+  - Preset `#select-custom-dictation-lang` to active training language when opening Settings -> Dictations tab.
+- **F11 (Note) - Preview Player Style**:
+  - Removed duplicate `display: flex;` in `#dictation-record-preview-container` inline style in `assets/ui/index.html`.
+- **F12 (Note) - CARGO_MANIFEST_DIR in js_tests**:
+  - Updated `tests/js_tests.rs` to set `.current_dir(env!("CARGO_MANIFEST_DIR"))`.
+- **Verification & Health**:
+  - `cargo build --release && cargo test --all-targets` passed 100% green (122 tests across 26 suites).
+  - `node --test tests/js`: 17 passed, 0 failed.
+  - Release binary built: `target/release/typing-tutor.exe` (2.88 MB).
 - **Test Suite**: 36 passed across 20 suites (100% green).
 - **AgentShield Security Scan**: Grade A (100/100), 0 vulnerabilities.
 - **Binary Build**: Standalone release executable at `F:\arabictyping\arabictyping.exe` (27.2 MB) and installer at `F:\arabictyping\ArabicTyping_Setup.exe` (13.1 MB).

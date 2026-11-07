@@ -365,3 +365,196 @@ fn test_dictation_store_migration_deduplication() {
 
     let _ = fs::remove_dir_all(dir);
 }
+
+#[cfg(windows)]
+use std::os::windows::fs::OpenOptionsExt;
+#[cfg(windows)]
+const FILE_SHARE_READ: u32 = 1;
+
+#[test]
+fn test_dictation_store_open_read_io_error_opens_read_only_without_quarantine() {
+    let dir = temp_dictations_dir("read_io_error");
+    let index_file = dir.join("index.json");
+    fs::write(&index_file, r#"[{"id":"dict_1","title":"Test","text":"Valid text here","language":"arabic","file_name":"dict_1.wav","mime":"audio/wav","size_bytes":44,"created_at":"2026-11-07T10:00:00Z"}]"#).unwrap();
+
+    // Lock index.json with share_mode 0 to prevent reading
+    #[cfg(windows)]
+    let _locked = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .share_mode(0)
+        .open(&index_file)
+        .expect("Lock index.json");
+
+    let store = DictationStore::open(&dir).expect("Store should open in read-only mode");
+    assert!(store.is_read_only(), "Store must be read-only on read I/O error");
+    assert!(store.list().is_empty(), "Store must be empty on read I/O error");
+
+    // Must NOT quarantine valid file on transient read I/O error
+    let mut quarantined_count = 0;
+    for entry in fs::read_dir(&dir).unwrap().flatten() {
+        if entry.file_name().to_string_lossy().starts_with("index.json.corrupted.") {
+            quarantined_count += 1;
+        }
+    }
+    assert_eq!(quarantined_count, 0, "No quarantine file must be created on transient read I/O error");
+
+    #[cfg(windows)]
+    drop(_locked);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn test_dictation_store_open_parse_error_quarantine_failure_opens_read_only() {
+    let dir = temp_dictations_dir("quarantine_fail");
+    let index_file = dir.join("index.json");
+    fs::write(&index_file, "NOT_VALID_JSON{{{").unwrap();
+
+    // Lock file with FILE_SHARE_READ: readable so parse fails, but cannot rename/quarantine
+    #[cfg(windows)]
+    let _locked = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(&index_file)
+        .expect("Lock index.json");
+
+    let store = DictationStore::open(&dir).expect("Store should open in read-only mode on quarantine rename failure");
+    assert!(store.is_read_only(), "Store must be read-only when quarantine rename fails");
+
+    #[cfg(windows)]
+    drop(_locked);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn test_dictation_store_read_only_refuses_add_and_delete() {
+    let dir = temp_dictations_dir("ro_refuse");
+    let index_file = dir.join("index.json");
+    fs::write(&index_file, "NOT_VALID_JSON{{{").unwrap();
+
+    #[cfg(windows)]
+    let _locked = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(&index_file)
+        .expect("Lock index.json");
+
+    let mut store = DictationStore::open(&dir).unwrap();
+    assert!(store.is_read_only());
+
+    let add_res = store.add("Test Title", "Valid text longer than ten characters", "arabic", &sample_wav());
+    assert!(add_res.is_err(), "add must fail when store is read-only");
+    match add_res {
+        Err(DictationError::ReadOnly) => {}
+        other => panic!("Expected DictationError::ReadOnly, got {:?}", other),
+    }
+
+    let del_res = store.delete("some_id");
+    assert!(del_res.is_err(), "delete must fail when store is read-only");
+
+    #[cfg(windows)]
+    drop(_locked);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn test_dictation_store_drops_invalid_id_and_file_name_on_load() {
+    let dir = temp_dictations_dir("drop_invalid");
+    let index_file = dir.join("index.json");
+
+    // Write index with one valid entry, one with path traversal file_name, and one with invalid id
+    let content = r#"[
+        {
+            "id": "valid_entry_1",
+            "title": "Valid Entry",
+            "text": "Valid text with ten or more characters",
+            "language": "arabic",
+            "file_name": "valid_entry_1.wav",
+            "mime": "audio/wav",
+            "size_bytes": 44,
+            "created_at": "2026-11-07T10:00:00Z"
+        },
+        {
+            "id": "traversal_entry",
+            "title": "Traversal",
+            "text": "Valid text with ten or more characters",
+            "language": "arabic",
+            "file_name": "../../traversal.wav",
+            "mime": "audio/wav",
+            "size_bytes": 44,
+            "created_at": "2026-11-07T10:00:00Z"
+        },
+        {
+            "id": "bad/id/entry",
+            "title": "Bad Id",
+            "text": "Valid text with ten or more characters",
+            "language": "arabic",
+            "file_name": "bad_id.wav",
+            "mime": "audio/wav",
+            "size_bytes": 44,
+            "created_at": "2026-11-07T10:00:00Z"
+        }
+    ]"#;
+    fs::write(&index_file, content).unwrap();
+
+    let store = DictationStore::open(&dir).expect("Store should open");
+    let list = store.list();
+    assert_eq!(list.len(), 1, "Only the valid entry should be kept");
+    assert_eq!(list[0].id, "valid_entry_1");
+
+    assert!(store.audio_path("traversal_entry").is_none());
+    assert!(store.audio_path("bad/id/entry").is_none());
+
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn test_dictation_store_delete_failure_on_index_save_preserves_audio_file() {
+    let dir = temp_dictations_dir("del_fail");
+    let mut store = DictationStore::open(&dir).unwrap();
+    let entry = store
+        .add("Delete Fail", "Sample text with ten or more characters", "english", &sample_wav())
+        .unwrap();
+
+    let audio_file = dir.join(&entry.file_name);
+    assert!(audio_file.exists(), "Audio file must exist");
+
+    // Lock index.json with FILE_SHARE_READ so save_index_atomic (destination replacement) will fail
+    let index_file = dir.join("index.json");
+    #[cfg(windows)]
+    let _locked = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(&index_file)
+        .expect("Lock index.json");
+
+    let del_res = store.delete(&entry.id);
+    assert!(del_res.is_err(), "delete should fail when atomic index save fails");
+
+    // Invariant: audio file must STILL exist, entry must be restored in store
+    assert!(audio_file.exists(), "Audio file must NOT be deleted when index save fails");
+    assert_eq!(store.list().len(), 1, "Entry must be restored in store");
+
+    #[cfg(windows)]
+    drop(_locked);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn test_dictation_store_created_at_is_iso8601() {
+    let dir = temp_dictations_dir("iso8601");
+    let mut store = DictationStore::open(&dir).unwrap();
+    let entry = store
+        .add("ISO Test", "Sample text with ten or more characters", "english", &sample_wav())
+        .unwrap();
+
+    // Verify format: YYYY-MM-DDTHH:MM:SSZ
+    let parts: Vec<&str> = entry.created_at.split('T').collect();
+    assert_eq!(parts.len(), 2, "created_at must contain 'T'");
+    let date_parts: Vec<&str> = parts[0].split('-').collect();
+    assert_eq!(date_parts.len(), 3, "Date part must be YYYY-MM-DD");
+    assert!(parts[1].ends_with('Z'), "Time part must end with 'Z'");
+
+    let _ = fs::remove_dir_all(dir);
+}
+

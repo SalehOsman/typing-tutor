@@ -207,3 +207,46 @@ pub fn migrate_webview2_dir(src: &Path, target_webview2_dir: &Path) -> io::Resul
 
     Ok(())
 }
+
+/// Returns the current UTC timestamp formatted as ISO 8601: `YYYY-MM-DDTHH:MM:SSZ`
+pub fn current_timestamp_iso() -> String {
+    let now = std::time::SystemTime::now();
+    let duration = now.duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    let secs = duration.as_secs();
+    let days = secs / 86400;
+    let day_secs = secs % 86400;
+    let hours = day_secs / 3600;
+    let minutes = (day_secs % 3600) / 60;
+    let seconds = day_secs % 60;
+
+    let mut year = 1970;
+    let mut d = days;
+    loop {
+        let leap = if (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0) { 1 } else { 0 };
+        let days_in_year = 365 + leap;
+        if d >= days_in_year {
+            d -= days_in_year;
+            year += 1;
+        } else {
+            break;
+        }
+    }
+    let leap = if (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0) { 1 } else { 0 };
+    let month_days = [31, 28 + leap, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let mut month = 1;
+    for &m_days in &month_days {
+        if d >= m_days {
+            d -= m_days;
+            month += 1;
+        } else {
+            break;
+        }
+    }
+    let day = d + 1;
+
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
+        year, month, day, hours, minutes, seconds
+    )
+}
+

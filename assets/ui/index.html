@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' app:; img-src 'self' data:; media-src 'self' blob: app:; connect-src 'self' app:;">
   <title>Typing Tutor</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -754,7 +755,7 @@
                   </button>
                   <span id="dictation-record-timer" class="record-timer" style="font-family: monospace; font-size: 13px; font-weight: 700;">00:00 / 10:00</span>
                 </div>
-                <div id="dictation-record-preview-container" class="recorder-preview" style="display: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <div id="dictation-record-preview-container" class="recorder-preview" style="display: none; align-items: center; gap: 10px; flex-wrap: wrap;">
                   <span class="preview-label" style="font-size: 12px; font-weight: 600;">معاينة التسجيل الصوتي:</span>
                   <audio id="dictation-record-audio-preview" controls style="height: 36px;"></audio>
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-record-dictation-reset" onclick="resetMicrophoneRecording()">إعادة التسجيل</button>

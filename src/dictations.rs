@@ -28,6 +28,7 @@ pub enum DictationError {
     TooLarge,
     UnsupportedAudio,
     InvalidInput(String),
+    ReadOnly,
     Io(std::io::Error),
 }
 
@@ -40,6 +41,10 @@ impl std::fmt::Display for DictationError {
                 "Unsupported audio format. Supported formats: WAV, MP3, OGG, WebM"
             ),
             DictationError::InvalidInput(msg) => write!(f, "Invalid input: {}", msg),
+            DictationError::ReadOnly => write!(
+                f,
+                "Dictation library is temporarily read-only due to startup I/O or quarantine failure. Please restart the application."
+            ),
             DictationError::Io(err) => write!(f, "I/O error: {}", err),
         }
     }
@@ -72,13 +77,27 @@ fn detect_audio_format(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
     None
 }
 
-fn current_iso_time() -> String {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    let secs = now.as_secs();
-    // Format timestamp string without external chrono crate
-    format!("{}Z", secs)
+fn is_valid_id(id: &str) -> bool {
+    !id.is_empty() && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+}
+
+fn is_valid_file_name(file_name: &str) -> bool {
+    let mut parts = file_name.split('.');
+    let base = match parts.next() {
+        Some(b) => b,
+        None => return false,
+    };
+    let ext = match parts.next() {
+        Some(e) => e,
+        None => return false,
+    };
+    if parts.next().is_some() {
+        return false;
+    }
+    if !is_valid_id(base) {
+        return false;
+    }
+    matches!(ext, "wav" | "mp3" | "ogg" | "webm")
 }
 
 fn sweep_stale_temp_files(dir: &Path) {
@@ -95,9 +114,14 @@ fn sweep_stale_temp_files(dir: &Path) {
 pub struct DictationStore {
     dir: PathBuf,
     entries: Vec<DictationEntry>,
+    read_only: bool,
 }
 
 impl DictationStore {
+    pub fn is_read_only(&self) -> bool {
+        self.read_only
+    }
+
     pub fn open(dir: &Path) -> std::io::Result<Self> {
         fs::create_dir_all(dir)?;
         sweep_stale_temp_files(dir);
@@ -107,36 +131,75 @@ impl DictationStore {
             return Ok(Self {
                 dir: dir.to_path_buf(),
                 entries: Vec::new(),
+                read_only: false,
             });
         }
 
         let content = match fs::read_to_string(&index_path) {
             Ok(c) => c,
-            Err(_) => {
-                Self::quarantine_corrupted_index(dir, &index_path);
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
                 return Ok(Self {
                     dir: dir.to_path_buf(),
                     entries: Vec::new(),
+                    read_only: false,
+                });
+            }
+            Err(e) => {
+                // Non-quarantining read-only fallback on transient read I/O error
+                eprintln!(
+                    "Warning: Failed to read dictation index.json (I/O error: {}). Opening store empty and read-only.",
+                    e
+                );
+                return Ok(Self {
+                    dir: dir.to_path_buf(),
+                    entries: Vec::new(),
+                    read_only: true,
                 });
             }
         };
 
         match serde_json::from_str::<Vec<DictationEntry>>(&content) {
-            Ok(entries) => Ok(Self {
-                dir: dir.to_path_buf(),
-                entries,
-            }),
-            Err(_) => {
-                Self::quarantine_corrupted_index(dir, &index_path);
+            Ok(loaded_entries) => {
+                let mut valid_entries = Vec::with_capacity(loaded_entries.len());
+                for entry in loaded_entries {
+                    if is_valid_id(&entry.id) && is_valid_file_name(&entry.file_name) {
+                        valid_entries.push(entry);
+                    } else {
+                        eprintln!(
+                            "Warning: Dropping invalid dictation entry from index: id='{}', file_name='{}'",
+                            entry.id, entry.file_name
+                        );
+                    }
+                }
                 Ok(Self {
                     dir: dir.to_path_buf(),
-                    entries: Vec::new(),
+                    entries: valid_entries,
+                    read_only: false,
                 })
+            }
+            Err(_) => {
+                let quarantine_success = Self::quarantine_corrupted_index(dir, &index_path);
+                if quarantine_success {
+                    Ok(Self {
+                        dir: dir.to_path_buf(),
+                        entries: Vec::new(),
+                        read_only: false,
+                    })
+                } else {
+                    eprintln!(
+                        "Warning: Failed to quarantine corrupted index.json. Opening store empty and read-only."
+                    );
+                    Ok(Self {
+                        dir: dir.to_path_buf(),
+                        entries: Vec::new(),
+                        read_only: true,
+                    })
+                }
             }
         }
     }
 
-    fn quarantine_corrupted_index(dir: &Path, index_path: &Path) {
+    fn quarantine_corrupted_index(dir: &Path, index_path: &Path) -> bool {
         let timestamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
@@ -147,7 +210,7 @@ impl DictationStore {
             target = dir.join(format!("index.json.corrupted.{}.{}", timestamp, suffix));
             suffix += 1;
         }
-        let _ = fs::rename(index_path, target);
+        fs::rename(index_path, target).is_ok()
     }
 
     fn save_index_atomic(&self) -> io::Result<()> {
@@ -197,6 +260,10 @@ impl DictationStore {
         bytes: &[u8],
         legacy_id: Option<String>,
     ) -> Result<DictationEntry, DictationError> {
+        if self.read_only {
+            return Err(DictationError::ReadOnly);
+        }
+
         // Migration deduplication: if entry with same legacy_id exists, return it
         if let Some(ref leg_id) = legacy_id {
             if let Some(existing) = self
@@ -275,7 +342,7 @@ impl DictationStore {
             file_name,
             mime: mime.to_string(),
             size_bytes: bytes.len() as u64,
-            created_at: current_iso_time(),
+            created_at: crate::storage::current_timestamp_iso(),
             legacy_id,
         };
 
@@ -307,20 +374,29 @@ impl DictationStore {
     }
 
     pub fn delete(&mut self, id: &str) -> io::Result<bool> {
+        if self.read_only {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "Dictation library is temporarily read-only due to startup I/O or quarantine failure. Please restart the application.",
+            ));
+        }
+
         let pos = match self.entries.iter().position(|e| e.id == id) {
             Some(p) => p,
             None => return Ok(false),
         };
 
         let entry = self.entries.remove(pos);
-        let audio_path = self.dir.join(&entry.file_name);
-        let _ = fs::remove_file(&audio_path);
 
+        // Save index first before deleting audio file
         if let Err(e) = self.save_index_atomic() {
-            // Re-insert entry on index save error
+            // Re-insert entry on index save error; audio file was NEVER deleted
             self.entries.insert(pos, entry);
             return Err(e);
         }
+
+        let audio_path = self.dir.join(&entry.file_name);
+        let _ = fs::remove_file(&audio_path);
 
         Ok(true)
     }

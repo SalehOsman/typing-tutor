@@ -1,205 +1,146 @@
-# Plan: FEAT-15 - User-only audio dictations stored on disk, with microphone recording
+# Plan: FEAT-15 Round 1 Fixes — XSS, Store Safety, Recorder Lifecycle
 
-## 1. Approach & Rejected Alternatives
+## Context & Objectives
+Task 006 resolves all 12 findings from `.maestro/reviews/FEAT-15-round-1.md` for feature `FEAT-15`.
+Goals:
+1. Prevent XSS: Eliminate unescaped user-controlled HTML string interpolations and dynamic `onclick` attributes; introduce tested pure `escapeHtml`; enforce strict Content-Security-Policy (CSP) meta tag with only app origin.
+2. Store Safety: Handle `DictationStore::open` errors safely (read I/O error -> non-quarantining read-only mode; parse error -> quarantine or read-only fallback); validate `id` and `file_name` against traversal/tampering; save index before deleting audio file; format true ISO 8601 UTC timestamps.
+3. Protocol Safety: Generate all route error responses via `serde_json::json!`; remove redundant CORS headers and OPTIONS preflight branch.
+4. Microphone & Audio Lifecycle: Stop media stream tracks on all exit paths (close modal, reset, stop, constructor/runtime errors, auto-stop); provide granular error messages; revoke preview object URLs.
+5. Migration & Core Logic: Non-blocking notice for permanently rejected legacy entries (4xx) without silent infinite retries; pure validator error codes mapped in UI; preset language select; fix inline style; robust JS test execution via `CARGO_MANIFEST_DIR`.
 
-### A. Removal of Built-In Dictations
-- **Approach**:
-  - Delete `assets/dictations/dictations.json` and local audio files in `assets/ui/audio/`.
-  - Remove legacy audio patterns (`/assets/ui/audio/*.WAV`, `/assets/ui/audio/*.wav`) from `.gitignore`.
-  - Delete `src/model/dictation.rs` and remove `pub mod dictation;` from `src/model/mod.rs`.
-  - Remove `get_dictations` method and `use crate::model::dictation::Dictation;` from `src/assets/loader.rs`.
-  - Delete static dropdown items in `assets/ui/index.html` under `#dropdown-dictation`.
-  - In `assets/ui/app.js`, delete `ARABIC_DICTATIONS`, `ENGLISH_DICTATIONS`, `DICTATIONS`, and all `ARBDICT*`/`ENGDICT*` fallback references.
-  - In `tests/asset_loader_tests.rs`, remove `test_load_dictations` and document the user decision in `progress.md`.
-  - Preserve `ExerciseType::Dictation` in `src/model/profile.rs` for backward compatibility with existing profile history records.
-- **Rejected Alternative**: Retaining built-in dictation records with silent audio or stub text.
-  - *Reason*: User explicitly decided that no built-in dictations or legacy text/audio assets should ship with the app.
+## Approach & Rejected Alternative
 
-### B. Storage on Disk (`src/dictations.rs` & `src/lib.rs`)
-- **Approach**:
-  - Implement `DictationEntry`, `DictationError`, `MAX_AUDIO_BYTES`, and `DictationStore` in `src/dictations.rs`.
-  - Expose `pub mod dictations;` in `src/lib.rs`.
-  - Dictations are saved in `<data_dir>/dictations/`: audio files named `<id>.<ext>` and metadata in `index.json`.
-  - Atomic persistence: `index.json` is written via unique temporary file `.<index_name>.tmp.<pid>.<nanos>` with `file.sync_all()` and atomic replace (`fs::rename`).
-  - Audio format sniffed strictly from magic bytes:
-    - WAV: `RIFF` prefix + `WAVE` format at offset 8 (`audio/wav`, `.wav`)
-    - MP3: `ID3` tag or MPEG frame sync `[0xFF, (b & 0xE0) == 0xE0]` (`audio/mpeg`, `.mp3`)
-    - OGG: `OggS` prefix (`audio/ogg`, `.ogg`)
-    - WebM/Matroska: `[0x1A, 0x45, 0xDF, 0xA3]` prefix (`audio/webm`, `.webm`)
-    - All other byte streams return `DictationError::UnsupportedAudio`.
-  - Validation:
-    - Bytes > `MAX_AUDIO_BYTES` (20MB) -> `DictationError::TooLarge`.
-    - Title < 2 trimmed chars, text < 10 trimmed chars, or language not "arabic"/"english" (case-insensitive) -> `DictationError::InvalidInput(String)`.
-    - On any error, nothing is written to disk.
-  - IDs contain only `[a-z0-9_]`. `audio_path(id)` and `delete(id)` return `None` and `Ok(false)` for unknown IDs (preventing path traversal).
-  - Corrupt `index.json` is quarantined to `index.json.corrupted.<unix_seconds>` with numeric collision suffix, store opens empty, and NO audio files are deleted.
-- **Rejected Alternative**: Relying on client-reported MIME type or file extensions for audio format detection.
-  - *Reason*: Client-provided headers or extensions can be spoofed or incorrect, risking invalid file formats or media playback failure. Byte-sniffing is tamper-proof.
-- **Rejected Alternative**: Base64 storage in `index.json` or `localStorage`.
-  - *Reason*: Storing multi-megabyte base64 strings quickly poisons `localStorage` 5MB quota and causes JSON serialization performance degradation. Physical files on disk completely resolve GAP-05.
+### Chosen Approach
+- **Pure Escaping & Event Delegation**: Implement a lightweight, pure `escapeHtml` function in `assets/ui/dictation-core.js` escaping `&`, `<`, `>`, `"`, and `'`. Replace dynamic `onclick="func('${userStr}')"` across trainee names, custom articles, and dictations with `data-*` attributes (`data-id`, `data-name`, `data-cat-key`, `data-cat-idx`) and event listeners/delegation.
+- **CSP Meta Tag**: Add `<meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' app:; media-src 'self' blob: app:; connect-src 'self' app:;">` to `assets/ui/index.html`. We retain `'unsafe-inline'` strictly for pre-existing static button handlers and inline styles in `index.html`, eliminating all inline handlers for user data.
+- **DictationStore Read-Only State**: Add `read_only: bool` to `DictationStore`. In `open()`, distinction is strictly enforced: `NotFound` -> writable empty store; transient read I/O errors -> empty store with `read_only = true` (no quarantine); parse errors -> attempt quarantine, and if rename fails, set `read_only = true`. `add` and `delete` check `read_only` and return clear errors mapped to 500 JSON.
+- **Safe Delete Order & Validation**: In `DictationStore::open()`, validate `id` (`^[a-z0-9_]+$`) and `file_name` (`^[a-z0-9_]+\.(wav|mp3|ogg|webm)$`), dropping and logging any invalid entries. In `DictationStore::delete()`, persist index change first; only after index save succeeds, remove the physical file.
+- **True ISO 8601 UTC**: Use `current_timestamp_iso()` formatting `YYYY-MM-DDTHH:MM:SSZ` in `src/dictations.rs`.
+- **JSON Error Safety**: In `src/ui/window.rs`, construct error responses using `serde_json::json!({ "error": ... })` and remove `Access-Control-Allow-*` headers and `OPTIONS` routing.
+- **Mic Stream Lifecycle & URL Revocation**: Store `activeMicStream` and `currentPreviewUrl`. Stop tracks on close modal, cancel, reset, recorder error, and 10-minute timeout. Revoke blob URLs when resetting, re-recording, or saving. Map mic errors to specific Arabic messages.
+- **Validator Error Codes & Migration Notice**: `validateDictationInput` returns `{ valid: false, code: 'ERR_...' }`. `migrateLegacyDictations` separates permanent 4xx failures, shows a non-blocking banner notice with failed titles, and retries only on 5xx/network errors.
 
-### C. Transport & Protocol Routes (`src/ui/window.rs`)
-- **Approach**:
-  - Handle dictation API routes under `app://localhost/api/dictations` in custom protocol handler:
-    - `GET /api/dictations`: returns JSON array of `DictationEntry` (200 OK).
-    - `POST /api/dictations`: accepts body containing metadata and raw audio bytes.
-      Binary layout: 4-byte big-endian `meta_len: u32`, followed by `meta_len` bytes of UTF-8 JSON metadata (`{"title": "...", "text": "...", "language": "..."}`), followed by raw audio bytes. Also tolerates newline-delimited JSON metadata header or HTTP custom headers as fallback.
-      Returns 201 Created with created `DictationEntry` JSON, or 400/413/500 with JSON error on failure.
-    - `DELETE /api/dictations/<id>`: deletes entry and associated audio file, returns 200 `{"success": true}` or 404 `{"error": "Dictation not found"}`.
-    - `GET /api/dictations/<id>/audio`: streams raw audio file with correct `Content-Type: <mime>` and `Content-Length`.
-  - Isolate routing into a pure function `handle_dictation_route(&Request<Vec<u8>>, &mut DictationStore) -> Option<Response<Cow<'static, [u8]>>>`, allowing 100% test coverage without running a window.
-- **Rejected Alternative**: Using Tao IPC `with_ipc_handler` with base64 strings for audio file upload and transfer.
-  - *Reason*: Wry IPC is one-way from JS to Rust and lacks request-response ergonomics. Passing multi-megabyte audio files over IPC strings incurs high JSON and base64 overhead. Using `fetch` over custom protocol with raw binary body provides direct request-response, streaming audio playback, and zero base64 overhead.
-
-### D. UI Implementation & Microphone Recording (`assets/ui/`)
-- **Approach**:
-  - In `assets/ui/index.html` and `assets/ui/app.js`:
-    - Tab Settings -> Dictations:
-      - Training language selector (Arabic / English, defaulted to current language).
-      - Title and Text input fields.
-      - Dual creation options:
-        1. Upload file: supports MP3, WAV, OGG, WebM (up to 20MB).
-        2. Record now: in-app microphone recording using HTML5 `MediaRecorder` API. Live countdown/elapsed timer (up to 10 minutes max with auto-stop), stop button, audio preview element, and discard/re-record option. If microphone access is denied or unavailable, display clear Arabic error notification while keeping file upload available.
-    - Dictation Menu (`#dropdown-dictation`):
-      - Dynamically queries and displays user dictations filtered for current training language.
-      - If empty, displays an informative placeholder message and a button navigating directly to Settings -> Dictations.
-    - Migration:
-      - On app startup, checks `localStorage.getItem('custom_dictations')`.
-      - For each legacy entry, detects language from text if missing (`detectLanguageFromText`), decodes data URL to binary array, and sends via `POST /api/dictations`.
-      - Deletes entry from `localStorage` ONLY upon successful HTTP confirmation. Preserves failed items for future retries.
-- **Rejected Alternative**: Forcing microphone recording only or file upload only.
-  - *Reason*: Both methods are required by the brief; users without microphones need file upload, while trainees wanting quick oral exercises need in-app recording.
-
-### E. Core Logic & Node.js Test Suite (`assets/ui/dictation-core.js` & `tests/js/`)
-- **Approach**:
-  - Extract pure business logic into `assets/ui/dictation-core.js`:
-    - `detectLanguageFromText(text)`
-    - `validateDictationInput(input)`
-    - `filterDictationsByLanguage(list, lang)`
-    - `getPendingMigrations(localStorageDicts)`
-    - `removeMigratedDictation(list, id)`
-    - `decodeDataUrlToUint8Array(dataUrl)`
-    - `encodeDictationPayload(metadata, audioBytes)`
-  - CommonJS export guard to allow seamless execution both in browser via `<script src="dictation-core.js">` and in Node.js test runner.
-  - Unit tests in `tests/js/dictation_core.test.js` using Node.js built-in `node:test` and `node:assert`.
-  - Rust integration test in `tests/js_tests.rs` invoking `node --test tests/js` via `std::process::Command` to integrate JS tests into `cargo test --all-targets`.
-- **Rejected Alternative**: Installing external npm packages (Jest, Mocha).
-  - *Reason*: Pinned, dependency-free execution using Node's native test runner introduces zero bloat and complies with the "no unpinned network installs" rule.
+### Rejected Alternative
+- **External Sanitizer (DOMPurify) & CORS Middleware**:
+  - *Reason for Rejection*: Adding heavy external npm packages or polyfills violates the offline, self-contained desktop philosophy and introduces unnecessary runtime overhead. Simple 5-character escaping combined with DOM `textContent` and `data-*` event binding completely neutralizes injection vectors. Furthermore, wry custom protocols (`app://localhost/`) have no cross-origin exposure, making CORS headers redundant overhead.
 
 ---
 
-## 2. Files to Create or Change
+## Files to Create or Change
 
-- **Files to Create**:
-  - `src/dictations.rs`: `DictationEntry`, `DictationError`, `MAX_AUDIO_BYTES`, `DictationStore` (CRUD, atomic index save, quarantine, audio type detection).
-  - `assets/ui/dictation-core.js`: Pure logic for validation, language detection, migration parsing, payload encoding.
-  - `tests/dictation_store_tests.rs`: Complete Rust tests for `DictationStore` rules and error paths.
-  - `tests/dictation_route_tests.rs`: Tests for custom protocol routes (`GET`, `POST`, `DELETE`, `audio`) without window.
-  - `tests/js/dictation_core.test.js`: Pure JS unit tests using `node:test`.
-  - `tests/js_tests.rs`: Rust test invoking `node --test tests/js`.
-
-- **Files to Modify**:
-  - `src/lib.rs`: Export `pub mod dictations;`.
-  - `src/ui/window.rs`: Wire `DictationStore` into custom protocol handler and export `handle_dictation_route`.
-  - `src/model/mod.rs`: Remove `pub mod dictation;`.
-  - `src/assets/loader.rs`: Remove `Dictation` import and `get_dictations` method.
-  - `assets/ui/index.html`: Remove static dictation dropdown items; load `dictation-core.js`; update dictation settings tab with microphone recording UI, audio preview, timer, and language selector.
-  - `assets/ui/app.js`: Remove built-in dictation maps; implement dynamic dictation dropdown with empty state; implement in-app recording; implement startup localStorage migration; implement API fetch calls.
-  - `assets/ui/style.css`: Add styles for microphone recorder UI, timer, recording indicator, and audio preview controls.
-  - `tests/asset_loader_tests.rs`: Remove `test_load_dictations`.
-  - `.gitignore`: Remove legacy audio lines (`/assets/ui/audio/*.WAV`, `/assets/ui/audio/*.wav`).
-  - `feature_list.json`: Update status of `GAP-05` / add `FEAT-15`.
-  - `progress.md`: Document removals, decisions, and verification.
-
-- **Files to Delete**:
-  - `src/model/dictation.rs`
-  - `assets/dictations/dictations.json` (and `assets/dictations/` folder)
-  - `assets/ui/audio/*.WAV`
-
----
-
-## 3. Named Tests to Write
-
-### A. Rust Dictation Store Tests (`tests/dictation_store_tests.rs`)
-1. `test_dictation_store_open_empty_dir`: opens empty store when dir is empty, returns empty list.
-2. `test_dictation_store_add_and_list_newest_first`: adds multiple valid entries and verifies `list()` orders newest first.
-3. `test_dictation_store_detects_wav`: verifies WAV audio detection (`RIFF....WAVE`) and assigns `audio/wav` + `.wav`.
-4. `test_dictation_store_detects_mp3_id3`: verifies MP3 with ID3 tag detection and assigns `audio/mpeg` + `.mp3`.
-5. `test_dictation_store_detects_mp3_sync`: verifies MP3 with MPEG sync frame detection and assigns `audio/mpeg` + `.mp3`.
-6. `test_dictation_store_detects_ogg`: verifies OGG audio detection (`OggS`) and assigns `audio/ogg` + `.ogg`.
-7. `test_dictation_store_detects_webm`: verifies WebM/Matroska audio detection (`1A 45 DF A3`) and assigns `audio/webm` + `.webm`.
-8. `test_dictation_store_rejects_unsupported_audio`: verifies unsupported byte signatures return `DictationError::UnsupportedAudio` and writes nothing.
-9. `test_dictation_store_rejects_too_large_audio`: verifies input > 20MB returns `DictationError::TooLarge` and writes nothing.
-10. `test_dictation_store_rejects_short_title`: verifies title < 2 chars returns `DictationError::InvalidInput` and writes nothing.
-11. `test_dictation_store_rejects_short_text`: verifies text < 10 chars returns `DictationError::InvalidInput` and writes nothing.
-12. `test_dictation_store_rejects_invalid_language`: verifies language other than arabic/english returns `DictationError::InvalidInput` and writes nothing.
-13. `test_dictation_store_id_charset_is_safe`: verifies generated id contains only `[a-z0-9_]`.
-14. `test_dictation_store_audio_path_known_and_unknown`: verifies `audio_path` returns `Some(path)` for valid id and `None` for unknown or traversal id.
-15. `test_dictation_store_delete_removes_entry_and_audio_file`: verifies `delete` removes entry from index and deletes physical audio file.
-16. `test_dictation_store_delete_unknown_returns_false`: verifies `delete` returns `Ok(false)` for non-existent id.
-17. `test_dictation_store_corrupted_index_quarantine`: verifies corrupt `index.json` is renamed to `index.json.corrupted.<timestamp>`, store opens empty, and existing audio files are NOT deleted.
-18. `test_dictation_store_atomic_index_persistence`: verifies index is saved atomically without partial write risk.
-
-### B. Rust Protocol Route Tests (`tests/dictation_route_tests.rs`)
-1. `test_route_get_dictations_empty_and_populated`: `GET /api/dictations` returns 200 OK with JSON array.
-2. `test_route_post_dictation_success`: `POST /api/dictations` with binary metadata+audio creates entry, returns 201 Created.
-3. `test_route_post_dictation_invalid_input`: `POST /api/dictations` with invalid input returns 400 Bad Request with JSON error.
-4. `test_route_post_dictation_too_large`: `POST /api/dictations` with payload > 20MB returns 413 or 400 with JSON error.
-5. `test_route_post_dictation_unsupported_audio`: `POST /api/dictations` with invalid audio bytes returns 400 with UnsupportedAudio message.
-6. `test_route_delete_dictation_success_and_not_found`: `DELETE /api/dictations/<id>` returns 200 on success and 404 for unknown id.
-7. `test_route_get_audio_stream`: `GET /api/dictations/<id>/audio` returns 200 with matching Content-Type and bytes, and 404 for unknown id.
-
-### C. JavaScript Core Tests (`tests/js/dictation_core.test.js`)
-1. `test_detect_language_arabic`: detects Arabic text containing Arabic Unicode characters as `'arabic'`.
-2. `test_detect_language_english`: detects English/Latin text without Arabic characters as `'english'`.
-3. `test_validate_dictation_valid_input`: valid input returns `{ valid: true }`.
-4. `test_validate_dictation_short_title`: title < 2 trimmed chars returns `{ valid: false, error: ... }`.
-5. `test_validate_dictation_short_text`: text < 10 trimmed chars returns `{ valid: false, error: ... }`.
-6. `test_validate_dictation_unsupported_language`: language not arabic/english returns `{ valid: false, error: ... }`.
-7. `test_validate_dictation_exceeds_max_size`: size > 20MB returns `{ valid: false, error: ... }`.
-8. `test_filter_dictations_by_language`: filters array correctly based on current language.
-9. `test_get_pending_migrations_infers_language`: extracts localStorage items and infers missing language.
-10. `test_remove_migrated_dictation`: removes item by id from list.
-11. `test_encode_and_decode_payload`: verifies binary framing of metadata length + JSON + audio bytes.
-
-### D. Cargo Integration Test for JS Tests (`tests/js_tests.rs`)
-1. `test_run_node_js_test_suite`: runs `node --test tests/js` and asserts exit status code 0.
+1. `assets/ui/dictation-core.js`:
+   - Add and export `escapeHtml(str)`.
+   - Update `validateDictationInput` to return error codes (`ERR_TITLE_TOO_SHORT`, `ERR_TEXT_TOO_SHORT`, `ERR_INVALID_LANGUAGE`, `ERR_AUDIO_TOO_LARGE`).
+   - Harden `decodeDataUrlToUint8Array` to gracefully handle `atob` failures and malformed URLs.
+2. `tests/js/dictation_core.test.js`:
+   - Add tests for `escapeHtml` covering `<`, `>`, `&`, `"`, `'`, null, undefined, numbers.
+   - Update `validateDictationInput` tests to assert specific error codes.
+   - Add test for `atob` decoding path without `Buffer` including malformed base64 URL.
+   - Add test for `removeMigratedDictation` matching on `legacy_id`.
+3. `assets/ui/index.html`:
+   - Add Content-Security-Policy `<meta>` tag in `<head>`.
+   - Fix duplicate `display` style on `#dictation-record-preview-container` (Finding 11).
+4. `assets/ui/app.js`:
+   - Fix empty state button in `populateDictationDropdown`: call `openSettingsModal('dictations')` (Finding 1).
+   - Eliminate dynamic interpolated `onclick` attributes across `renderTraineesManagementList`, `populateArticlesDropdown`, `renderCustomArticlesList`, `populateDictationDropdown`, and `renderCustomDictationsList`; bind via `data-*` attributes and event listeners / delegation (Finding 2).
+   - Use `escapeHtml` / `textContent` for user-controlled strings (trainee names, article titles/categories, dictation titles, session history titles).
+   - Presets `#select-custom-dictation-lang` to active training language when settings tab opens (Finding 10).
+   - Implement complete microphone stream tracking (`activeMicStream`), stopping tracks on `closeSettingsModal`, `mediaRecorder.onerror`, constructor error, reset, and stop (Finding 8).
+   - Provide distinct error messages for NotSupported, PermissionDenied, NotFound, and Constructor/MIME errors (Finding 8).
+   - Revoke preview blob URLs on reset, re-record, and successful save (Finding 8).
+   - Update `saveCustomDictation` to map validator error codes to bilingual user messages (Finding 10).
+   - Update `migrateLegacyDictations` to avoid infinite retries on 4xx, retain items with non-blocking notice for permanent failures, and retry only on 5xx/network errors (Finding 9).
+5. `src/storage.rs` or `src/time_utils.rs`:
+   - Expose public `current_timestamp_iso() -> String` shared between IPC and dictation store (Finding 6).
+6. `src/dictations.rs`:
+   - Add `read_only: bool` to `DictationStore` and `is_read_only(&self) -> bool`.
+   - Update `open()`: `NotFound` -> writable; read I/O error -> non-quarantine read-only; parse error -> quarantine, set read-only if rename fails (Finding 3).
+   - In `open()`, validate `id` (`^[a-z0-9_]+$`) and `file_name` (`^[a-z0-9_]+\.(wav|mp3|ogg|webm)$`), dropping and logging invalid entries (Finding 4).
+   - In `delete()`, save index atomically first; only delete audio file from disk after index save succeeds; restore entry if save fails (Finding 5).
+   - In `add` / `add_with_legacy_id`, use `current_timestamp_iso()` producing true ISO 8601 UTC (Finding 6).
+   - Return `DictationError::ReadOnly` on `add` and `io::Error(ErrorKind::PermissionDenied)` on `delete` when `read_only` is true (Finding 3).
+7. `src/ui/window.rs`:
+   - Replace all `format!` JSON error strings in `handle_dictation_route` with `serde_json::json!` (Finding 7).
+   - Drop `Access-Control-Allow-*` headers from JSON and audio responses; remove `OPTIONS` branch (Finding 7).
+   - Map `DictationError::ReadOnly` and read-only delete errors to 500 JSON with informative messages (Finding 3).
+8. `tests/js_tests.rs`:
+   - Use `env!("CARGO_MANIFEST_DIR")` with `.current_dir(manifest_dir)` (Finding 12).
+9. `tests/dictation_store_tests.rs`:
+   - Add test: `test_dictation_store_open_read_io_error_opens_read_only_without_quarantine`.
+   - Add test: `test_dictation_store_open_parse_error_quarantine_failure_opens_read_only`.
+   - Add test: `test_dictation_store_read_only_refuses_add_and_delete`.
+   - Add test: `test_dictation_store_drops_invalid_id_and_file_name_on_load`.
+   - Add test: `test_dictation_store_delete_failure_on_index_save_preserves_audio_file`.
+   - Add test: `test_dictation_store_created_at_is_iso8601`.
+10. `tests/dictation_route_tests.rs`:
+    - Add test: `test_route_read_only_store_returns_500_json`.
+    - Add test: `test_route_no_cors_headers_and_no_options_support`.
+    - Add test: `test_route_errors_are_valid_json_with_special_chars`.
+11. `tests/ui_security_tests.rs`:
+    - Add static/integration test verifying `openSettingsModal` exists in `app.js` and no references to `openSettings('dictations')` remain.
+    - Verify CSP meta tag exists in `index.html`.
 
 ---
 
-## 4. Step-by-Step Execution Order
+## Test List (Requirement & Error Paths, Named)
 
-1. **Step 1: Write and Check Plan Checkpoint**:
-   - Write `.maestro/plans/FEAT-15.md`.
-   - Call `maestro_checkpoint` (kind: "plan") and wait for reviewer approval before writing any code.
-2. **Step 2: Clean up Built-in Dictations (Part A)**:
-   - Delete `assets/ui/audio/*.WAV`, `assets/dictations/dictations.json`, `src/model/dictation.rs`.
-   - Remove `get_dictations` from `src/assets/loader.rs` and `pub mod dictation;` from `src/model/mod.rs`.
-   - Remove static dropdown items in `assets/ui/index.html`.
-   - Remove `ARABIC_DICTATIONS`, `ENGLISH_DICTATIONS`, `DICTATIONS` from `assets/ui/app.js`.
-   - Remove audio lines from `.gitignore`.
-   - Remove/replace `test_load_dictations` in `tests/asset_loader_tests.rs`.
-3. **Step 3: TDD Disk Storage `src/dictations.rs` (Part B)**:
-   - Write tests in `tests/dictation_store_tests.rs`. Run tests and capture RED failure output.
-   - Implement `src/dictations.rs` with `DictationEntry`, `DictationError`, `MAX_AUDIO_BYTES`, `DictationStore`.
-   - Export in `src/lib.rs`.
-   - Run tests and capture GREEN passing output.
-4. **Step 4: TDD Transport Routes `src/ui/window.rs` (Part C)**:
-   - Write tests in `tests/dictation_route_tests.rs`. Run tests and capture RED failure output.
-   - Implement `handle_dictation_route` and integrate with custom protocol in `src/ui/window.rs`.
-   - Run tests and capture GREEN passing output.
-5. **Step 5: TDD Pure JS Core & Node Runner (Part E)**:
-   - Write tests in `tests/js/dictation_core.test.js` and `tests/js_tests.rs`. Run tests and capture RED failure output.
-   - Implement `assets/ui/dictation-core.js`.
-   - Run tests and capture GREEN passing output.
-6. **Step 6: UI Implementation & In-App Microphone Recording (Part D)**:
-   - Update `assets/ui/index.html` to load `dictation-core.js` and add in-app microphone recording UI with timer, preview, and language selector.
-   - Add necessary styling in `assets/ui/style.css`.
-   - Implement dynamic dictation dropdown, in-app recording with 10-minute timer, preview playback, and startup migration in `assets/ui/app.js`.
-   - Verify UI elements in existing/new UI tests.
-7. **Step 7: Full Verification & Clean State Gating**:
-   - Run verify command: `cargo build --release && cargo test --all-targets`.
-   - Update `feature_list.json` (`status: "passing"`) and `progress.md`.
-   - Update `session-handoff.md` with "How to try it" instructions.
-8. **Step 8: Final Report Generation (Stop Point 2)**:
-   - Write `.maestro/reports/task-005.done.md` with complete evidence.
+### JS Core Tests (`tests/js/dictation_core.test.js`)
+1. `test_escape_html_replaces_all_dangerous_characters`: verifies `<`, `>`, `&`, `"`, `'` are properly escaped.
+2. `test_escape_html_handles_empty_null_numbers`: verifies non-string / null / undefined inputs are safely handled.
+3. `test_validate_dictation_input_returns_error_codes`: verifies validator returns `{ valid: false, code: 'ERR_...' }` for short title, short text, bad language, oversize.
+4. `test_decode_data_url_atob_fallback_without_buffer`: verifies base64 decoding works via `atob` when `Buffer` is disabled.
+5. `test_decode_data_url_malformed_url_returns_empty_safely`: verifies malformed data URL does not throw uncaught error and returns empty array.
+6. `test_remove_migrated_dictation_by_legacy_id`: verifies filtering out entry by `legacy_id` when `id` differs.
+
+### Rust Dictation Store Tests (`tests/dictation_store_tests.rs`)
+7. `test_dictation_store_open_read_io_error_opens_read_only_without_quarantine`: locks `index.json` with exclusive share mode 0, verifies store opens with `is_read_only() == true`, no quarantine file created.
+8. `test_dictation_store_open_parse_error_quarantine_failure_opens_read_only`: corrupt `index.json` locked against rename with `FILE_SHARE_READ`, verifies store opens read-only.
+9. `test_dictation_store_read_only_refuses_add_and_delete`: verifies calling `add` returns `DictationError::ReadOnly` and `delete` returns error when store is read-only.
+10. `test_dictation_store_drops_invalid_id_and_file_name_on_load`: tampered `index.json` with `../outside.wav` and `invalid/id` entries drops them from `.list()` and `.audio_path()`.
+11. `test_dictation_store_delete_failure_on_index_save_preserves_audio_file`: index replacement blocked by locked `index.json`, verifies audio file is not deleted and entry is restored in store.
+12. `test_dictation_store_created_at_is_iso8601`: verifies `created_at` field adheres strictly to `YYYY-MM-DDTHH:MM:SSZ` regex.
+
+### Rust Protocol Route Tests (`tests/dictation_route_tests.rs`)
+13. `test_route_read_only_store_returns_500_json`: verifies POST/DELETE to a read-only store returns status 500 with clean JSON error.
+14. `test_route_no_cors_headers_and_options_returns_405_or_not_found`: verifies responses lack `Access-Control-Allow-*` and OPTIONS is not allowed.
+15. `test_route_errors_are_valid_json_with_special_chars`: verifies error messages with quotes or backslashes parse as valid JSON.
+
+### UI & Security Tests (`tests/ui_security_tests.rs`)
+16. `test_open_settings_modal_handler_exists_and_no_stale_open_settings`: asserts `app.js` defines `function openSettingsModal` and contains 0 calls to `openSettings(`.
+17. `test_index_html_contains_strict_csp_meta_tag`: asserts `index.html` has CSP `<meta>` restricting origins to `'self'` and `app:`.
+
+---
+
+## Steps in Order (TDD Lifecycle)
+
+1. **Phase 1: JS Core & Tests (Findings 1, 2, 9, 10, 11, 12)**:
+   - Update `tests/js_tests.rs` to use `CARGO_MANIFEST_DIR`.
+   - Write failing JS tests in `tests/js/dictation_core.test.js` (red).
+   - Implement `escapeHtml`, error codes in `validateDictationInput`, robust `decodeDataUrlToUint8Array` in `assets/ui/dictation-core.js` (green).
+   - Fix inline duplicate display in `assets/ui/index.html`.
+   - Add CSP `<meta>` tag to `assets/ui/index.html`.
+   - Fix `openSettingsModal('dictations')` in `assets/ui/app.js`.
+   - Refactor `app.js` event listeners: replace all unescaped dynamic `onclick` attributes with `data-*` and event listeners.
+   - Wire validator error code mapping and preset training language select in `app.js`.
+   - Wire migration permanent 4xx handling and non-blocking notice.
+   - Implement mic stream tracking (`activeMicStream`), exit track stops, granular error messages, and URL revocation.
+   - Write `tests/ui_security_tests.rs` and verify all JS and UI security tests pass.
+
+2. **Phase 2: Rust Store & Time Helpers (Findings 3, 4, 5, 6)**:
+   - Expose `current_timestamp_iso()` in `src/storage.rs` or shared module.
+   - Write failing tests in `tests/dictation_store_tests.rs` (red) for read I/O error, quarantine failure, read-only add/delete, id/file_name validation, delete ordering, ISO 8601 timestamp.
+   - Implement changes in `src/dictations.rs` (green).
+   - Run `cargo test --test dictation_store_tests`.
+
+3. **Phase 3: Rust Route Protocol (Finding 7)**:
+   - Write failing tests in `tests/dictation_route_tests.rs` (red) for read-only 500 JSON, JSON error escape, and removed CORS.
+   - Update `src/ui/window.rs` to use `serde_json::json!`, remove CORS headers and OPTIONS handler (green).
+   - Run `cargo test --test dictation_route_tests`.
+
+4. **Phase 4: Full Verification & Manual Try-It**:
+   - Run `cargo test --all-targets`.
+   - Run `cargo build --release`.
+   - Run manual check with isolated `APPDATA`/`LOCALAPPDATA` testing UI, upload, deletion, mic recording.
+   - Update `feature_list.json`, `progress.md`, `session-handoff.md`.
+   - Write `.maestro/reports/task-006.done.md` as the very last step.
