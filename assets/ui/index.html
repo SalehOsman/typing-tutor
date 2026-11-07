@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>مدرب الطباعة - Arabic Typing Tutor</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="win-frame">
+    <!-- Fluent Titlebar -->
+    <div class="fluent-titlebar">
+      <div class="titlebar-brand">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+          <path d="M6 8h.01"></path><path d="M10 8h.01"></path><path d="M14 8h.01"></path><path d="M18 8h.01"></path>
+          <path d="M8 12h.01"></path><path d="M12 12h.01"></path><path d="M16 12h.01"></path>
+          <path d="M7 16h10"></path>
+        </svg>
+        <span>مدرب الطباعة - Arabic Typing Tutor</span>
+      </div>
+
+      <!-- User Profile Pill & Dropdown -->
+      <div class="dropdown-wrapper">
+        <button class="user-pill" id="user-profile-pill" onclick="toggleDropdown('dropdown-users')" title="إدارة المتدربين والملف الشخصي">
+          <span class="user-avatar">👤</span>
+          <span class="user-name" id="user-display-name">المتدرب</span>
+          <span class="user-level-tag" id="user-display-level">مبتدئ</span>
+          <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
+        <div class="nav-dropdown user-dropdown" id="dropdown-users">
+          <div class="user-dropdown-header">المتدربون المسجلون</div>
+          <div id="users-list-container">
+            <!-- Dynamic users list -->
+          </div>
+          <div class="dropdown-divider"></div>
+          <div class="nav-dropdown-item action-item" onclick="openSettingsModal('trainees')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+            <span>إدارة وحذف المتدربين...</span>
+          </div>
+          <div class="nav-dropdown-item action-item" onclick="openAddUserModal()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            <span>إضافة متدرب جديد...</span>
+          </div>
+          <div class="nav-dropdown-item action-item" onclick="openAnalyticsModal()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+            <span>سجل الأداء والتحسن اليومي...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modern Fluent Navigation Header -->
+    <header class="fluent-nav">
+      <nav class="nav-tabs">
+        <!-- Lessons Dropdown Tab -->
+        <div class="dropdown-wrapper">
+          <button class="nav-tab-btn active" id="nav-tab-lessons" onclick="toggleDropdown('dropdown-lessons')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+            <span>الدروس</span>
+          </button>
+          <div class="nav-dropdown" id="dropdown-lessons">
+            <div class="nav-dropdown-item" onclick="loadLesson(1)"><span>الدرس 1: صف الارتكاز (كمنت شسيب)</span></div>
+            <div class="nav-dropdown-item" onclick="loadLesson(2)"><span>الدرس 2: صف الارتكاز ومفتاح عالي</span></div>
+            <div class="nav-dropdown-item" onclick="loadLesson(3)"><span>الدرس 3: الصف الثالث (الحروف العليا)</span></div>
+            <div class="nav-dropdown-item" onclick="loadLesson(4)"><span>الدرس 4: الصف الأول (الحروف السفلى)</span></div>
+            <div class="nav-dropdown-item" onclick="loadLesson(5)"><span>الدرس 5: الصف الأول ومفتاح عالي</span></div>
+            <div class="nav-dropdown-item" onclick="loadLesson(6)"><span>الدرس 6: الصف الرابع (الأرقام)</span></div>
+            <div class="nav-dropdown-item" onclick="loadLesson(7)"><span>الدرس 7: الصف الرابع ومفتاح عالي</span></div>
+            <div class="nav-dropdown-item" onclick="loadLesson(8)"><span>الدرس 8: علامات التشكيل</span></div>
+            <div class="nav-dropdown-item" onclick="loadLesson(9)"><span>الدرس 9: تدريب الخنصر</span></div>
+            <div class="nav-dropdown-item" onclick="loadLesson(10)"><span>الدرس 10: تدريب السبابة والوسطى</span></div>
+            <div class="nav-dropdown-item" onclick="loadLesson(11)"><span>الدرس 11: تدريب شامل</span></div>
+            <div class="nav-dropdown-item" onclick="loadLesson(12)"><span>الدرس 12: تدريب السرعة العالية</span></div>
+            <div class="nav-dropdown-item" onclick="loadLesson(13)"><span>الدرس 13: الأقواس ورموز البرمجة</span></div>
+            <div class="nav-dropdown-item" onclick="loadLesson(14)"><span>الدرس 14: العمليات الرياضية والترقيم</span></div>
+            <div class="dropdown-divider"></div>
+            <div class="nav-dropdown-item action-item" id="btn-weak-keys-drill" onclick="startWeakKeysDrill()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+              <span>🎯 تمرين نقاط الضعف الذكي...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tests Dropdown Tab -->
+        <div class="dropdown-wrapper">
+          <button class="nav-tab-btn" id="nav-tab-tests" onclick="toggleDropdown('dropdown-tests')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            <span>الاختبارات</span>
+          </button>
+          <div class="nav-dropdown" id="dropdown-tests">
+            <div class="timer-selector-bar">
+              <span class="timer-label">⏱️ مدة الاختبار:</span>
+              <div class="timer-chips">
+                <button class="chip-btn active" id="chip-time-0" onclick="setTestDuration(0)">مفتوح</button>
+                <button class="chip-btn" id="chip-time-60" onclick="setTestDuration(60)">1 دقيقة</button>
+                <button class="chip-btn" id="chip-time-120" onclick="setTestDuration(120)">2 دقيقة</button>
+                <button class="chip-btn" id="chip-time-180" onclick="setTestDuration(180)">3 دقائق</button>
+                <button class="chip-btn" id="chip-time-300" onclick="setTestDuration(300)">5 دقائق</button>
+              </div>
+            </div>
+            <div class="dropdown-divider"></div>
+            <div class="nav-dropdown-item" onclick="loadTest(1)"><span>اختبار 1: المستوى الابتدائي</span></div>
+            <div class="nav-dropdown-item" onclick="loadTest(2)"><span>اختبار 2: تدريب الارتكاز</span></div>
+            <div class="nav-dropdown-item" onclick="loadTest(3)"><span>اختبار 3: الصفوف الثلاثة</span></div>
+            <div class="nav-dropdown-item" onclick="loadTest(4)"><span>اختبار 4: الكلمات والجمل</span></div>
+            <div class="nav-dropdown-item" onclick="loadTest(5)"><span>اختبار 5: الأرقام والرموز</span></div>
+            <div class="nav-dropdown-item" onclick="loadTest(6)"><span>اختبار 6: السرعة المتقدمة</span></div>
+          </div>
+        </div>
+
+        <!-- Articles Dropdown Tab -->
+        <div class="dropdown-wrapper">
+          <button class="nav-tab-btn" id="nav-tab-articles" onclick="toggleDropdown('dropdown-articles')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"></path></svg>
+            <span>المقالات</span>
+          </button>
+          <div class="nav-dropdown" id="dropdown-articles">
+            <div class="nav-dropdown-item" onclick="loadArticle('history', 1)"><span>تاريخ: صلاح الدين الأيوبي</span></div>
+            <div class="nav-dropdown-item" onclick="loadArticle('history', 2)"><span>تاريخ: أفلاطون والفلسفة</span></div>
+            <div class="nav-dropdown-item" onclick="loadArticle('literat', 0)"><span>أدب: فن المقامة والبيان</span></div>
+            <div class="nav-dropdown-item" onclick="loadArticle('literat', 1)"><span>أدب: شوقي وحافظ إبراهيم</span></div>
+            <div class="nav-dropdown-item" onclick="loadArticle('science', 0)"><span>علوم: الليزر وتطبيقاته</span></div>
+            <div class="nav-dropdown-item" onclick="loadArticle('science', 1)"><span>علوم: الذكاء الاصطناعي</span></div>
+            <div class="nav-dropdown-item" onclick="loadArticle('sports', 0)"><span>رياضة: الألعاب الأولمبية</span></div>
+          </div>
+        </div>
+
+        <!-- Audio Dictation Dropdown Tab -->
+        <div class="dropdown-wrapper">
+          <button class="nav-tab-btn" id="nav-tab-dictation" onclick="toggleDropdown('dropdown-dictation')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>
+            <span>الإملاء الصوتي</span>
+          </button>
+          <div class="nav-dropdown" id="dropdown-dictation">
+            <div class="nav-dropdown-item" onclick="loadDictation('ARBDICT1')"><span>قطعة 1: السياحة الدولية</span></div>
+            <div class="nav-dropdown-item" onclick="loadDictation('ARBDICT2')"><span>قطعة 2: الرياضة والصحة</span></div>
+            <div class="nav-dropdown-item" onclick="loadDictation('ARBDICT3')"><span>قطعة 3: المعرفة والقراءة</span></div>
+            <div class="nav-dropdown-item" onclick="loadDictation('ARBDICT4')"><span>قطعة 4: الحضارة والتاريخ</span></div>
+            <div class="nav-dropdown-item" onclick="loadDictation('ARBDICT5')"><span>قطعة 5: التكنولوجيا الحديثة</span></div>
+          </div>
+        </div>
+
+        <!-- Words War Arcade Tab -->
+        <button class="nav-tab-btn" id="nav-tab-game" onclick="startWordsWar()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"></path><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"></path></svg>
+          <span>حرب الكلمات</span>
+        </button>
+      </nav>
+
+      <!-- Modern Controls: Google Fonts Selector & Actions -->
+      <div class="nav-controls">
+        <div class="control-group">
+          <span class="control-label">الخط:</span>
+          <select id="font-family-select" class="font-select" onchange="changeFont(this.value)">
+            <option value="Cairo" selected>Cairo (كايرو)</option>
+            <option value="Amiri">Amiri (أميري)</option>
+            <option value="Almarai">Almarai (المراعي)</option>
+            <option value="Tajawal">Tajawal (تجوال)</option>
+          </select>
+        </div>
+
+        <button class="icon-btn" id="btn-font-smaller" onclick="adjustFontSize(-2)" title="تصغير الخط">
+          <span style="font-weight: 700; font-size: 13px;">A-</span>
+        </button>
+        <button class="icon-btn" id="btn-font-larger" onclick="adjustFontSize(2)" title="تكبير الخط">
+          <span style="font-weight: 700; font-size: 15px;">A+</span>
+        </button>
+        <button class="icon-btn" id="btn-toggle-sound" onclick="toggleSound()" title="كتم/تشغيل الصوت">
+          <svg id="icon-sound" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+        </button>
+        <button class="icon-btn" id="btn-toggle-lang" onclick="toggleLanguage()" title="تبديل اللغة (عربي / English)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+        </button>
+        <button class="icon-btn" id="btn-toggle-theme" onclick="toggleTheme()" title="تبديل الوضع الليلي / النهاري">
+          <svg id="icon-theme" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btn-settings" onclick="openSettingsModal('trainees')" title="الإعدادات وإدارة المحتوى والتدريب">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Modern Stats Banner -->
+    <div class="stats-bar">
+      <div class="stat-card">
+        <span class="stat-card-title">الوقت الفعلي</span>
+        <span class="stat-card-value" id="val-time">00:00</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-card-title">الدقة</span>
+        <span class="stat-card-value" id="val-acc">100%</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-card-title">السرعة الصافية</span>
+        <span class="stat-card-value" id="val-net-wpm">0 ك/د</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-card-title">السرعة الإجمالية</span>
+        <span class="stat-card-value" id="val-gross-wpm">0 ك/د</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-card-title">الصحيح</span>
+        <span class="stat-card-value" id="val-correct" style="color: var(--correct-color);">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-card-title">الأخطاء</span>
+        <span class="stat-card-value" id="val-errors" style="color: var(--error-color);">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-card-title">التقييم</span>
+        <span class="stat-card-value" id="val-rating" style="color: var(--primary-color);">مستعد</span>
+      </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="main-workspace" id="main-workspace">
+      <!-- Interactive Pacing Ghost Racer Indicator -->
+      <div class="pace-racer-bar" id="pace-racer-bar">
+        <div class="pace-info">
+          <span class="pace-icon">⚡</span>
+          <span class="pace-label">مؤشر السرعة التفاعلي:</span>
+          <span class="pace-target-tag" id="pace-target-text">الهدف: 30 ك/د</span>
+        </div>
+        <div class="pace-track-wrapper">
+          <div class="pace-track-bar">
+            <div class="pace-track-fill" id="pace-track-fill" style="width: 0%;"></div>
+            <div class="pace-marker ghost-marker" id="pace-ghost-marker" style="left: 50%;" title="موضع سرعة الهدف">
+              <span class="marker-tag">الهدف</span>
+            </div>
+            <div class="pace-marker user-marker" id="pace-user-marker" style="left: 0%;" title="سرعتك الصافية الآن">
+              <span class="marker-tag" id="pace-user-marker-val">0 ك/د</span>
+            </div>
+          </div>
+        </div>
+        <div class="pace-badge pace-badge-neutral" id="pace-delta-badge">جاري القياس...</div>
+      </div>
+
+      <!-- Exercise Card -->
+      <section class="exercise-card">
+        <div class="exercise-header">
+          <div class="exercise-title" id="exercise-title">الدرس 1: تمرين تفاعلي</div>
+          <div class="exercise-instruction">انظر إلى الحرف المستهدف والمفتاح المضاء وضع أصابعك في مواضعها الصحيحة</div>
+        </div>
+
+        <!-- Audio Dictation Interactive Player -->
+        <div class="dictation-bar" id="dictation-player-bar" style="display: none;">
+          <div class="dictation-info">
+            <div class="audio-equalizer" id="audio-equalizer">
+              <span class="bar bar1"></span>
+              <span class="bar bar2"></span>
+              <span class="bar bar3"></span>
+              <span class="bar bar4"></span>
+            </div>
+            <span class="dictation-track-label" id="dictation-track-label">جاري الاستماع للإملاء الصوتي...</span>
+            <span class="dictation-time-label" id="dictation-time-label">00:00 / 01:03</span>
+          </div>
+          <div class="dictation-controls">
+            <button class="dictation-btn" id="btn-dictation-replay" onclick="replayDictationAudio()" title="إعادة المقطع الصوتي من البداية">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path></svg>
+              <span>إعادة</span>
+            </button>
+            <button class="dictation-btn dictation-btn-primary" id="btn-dictation-toggle" onclick="toggleDictationAudio()" title="إيقاف / تشغيل الصوت">
+              <svg id="icon-dictation-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display: none;"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+              <svg id="icon-dictation-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+              <span id="label-dictation-toggle">إيقاف مؤقت</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Non-Destructive Arabic Text Stream -->
+        <div class="text-stream-container" id="text-display">
+          <!-- Populated by JavaScript intact continuous stream -->
+        </div>
+      </section>
+
+      <!-- Visual Guide Section: Hands + Keyboard (Strict Physical LTR Order) -->
+      <section class="guide-section" dir="ltr">
+        <!-- Left Hand Card (اليد اليسرى - Left Hand on the Left) -->
+        <div class="hand-card hand-left-card" id="left-hand-card" dir="ltr">
+          <div class="hand-card-header">
+            <span class="hand-card-title">اليد اليسرى</span>
+            <span class="hand-tag tag-left">(L) يسار</span>
+          </div>
+          <div class="finger-dock svg-hand-left" dir="ltr">
+            <div class="finger-col pinky" id="hand-l-pinky" title="خنصر أيسر">
+              <div class="finger-dot"></div>
+              <div class="finger-pillar"></div>
+              <span class="finger-col-label">خنصر</span>
+            </div>
+            <div class="finger-col ring" id="hand-l-ring" title="بنصر أيسر">
+              <div class="finger-dot"></div>
+              <div class="finger-pillar"></div>
+              <span class="finger-col-label">بنصر</span>
+            </div>
+            <div class="finger-col middle" id="hand-l-middle" title="وسطى أيسر">
+              <div class="finger-dot"></div>
+              <div class="finger-pillar"></div>
+              <span class="finger-col-label">وسطى</span>
+            </div>
+            <div class="finger-col index" id="hand-l-index" title="سبابة أيسر">
+              <div class="finger-dot"></div>
+              <div class="finger-pillar"></div>
+              <span class="finger-col-label">سبابة</span>
+            </div>
+            <div class="finger-col thumb" id="hand-l-thumb" title="إبهام أيسر">
+              <div class="finger-dot"></div>
+              <div class="finger-pillar"></div>
+              <span class="finger-col-label">إبهام</span>
+            </div>
+          </div>
+          <div class="hand-palm-base"></div>
+          <div class="finger-badge" id="badge-left-finger">-</div>
+        </div>
+
+        <!-- Modern Fluent Keyboard Card (Strict Physical LTR Order) -->
+        <div class="keyboard-card" id="keyboard-view" dir="ltr">
+          <!-- Row 1: Numbers & Tilde -->
+          <div class="kbd-row" dir="ltr">
+            <div class="key" data-key="Backquote">ذ<span class="key-sub">~</span></div>
+            <div class="key" data-key="Digit1">١<span class="key-sub">!</span></div>
+            <div class="key" data-key="Digit2">٢<span class="key-sub">@</span></div>
+            <div class="key" data-key="Digit3">٣<span class="key-sub">#</span></div>
+            <div class="key" data-key="Digit4">٤<span class="key-sub">$</span></div>
+            <div class="key" data-key="Digit5">٥<span class="key-sub">%</span></div>
+            <div class="key" data-key="Digit6">٦<span class="key-sub">^</span></div>
+            <div class="key" data-key="Digit7">٧<span class="key-sub">&amp;</span></div>
+            <div class="key" data-key="Digit8">٨<span class="key-sub">*</span></div>
+            <div class="key" data-key="Digit9">٩<span class="key-sub">)</span></div>
+            <div class="key" data-key="Digit0">٠<span class="key-sub">(</span></div>
+            <div class="key" data-key="Minus">-<span class="key-sub">_</span></div>
+            <div class="key" data-key="Equal">=<span class="key-sub">+</span></div>
+            <div class="key backspace-key" data-key="Backspace">⌫ مسح</div>
+          </div>
+
+          <!-- Row 2: Top Letter Row -->
+          <div class="kbd-row" dir="ltr">
+            <div class="key tab-key" data-key="Tab">Tab ⇥</div>
+            <div class="key" data-key="KeyQ">ض<span class="key-sub">َ</span></div>
+            <div class="key" data-key="KeyW">ص<span class="key-sub">ً</span></div>
+            <div class="key" data-key="KeyE">ث<span class="key-sub">ُ</span></div>
+            <div class="key" data-key="KeyR">ق<span class="key-sub">ٌ</span></div>
+            <div class="key" data-key="KeyT">ف<span class="key-sub">لإ</span></div>
+            <div class="key" data-key="KeyY">غ<span class="key-sub">إ</span></div>
+            <div class="key" data-key="KeyU">ع<span class="key-sub">‘</span></div>
+            <div class="key" data-key="KeyI">ه<span class="key-sub">÷</span></div>
+            <div class="key" data-key="KeyO">خ<span class="key-sub">×</span></div>
+            <div class="key" data-key="KeyP">ح<span class="key-sub">؛</span></div>
+            <div class="key" data-key="BracketLeft">ج<span class="key-sub">&lt;</span></div>
+            <div class="key" data-key="BracketRight">د<span class="key-sub">&gt;</span></div>
+            <div class="key" data-key="Backslash">\<span>|</span></div>
+          </div>
+
+          <!-- Row 3: Home Row (صف الارتكاز) -->
+          <div class="kbd-row" dir="ltr">
+            <div class="key capslock-key" data-key="CapsLock">Caps ⇪</div>
+            <div class="key" data-key="KeyA">ش<span class="key-sub">ِ</span></div>
+            <div class="key" data-key="KeyS">س<span class="key-sub">ٍ</span></div>
+            <div class="key" data-key="KeyD">ي<span class="key-sub">]</span></div>
+            <div class="key home-anchor" data-key="KeyF">ب<span class="key-sub">[</span></div>
+            <div class="key" data-key="KeyG">ل<span class="key-sub">لأ</span></div>
+            <div class="key" data-key="KeyH">ا<span class="key-sub">أ</span></div>
+            <div class="key home-anchor" data-key="KeyJ">ت<span class="key-sub">ـ</span></div>
+            <div class="key" data-key="KeyK">ن<span class="key-sub">،</span></div>
+            <div class="key" data-key="KeyL">م<span class="key-sub">/</span></div>
+            <div class="key" data-key="Semicolon">ك<span class="key-sub">:</span></div>
+            <div class="key" data-key="Quote">ط<span class="key-sub">"</span></div>
+            <div class="key enter-key" data-key="Enter">Enter ↵</div>
+          </div>
+
+          <!-- Row 4: Bottom Row & Shift Keys -->
+          <div class="kbd-row" dir="ltr">
+            <div class="key shift-key" data-key="ShiftLeft">Shift عالي</div>
+            <div class="key" data-key="KeyZ">ئ<span class="key-sub">~</span></div>
+            <div class="key" data-key="KeyX">ء<span class="key-sub">ْ</span></div>
+            <div class="key" data-key="KeyC">ؤ<span class="key-sub">}</span></div>
+            <div class="key" data-key="KeyV">ر<span class="key-sub">{</span></div>
+            <div class="key" data-key="KeyB">لا<span class="key-sub">لآ</span></div>
+            <div class="key" data-key="KeyN">ى<span class="key-sub">آ</span></div>
+            <div class="key" data-key="KeyM">ة<span class="key-sub">'</span></div>
+            <div class="key" data-key="Comma">و<span class="key-sub">,</span></div>
+            <div class="key" data-key="Period">ز<span class="key-sub">.</span></div>
+            <div class="key" data-key="Slash">ظ<span class="key-sub">؟</span></div>
+            <div class="key shift-key" data-key="ShiftRight">عالي Shift</div>
+          </div>
+
+          <!-- Row 5: Spacebar & Modifiers -->
+          <div class="kbd-row" dir="ltr">
+            <div class="key space-key" data-key="Space">مسافة (Space)</div>
+          </div>
+        </div>
+
+        <!-- Right Hand Card (اليد اليمنى - Right Hand on the Right) -->
+        <div class="hand-card hand-right-card" id="right-hand-card" dir="ltr">
+          <div class="hand-card-header">
+            <span class="hand-card-title">اليد اليمنى</span>
+            <span class="hand-tag tag-right">(R) يمين</span>
+          </div>
+          <div class="finger-dock svg-hand-right" dir="ltr">
+            <div class="finger-col thumb" id="hand-r-thumb" title="إبهام أيمن">
+              <div class="finger-dot"></div>
+              <div class="finger-pillar"></div>
+              <span class="finger-col-label">إبهام</span>
+            </div>
+            <div class="finger-col index" id="hand-r-index" title="سبابة أيمن">
+              <div class="finger-dot"></div>
+              <div class="finger-pillar"></div>
+              <span class="finger-col-label">سبابة</span>
+            </div>
+            <div class="finger-col middle" id="hand-r-middle" title="وسطى أيمن">
+              <div class="finger-dot"></div>
+              <div class="finger-pillar"></div>
+              <span class="finger-col-label">وسطى</span>
+            </div>
+            <div class="finger-col ring" id="hand-r-ring" title="بنصر أيمن">
+              <div class="finger-dot"></div>
+              <div class="finger-pillar"></div>
+              <span class="finger-col-label">بنصر</span>
+            </div>
+            <div class="finger-col pinky" id="hand-r-pinky" title="خنصر أيمن">
+              <div class="finger-dot"></div>
+              <div class="finger-pillar"></div>
+              <span class="finger-col-label">خنصر</span>
+            </div>
+          </div>
+          <div class="hand-palm-base"></div>
+          <div class="finger-badge" id="badge-right-finger">خنصر أيمن</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Words War Game Overlay Container -->
+    <div id="game-container" class="game-view game-screen" style="display: none;">
+      <div class="game-hud">
+        <div class="hud-item">النقاط: <span id="game-score">0</span></div>
+        <div class="hud-item">الموجة: <span id="game-wave">1</span></div>
+        <div class="hud-item">الأرواح: <span id="game-lives">❤️❤️❤️</span></div>
+        <button class="btn btn-outline btn-sm" onclick="exitGameMode()">إنهاء اللعبة والعودة</button>
+      </div>
+      <div id="game-canvas-area" class="game-battleground">
+        <!-- Animated Falling Words -->
+      </div>
+      <div class="game-input-bar">
+        <input type="text" id="game-word-input" placeholder="اكتب الكلمة الساقطة هنا ثم اضغط Space أو Enter..." autocomplete="off">
+      </div>
+    </div>
+  </div>
+
+  <!-- Summary Modal (Result Report with Next & Repeat Actions) -->
+  <div class="modal-overlay summary-modal" id="modal-summary" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-summary-title">ملخص أداء المتدرب - مدرب الطباعة</h3>
+      </div>
+      <div class="modal-body">
+        <div class="modal-grid">
+          <div class="modal-stat">
+            <span class="lbl">الوقت الفعلي:</span>
+            <span class="val" id="summary-time">00:00</span>
+          </div>
+          <div class="modal-stat">
+            <span class="lbl">نسبة الدقة:</span>
+            <span class="val" id="summary-acc">100%</span>
+          </div>
+          <div class="modal-stat">
+            <span class="lbl">السرعة الصافية:</span>
+            <span class="val" id="summary-net-wpm">0 ك/د</span>
+          </div>
+          <div class="modal-stat">
+            <span class="lbl">السرعة الإجمالية:</span>
+            <span class="val" id="summary-gross-wpm">0 ك/د</span>
+          </div>
+          <div class="modal-stat">
+            <span class="lbl">الضربات الصحيحة:</span>
+            <span class="val" id="summary-correct" style="color: var(--correct-color);">0</span>
+          </div>
+          <div class="modal-stat">
+            <span class="lbl">الأخطاء:</span>
+            <span class="val" id="summary-errors" style="color: var(--error-color);">0</span>
+          </div>
+          <div class="modal-stat">
+            <span class="lbl">الضربات الكلية:</span>
+            <span class="val" id="summary-total">0</span>
+          </div>
+          <div class="modal-stat">
+            <span class="lbl">التقييم العام:</span>
+            <span class="val" id="summary-rating" style="color: var(--primary-color);">ممتاز</span>
+          </div>
+        </div>
+        <div class="summary-tip" id="summary-tip">أداء متميز ورائع! استمر في التمرين لزيادة سرعتك وثبات أصابعك.</div>
+      </div>
+      <div class="modal-footer action-footer">
+        <button class="btn btn-secondary" id="btn-modal-repeat" onclick="repeatCurrentLesson()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path></svg>
+          <span>إعادة الدرس</span>
+          <span class="kbd-badge">Space ␣</span>
+        </button>
+        <button class="btn btn-primary" id="btn-modal-next" onclick="goToNextLesson()">
+          <span>الانتقال للدرس التالي</span>
+          <span class="kbd-badge">Enter ↵</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+        <button class="btn btn-accent" id="btn-modal-weak-keys" onclick="startWeakKeysDrillFromSummary()" title="تدريب مخصص يركز على الأحرف التي أخطأت فيها">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+          <span>🎯 تمرين نقاط الضعف</span>
+        </button>
+        <button class="btn btn-gold" id="btn-modal-certificate" onclick="openCertificateModal()" style="display: none;" title="إصدار وطباعة شهادة إنجاز معتمدة">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>
+          <span>🏆 إصدار شهادة الإنجاز</span>
+        </button>
+        <button class="btn btn-outline" id="btn-modal-close" onclick="closeSummaryModal()">
+          <span>إغلاق (Esc)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add User Modal -->
+  <div class="modal-overlay" id="modal-add-user" style="display: none;">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h3>إضافة متدرب جديد</h3>
+        <button class="modal-close-icon" onclick="closeAddUserModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="input-user-name">اسم المتدرب:</label>
+          <input type="text" id="input-user-name" placeholder="مثال: أحمد، سارة..." autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label for="select-user-level">المستوى المبدئي:</label>
+          <select id="select-user-level">
+            <option value="مبتدئ">مبتدئ (تأسيس صف الارتكاز)</option>
+            <option value="متوسط">متوسط (تطوير السرعة والنصوص)</option>
+            <option value="متقدم">متقدم (احتراف وإتقان شامل)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="input-target-wpm">الهدف المرجو (كلمة/دقيقة):</label>
+          <input type="number" id="input-target-wpm" value="40" min="15" max="150">
+        </div>
+        <div class="form-error-msg" id="add-user-error" style="display: none;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeAddUserModal()">إلغاء</button>
+        <button class="btn btn-primary" id="btn-save-user" onclick="submitAddNewUser()">إنشاء وحفظ المتدرب</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Daily Analytics & Progress Chart Modal -->
+  <div class="modal-overlay" id="modal-analytics" style="display: none;">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-header">
+        <div class="analytics-header-ribbon">
+          <div class="ribbon-title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
+            <span>سجل أداء وتطور المتدرب: <strong id="analytics-student-name">المتدرب</strong></span>
+          </div>
+          <span class="analytics-target-badge" id="analytics-target-badge">الهدف: 40 ك/د</span>
+        </div>
+        <button class="modal-close-icon" onclick="closeAnalyticsModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <!-- Analytics Top Stat Cards -->
+        <div class="analytics-stats-grid">
+          <div class="astat-card">
+            <span class="astat-label">أفضل سرعة صافية</span>
+            <span class="astat-val" id="stat-best-wpm">0 ك/د</span>
+          </div>
+          <div class="astat-card">
+            <span class="astat-label">متوسط السرعة</span>
+            <span class="astat-val" id="stat-avg-wpm">0 ك/د</span>
+          </div>
+          <div class="astat-card">
+            <span class="astat-label">متوسط الدقة</span>
+            <span class="astat-val" id="stat-avg-accuracy">100%</span>
+          </div>
+          <div class="astat-card">
+            <span class="astat-label">إجمالي وقت التدريب</span>
+            <span class="astat-val" id="stat-total-time">0 دقيقة</span>
+          </div>
+        </div>
+
+        <!-- Pure Responsive Vector SVG Progress Chart -->
+        <div class="chart-container-card" id="analytics-chart-container">
+          <div class="chart-header">
+            <h4>منحنى التطور والسرعة يوماً بعد يوم (Net WPM Progress)</h4>
+            <span class="chart-subtitle">رسم بياني يوضح تقدمك المستمر في سرعة ودقة الطباعة</span>
+          </div>
+          <div class="chart-svg-wrapper" id="analytics-chart-wrapper">
+            <!-- Dynamically populated SVG Chart -->
+          </div>
+        </div>
+
+        <!-- Session History Table -->
+        <div class="history-table-card">
+          <h4>سجل الجلسات الأخيرة</h4>
+          <div class="history-table-scroll">
+            <table class="fluent-table" id="analytics-history-table">
+              <thead>
+                <tr>
+                  <th>التاريخ والوقت</th>
+                  <th>الدرس / التمرين</th>
+                  <th>السرعة الصافية</th>
+                  <th>نسبة الدقة</th>
+                  <th>الوقت الفعلي</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-user-sessions">
+                <!-- Dynamically populated -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="closeAnalyticsModal()">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings & Content Management Modal -->
+  <div class="modal-overlay" id="modal-settings" style="display: none;">
+    <div class="modal-card modal-card-lg settings-modal-card">
+      <div class="modal-header">
+        <div class="settings-header-ribbon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <div class="settings-title-group">
+            <h3>الإعدادات وإدارة المحتوى والتدريب</h3>
+            <span class="settings-subtitle">إدارة المتدربين، إضافة مقالات ونصوص جديدة، والتحكم بالخيارات المتقدمة</span>
+          </div>
+        </div>
+        <button class="modal-close-icon" onclick="closeSettingsModal()">&times;</button>
+      </div>
+
+      <!-- Settings Nav Tabs Ribbon -->
+      <div class="settings-tabs-bar">
+        <button class="settings-tab-btn active" id="btn-tab-trainees" onclick="switchSettingsTab('trainees')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          <span>إدارة المتدربين</span>
+        </button>
+        <button class="settings-tab-btn" id="btn-tab-articles" onclick="switchSettingsTab('articles')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"></path></svg>
+          <span>إضافة مقال جديد</span>
+        </button>
+        <button class="settings-tab-btn" id="btn-tab-dictations" onclick="switchSettingsTab('dictations')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>
+          <span>إضافة إملاء صوتي</span>
+        </button>
+        <button class="settings-tab-btn" id="btn-tab-preferences" onclick="switchSettingsTab('preferences')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M12 1v6M12 17v6M4.22 4.22l4.24 4.25M15.54 15.54l4.24 4.24M1 12h6M17 12h6M4.22 19.78l4.24-4.24M15.54 8.46l4.24-4.24"></path></svg>
+          <span>التفضيلات والخيارات</span>
+        </button>
+      </div>
+
+      <div class="modal-body settings-modal-body">
+        <!-- Tab 1: Trainees Management -->
+        <div class="settings-tab-pane" id="tab-settings-trainees">
+          <div class="pane-header">
+            <h4>قائمة المتدربين المسجلين في النظام</h4>
+            <button class="btn btn-primary btn-sm" onclick="openAddUserModal()">+ إضافة متدرب جديد...</button>
+          </div>
+          <div class="trainees-management-grid" id="trainees-management-list">
+            <!-- Dynamically populated trainee cards with delete actions -->
+          </div>
+        </div>
+
+        <!-- Tab 2: Custom Articles Management -->
+        <div class="settings-tab-pane" id="tab-settings-articles" style="display: none;">
+          <div class="custom-content-form">
+            <h4>إنشاء مقال مخصص جديد للتدريب</h4>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="input-custom-article-title">عنوان المقال:</label>
+                <input type="text" id="input-custom-article-title" placeholder="مثال: رحلة استكشاف الفضاء...">
+              </div>
+              <div class="form-group">
+                <label for="select-custom-article-category">تصنيف المقال:</label>
+                <select id="select-custom-article-category">
+                  <option value="history">تاريخ وحضارة</option>
+                  <option value="literat">أدب وثقافة</option>
+                  <option value="science">علوم وتكنولوجيا</option>
+                  <option value="sports">رياضة وصحة</option>
+                  <option value="general" selected>ثقافة عامة</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="textarea-custom-article-text">نص المقال الكامل للطباعة:</label>
+              <textarea id="textarea-custom-article-text" rows="5" placeholder="اكتب أو الصق نص المقال هنا..."></textarea>
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-primary" id="btn-save-custom-article" onclick="saveCustomArticle()">حفظ وإضافة المقال للمكتبة</button>
+              <span class="form-feedback" id="article-feedback"></span>
+            </div>
+          </div>
+          <div class="custom-content-history">
+            <h4>المقالات المخصصة الحالية</h4>
+            <div class="custom-items-list" id="custom-articles-list">
+              <!-- Dynamically populated list of custom articles with delete button -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Custom Audio Dictation Management -->
+        <div class="settings-tab-pane" id="tab-settings-dictations" style="display: none;">
+          <div class="custom-content-form">
+            <h4>إضافة مقطع إملاء صوتي مخصص مع النص المرافق</h4>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="input-custom-dictation-title">عنوان الإملاء الصوتي:</label>
+                <input type="text" id="input-custom-dictation-title" placeholder="مثال: مقال صوتي عن الذكاء الاصطناعي...">
+              </div>
+              <div class="form-group">
+                <label for="input-custom-dictation-file">ملف الصوت (MP3, WAV, OGG - الحد الأقصى 1.5MB):</label>
+                <input type="file" id="input-custom-dictation-file" accept="audio/mpeg,audio/wav,audio/ogg">
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="textarea-custom-dictation-text">النص المطابق للمقطع الصوتي:</label>
+              <textarea id="textarea-custom-dictation-text" rows="5" placeholder="اكتب النص الذي ينطقه الملف الصوتي بالضبط ليتدرب المستخدم على سماعه وطباعته..."></textarea>
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-primary" id="btn-save-custom-dictation" onclick="saveCustomDictation()">حفظ الإملاء الصوتي</button>
+              <span class="form-feedback" id="dictation-feedback"></span>
+            </div>
+          </div>
+          <div class="custom-content-history">
+            <h4>المقاطع الصوتية المخصصة الحالية</h4>
+            <div class="custom-items-list" id="custom-dictations-list">
+              <!-- Dynamically populated list of custom audio dictations with delete button -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Preferences & Options -->
+        <div class="settings-tab-pane" id="tab-settings-preferences" style="display: none;">
+          <div class="preferences-group">
+            <h4>تفضيلات الصوت ولوحة المفاتيح</h4>
+            <div class="pref-row">
+              <div class="pref-info">
+                <span class="pref-title">صوت نقرات المفاتيح:</span>
+                <span class="pref-desc">اختر النغمة الصوتية المفضلة عند الضغط على أزرار لوحة المفاتيح</span>
+              </div>
+              <select id="select-sound-type" class="pref-select" onchange="changeSoundType(this.value)">
+                <option value="mechanical" selected>صوت ميكانيكي حديث (Mechanical Click)</option>
+                <option value="typewriter">آلة كاتبة كلاسيكية (Vintage Typewriter)</option>
+                <option value="soft">نغمة ناعمة هادئة (Soft Pop)</option>
+                <option value="mute">كتم الصوت تماماً (Mute)</option>
+              </select>
+            </div>
+
+            <div class="pref-row">
+              <div class="pref-info">
+                <span class="pref-title">مؤشر السرعة التفاعلي (سباق الشبح):</span>
+                <span class="pref-desc">عرض شريط السباق التفاعلي الحي لمقارنة سرعتك الآنية مع السرعة المستهدفة</span>
+              </div>
+              <label class="fluent-switch">
+                <input type="checkbox" id="toggle-pace-racer" checked onchange="togglePaceRacerVisibility(this.checked)">
+                <span class="fluent-slider"></span>
+              </label>
+            </div>
+
+            <div class="pref-row">
+              <div class="pref-info">
+                <span class="pref-title">الانتقال التلقائي للدرس التالي:</span>
+                <span class="pref-desc">فتح نافذة النتيجة تلقائياً بمجرد إكمال النص والانتقال للدرس التالي عند الضغط على Enter</span>
+              </div>
+              <label class="fluent-switch">
+                <input type="checkbox" id="toggle-auto-next" checked onchange="toggleAutoNext(this.checked)">
+                <span class="fluent-slider"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="closeSettingsModal()">تم وحفظ التغييرات</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Printable Achievement Certificate Modal -->
+  <div class="modal-overlay" id="modal-certificate" style="display: none;">
+    <div class="certificate-modal-wrapper">
+      <div class="certificate-paper" id="certificate-printable-area">
+        <div class="cert-border-outer">
+          <div class="cert-border-inner">
+            <div class="cert-watermark">⌨️</div>
+            <div class="cert-header">
+              <div class="cert-emblem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <circle cx="12" cy="8" r="7"></circle>
+                  <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
+                </svg>
+              </div>
+              <h1 class="cert-main-title">شهادة إتقان واجتياز دورة الطباعة باللمس</h1>
+              <p class="cert-subtitle">Certificate of Touch Typing Mastery & Speed Achievement</p>
+            </div>
+
+            <div class="cert-body">
+              <p class="cert-attest">يشهد برنامج مدرب الطباعة بأن المتدرب المتميز:</p>
+              <h2 class="cert-trainee-name" id="cert-trainee-name">المتدرب</h2>
+              <p class="cert-praise">
+                قد أتم بنجاح متطلبات التدريب العملي المكثف واجتاز اختبار السرعة والدقة المعتمد، مظهراً كفاءة استثنائية وتحكماً تاماً في موضع الأصابع والطباعة السريعة باللمس دون النظر إلى لوحة المفاتيح.
+              </p>
+
+              <div class="cert-metrics-band">
+                <div class="cert-metric-card">
+                  <span class="cm-lbl">السرعة الصافية المحققة</span>
+                  <span class="cm-val" id="cert-net-wpm">45 ك/د</span>
+                </div>
+                <div class="cert-metric-card">
+                  <span class="cm-lbl">نسبة الدقة والإتقان</span>
+                  <span class="cm-val" id="cert-accuracy">98%</span>
+                </div>
+                <div class="cert-metric-card">
+                  <span class="cm-lbl">التقدير العام</span>
+                  <span class="cm-val cm-grade" id="cert-grade">ممتاز مع مرتبة الشرف</span>
+                </div>
+                <div class="cert-metric-card">
+                  <span class="cm-lbl">تاريخ الإصدار</span>
+                  <span class="cm-val" id="cert-date">2026-11-06</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="cert-footer">
+              <div class="cert-sign-col">
+                <span class="sign-line">مدرب الطباعة الآلي</span>
+                <span class="sign-title">قسم التقييم والتطوير المستمر</span>
+              </div>
+              <div class="cert-seal">
+                <div class="seal-inner">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                  </svg>
+                  <span>معتمد</span>
+                </div>
+              </div>
+              <div class="cert-sign-col">
+                <span class="sign-line">رقم الاعتماد الرقمي</span>
+                <span class="sign-title" id="cert-serial-num">ATT-2026-9842</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cert-actions-bar">
+        <button class="btn btn-primary btn-lg" onclick="printCertificate()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+          <span>طباعة الشهادة أو حفظ كـ PDF (Ctrl+P)</span>
+        </button>
+        <button class="btn btn-secondary btn-lg" onclick="closeCertificateModal()">إغلاق (Esc)</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,2712 @@
+// Arabic Typing Tutor (مدرب الطباعة) - Modern Frontend Application Engine
+// 100% UTF-8 Arabic - Zero Mojibake - Full Windows 11 Fluent Support
+
+let currentText = "كمنت شسيب كمنت شسيب تنمك بيسش تنمك بيسش كمنتا شسيبلا طالب طالب طلب طلبكم بلاط طبل طب طلب الطبيب";
+let cursor = 0;
+let totalKeystrokes = 0;
+let correctKeystrokes = 0;
+let errorKeystrokes = 0;
+let pendingError = false;
+let startTime = null;
+let timerInterval = null;
+let isSoundEnabled = true;
+let currentLanguage = "arabic";
+let currentLessonId = 1;
+let currentFontSize = 24;
+
+// Audio Context for sound effects with AutoPlay resume handling
+let audioCtx = null;
+
+// Audio Dictation Player State
+let dictationAudio = null;
+let dictationBlobUrl = null;
+let currentDictationId = 'ARBDICT1';
+
+function initAudio() {
+  if (!audioCtx) {
+    try {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    } catch (e) {}
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function playSound(type) {
+  if (!isSoundEnabled) return;
+  initAudio();
+  if (!audioCtx) return;
+
+  try {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === 'click') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.04);
+    } else if (type === 'error') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(160, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.12);
+    } else if (type === 'success') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
+      osc.frequency.exponentialRampToValueAtTime(659.25, audioCtx.currentTime + 0.08); // E5
+      gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.2);
+    }
+  } catch (e) {}
+}
+
+/* ==========================================================================
+   Multi-User Profile Store & IPC
+   ========================================================================== */
+
+let profileStore = {
+  active_user: "المتدرب",
+  profiles: [
+    {
+      name: "المتدرب",
+      level: "مبتدئ",
+      target_wpm: 40,
+      total_practice_time_secs: 0,
+      best_net_wpm: 0.0,
+      avg_accuracy: 100.0,
+      history: []
+    }
+  ]
+};
+
+function initProfileStore() {
+  if (window.__INITIAL_PROFILE_STORE__) {
+    profileStore = window.__INITIAL_PROFILE_STORE__;
+  }
+  renderUserHeader();
+}
+
+function sendIpc(reqObj) {
+  try {
+    if (window.ipc && window.ipc.postMessage) {
+      window.ipc.postMessage(JSON.stringify(reqObj));
+    }
+  } catch (e) {
+    console.error("IPC send error:", e);
+  }
+}
+
+function getActiveProfile() {
+  if (!profileStore || !profileStore.profiles) {
+    return { name: "المتدرب", level: "مبتدئ", target_wpm: 40, history: [] };
+  }
+  const found = profileStore.profiles.find(p => p.name === profileStore.active_user);
+  return found || profileStore.profiles[0] || { name: "المتدرب", level: "مبتدئ", target_wpm: 40, history: [] };
+}
+
+function renderUserHeader() {
+  const profile = getActiveProfile();
+  const nameEl = document.getElementById('user-display-name');
+  const levelEl = document.getElementById('user-display-level');
+  if (nameEl) nameEl.textContent = profile.name;
+  if (levelEl) levelEl.textContent = profile.level;
+  populateUsersDropdown();
+}
+
+function populateUsersDropdown() {
+  const container = document.getElementById('users-list-container');
+  if (!container || !profileStore.profiles) return;
+
+  container.innerHTML = '';
+  profileStore.profiles.forEach(p => {
+    const isAct = p.name === profileStore.active_user;
+    const item = document.createElement('div');
+    item.className = `nav-dropdown-item user-item ${isAct ? 'active-user' : ''}`;
+    item.onclick = (e) => {
+      e.stopPropagation();
+      switchActiveUser(p.name);
+    };
+
+    const left = document.createElement('div');
+    left.className = 'user-item-meta';
+    left.innerHTML = `<strong>${p.name}</strong> <span class="user-sub">${p.level} • ${p.best_net_wpm || 0} ك/د</span>`;
+
+    const right = document.createElement('div');
+    right.className = 'user-item-actions';
+    if (isAct) {
+      right.innerHTML = `<span class="active-badge">نشط ✓</span>`;
+    } else if (profileStore.profiles.length > 1) {
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn-delete-user';
+      delBtn.title = 'حذف المتدرب';
+      delBtn.innerHTML = '&times;';
+      delBtn.onclick = (e) => {
+        e.stopPropagation();
+        deleteUser(p.name);
+      };
+      right.appendChild(delBtn);
+    }
+
+    item.appendChild(left);
+    item.appendChild(right);
+    container.appendChild(item);
+  });
+}
+
+function switchActiveUser(name) {
+  if (name === profileStore.active_user) return;
+  profileStore.active_user = name;
+  renderUserHeader();
+  renderTraineesManagementList();
+  closeAllDropdowns();
+  sendIpc({ action: "SwitchUser", payload: { name } });
+}
+
+function deleteUser(name) {
+  confirmDeleteTrainee(name);
+}
+
+function confirmDeleteTrainee(name) {
+  if (profileStore.profiles.length <= 1) {
+    alert("لا يمكن حذف المتدرب الأخير في النظام. يجب أن يبقى متدرب واحد على الأقل.");
+    return;
+  }
+  if (!confirm(`هل أنت متأكد من حذف المتدرب "${name}" وكافة سجلاته وإحصائياته نهائياً؟`)) return;
+  profileStore.profiles = profileStore.profiles.filter(p => p.name !== name);
+  if (profileStore.active_user === name) {
+    profileStore.active_user = profileStore.profiles[0].name;
+  }
+  renderUserHeader();
+  renderTraineesManagementList();
+  sendIpc({ action: "DeleteUser", payload: { name } });
+}
+
+function renderTraineesManagementList() {
+  const container = document.getElementById('trainees-management-list');
+  if (!container) return;
+  container.innerHTML = '';
+
+  const profiles = (profileStore && profileStore.profiles) || [];
+  const activeUser = (profileStore && profileStore.active_user) || '';
+
+  profiles.forEach(p => {
+    const card = document.createElement('div');
+    const isActive = (p.name === activeUser);
+    card.className = 'trainee-card' + (isActive ? ' is-active' : '');
+
+    const totalSessions = p.history ? p.history.length : 0;
+    const bestWpm = Math.round(p.best_net_wpm || 0);
+
+    card.innerHTML = `
+      <div class="trainee-card-head">
+        <div class="trainee-avatar-title">
+          <div class="trainee-avatar-circle">👤</div>
+          <div>
+            <div class="trainee-name-bold">${p.name}</div>
+            <div style="font-size: 11px; color: var(--text-secondary);">${p.level || 'مبتدئ'} • الهدف: ${p.target_wpm || 40} ك/د</div>
+          </div>
+        </div>
+        ${isActive ? '<span class="trainee-active-pill">المتدرب النشط</span>' : ''}
+      </div>
+      <div class="trainee-stats-row">
+        <span>الجلسات: <strong>${totalSessions}</strong></span>
+        <span>أفضل سرعة: <strong>${bestWpm} ك/د</strong></span>
+      </div>
+      <div class="trainee-actions-bar">
+        ${!isActive ? `<button class="btn btn-secondary btn-sm" onclick="switchActiveUser('${p.name}')">تبديل للمتدرب</button>` : ''}
+        <button class="btn-delete-trainee" ${profiles.length <= 1 ? 'disabled title="لا يمكن حذف المتدرب الوحيد في النظام"' : ''} onclick="confirmDeleteTrainee('${p.name}')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 12px; height: 12px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+          <span>حذف المتدرب</span>
+        </button>
+      </div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function openSettingsModal(tabName) {
+  closeAllDropdowns();
+  const modal = document.getElementById('modal-settings');
+  if (modal) modal.style.display = 'flex';
+  switchSettingsTab(tabName || 'trainees');
+}
+
+function closeSettingsModal() {
+  const modal = document.getElementById('modal-settings');
+  if (modal) modal.style.display = 'none';
+}
+
+function switchSettingsTab(tabName) {
+  const tabs = ['trainees', 'articles', 'dictations', 'preferences'];
+  tabs.forEach(t => {
+    const btn = document.getElementById('btn-tab-' + t);
+    const pane = document.getElementById('tab-settings-' + t);
+    if (btn) btn.classList.toggle('active', t === tabName);
+    if (pane) pane.style.display = (t === tabName) ? 'block' : 'none';
+  });
+
+  if (tabName === 'trainees') {
+    renderTraineesManagementList();
+  } else if (tabName === 'articles') {
+    renderCustomArticlesList();
+  } else if (tabName === 'dictations') {
+    renderCustomDictationsList();
+  }
+}
+
+function openAddUserModal() {
+  closeAllDropdowns();
+  const inputName = document.getElementById('input-user-name');
+  const errorMsg = document.getElementById('add-user-error');
+  if (inputName) inputName.value = '';
+  if (errorMsg) errorMsg.style.display = 'none';
+  const modal = document.getElementById('modal-add-user');
+  if (modal) modal.style.display = 'flex';
+  if (inputName) setTimeout(() => inputName.focus(), 80);
+}
+
+function closeAddUserModal() {
+  const modal = document.getElementById('modal-add-user');
+  if (modal) modal.style.display = 'none';
+}
+
+function submitAddNewUser() {
+  const inputName = document.getElementById('input-user-name');
+  const selectLevel = document.getElementById('select-user-level');
+  const inputTarget = document.getElementById('input-target-wpm');
+  const errorMsg = document.getElementById('add-user-error');
+
+  const name = (inputName ? inputName.value : '').trim();
+  const level = selectLevel ? selectLevel.value : 'مبتدئ';
+  const targetWpm = parseInt(inputTarget ? inputTarget.value : '40', 10) || 40;
+
+  if (!name) {
+    if (errorMsg) {
+      errorMsg.textContent = 'يرجى كتابة اسم المتدرب أولاً.';
+      errorMsg.style.display = 'block';
+    }
+    return;
+  }
+
+  if (profileStore.profiles.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+    if (errorMsg) {
+      errorMsg.textContent = 'اسم المتدرب مسجل مسبقاً، يرجى اختيار اسم آخر.';
+      errorMsg.style.display = 'block';
+    }
+    return;
+  }
+
+  const newProfile = {
+    name,
+    level,
+    target_wpm: targetWpm,
+    total_practice_time_secs: 0,
+    best_net_wpm: 0.0,
+    avg_accuracy: 100.0,
+    history: []
+  };
+
+  profileStore.profiles.push(newProfile);
+  profileStore.active_user = name;
+  renderUserHeader();
+  renderTraineesManagementList();
+  closeAddUserModal();
+
+  sendIpc({
+    action: "CreateUser",
+    payload: {
+      name: name,
+      level: level,
+      target_wpm: targetWpm,
+      language: currentLanguage || "arabic"
+    }
+  });
+}
+
+/* ==========================================================================
+   Daily Analytics Dashboard & Pure Vector SVG Chart
+   ========================================================================== */
+
+function openAnalyticsModal() {
+  closeAllDropdowns();
+  const profile = getActiveProfile();
+
+  document.getElementById('analytics-student-name').textContent = profile.name;
+  document.getElementById('analytics-target-badge').textContent = `الهدف: ${profile.target_wpm || 40} ك/د`;
+
+  // Aggregate stats
+  const bestWpm = Math.round(profile.best_net_wpm || 0);
+  const totalMins = Math.round((profile.total_practice_time_secs || 0) / 60);
+
+  let avgWpm = 0;
+  let avgAcc = 100;
+  if (profile.history && profile.history.length > 0) {
+    const sumWpm = profile.history.reduce((acc, h) => acc + (h.net_wpm || 0), 0);
+    const sumAcc = profile.history.reduce((acc, h) => acc + (h.accuracy || 100), 0);
+    avgWpm = Math.round(sumWpm / profile.history.length);
+    avgAcc = Math.round(sumAcc / profile.history.length);
+  }
+
+  document.getElementById('stat-best-wpm').textContent = `${bestWpm} ك/د`;
+  document.getElementById('stat-avg-wpm').textContent = `${avgWpm} ك/د`;
+  document.getElementById('stat-avg-accuracy').textContent = `${avgAcc}%`;
+  document.getElementById('stat-total-time').textContent = `${totalMins} دقيقة`;
+
+  renderAnalyticsChart(profile);
+  renderSessionsTable(profile);
+
+  const modal = document.getElementById('modal-analytics');
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeAnalyticsModal() {
+  const modal = document.getElementById('modal-analytics');
+  if (modal) modal.style.display = 'none';
+}
+
+function renderAnalyticsChart(profile) {
+  const wrapper = document.getElementById('analytics-chart-wrapper');
+  if (!wrapper) return;
+
+  const history = profile.history || [];
+  if (history.length === 0) {
+    wrapper.innerHTML = `
+      <div class="chart-empty-state">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        <p>لا توجد جلسات مسجلة حتى الآن لهذا المتدرب.<br>أكمل أول درس لترى منحنى تقدمك البياني هنا!</p>
+      </div>
+    `;
+    return;
+  }
+
+  // Draw pure responsive SVG chart
+  const data = history.slice(-14); // Last 14 sessions
+  const width = 680;
+  const height = 220;
+  const padL = 40;
+  const padR = 20;
+  const padT = 20;
+  const padB = 30;
+
+  const maxVal = Math.max(60, ...data.map(d => Math.max(d.net_wpm || 0, d.gross_wpm || 0))) + 10;
+  const stepX = (width - padL - padR) / Math.max(data.length - 1, 1);
+
+  let netPoints = [];
+  let dotsSvg = '';
+
+  data.forEach((d, i) => {
+    const x = padL + i * stepX;
+    const yNet = padT + (height - padT - padB) * (1 - (d.net_wpm || 0) / maxVal);
+    netPoints.push(`${x},${yNet}`);
+    dotsSvg += `
+      <circle cx="${x}" cy="${yNet}" r="4" fill="#0078d4" stroke="#ffffff" stroke-width="2">
+        <title>جلسة ${i + 1}: ${Math.round(d.net_wpm)} ك/د (دقة: ${Math.round(d.accuracy)}%)</title>
+      </circle>
+      <text x="${x}" y="${yNet - 8}" font-size="10" text-anchor="middle" fill="var(--text-main)" font-weight="600">${Math.round(d.net_wpm)}</text>
+    `;
+  });
+
+  // Target line
+  const targetWpm = profile.target_wpm || 40;
+  const targetY = padT + (height - padT - padB) * (1 - targetWpm / maxVal);
+
+  const svgHtml = `
+    <svg viewBox="0 0 ${width} ${height}" class="analytics-svg" preserveAspectRatio="none">
+      <!-- Grid lines -->
+      <line x1="${padL}" y1="${padT}" x2="${width - padR}" y2="${padT}" stroke="var(--card-border)" stroke-dasharray="3 3"></line>
+      <line x1="${padL}" y1="${(padT + height - padB) / 2}" x2="${width - padR}" y2="${(padT + height - padB) / 2}" stroke="var(--card-border)" stroke-dasharray="3 3"></line>
+      <line x1="${padL}" y1="${height - padB}" x2="${width - padR}" y2="${height - padB}" stroke="var(--card-border)"></line>
+
+      <!-- Target line -->
+      <line x1="${padL}" y1="${targetY}" x2="${width - padR}" y2="${targetY}" stroke="#ffaa00" stroke-width="1.5" stroke-dasharray="4 4"></line>
+      <text x="${width - padR - 5}" y="${targetY - 5}" font-size="10" text-anchor="end" fill="#ffaa00" font-weight="700">هدف السرعة: ${targetWpm}</text>
+
+      <!-- Polyline -->
+      <polyline points="${netPoints.join(' ')}" fill="none" stroke="#0078d4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></polyline>
+
+      <!-- Data Dots -->
+      ${dotsSvg}
+
+      <!-- Axis Labels -->
+      <text x="${padL - 6}" y="${padT + 4}" font-size="9" text-anchor="end" fill="var(--text-secondary)">${Math.round(maxVal)}</text>
+      <text x="${padL - 6}" y="${height - padB + 3}" font-size="9" text-anchor="end" fill="var(--text-secondary)">0</text>
+    </svg>
+  `;
+
+  wrapper.innerHTML = svgHtml;
+}
+
+function renderSessionsTable(profile) {
+  const table = document.getElementById('analytics-history-table');
+  const tbody = table ? (table.querySelector('tbody') || document.getElementById('tbody-user-sessions')) : document.getElementById('tbody-user-sessions');
+  if (!tbody) return;
+
+  const history = profile.history || [];
+  if (history.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-secondary);">لا توجد تدريبات مسجلة حتى الآن</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = history.slice(-10).reverse().map(h => {
+    const mins = Math.floor((h.duration_secs || 0) / 60);
+    const secs = Math.round((h.duration_secs || 0) % 60);
+    const timeStr = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    const dateStr = h.timestamp ? h.timestamp.split('T')[0] : 'اليوم';
+    return `
+      <tr>
+        <td>${dateStr}</td>
+        <td>${h.lesson_title || 'تمرين عام'}</td>
+        <td style="font-weight:700; color:#0078d4;">${Math.round(h.net_wpm || 0)} ك/د</td>
+        <td style="color:${(h.accuracy || 100) >= 95 ? '#107c41' : '#d83b01'}; font-weight:600;">${Math.round(h.accuracy || 100)}%</td>
+        <td>${timeStr}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+/* ==========================================================================
+   Bilingual Dictionaries & Keyboard Dynamic Layout
+   ========================================================================== */
+
+const KEY_LABELS_ENGLISH = {
+  'Backquote': ['`', '~'],
+  'Digit1': ['1', '!'], 'Digit2': ['2', '@'], 'Digit3': ['3', '#'], 'Digit4': ['4', '$'],
+  'Digit5': ['5', '%'], 'Digit6': ['6', '^'], 'Digit7': ['7', '&'], 'Digit8': ['8', '*'],
+  'Digit9': ['9', '('], 'Digit0': ['0', ')'], 'Minus': ['-', '_'], 'Equal': ['=', '+'],
+  'KeyQ': ['Q', ''], 'KeyW': ['W', ''], 'KeyE': ['E', ''], 'KeyR': ['R', ''], 'KeyT': ['T', ''],
+  'KeyY': ['Y', ''], 'KeyU': ['U', ''], 'KeyI': ['I', ''], 'KeyO': ['O', ''], 'KeyP': ['P', ''],
+  'BracketLeft': ['[', '{'], 'BracketRight': [']', '}'], 'Backslash': ['\\', '|'],
+  'KeyA': ['A', ''], 'KeyS': ['S', ''], 'KeyD': ['D', ''], 'KeyF': ['F', ''], 'KeyG': ['G', ''],
+  'KeyH': ['H', ''], 'KeyJ': ['J', ''], 'KeyK': ['K', ''], 'KeyL': ['L', ''], 'Semicolon': [';', ':'], 'Quote': ['\'', '"'],
+  'KeyZ': ['Z', ''], 'KeyX': ['X', ''], 'KeyC': ['C', ''], 'KeyV': ['V', ''], 'KeyB': ['B', ''],
+  'KeyN': ['N', ''], 'KeyM': ['M', ''], 'Comma': [',', '<'], 'Period': ['.', '>'], 'Slash': ['/', '?']
+};
+
+const KEY_LABELS_ARABIC = {
+  'Backquote': ['ذ', '~'],
+  'Digit1': ['١', '!'], 'Digit2': ['٢', '@'], 'Digit3': ['٣', '#'], 'Digit4': ['٤', '$'],
+  'Digit5': ['٥', '%'], 'Digit6': ['٦', '^'], 'Digit7': ['٧', '&'], 'Digit8': ['٨', '*'],
+  'Digit9': ['٩', ')'], 'Digit0': ['٠', '('], 'Minus': ['-', '_'], 'Equal': ['=', '+'],
+  'KeyQ': ['ض', 'َ'], 'KeyW': ['ص', 'ً'], 'KeyE': ['ث', 'ُ'], 'KeyR': ['ق', 'ٌ'], 'KeyT': ['ف', 'لإ'],
+  'KeyY': ['غ', 'إ'], 'KeyU': ['ع', '‘'], 'KeyI': ['ه', '÷'], 'KeyO': ['خ', '×'], 'KeyP': ['ح', '؛'],
+  'BracketLeft': ['ج', '<'], 'BracketRight': ['د', '>'], 'Backslash': ['\\', '|'],
+  'KeyA': ['ش', 'ِ'], 'KeyS': ['س', 'ٍ'], 'KeyD': ['ي', ']'], 'KeyF': ['ب', '['], 'KeyG': ['ل', 'لأ'],
+  'KeyH': ['ا', 'أ'], 'KeyJ': ['ت', 'ـ'], 'KeyK': ['ن', '،'], 'KeyL': ['م', '/'], 'Semicolon': ['ك', ':'], 'Quote': ['ط', '"'],
+  'KeyZ': ['ئ', '~'], 'KeyX': ['ء', 'ْ'], 'KeyC': ['ؤ', '}'], 'KeyV': ['ر', '{'], 'KeyB': ['لا', 'لآ'],
+  'KeyN': ['ى', 'آ'], 'KeyM': ['ة', '\''], 'Comma': ['و', ','], 'Period': ['ز', '.'], 'Slash': ['ظ', '؟']
+};
+
+const ARABIC_LESSONS = {
+  1: "كمنت شسيب كمنت شسيب تنمك بيسش تنمك بيسش كمنتا شسيبلا طالب طالب طلب طلبكم بلاط طبل طب طلب الطبيب",
+  2: "شسيب كمنت شسيب كمنت تنمك بيسش لا يبتعد الطالب عن دربه بل يدرس كل يوم بنشاط واجتهاد",
+  3: "صفحة قفعل خصلد صفحة قفعل دليل النجاح يبدأ بخطوة واثقة نحو مستقبل مشرق ومتميز",
+  4: "قراءة نافعة وبناء قراءة نافعة القراءة تغذي العقل وترتقي بالفكر وتبني الحضارات العظيمة",
+  5: "١٢٣٤ ٥٦٧٨ ٩٠ الأرقام جزء أساسي وتساعد في إنجاز الأعمال بدقة وسرعة فائقة",
+  6: "الوقت كالسيف إن لم تقطعه قطعك والنجاح ثمرة الصبر والمثابرة اليومية في كل مجال",
+  7: "الطباعة باللمس تمنح الأصابع سرعة فائقة ودقة عالية بدون الحاجة للنظر إلى المفاتيح",
+  8: "خير الكلام ما قل ودل ومن سار على الدرب وصل وقطرة الماء تثقب الحجر بالدوام",
+  9: "الذكاء الاصطناعي وثورة البرمجيات تعيد تشكيل مستقبل العمل والتعليم حول العالم",
+  10: "بلادي وإن جارت علي عزيزة وقومي وإن ضنوا علي كرام والعلم يبني بيوتا لا عماد لها",
+  11: "إن القراءة مفتاح المعرفة وبها ترتقي الشعوب وتخلد سير العلماء والأدباء عبر القرون",
+  12: "التفوق الحقيقي يأتي من المثابرة والانضباط الدائم والتركيز الكامل على تحقيق الأهداف",
+  13: "{ } [ ] ( ) < > = + - * / { user: [1, 2, 3], total: (x + y) * 2 } [a, b] = (10 > 5)",
+  14: "@ # $ % & ~ _ | \\ : ; \" ' ? email@test.com #tag $100 &rate ~home _name |pipe \"quote\"?"
+};
+
+const ENGLISH_LESSONS = {
+  1: "asdf jkl; asdf jkl; fall glad lads flask salad fall half jak ask all falls",
+  2: "qwer tyui op qwer tyui op tree quit power water quote report wire type route",
+  3: "zxcv bnm zxcv bnm zoom verb zero calm noble next zone brave cabin voice",
+  4: "The Quick Brown Fox Jumps Over The Lazy Dog. Practice Makes Perfect Every Day!",
+  5: "12345 67890 In 2026, 45 developers built 100% reliable software with 99.9% uptime.",
+  6: "Time is what we want most, but what we use worst. Knowledge comes by eyes always open.",
+  7: "Touch typing is the ability to type without looking at the keyboard with speed and accuracy.",
+  8: "Action speaks louder than words. A journey of a thousand miles begins with a single step.",
+  9: "Rust provides memory safety without garbage collection, enabling fast and concurrent systems.",
+  10: "The universe is a vast expanse of stars, galaxies, and mysteries waiting to be explored.",
+  11: "Consistent daily deliberate practice is the key to mastering any new craft and skill.",
+  12: "Simplicity is prerequisite for reliability. Design with clarity, precision, and purpose.",
+  13: "{ } [ ] ( ) < > = + - * / const fn = (a, b) => { return [a + b] * (10 / 2) > 0; };",
+  14: "@ # $ % & ~ _ | \\ : ; \" ' ? let user_id = \"admin\"; status = (count % 2 === 0) ? 'OK' : 'ERR';"
+};
+
+const ARABIC_TESTS = {
+  1: "كل كلنا كلكم كما كان كلام تكلم اتكلم كلا كل كما تماما شمل اشمل تمشينا لكننا سال سلت سمت نسيا نسيم المس السم مات شتان لبيك لسان لسانكم السنتكم ملك الملك المال لام نسم شم شما شممتما شممتم شمت الشام الشيم شم شكل شكلان شكلي اشكالكم طالب طالب طلب طلبكم بلاط طبل طب طبل طب طلب الطبيب الطالب الطبل الطالب الطبيب اشكالكم شكا شلل بلل كلل ملل سنم نسم تلاتليا تليتما تلتم كل اكل المال الكل الطالب البطل الطالب البطل بط البط بطتان طن اطنان طنان شط شط شط طش طش سط لام نسم تماما اشمل تكلمنا كتمتما تماما تكلمنا كتمتما تماما كان كمش سمك سكب سمسم شمس سمن بنيت البيت ابتسم سالم تسلمت اللبن شكيا لنا لما نما سالم شمسنا لنا كلنا ايامنا اكلنا اناملنا شيبا شبابا يشيبا سنا اسماكا سمكات سط يط طي بط طب بط كطبيب طماطم طلب طلبكم بلاط بلاطكم طبيبان مك سش مك سش بيت بيتمكما بيتنا بيتكم بنت بنات بتنكما البنت البنات بنتنا بستان باب بابان كانا امكاننا لكننا كمالياتنا اتيتما تماما شمسكما سينما سلمنا يتيما اسبانيا لبيتكما لبيتنا املنا ملينا اتنمك انتم لبيشس تبيت نبيت التب الني المس سمكتكما اسماك بات باتا لسان لسانكم السنتكم شكل شكلان شكلي اشكالي اشكالكم كتم كتما كتمتم اكتم اكتمن اكتمي الكتم لبيتكما لبيتنا املنا ميلنا ليتكما طبيب طالب طلب بلاط المس شتان لبيك نسيا تماما اشمل تمشينا لكننا سال سلت سمت نسيا نسيم المس السم مات شتان لبيك لسان لسانكم السنتكم ملك الملك المال لام نسم شم شما شممتما شممتم شمت الشام الشيم شم شكل شكلان شكلي اشكالكم الطالب البطل بط البط بطتان طن اطنان طنان شط شط شط طش طش سط لام نسم تماما اشمل تكلمنا كتمتما تماما تكلمنا كتمتما تماما كان كمش سمك سكب سمسم شمس سمن بنيت البيت ابتسم سالم تسلمت اللبن شكيا لنا لما نما سالم شمسنا لنا كلنا ايامنا اكلنا اناملنا شيبا شبابا يشيبا سنا اسماكا سمكات سط يط طي بط طب بط كطبيب طماطم طلب طلبكم بلاط بلاطكم طبيبان مك سش مك سش بيت بيتمكما بيتنا بيتكم بنت بنات بتنكما البنت البنات بنتنا بستان باب بابان كانا امكاننا لكننا كمالياتنا اتيتما تماما شمسكما سينما سلمنا يتيما اسبانيا لبيتكما لبيتنا املنا ملينا انتم تبيت نبيت التب الني المس سمكتكما اسماك بات باتا لسان لسانكم السنتكم شكل شكلان شكلي اشكالي اشكالكم كتم كتما كتمتم اكتم اكتمن اكتمي الكتم لبيتكما لبيتنا املنا ميلنا ليتكما طبيب طالب طلب بلاط المس شتان لبيك نسيا تماما اشمل تمشينا لكننا سال سلت سمت نسيا نسيم المس السم مات",
+  2: "طالب اشكالكم لام نسم تاما الشيم شكل شكيا كتمت شسيب للأ ط ك م ن ت ا يكتب كمال للناس تسكن يسكن سكب كلنا الشاب طالب كاتب كمنتا شسيبل تنمك بيسش بنيت تشبك سميت كسيت سلم السكان شالت سالت مسكت السمك كابل الكتاب نكش تاب كابل جاع جاعت عاجي علمه علمي بشعة بيان سيان نبات عابه ملك امان مكان كمان كشك سما الكتاب السيل نكش تاب جشع عقل عف اعتقل عام غابة عبيبة عابت اتقلاه علق جاع غفلت الغياب الغيظ غاب غلب غالب غفل غسان غنت مغنى الف قال قبل اقبلت بصق باصق شفت قبل اقبلا فاق فاقت حلاق بق بقل باق الباقي قال قالت الفات اقبل الصفقة القمم سينا المنيا منال سليمان سينيما الشباب ملك الشمال لمتك يا نبيل سالم لبس الكتاب سالم ماسك الكتاب يكتب كمال للناس تسكن منال بيتكم السبت يوم مشمس كل من المشمش يا منير تشرب سناء الماء شكيب من سيناء نبيل لم ينم مساء اليوم أنت وأنا لسنا من السماء لست آمل أن أكن ملكا أنت تأتينا كل شتاء سلمتم يا شباب كتب سليمان كتابا للشباب لم يشمل الكتاب كل ما كتبت التمس كامل أن يتكلم باسم سكان سينا كتب الملك كاتب يكتب في كل فن ومجال ويسعى لنشر العلم والمعرفة بين الناس في كل مكان وزمان لأن الكتابة وسيلة التفاهم الأولى وأداة حفظ التراث الفكري والإنساني عبر العصور والقرون وإن الطالب المجتهد يثابر في دراسته ويستثمر وقته الثمين في تحصيل العلوم النافعة واكتساب المهارات العملية التي تفتح أمامه أبواب المستقبل الواعد وتجعله قادرا على خدمة وطنه ومجتمعه بكل كفاءة وإخلاص وتفان وإن الطباعة باللمس تمكن الإنسان من تحويل أفكاره ومشاعره إلى نصوص مكتوبة بسرعة ودقة بالغة مما يوفر الوقت والجهد ويرفع مستوى الإنتاجية في مختلف ميادين العمل الحديثة حيث أصبحت التقنية الرقمية جزءا لا يتجزأ من حياتنا اليومية وسبيلا لتحقيق التقدم والازدهار والرفعة في سائر شؤون الحياة",
+  3: "ليس هناك وسيلة أجدى في بناء فهم متبادل بين الأب والمعلم حول التلميذ من الاجتماعات الشخصية ففي هذه الاجتماعات يمكننا التعاون بشكل أحسن وتبادل المعلومات والاقتراحات في حرية وصراحة ومعرفة مراحل نمو التلميذ وحاجاته الانفعالية فالآباء يعرفون أبناءهم من حيث حاجاتهم المادية كنوع الأكل والقراءة وسماع الراديو ومعاملة الناس واللعب والنوم ولكنهم يعرفون بذلك جانبا واحدا من حياتهم وبزيارتهم للمدرسة واجتماعهم بالمعلمين يعرفون الجانب الآخر حين يلعبون كعضو في مجتمع أو حين يعملون معه أو يتشاجرون أو يفكرون وعلى الجملة حين يعيشون في المجتمع والآباء يعيشون مع أبنائهم في أوقات الشدة والرخاء والضعف والحاجة وتحقيق الأماني والمعلم لا يراهم في هذه الحالات المعيشية المتغيرة التي تؤثر تأثيرا كبيرا في تشكيل عواطف التلميذ واتجاهاته نحو العالم الخارجي واجتماعات الآباء والمعلمين اجتماعات شخصية ودراسة المعلم عن كثب يسد النقص عند الطرفين في معرفة كافة النواحي لتكوين صورة واضحة للتلميذ ولذلك يجب أن ينشأ في كل مدرسة نظام متكامل للتوجيه والإرشاد ويهدف هذا النظام بالفصل إلى دراسة التلميذ دراسة فردية من جميع نواحي حياته في سلوكه الاجتماعي وشخصيته ومستواه الدراسي بوجه عام ومستوى تحصيله في كل مادة على حدة فتعرف نواحي قوته وضعفه ونواحي النقص والكمال فيه وعلى ضوء ذلك ترسم الخطة لتقويته أو شحذ همته وتشجيعه ومما لا شك فيه أن المعرفة الإنسانية تتجدد باستمرار وتتطلب منا مواكبة سريعة لكل جديد والتدريب المستمر على استخدام الأدوات الرقمية الحديثة التي تسهل اكتساب المعارف وتطوير القدرات الذهنية والفكرية فالإنسان الذي يتعلم مهارة جديدة كل يوم يكتسب ثقة أكبر بنفسه ويصبح أكثر قدرة على مواجهة تحديات العصر والتفوق في مجاله المهني والأكاديمي بإتقان وإبداع لا نظير له",
+  4: "تمثيلية اسبوعية رياضية عامة عظمى أظنكم لاحظت تحظي هجوم مطلوب طلبوا الجز هز ولع ولف فول طكوع طواف هزم أوسط اهلكوا كتابة سبعة هزمكن حملوا هول كهول مخترعة حدة كلى مرة رابعة عابرة مخترعة عروسة عربة الكبرى الصغرى اربعاء نؤكد يرى إن بناء المجتمعات المتقدمة يقوم على ركيزتين أساسيتين هما التعليم الراسخ والعمل الجاد المخلص فالأمم لا تنهض بالأماني المجردة وإنما تنهض بسواعد أبنائها المخلصين الذين يبذلون الغالي والنفيس في سبيل رفعة أوطانهم وإعلاء شأنها بين الأمم وقد أثبت التاريخ عبر شواهده الكثيرة أن الاستثمار في رأس المال البشري هو أعظم استثمار يمكن أن تحققه أي دولة تسعى إلى الريادة والمستقبل المشرق وإن التعليم لا يقتصر على تلقين المعارف وحفظ النظريات بل يتعداه إلى صقل المهارات وتنمية التفكير النقدي وتوسيع آفاق الخيال والإبداع لدى الأجيال الصاعدة وتعتبر مهارة الطباعة السريعة والدقيقة إحدى أهم المهارات الأساسية في عصرنا الحاضر إذ تمكن الكاتب والموظف والباحث من توثيق أفكاره وتحليل بياناته وصياغة أبحاثه بسرعة فائقة دون تشتت ذهني أو إرهاق جسدي مما يمنحه ميزة تنافسية كبرى في سوق العمل العالمي الذي يتسم بالسرعة والمنافسة الشديدة ولذا فإن التدريب اليومي المنظم والتكرار الهادف هو السبيل الأوحد لاكتساب السرعة المطلوبة والوصول إلى الإتقان الكامل حيث تصبح الأصابع كأنها تعزف على لوحة المفاتيح بتناسق تام وانسجام مطلق مع ما يدور في العقل من أفكار ورؤى خلاقة تبني الحاضر وتستشرف المستقبل بكل ثقة واقتدار وعزيمة لا تلين",
+  5: "الآَمِنِينَ الآلَاتِ الآلَةُ هَزَمَكُنَّ الزَّمَانُ زَمَلَ لَزِمَ الزَّمِيلُ هَزَمَ هَزَمَهُ هَزَمَهُمْ زَفَّ جُرْمٌ مِزَاجٌ جَزَّ الآَمِنِينَ الآسْيَوِيُّونَ الآلَاتِ الآلَةِ نُؤَكِّدُ سُؤَالٌ مُؤَشِّرٌ المُؤَدِّي سُؤَالٌ بُؤْسٌ لُؤْلُؤٌ امْرُؤٌ أَبُؤُ الأَدِيبُ الأُمُّ الأَبُ الأَكْلُ الأَرْقَامُ الأَوَّلُ الآَنِسَاتُ إِنَّ اللُّغَةَ العَرَبِيَّةَ بَحْرٌ زَاخِرٌ بِالدُّرَرِ وَالأَلْفَاظِ البَدِيعَةِ، وَقَدْ حَبَاهَا اللهُ جَلَّ جَلَالُهُ جَمَالاً وَفَصَاحَةً لَا تُضَاهَى فِي أَيِّ لِسَانٍ آخَرَ. وَإِنَّ ضَبْطَ الكَلِمَاتِ بِالحَرَكَاتِ الإِعْرَابِيَّةِ كَالفَتْحَةِ وَالضَّمَّةِ وَالكَسْرَةِ وَالسُّكُونِ، مَعَ الشَّدَّةِ وَالتَّنْوِينِ، هُوَ الَّذِي يَمْنَحُ النُّصُوصَ حَيَاةً وَدِقَّةً وَيَمْنَعُ اللَّبْسَ فِي المَعَانِي وَالدَّلَالَاتِ. قَالَ الحَكِيمُ لِتِلْمِيذِهِ: يَا بُنَيَّ، اعْلَمْ أَنَّ الصَّبْرَ مِفْتَاحُ الفَرَجِ، وَأَنَّ العِلْمَ لَا يُنَالُ بِرَاحَةِ الجَسَدِ، بَلْ بِالسَّهَرِ وَالمُثَابَرَةِ وَالإِخْلَاصِ. فَمَنْ جَدَّ وَجَدَ، وَمَنْ زَرَعَ حَصَدَ، وَمَنْ سَارَ عَلَى الدَّرْبِ القَوِيمِ وَصَلَ إِلَى مُبْتَغَاهُ العَالِي. فَكُنْ ذَا هِمَّةٍ قَوِيَّةٍ وَعَزِيمَةٍ صَادِقَةٍ، وَتَعَلَّمْ أَنْ تَكُونَ كَاتِبًا حَاذِقًا، يُتْقِنُ رَسْمَ الحُرُوفِ، وَيَزِنُ الكَلِمَاتِ بِمِيزَانِ الحِكْمَةِ وَالبَيَانِ الرَّصِينِ. وَتَذَكَّرْ دَائِمًا أَنَّ الكَلِمَةَ الطَّيِّبَةَ صَدَقَةٌ، وَأَنَّ القَلَمَ أَمَانَةٌ فِي عُنُقِ حَامِلِهِ، فَلَا تَكْتُبْ بِهِ إِلَّا مَا يَسُرُّكَ أَنْ تَرَاهُ فِي صَحِيفَتِكَ يَوْمَ الحِسَابِ، وَاجْعَلْ غَايَتَكَ نَفْعَ النَّاسِ وَإِرْشَادَهُمْ إِلَى الخَيْرِ وَالحَقِّ وَالفَضِيلَةِ، فَبِذَلِكَ تَبْقَى آثَارُكَ الحَسَنَةُ خَالِدَةً عَبْرَ الأَزْمَانِ وَالدُّهُورِ.",
+  6: "900 901 920 930 940 950 960 970 1 / 2 / 1995 - 2 / 3 / 1980 - 3 / 5 / 1970 400 جنيه 10 جنيه 30 ريال 5 ريال 700 دولار 8 دولارات 500 جنيه مصري و 600 ريال سعودي و300 دولار أمريكي 25 - 8 = 17 بلغ إجمالي الصادرات الوطنية لعام 2025 ما مقداره 450,000,000 دولار أمريكي محققا زيادة سنوية بلغت 12.5% مقارنة بعام 2024 حيث بلغت الإيرادات العامة 390,000,000 دولار موزعة على القطاعات التالية: القطاع الصناعي بنسبة 35% والقطاع الزراعي بنسبة 28% وقطاع التكنولوجيا والخدمات بنسبة 37% كما سجلت حركة التجارة الخارجية نموا ملحوظا حيث تم استيراد 1,200 طن من المواد الخام بقيمة 85,000,000 ريال سعودي وتصدير 3,450 حاوية بضائع مصنعة بتكلفة إجمالية قدرها 145,000,000 درهم إماراتي وفي قطاع الطاقة المتجددة بلغت قدرة المحطات الكهروضوئية 2,500 ميجاواط بتكلفة استثمارية تعادل (1,800 * 2) = 3,600 مليون دولار وبلغت نسبة الكفاءة الإنتاجية للمشروع 98.7% وتوضح التقارير المالية أن هامش الربح التشغيلي استقر عند 24.3% بعد خصم المصروفات الإدارية البالغة 15,400,000 دينار كويتي والضرائب المقدرة بـ 8.2% وفي مجال البرمجة وقواعد البيانات تم معالجة 10,000,000 سجل في زمن استجابة قياسي بلغ [0.045] ثانية مع معدل نجاح للعمليات يساوي 99.99% واستهلاك ذاكرة يعادل {RAM: 16GB, CPU: 8 Cores} مما يؤكد الكفاءة التشغيلية العالية للبنية التحتية الرقمية واستعدادها الكامل للمرحلة القادمة من التحول الذكي لعام 2026 وما بعده"
+};
+
+const ENGLISH_TESTS = {
+  1: "ask all salad fall flash falls flask salad falls ask all flask alas dad glad fall salad all dad glad ask fall salad Touch typing is the ability to type without looking at the keyboard. It relies on muscle memory rather than sight. When you place your fingers on the home row keys, each finger is assigned a specific set of keys. The left hand rests naturally on A, S, D, and F, while the right hand rests on J, K, L, and semicolon. Both thumbs rest gently above the space bar. Developing good typing ergonomics begins with sitting upright with your feet flat on the floor, your wrists straight, and your elbows bent at a ninety degree angle. Do not rest your wrists heavily on the desk while typing; allow your hands to float lightly above the keys like a pianist playing the piano. Consistent practice on the home row builds the neural pathways that allow your fingers to strike the correct keys automatically. Start slowly with absolute precision, because speed is a natural byproduct of accuracy. When you make a mistake, do not panic or rush; pause, correct the error calmly, and resume your steady typing rhythm. Over time, words will begin to flow directly from your mind onto the screen without conscious thought of individual keystrokes. This effortless flow state transforms typing from a tedious chore into an enjoyable and empowering skill that boosts your productivity across every digital endeavor.",
+  2: "the quick brown fox jumps over the lazy dog and runs through the quiet green valley with bright sunshine across the peaceful meadow. Learning to type with all ten fingers unlocks unprecedented speed and cognitive clarity. In our modern digital age, written communication is the primary bridge connecting human thoughts, scientific ideas, and collaborative achievements across the globe. From drafting emails and composing extensive research papers to developing complex software systems and writing creative stories, fast and accurate typing saves countless hours over a professional career. Consider the history of communication: from ancient stone carvings and handwritten manuscripts to the revolutionary invention of the printing press by Johannes Gutenberg in the fifteenth century, human beings have continually sought more efficient methods to record and distribute knowledge. The modern QWERTY keyboard layout, first designed for mechanical typewriters in the late nineteenth century to prevent metal type bars from jamming, has endured into the era of supercomputers and mobile devices. By mastering the full alphabet across the upper, home, and lower rows, your fingers become nimble instruments capable of keeping pace with the rapid stream of your thoughts.",
+  3: "typing fast requires practice and accuracy keep your fingers on the home row keys without looking down at the keyboard. High performance software engineering relies on reliable abstractions, modular architecture, and rigorous automated testing. In modern computing, developers design scalable applications that handle millions of simultaneous network requests with sub millisecond latency. Writing clean code requires discipline, attention to detail, and a deep understanding of computer architecture, operating system kernels, and memory management models. When software systems are designed with clear separation of concerns and robust error handling, they can endure unpredictable operational conditions and self heal gracefully. Continual integration pipelines, static code analysis, and unit testing suites serve as safety nets that catch regressions before they reach production users. Just as an author crafts each sentence with literary care, an engineer crafts every algorithm and data structure with intentional purpose. The journey toward technical mastery is a continuous marathon of deliberate problem solving, lifelong learning, and relentless pursuit of excellence.",
+  4: "professional software development combines elegant architecture strict testing and continuous integration workflows. Throughout human history, the most impactful breakthroughs have emerged from the intersection of curiosity, perseverance, and structured experimentation. Consider how the pioneers of computer science, from Ada Lovelace and Charles Babbage to Alan Turing and Grace Hopper, conceptualized the fundamental principles of universal computation long before modern silicon microchips existed. Their visionary work laid the intellectual groundwork for the information revolution that reshapes our daily lives today. Success in any complex domain is rarely the product of sudden inspiration; rather, it is forged through persistent daily practice, embracing constructive feedback, and systematically learning from failure. When faced with intricate challenges, breaking down large problems into bite sized, manageable components enables steady progress without overwhelming cognitive load. Stay patient, stay curious, and keep striving forward with unwavering dedication.",
+  5: "numbers and symbols practice: 12345 67890 (25 + 75 = 100) [100% accurate] $500 #top-speed @learning-rate & persistence. Financial reporting for fiscal year 2025 demonstrated strong performance: total revenue reached $480,000,000 with a net operating profit margin of 22.4% compared to $410,000,000 in 2024. Capital expenditures included $35,500,000 invested into cloud infrastructure, high performance GPU clusters, and automated continuous delivery pipelines. In technical data engineering, JSON payloads conform to strict schema definitions: {\"status\": 200, \"latency_ms\": 14.2, \"records_processed\": 1050000, \"cache_hit_ratio\": 99.8%}. Mathematical optimization models evaluate objective functions where f(x, y) = (x * 2.5) + (y / 4.0) subject to constraints: [0 <= x <= 1000] and {y != 0}. Date formatting standards require ISO-8601 compliance: 2026-11-06T18:30:00Z. Currency conversions: 1,000 USD = 3,750 SAR = 3,670 AED = 308 KWD = 49,500 EGP. Maintaining high typing accuracy on numeric and symbolic rows requires precise finger extension without moving your hand position away from the central home row.",
+  6: "final assessment speed test: excellence is never an accident; it is always the result of high intention, sincere effort, and intelligent execution. It represents the wise choice of many alternatives, choice, not chance, determines your destiny. As you complete this comprehensive speed examination, reflect on the progress you have achieved through dedicated training. Touch typing is more than a mechanical reflex; it is a direct neural interface between human intellect and the digital universe. When your typing speed exceeds sixty, seventy, or eighty words per minute with ninety-eight percent accuracy, the physical barrier between thinking and writing completely dissolves. You can capture fleeting creative thoughts, participate effortlessly in collaborative discussions, and produce polished documents with effortless confidence. Maintain your discipline, practice deliberately, and remember that true mastery is not an ultimate destination, but a lifelong standard of excellence that elevates everything you create."
+};
+
+const ARABIC_ARTICLES = {
+  'history': {
+    1: { title: "صلاح الدين الأيوبي", category: "تاريخ", text: "ولد القائد الفذ صلاح الدين الأيوبي في تكريت وعاش حياة حافلة بالجهاد والبطولة واستطاع توحيد الصفوف وتحقيق النصر العظيم في معركة حطين التاريخية مسترداً القدس الشريف ومسطراً أروع أمثلة التسامح والشهامة." },
+    2: { title: "أفلاطون والفلسفة", category: "تاريخ", text: "يعتبر الفيلسوف اليوناني أفلاطون أحد أبرز مؤسسي الفكر الفلسفي الغربي وقد ترك حوارات رائدة تناولت العدالة والجمال والدولة المثالية وأسس أكاديمية أثينا الشهيرة التي تتلمذ فيها كبار المفكرين." }
+  },
+  'literat': {
+    0: { title: "فن المقامة والبيان", category: "أدب", text: "يمثل فن المقامة لوناً بديعاً من ألوان الأدب العربي الذي يجمع بين السرد القصصي المشوق وبراعة السجع والبلاغة اللغوية الرفيعة متألقاً في مقامات بديع الزمان الهمذاني والحريري." },
+    1: { title: "شوقي وحافظ إبراهيم", category: "أدب", text: "شهد مطلع القرن العشرين نهضة شعرية باهرة قادها أمير الشعراء أحمد شوقي وشاعر النيل حافظ إبراهيم حيث عبرا بأصدق المشاعر عن آمال الأمة وثقافتها وصاغا روائع القصائد بأسلوب عربي أصيل." }
+  },
+  'science': {
+    0: { title: "الكيمياء وتطبيقاتها", category: "علوم", text: "تعد الكيمياء علم المادة وتحولاتها وتدخل في صلب حياتنا اليومية من صناعة الأدوية والسبائك المعدنية إلى الطاقة المتجددة وحماية البيئة مقدمة حلولاً تقنية غيرت مسار الحضارة الإنسانية." },
+    1: { title: "الذكاء الاصطناعي", category: "علوم", text: "يقود الذكاء الاصطناعي الثورة الصناعية الرابعة من خلال معالجة اللغات الطبيعية وتعلم الآلة والروبوتات الذكية مما يمكن الأنظمة الرقمية من إنجاز مهام دقيقة بكفاءة وسرعة فائقة." }
+  },
+  'sports': {
+    0: { title: "الألعاب الأولمبية", category: "رياضة", text: "تعد الألعاب الأولمبية أكبر حدث رياضي دولي يجمع نخبة الرياضيين من كافة أنحاء العالم ليتنافسوا في أجواء من الروح الرياضية والسلام والتميز محققين أرقاماً قياسية تخلد في سجلات المجد." }
+  }
+};
+
+const ENGLISH_ARTICLES = {
+  'history': {
+    1: { title: "The Industrial Revolution", category: "History", text: "The Industrial Revolution marked a profound turning point in human history, fundamentally altering economic structures, labor systems, and daily life through mechanization, steam power, and rapid urbanization." },
+    2: { title: "Ancient Philosophy & Logic", category: "History", text: "Classical philosophers laid the groundwork for modern scientific inquiry and ethical reasoning, establishing intellectual academies in ancient Greece that championed rational discourse and critical thinking." }
+  },
+  'literat': {
+    0: { title: "Masterpieces of Literature", category: "Literature", text: "Great literary works transcend temporal and geographic boundaries, reflecting universal human experiences, moral dilemmas, and the timeless pursuit of truth, beauty, and emotional resonance." },
+    1: { title: "The Art of Creative Writing", category: "Literature", text: "Effective prose balances vivid imagery with structural rhythm, allowing writers to construct captivating narratives, evoke deep contemplation, and communicate nuanced ideas with clarity." }
+  },
+  'science': {
+    0: { title: "Frontiers of Artificial Intelligence", category: "Science", text: "Artificial intelligence is driving the fourth industrial revolution through advanced machine learning algorithms, natural language understanding, and automated robotics that enhance analytical productivity." },
+    1: { title: "Cosmology and Quantum Physics", category: "Science", text: "Modern astrophysicists explore the origin of distant galaxies and quantum phenomena, seeking unified mathematical models to explain gravitational forces, black holes, and dark energy." }
+  },
+  'sports': {
+    0: { title: "The Spirit of the Olympic Games", category: "Sports", text: "The Olympic Games unite world-class athletes from every continent in celebration of fair competition, sportsmanship, and international unity, inspiring generations to reach new heights of human excellence." }
+  }
+};
+
+const ARTICLES = ARABIC_ARTICLES;
+
+const ARABIC_DICTATIONS = {
+  'ARBDICT1': { title: "السياحة الدولية", file: "audio/ARBDICT1.WAV", text: "احتلت السياحة مكانها على المستوى الدولي، وأصبحت من سمات العصر البارزة وزاد الإقبال عليها باعتبارها وسيلة للتعرف على ثقافات الشعوب وتاريخها العريق والتمتع بالطبيعة الساحرة." },
+  'ARBDICT2': { title: "الرياضة والصحة", file: "audio/ARBDICT2.WAV", text: "يلجأ الإنسان إلى ممارسة الرياضة والاهتمام بالتغذية السليمة للحفاظ على صحته ونشاطه البدني والذهني على مدار العام وفق عادات يومية تمنحه القوة والحيوية المتجددة." },
+  'ARBDICT3': { title: "المعرفة والقراءة", file: "audio/ARBDICT3.WAV", text: "الحاسب الآلي والكتب من أهم وسائل المعرفة الحديثة التي تساعد في تنمية الفكر وتوسيع المدارك وتوفير الوقت والجهد في اكتساب العلوم وبناء الحضارة الإنسانية." },
+  'ARBDICT4': { title: "الحضارة والتاريخ", file: "audio/ARBDICT4.WAV", text: "تحتفل الأمم بذكرى حضاراتها وتاريخها المجيد اعترافاً بفضل الأجداد وتضحياتهم النبيلة في تنشئة الأجيال وبناء مجتمع مترابط متماسك يسوده الود والتقدير." },
+  'ARBDICT5': { title: "التكنولوجيا الحديثة", file: "audio/ARBDICT5.WAV", text: "في اليوم الرابع من تشرين الأول عام ألف وتسعمائة وسبعة وخمسين أطلق الاتحاد السوفيتي أول قمر صناعي معلناً تدشين عصر الفضاء وبدء مرحلة جديدة من الاستكشافات العلمية الرائدة." }
+};
+
+const ENGLISH_DICTATIONS = {
+  'ENGDICT1': { title: "Digital Innovation", file: "audio/ENGDICT1.WAV", text: "Digital innovation has transformed modern society, enabling instant global communication, advanced computational power, and endless opportunities for creative collaboration and economic development." },
+  'ENGDICT2': { title: "Health and Vitality", file: "audio/ENGDICT2.WAV", text: "Regular physical exercise and balanced nutrition are essential pillars for maintaining long-term physical wellness, mental clarity, and sustained vitality throughout daily life." },
+  'ENGDICT3': { title: "Knowledge and Reading", file: "audio/ENGDICT3.WAV", text: "Computers and literature represent two fundamental pillars of modern intellect, empowering inquisitive minds to explore scientific frontiers and expand creative horizons efficiently." },
+  'ENGDICT4': { title: "History and Civilization", file: "audio/ENGDICT4.WAV", text: "Throughout history, civilizations have flourished by embracing continuous learning, preserving cultural wisdom, and building united communities grounded in mutual respect and noble aspirations." },
+  'ENGDICT5': { title: "Modern Technology", file: "audio/ENGDICT5.WAV", text: "In October nineteen fifty-seven, the launch of the first artificial satellite inaugurated the space age, embarking humanity upon an unprecedented epoch of astronomical exploration." }
+};
+
+const DICTATIONS = ARABIC_DICTATIONS;
+
+const ARABIC_MAPPINGS = {
+  'ذ': { code: 'Backquote', hand: 'left', finger: 'pinky' },
+  '١': { code: 'Digit1', hand: 'left', finger: 'pinky' },
+  '٢': { code: 'Digit2', hand: 'left', finger: 'ring' },
+  '٣': { code: 'Digit3', hand: 'left', finger: 'middle' },
+  '٤': { code: 'Digit4', hand: 'left', finger: 'index' },
+  '٥': { code: 'Digit5', hand: 'left', finger: 'index' },
+  '٦': { code: 'Digit6', hand: 'right', finger: 'index' },
+  '٧': { code: 'Digit7', hand: 'right', finger: 'index' },
+  '٨': { code: 'Digit8', hand: 'right', finger: 'middle' },
+  '٩': { code: 'Digit9', hand: 'right', finger: 'ring' },
+  '٠': { code: 'Digit0', hand: 'right', finger: 'pinky' },
+  'ض': { code: 'KeyQ', hand: 'left', finger: 'pinky' },
+  'ص': { code: 'KeyW', hand: 'left', finger: 'ring' },
+  'ث': { code: 'KeyE', hand: 'left', finger: 'middle' },
+  'ق': { code: 'KeyR', hand: 'left', finger: 'index' },
+  'ف': { code: 'KeyT', hand: 'left', finger: 'index' },
+  'غ': { code: 'KeyY', hand: 'right', finger: 'index' },
+  'ع': { code: 'KeyU', hand: 'right', finger: 'index' },
+  'ه': { code: 'KeyI', hand: 'right', finger: 'middle' },
+  'خ': { code: 'KeyO', hand: 'right', finger: 'ring' },
+  'ح': { code: 'KeyP', hand: 'right', finger: 'pinky' },
+  'ج': { code: 'BracketLeft', hand: 'right', finger: 'pinky' },
+  'د': { code: 'BracketRight', hand: 'right', finger: 'pinky' },
+  'ش': { code: 'KeyA', hand: 'left', finger: 'pinky' },
+  'س': { code: 'KeyS', hand: 'left', finger: 'ring' },
+  'ي': { code: 'KeyD', hand: 'left', finger: 'middle' },
+  'ب': { code: 'KeyF', hand: 'left', finger: 'index' },
+  'ل': { code: 'KeyG', hand: 'left', finger: 'index' },
+  'ا': { code: 'KeyH', hand: 'right', finger: 'index' },
+  'أ': { code: 'KeyH', hand: 'right', finger: 'index', shift: true },
+  'إ': { code: 'KeyY', hand: 'right', finger: 'index', shift: true },
+  'آ': { code: 'KeyN', hand: 'right', finger: 'index', shift: true },
+  'ت': { code: 'KeyJ', hand: 'right', finger: 'index' },
+  'ن': { code: 'KeyK', hand: 'right', finger: 'middle' },
+  'م': { code: 'KeyL', hand: 'right', finger: 'ring' },
+  'ك': { code: 'Semicolon', hand: 'right', finger: 'pinky' },
+  'ط': { code: 'Quote', hand: 'right', finger: 'pinky' },
+  'ئ': { code: 'KeyZ', hand: 'left', finger: 'pinky' },
+  'ء': { code: 'KeyX', hand: 'left', finger: 'ring' },
+  'ؤ': { code: 'KeyC', hand: 'left', finger: 'middle' },
+  'ر': { code: 'KeyV', hand: 'left', finger: 'index' },
+  'لا': { code: 'KeyB', hand: 'left', finger: 'index' },
+  'ى': { code: 'KeyN', hand: 'right', finger: 'index' },
+  'ة': { code: 'KeyM', hand: 'right', finger: 'index' },
+  'و': { code: 'Comma', hand: 'right', finger: 'middle' },
+  'ز': { code: 'Period', hand: 'right', finger: 'ring' },
+  'ظ': { code: 'Slash', hand: 'right', finger: 'pinky' },
+  ' ': { code: 'Space', hand: 'right', finger: 'thumb' }
+};
+
+const ENGLISH_MAPPINGS = {
+  'q': { code: 'KeyQ', hand: 'left', finger: 'pinky' },
+  'w': { code: 'KeyW', hand: 'left', finger: 'ring' },
+  'e': { code: 'KeyE', hand: 'left', finger: 'middle' },
+  'r': { code: 'KeyR', hand: 'left', finger: 'index' },
+  't': { code: 'KeyT', hand: 'left', finger: 'index' },
+  'y': { code: 'KeyY', hand: 'right', finger: 'index' },
+  'u': { code: 'KeyU', hand: 'right', finger: 'index' },
+  'i': { code: 'KeyI', hand: 'right', finger: 'middle' },
+  'o': { code: 'KeyO', hand: 'right', finger: 'ring' },
+  'p': { code: 'KeyP', hand: 'right', finger: 'pinky' },
+  'a': { code: 'KeyA', hand: 'left', finger: 'pinky' },
+  's': { code: 'KeyS', hand: 'left', finger: 'ring' },
+  'd': { code: 'KeyD', hand: 'left', finger: 'middle' },
+  'f': { code: 'KeyF', hand: 'left', finger: 'index' },
+  'g': { code: 'KeyG', hand: 'left', finger: 'index' },
+  'h': { code: 'KeyH', hand: 'right', finger: 'index' },
+  'j': { code: 'KeyJ', hand: 'right', finger: 'index' },
+  'k': { code: 'KeyK', hand: 'right', finger: 'middle' },
+  'l': { code: 'KeyL', hand: 'right', finger: 'ring' },
+  ';': { code: 'Semicolon', hand: 'right', finger: 'pinky' },
+  '\'': { code: 'Quote', hand: 'right', finger: 'pinky' },
+  'z': { code: 'KeyZ', hand: 'left', finger: 'pinky' },
+  'x': { code: 'KeyX', hand: 'left', finger: 'ring' },
+  'c': { code: 'KeyC', hand: 'left', finger: 'middle' },
+  'v': { code: 'KeyV', hand: 'left', finger: 'index' },
+  'b': { code: 'KeyB', hand: 'left', finger: 'index' },
+  'n': { code: 'KeyN', hand: 'right', finger: 'index' },
+  'm': { code: 'KeyM', hand: 'right', finger: 'index' },
+  ',': { code: 'Comma', hand: 'right', finger: 'middle' },
+  '.': { code: 'Period', hand: 'right', finger: 'ring' },
+  '/': { code: 'Slash', hand: 'right', finger: 'pinky' },
+  ' ': { code: 'Space', hand: 'right', finger: 'thumb' }
+};
+
+const COMMON_SYMBOLS_MAP = {
+  '`': { code: 'Backquote', hand: 'left', finger: 'pinky' },
+  '~': { code: 'Backquote', hand: 'left', finger: 'pinky', shift: true },
+  '!': { code: 'Digit1', hand: 'left', finger: 'pinky', shift: true },
+  '@': { code: 'Digit2', hand: 'left', finger: 'ring', shift: true },
+  '#': { code: 'Digit3', hand: 'left', finger: 'middle', shift: true },
+  '$': { code: 'Digit4', hand: 'left', finger: 'index', shift: true },
+  '%': { code: 'Digit5', hand: 'left', finger: 'index', shift: true },
+  '^': { code: 'Digit6', hand: 'right', finger: 'index', shift: true },
+  '&': { code: 'Digit7', hand: 'right', finger: 'index', shift: true },
+  '*': { code: 'Digit8', hand: 'right', finger: 'middle', shift: true },
+  '(': { code: 'Digit9', hand: 'right', finger: 'ring', shift: true },
+  ')': { code: 'Digit0', hand: 'right', finger: 'pinky', shift: true },
+  '-': { code: 'Minus', hand: 'right', finger: 'pinky' },
+  '_': { code: 'Minus', hand: 'right', finger: 'pinky', shift: true },
+  '=': { code: 'Equal', hand: 'right', finger: 'pinky' },
+  '+': { code: 'Equal', hand: 'right', finger: 'pinky', shift: true },
+  '[': { code: 'BracketLeft', hand: 'right', finger: 'pinky' },
+  '{': { code: 'BracketLeft', hand: 'right', finger: 'pinky', shift: true },
+  ']': { code: 'BracketRight', hand: 'right', finger: 'pinky' },
+  '}': { code: 'BracketRight', hand: 'right', finger: 'pinky', shift: true },
+  '\\': { code: 'Backslash', hand: 'right', finger: 'pinky' },
+  '|': { code: 'Backslash', hand: 'right', finger: 'pinky', shift: true },
+  ';': { code: 'Semicolon', hand: 'right', finger: 'pinky' },
+  ':': { code: 'Semicolon', hand: 'right', finger: 'pinky', shift: true },
+  '\'': { code: 'Quote', hand: 'right', finger: 'pinky' },
+  '"': { code: 'Quote', hand: 'right', finger: 'pinky', shift: true },
+  ',': { code: 'Comma', hand: 'right', finger: 'middle' },
+  '<': { code: 'Comma', hand: 'right', finger: 'middle', shift: true },
+  '.': { code: 'Period', hand: 'right', finger: 'ring' },
+  '>': { code: 'Period', hand: 'right', finger: 'ring', shift: true },
+  '/': { code: 'Slash', hand: 'right', finger: 'pinky' },
+  '?': { code: 'Slash', hand: 'right', finger: 'pinky', shift: true },
+  '،': { code: 'KeyK', hand: 'right', finger: 'middle', shift: true },
+  '؛': { code: 'KeyP', hand: 'right', finger: 'pinky', shift: true },
+  '؟': { code: 'Slash', hand: 'right', finger: 'pinky', shift: true },
+  'َ': { code: 'KeyQ', hand: 'left', finger: 'pinky', shift: true },
+  'ً': { code: 'KeyW', hand: 'left', finger: 'ring', shift: true },
+  'ُ': { code: 'KeyE', hand: 'left', finger: 'middle', shift: true },
+  'ٌ': { code: 'KeyR', hand: 'left', finger: 'index', shift: true },
+  'ِ': { code: 'KeyA', hand: 'left', finger: 'pinky', shift: true },
+  'ٍ': { code: 'KeyS', hand: 'left', finger: 'ring', shift: true },
+  'ْ': { code: 'KeyX', hand: 'left', finger: 'ring', shift: true },
+  'ّ': { code: 'Backquote', hand: 'left', finger: 'pinky', shift: true }
+};
+
+const ENGLISH_DIGITS_MAP = {
+  '1': { code: 'Digit1', hand: 'left', finger: 'pinky' },
+  '2': { code: 'Digit2', hand: 'left', finger: 'ring' },
+  '3': { code: 'Digit3', hand: 'left', finger: 'middle' },
+  '4': { code: 'Digit4', hand: 'left', finger: 'index' },
+  '5': { code: 'Digit5', hand: 'left', finger: 'index' },
+  '6': { code: 'Digit6', hand: 'right', finger: 'index' },
+  '7': { code: 'Digit7', hand: 'right', finger: 'index' },
+  '8': { code: 'Digit8', hand: 'right', finger: 'middle' },
+  '9': { code: 'Digit9', hand: 'right', finger: 'ring' },
+  '0': { code: 'Digit0', hand: 'right', finger: 'pinky' }
+};
+
+Object.assign(ARABIC_MAPPINGS, COMMON_SYMBOLS_MAP);
+Object.assign(ENGLISH_MAPPINGS, ENGLISH_DIGITS_MAP, COMMON_SYMBOLS_MAP);
+
+// Add uppercase letters to English mapping with shift: true
+for (const [ch, meta] of Object.entries(ENGLISH_MAPPINGS)) {
+  if (ch.length === 1 && ch >= 'a' && ch <= 'z') {
+    ENGLISH_MAPPINGS[ch.toUpperCase()] = { ...meta, shift: true };
+  }
+}
+
+const FINGER_NAMES_ARABIC = {
+  pinky: 'الخنصر',
+  ring: 'البنصر',
+  middle: 'الوسطى',
+  index: 'السبابة',
+  thumb: 'الإبهام'
+};
+
+function updateKeyboardForLanguage(lang) {
+  const map = lang === 'english' ? KEY_LABELS_ENGLISH : KEY_LABELS_ARABIC;
+  for (const [code, labels] of Object.entries(map)) {
+    const el = document.querySelector(`.key[data-key="${code}"]`);
+    if (el) {
+      el.innerHTML = `${labels[0]}<span class="key-sub">${labels[1]}</span>`;
+    }
+  }
+
+  // Text stream alignment
+  const stream = document.getElementById('text-display');
+  if (stream) {
+    if (lang === 'english') {
+      stream.dir = 'ltr';
+      stream.style.textAlign = 'left';
+    } else {
+      stream.dir = 'rtl';
+      stream.style.textAlign = 'right';
+    }
+  }
+}
+
+function updateNavLabels(lang) {
+  const isEn = (lang === 'english');
+  const tabLessons = document.querySelector('#nav-tab-lessons span');
+  if (tabLessons) tabLessons.textContent = isEn ? 'Lessons' : 'الدروس';
+
+  const tabTests = document.querySelector('#nav-tab-tests span');
+  if (tabTests) tabTests.textContent = isEn ? 'Tests' : 'الاختبارات';
+
+  const tabArticles = document.querySelector('#nav-tab-articles span');
+  if (tabArticles) tabArticles.textContent = isEn ? 'Articles' : 'المقالات';
+
+  const tabDictation = document.querySelector('#nav-tab-dictation span');
+  if (tabDictation) tabDictation.textContent = isEn ? 'Audio Dictation' : 'الإملاء الصوتي';
+
+  const tabGame = document.querySelector('#nav-tab-game span');
+  if (tabGame) tabGame.textContent = isEn ? 'Words War' : 'حرب الكلمات';
+}
+
+function filterDropdownItems(dropdownId, query) {
+  const dropdown = document.getElementById(dropdownId);
+  if (!dropdown) return;
+  const q = (query || '').trim().toLowerCase();
+
+  const items = dropdown.querySelectorAll('.nav-dropdown-item:not(.action-item)');
+  items.forEach(it => {
+    const txt = it.textContent.toLowerCase();
+    const match = !q || txt.includes(q);
+    it.style.display = match ? 'flex' : 'none';
+  });
+
+  // Hide stage headers if all items in stage are hidden
+  const headers = dropdown.querySelectorAll('.stage-header');
+  headers.forEach(h => {
+    let next = h.nextElementSibling;
+    let anyVisible = false;
+    while (next && !next.classList.contains('stage-header') && !next.classList.contains('dropdown-divider')) {
+      if (next.classList.contains('nav-dropdown-item') && next.style.display !== 'none') {
+        anyVisible = true;
+        break;
+      }
+      next = next.nextElementSibling;
+    }
+    h.style.display = anyVisible ? 'flex' : 'none';
+  });
+}
+
+function updateActiveDropdownItem(dropdownId, activeId) {
+  const dropdown = document.getElementById(dropdownId);
+  if (!dropdown) return;
+  dropdown.querySelectorAll('.nav-dropdown-item').forEach(item => {
+    const isThis = item.getAttribute('data-id') == activeId;
+    item.classList.toggle('active', isThis);
+    const checkIcon = item.querySelector('.item-check-icon');
+    if (checkIcon) checkIcon.style.display = isThis ? 'inline-block' : 'none';
+  });
+}
+
+function populateLessonsDropdown(lang) {
+  const dropdown = document.getElementById('dropdown-lessons');
+  if (!dropdown) return;
+  const isEn = (lang === 'english');
+
+  const stages = isEn ? [
+    {
+      title: "Stage 1: Home Row Fundamentals",
+      lessons: [
+        { id: 1, title: "Lesson 1: Home Row (Basic Keys)" },
+        { id: 2, title: "Lesson 2: Home Row Extension" }
+      ]
+    },
+    {
+      title: "Stage 2: Top & Bottom Rows Expansion",
+      lessons: [
+        { id: 3, title: "Lesson 3: Top Row (Upper Characters)" },
+        { id: 4, title: "Lesson 4: Bottom Row (Lower Characters)" },
+        { id: 5, title: "Lesson 5: All Rows Combined" },
+        { id: 6, title: "Lesson 6: Shift Keys & Capital Letters" },
+        { id: 7, title: "Lesson 7: Punctuation & Symbols" }
+      ]
+    },
+    {
+      title: "Stage 3: Numbers & Vocabulary Fluency",
+      lessons: [
+        { id: 8, title: "Lesson 8: Number Row Practice" },
+        { id: 9, title: "Lesson 9: Short Words Fluency" },
+        { id: 10, title: "Lesson 10: Sentence Building" }
+      ]
+    },
+    {
+      title: "Stage 4: Advanced Speed & Developer Symbols",
+      lessons: [
+        { id: 11, title: "Lesson 11: Speed Drills" },
+        { id: 12, title: "Lesson 12: Comprehensive Review" },
+        { id: 13, title: "Lesson 13: Brackets & Code Symbols" },
+        { id: 14, title: "Lesson 14: Math Operators & Advanced Symbols" }
+      ]
+    }
+  ] : [
+    {
+      title: "المرحلة الأولى: صف الارتكاز (الأساسيات)",
+      lessons: [
+        { id: 1, title: "الدرس 1: صف الارتكاز (أصابع اليدين)" },
+        { id: 2, title: "الدرس 2: صف الارتكاز مضافاً لحرفي الألف واللام" }
+      ]
+    },
+    {
+      title: "المرحلة الثانية: الصفان العلوي والسفلي (توسيع النطاق)",
+      lessons: [
+        { id: 3, title: "الدرس 3: الصف العلوي (السبابة والوسطى)" },
+        { id: 4, title: "الدرس 4: الصف السفلي (السبابة والوسطى)" },
+        { id: 5, title: "الدرس 5: الصفان العلوي والسفلي معاً" },
+        { id: 6, title: "الدرس 6: الصف العلوي (الخنصران)" },
+        { id: 7, title: "الدرس 7: الصف السفلي كاملاً وجميع الصفوف" }
+      ]
+    },
+    {
+      title: "المرحلة الثالثة: الحركات والترقيم والأرقام",
+      lessons: [
+        { id: 8, title: "الدرس 8: الحركات والتنوين" },
+        { id: 9, title: "الدرس 9: علامات الترقيم" },
+        { id: 10, title: "الدرس 10: تدريب الأرقام والرموز" }
+      ]
+    },
+    {
+      title: "المرحلة الرابعة: الطلاقة الشاملة ورموز البرمجة",
+      lessons: [
+        { id: 11, title: "الدرس 11: تدريب شامل" },
+        { id: 12, title: "الدرس 12: تدريب السرعة العالية" },
+        { id: 13, title: "الدرس 13: الأقواس ورموز البرمجة" },
+        { id: 14, title: "الدرس 14: العمليات الرياضية والترقيم" }
+      ]
+    }
+  ];
+
+  let html = `
+    <div class="dropdown-search-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="dropdown-search-icon"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      <input type="text" class="dropdown-search-input" placeholder="${isEn ? 'Search lessons...' : 'بحث في الدروس...'}" oninput="filterDropdownItems('dropdown-lessons', this.value)" onclick="event.stopPropagation()">
+    </div>
+  `;
+
+  stages.forEach(stg => {
+    html += `<div class="stage-header">${stg.title}</div>`;
+    stg.lessons.forEach(l => {
+      const numFormatted = l.id < 10 ? `0${l.id}` : `${l.id}`;
+      const isActive = currentLessonId === l.id;
+      html += `
+        <div class="nav-dropdown-item ${isActive ? 'active' : ''}" data-id="${l.id}" onclick="loadLesson(${l.id})">
+          <div style="display:flex; align-items:center; overflow:hidden; text-overflow:ellipsis;">
+            <span class="lesson-badge">${numFormatted}</span>
+            <span>${l.title}</span>
+          </div>
+          <svg class="item-check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        </div>
+      `;
+    });
+  });
+
+  html += `<div class="dropdown-divider"></div>`;
+  html += `
+    <div class="nav-dropdown-item action-item" id="btn-weak-keys-drill" onclick="startWeakKeysDrill()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+      <span>${isEn ? '🎯 Smart Weak-Keys Drill...' : '🎯 تمرين نقاط الضعف الذكي...'}</span>
+    </div>
+  `;
+
+  dropdown.innerHTML = html;
+}
+
+function populateTestsDropdown(lang) {
+  const dropdown = document.getElementById('dropdown-tests');
+  if (!dropdown) return;
+  const isEn = (lang === 'english');
+
+  let timerHtml = `
+    <div class="timer-selector-bar">
+      <span class="timer-label">${isEn ? '⏱️ Test Duration:' : '⏱️ مدة الاختبار الموقوت:'}</span>
+      <div class="timer-chips">
+        <button class="chip-btn ${testTimeLimitSeconds === 0 ? 'active' : ''}" id="chip-time-0" onclick="setTestDuration(0)">${isEn ? 'Open' : 'مفتوح'}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 60 ? 'active' : ''}" id="chip-time-60" onclick="setTestDuration(60)">${isEn ? '1 Min' : '1 دقيقة'}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 120 ? 'active' : ''}" id="chip-time-120" onclick="setTestDuration(120)">${isEn ? '2 Min' : '2 دقيقة'}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 180 ? 'active' : ''}" id="chip-time-180" onclick="setTestDuration(180)">${isEn ? '3 Min' : '3 دقائق'}</button>
+        <button class="chip-btn ${testTimeLimitSeconds === 300 ? 'active' : ''}" id="chip-time-300" onclick="setTestDuration(300)">${isEn ? '5 Min' : '5 دقائق'}</button>
+      </div>
+    </div>
+    <div class="dropdown-divider"></div>
+  `;
+
+  const tests = isEn ? [
+    { id: 1, title: "Test 1: Home Row Speed & Foundations" },
+    { id: 2, title: "Test 2: Full Alphabet Fluency & Prose" },
+    { id: 3, title: "Test 3: Rhythm, Accuracy & Expression" },
+    { id: 4, title: "Test 4: Professional Typing & Analysis" },
+    { id: 5, title: "Test 5: Diacritics, Punctuation & Quotes" },
+    { id: 6, title: "Test 6: Numbers, Data & Final Assessment" }
+  ] : [
+    { id: 1, title: "اختبار 1: الارتكاز والأساسيات" },
+    { id: 2, title: "اختبار 2: الحروف المشتركة وبناء الجمل" },
+    { id: 3, title: "اختبار 3: الكلمات المتقدمة وبلاغة التعبير" },
+    { id: 4, title: "اختبار 4: الجمل الطويلة والتحليل الأدبي" },
+    { id: 5, title: "اختبار 5: التشكيل الدقيق والرموز والهمزات" },
+    { id: 6, title: "اختبار 6: الأرقام والبيانات والحسابات التجارية" }
+  ];
+
+  dropdown.innerHTML = timerHtml + tests.map(t => {
+    const numFormatted = t.id < 10 ? `0${t.id}` : `${t.id}`;
+    const isActive = (currentLessonId === t.id && document.getElementById('nav-tab-tests')?.classList.contains('active'));
+    return `
+      <div class="nav-dropdown-item ${isActive ? 'active' : ''}" data-id="${t.id}" onclick="loadTest(${t.id})">
+        <div style="display:flex; align-items:center;">
+          <span class="lesson-badge">${numFormatted}</span>
+          <span>${t.title}</span>
+        </div>
+        <svg class="item-check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+      </div>
+    `;
+  }).join('');
+}
+
+function populateArticlesDropdown(lang) {
+  const dropdown = document.getElementById('dropdown-articles');
+  if (!dropdown) return;
+  const isEn = (lang === 'english');
+  const articlesMap = isEn ? ENGLISH_ARTICLES : ARABIC_ARTICLES;
+
+  let html = '';
+  for (const [catKey, catItems] of Object.entries(articlesMap)) {
+    for (const [idx, item] of Object.entries(catItems)) {
+      html += `<div class="nav-dropdown-item" onclick="loadArticle('${catKey}', ${idx})"><span>${item.category}: ${item.title}</span></div>`;
+    }
+  }
+
+  // Append custom user articles
+  const customArticles = getCustomArticles();
+  if (customArticles.length > 0) {
+    html += `<div class="dropdown-divider"></div><div class="user-dropdown-header">${isEn ? 'Custom Articles' : 'المقالات المخصصة'}</div>`;
+    customArticles.forEach(item => {
+      html += `<div class="nav-dropdown-item" onclick="loadCustomArticle('${item.id}')"><span>✨ [${isEn ? 'Custom' : 'مخصص'}] ${item.title}</span></div>`;
+    });
+  }
+
+  dropdown.innerHTML = html;
+}
+
+function populateDictationDropdown(lang) {
+  const dropdown = document.getElementById('dropdown-dictation');
+  if (!dropdown) return;
+  const isEn = (lang === 'english');
+  const dictMap = isEn ? ENGLISH_DICTATIONS : ARABIC_DICTATIONS;
+
+  let html = '';
+  let counter = 1;
+  for (const [id, item] of Object.entries(dictMap)) {
+    const prefix = isEn ? `Track ${counter}` : `مقطع ${counter}`;
+    html += `<div class="nav-dropdown-item" onclick="loadDictation('${id}')"><span>${prefix}: ${item.title}</span></div>`;
+    counter++;
+  }
+
+  // Append custom user audio dictations
+  const customDictations = getCustomDictations();
+  if (customDictations.length > 0) {
+    html += `<div class="dropdown-divider"></div><div class="user-dropdown-header">${isEn ? 'Custom Dictations' : 'الإملاء الصوتي المخصص'}</div>`;
+    customDictations.forEach(item => {
+      html += `<div class="nav-dropdown-item" onclick="loadCustomDictation('${item.id}')"><span>✨ [${isEn ? 'Custom' : 'مخصص'}] ${item.title}</span></div>`;
+    });
+  }
+
+  dropdown.innerHTML = html;
+}
+
+function toggleLanguage() {
+  currentLanguage = (currentLanguage === "arabic") ? "english" : "arabic";
+  updateKeyboardForLanguage(currentLanguage);
+  updateNavLabels(currentLanguage);
+  populateLessonsDropdown(currentLanguage);
+  populateTestsDropdown(currentLanguage);
+  populateArticlesDropdown(currentLanguage);
+  populateDictationDropdown(currentLanguage);
+
+  const btn = document.getElementById('btn-toggle-lang');
+  if (btn) {
+    btn.title = (currentLanguage === "arabic") ? "التبديل إلى الإنجليزية" : "Switch to Arabic";
+  }
+
+  // Reload the appropriate active mode in the newly selected language
+  if (document.getElementById('nav-tab-articles')?.classList.contains('active')) {
+    loadArticle('history', 1);
+  } else if (document.getElementById('nav-tab-dictation')?.classList.contains('active')) {
+    loadDictation(currentLanguage === 'english' ? 'ENGDICT1' : 'ARBDICT1');
+  } else if (document.getElementById('nav-tab-tests')?.classList.contains('active')) {
+    loadTest(currentLessonId || 1);
+  } else if (document.getElementById('nav-tab-game')?.classList.contains('active')) {
+    startGameMode();
+  } else {
+    loadLesson(currentLessonId || 1);
+  }
+}
+
+/* ==========================================================================
+   Day/Night Theme Toggle
+   ========================================================================== */
+
+function initTheme() {
+  const saved = localStorage.getItem('app-theme') || 'light';
+  document.documentElement.setAttribute('data-theme', saved);
+  updateThemeIcon(saved);
+}
+
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme') || 'light';
+  const next = current === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('app-theme', next);
+  updateThemeIcon(next);
+}
+
+function updateThemeIcon(theme) {
+  const icon = document.getElementById('icon-theme');
+  if (!icon) return;
+  if (theme === 'dark') {
+    // Sun icon for dark mode (click to switch to light)
+    icon.innerHTML = `
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    `;
+  } else {
+    // Moon icon for light mode (click to switch to dark)
+    icon.innerHTML = `<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>`;
+  }
+}
+
+/* ==========================================================================
+   Lesson Loading & Stream Rendering
+   ========================================================================== */
+
+function loadLesson(num) {
+  stopDictationAudio();
+  exitGameMode();
+  closeAllDropdowns();
+  setActiveNavTab('nav-tab-lessons');
+  currentLessonId = num;
+  const isAr = currentLanguage === "arabic";
+  const titleEl = document.getElementById('exercise-title');
+  if (titleEl) {
+    titleEl.textContent = isAr 
+      ? `الدرس ${num}: تمرين تفاعلي مكثف` 
+      : `Lesson ${num}: Interactive Speed Drill`;
+  }
+
+  const pool = isAr ? ARABIC_LESSONS : ENGLISH_LESSONS;
+  currentText = pool[num] || pool[1];
+  currentTextOriginal = currentText;
+  resetExerciseState();
+  renderExerciseText();
+  updateVisualGuide();
+  updateActiveDropdownItem('dropdown-lessons', num);
+}
+
+function resetExerciseState() {
+  cursor = 0;
+  totalKeystrokes = 0;
+  correctKeystrokes = 0;
+  errorKeystrokes = 0;
+  pendingError = false;
+  startTime = null;
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+  updateStatsDisplay();
+}
+
+function renderExerciseText() {
+  const container = document.getElementById('text-display');
+  if (!container) return;
+
+  container.innerHTML = '';
+  const chars = Array.from(currentText);
+
+  chars.forEach((ch, idx) => {
+    const span = document.createElement('span');
+    span.className = 'char-box';
+    span.textContent = ch;
+
+    if (idx < cursor) {
+      span.classList.add('char-correct');
+    } else if (idx === cursor) {
+      span.classList.add('char-current');
+      if (pendingError) {
+        span.classList.add('char-error');
+      }
+    } else {
+      span.classList.add('char-pending');
+    }
+
+    container.appendChild(span);
+  });
+
+  // Ensure active char is scrolled into view smoothly
+  const currentSpan = container.children[cursor];
+  if (currentSpan) {
+    currentSpan.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }
+}
+
+/* ==========================================================================
+   Visual Guide: Active Key & Glowing Finger Dock
+   ========================================================================== */
+
+function updateVisualGuide() {
+  // Clear previous active keys
+  document.querySelectorAll('.key.active, .key.shift-active').forEach(k => {
+    k.classList.remove('active', 'shift-active');
+  });
+
+  // Clear previous active fingers
+  document.querySelectorAll('.finger-col.active, .finger-col.shift-active').forEach(f => {
+    f.classList.remove('active', 'shift-active');
+  });
+
+  const badgeLeft = document.getElementById('badge-left-finger');
+  const badgeRight = document.getElementById('badge-right-finger');
+  if (badgeLeft) badgeLeft.textContent = '-';
+  if (badgeRight) badgeRight.textContent = '-';
+
+  if (cursor >= currentText.length) return;
+
+  const targetChar = currentText[cursor];
+  const map = currentLanguage === 'english' ? ENGLISH_MAPPINGS : ARABIC_MAPPINGS;
+  const info = map[targetChar] || map[targetChar.toLowerCase()] || { code: 'Space', hand: 'right', finger: 'thumb' };
+
+  // Highlight physical key
+  if (info.code) {
+    const keyEl = document.querySelector(`.key[data-key="${info.code}"]`);
+    if (keyEl) keyEl.classList.add('active');
+  }
+
+  // Highlight shift if needed
+  if (info.shift) {
+    // If typing with left hand, use right shift; if right hand, use left shift
+    const shiftKey = info.hand === 'left' ? 'ShiftRight' : 'ShiftLeft';
+    const shiftEl = document.querySelector(`.key[data-key="${shiftKey}"]`);
+    if (shiftEl) shiftEl.classList.add('shift-active');
+
+    // Also highlight shift finger on opposite hand
+    const oppHandPrefix = info.hand === 'left' ? 'hand-r-' : 'hand-l-';
+    const oppPinky = document.getElementById(oppHandPrefix + 'pinky');
+    if (oppPinky) oppPinky.classList.add('shift-active');
+  }
+
+  // Highlight finger on active hand
+  const handPrefix = info.hand === 'left' ? 'hand-l-' : 'hand-r-';
+  const fingerEl = document.getElementById(handPrefix + info.finger);
+  if (fingerEl) {
+    fingerEl.classList.add('active');
+  }
+
+  // Update finger badge label
+  const fingerName = FINGER_NAMES_ARABIC[info.finger] || info.finger;
+  const labelText = `${fingerName} (${targetChar === ' ' ? 'مسافة' : targetChar})`;
+
+  if (info.hand === 'left') {
+    if (badgeLeft) badgeLeft.textContent = labelText;
+  } else {
+    if (badgeRight) badgeRight.textContent = labelText;
+  }
+}
+
+/* ==========================================================================
+   Typing Input Engine & Real-Time Metrics
+   ========================================================================== */
+
+function handleKeystroke(charEntered, isBackspace = false) {
+  if (cursor >= currentText.length) {
+    if (testTimeLimitSeconds > 0) {
+      const elapsedSecs = startTime ? Math.max((Date.now() - startTime) / 1000, 1) : 1;
+      if (elapsedSecs < testTimeLimitSeconds) {
+        currentText += " " + (currentTextOriginal || currentText);
+        renderExerciseText();
+        updateVisualGuide();
+      } else {
+        return;
+      }
+    } else {
+      return;
+    }
+  }
+
+  if (!startTime) {
+    startTime = Date.now();
+    timerInterval = setInterval(updateStatsDisplay, 1000);
+  }
+
+  if (isBackspace) {
+    if (pendingError) {
+      pendingError = false;
+      renderExerciseText();
+      updateVisualGuide();
+      playSound('click');
+    }
+    return;
+  }
+
+  totalKeystrokes++;
+  const targetChar = currentText[cursor];
+
+  if (pendingError) {
+    // Already in error state; must press backspace or type correct char
+    if (charEntered === targetChar) {
+      pendingError = false;
+      correctKeystrokes++;
+      cursor++;
+      playSound('click');
+      renderExerciseText();
+      updateVisualGuide();
+      checkCompletion();
+    } else {
+      errorKeystrokes++;
+      playSound('error');
+    }
+    updateStatsDisplay();
+    return;
+  }
+
+  if (charEntered === targetChar) {
+    correctKeystrokes++;
+    cursor++;
+    playSound('click');
+
+    // Proactive buffer extension for timed tests: keep plenty of runway ahead!
+    if (testTimeLimitSeconds > 0 && (currentText.length - cursor) <= 60) {
+      const elapsedSecs = startTime ? Math.max((Date.now() - startTime) / 1000, 1) : 1;
+      if (elapsedSecs < testTimeLimitSeconds) {
+        currentText += " " + (currentTextOriginal || currentText);
+      }
+    }
+
+    renderExerciseText();
+    updateVisualGuide();
+    checkCompletion();
+  } else {
+    errorKeystrokes++;
+    pendingError = true;
+    recordUserMistake(targetChar);
+    playSound('error');
+    renderExerciseText();
+    updateVisualGuide();
+  }
+
+  updateStatsDisplay();
+}
+
+let testTimeLimitSeconds = 0;
+let lastCompletedResult = null;
+let currentSoundType = 'mechanical';
+let isPaceRacerVisible = true;
+let isAutoNextEnabled = true;
+
+function recordUserMistake(char) {
+  if (!char || char === ' ') return;
+  const user = (profileStore && profileStore.active_user) || 'default';
+  const storageKey = 'user_mistakes_' + user;
+  let mistakes = {};
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (raw) mistakes = JSON.parse(raw);
+  } catch (e) {}
+  mistakes[char] = (mistakes[char] || 0) + 1;
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(mistakes));
+  } catch (e) {}
+}
+
+function setTestDuration(secs) {
+  testTimeLimitSeconds = secs;
+  const chips = [0, 60, 120, 180, 300];
+  chips.forEach(s => {
+    const el = document.getElementById('chip-time-' + s);
+    if (el) el.classList.toggle('active', s === secs);
+  });
+  resetExerciseState();
+}
+
+function updatePaceRacer(liveNetWpm, elapsedSecs) {
+  const profile = getActiveProfile();
+  const targetWpm = (profile && profile.target_wpm) || 30;
+  const targetEl = document.getElementById('pace-target-text');
+  if (targetEl) targetEl.textContent = `الهدف: ${targetWpm} ك/د`;
+
+  const badge = document.getElementById('pace-delta-badge');
+  const userMarker = document.getElementById('pace-user-marker');
+  const ghostMarker = document.getElementById('pace-ghost-marker');
+  const trackFill = document.getElementById('pace-track-fill');
+  const userLabel = document.getElementById('pace-user-marker-val');
+
+  if (!badge || !userMarker) return;
+
+  if (!startTime || elapsedSecs < 3) {
+    badge.className = 'pace-badge pace-badge-neutral';
+    badge.textContent = 'جاري القياس...';
+    if (userLabel) userLabel.textContent = '0 ك/د';
+    userMarker.style.left = '0%';
+    if (trackFill) trackFill.style.width = '0%';
+    if (ghostMarker) ghostMarker.style.left = '50%';
+    return;
+  }
+
+  const maxScale = Math.max(80, targetWpm * 1.6);
+  const ghostPct = Math.min(95, Math.max(5, (targetWpm / maxScale) * 100));
+  const userPct = Math.min(95, Math.max(5, (liveNetWpm / maxScale) * 100));
+
+  if (ghostMarker) ghostMarker.style.left = `${ghostPct}%`;
+  userMarker.style.left = `${userPct}%`;
+  if (trackFill) trackFill.style.width = `${userPct}%`;
+  if (userLabel) userLabel.textContent = `${Math.round(liveNetWpm)} ك/د`;
+
+  const delta = Math.round(liveNetWpm - targetWpm);
+  if (delta >= 0) {
+    badge.className = 'pace-badge pace-badge-ahead';
+    badge.textContent = `متقدم بـ +${delta} ك/د 🚀`;
+  } else {
+    badge.className = 'pace-badge pace-badge-behind';
+    badge.textContent = `متأخر بـ ${delta} ك/د ⏱️`;
+  }
+}
+
+function updateStatsDisplay() {
+  const now = Date.now();
+  const elapsedSecs = startTime ? Math.max((now - startTime) / 1000, 1) : 0;
+  const elapsedMins = elapsedSecs / 60;
+
+  // Format time (countdown if timed test, otherwise count up)
+  let timeStr = '00:00';
+  if (testTimeLimitSeconds > 0) {
+    const remaining = Math.max(0, testTimeLimitSeconds - Math.floor(elapsedSecs));
+    const mins = Math.floor(remaining / 60);
+    const secs = remaining % 60;
+    timeStr = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    if (remaining <= 0 && cursor > 0) {
+      checkCompletion(true);
+      return;
+    }
+  } else {
+    const mins = Math.floor(elapsedSecs / 60);
+    const secs = Math.floor(elapsedSecs % 60);
+    timeStr = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  }
+
+  // WPM calculations (standard: 5 keystrokes = 1 word)
+  const grossWpm = elapsedMins > 0 ? Math.round((totalKeystrokes / 5) / elapsedMins) : 0;
+  const netWpm = elapsedMins > 0 ? Math.max(0, Math.round(((correctKeystrokes - errorKeystrokes) / 5) / elapsedMins)) : 0;
+  const accuracy = totalKeystrokes > 0 ? Math.max(0, Math.round((correctKeystrokes / totalKeystrokes) * 100)) : 100;
+
+  // Rating
+  let rating = 'مستعد';
+  if (cursor > 0) {
+    if (accuracy >= 98 && netWpm >= 45) rating = 'ممتاز جداً 🌟';
+    else if (accuracy >= 95 && netWpm >= 30) rating = 'جيد جداً ✨';
+    else if (accuracy >= 90) rating = 'جيد 👍';
+    else rating = 'يحتاج تمرين 🔄';
+  }
+
+  const elTime = document.getElementById('val-time');
+  const elAcc = document.getElementById('val-acc');
+  const elNet = document.getElementById('val-net-wpm');
+  const elGross = document.getElementById('val-gross-wpm');
+  const elCorrect = document.getElementById('val-correct');
+  const elErrors = document.getElementById('val-errors');
+  const elRating = document.getElementById('val-rating');
+
+  if (elTime) elTime.textContent = timeStr;
+  if (elAcc) elAcc.textContent = `${accuracy}%`;
+  if (elNet) elNet.textContent = `${netWpm} ك/د`;
+  if (elGross) elGross.textContent = `${grossWpm} ك/د`;
+  if (elCorrect) elCorrect.textContent = correctKeystrokes;
+  if (elErrors) elErrors.textContent = errorKeystrokes;
+  if (elRating) elRating.textContent = rating;
+
+  updatePaceRacer(netWpm, elapsedSecs);
+}
+
+function checkCompletion(forceFinish = false) {
+  if (!forceFinish && cursor < currentText.length) return;
+
+  // Timed test buffer loop: if time remains, seamlessly append text so user types continuously!
+  if (!forceFinish && testTimeLimitSeconds > 0) {
+    const elapsedSecs = startTime ? Math.max((Date.now() - startTime) / 1000, 1) : 1;
+    if (elapsedSecs < testTimeLimitSeconds) {
+      currentText += " " + (currentTextOriginal || currentText);
+      renderExerciseText();
+      updateVisualGuide();
+      return;
+    }
+  }
+
+  if (dictationAudio && !dictationAudio.paused) {
+    dictationAudio.pause();
+    updateDictationPlayButton(false);
+  }
+
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+
+  playSound('success');
+
+  const elapsedSecs = startTime ? Math.max((Date.now() - startTime) / 1000, 1) : 1;
+  const elapsedMins = elapsedSecs / 60;
+  const grossWpm = Math.round((totalKeystrokes / 5) / elapsedMins);
+  const netWpm = Math.max(0, Math.round(((correctKeystrokes - errorKeystrokes) / 5) / elapsedMins));
+  const accuracy = Math.max(0, Math.round((correctKeystrokes / Math.max(totalKeystrokes, 1)) * 100));
+
+  // Save session to user profile
+  saveSessionResult(elapsedSecs, netWpm, grossWpm, accuracy);
+
+  // Show summary modal
+  showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy);
+}
+
+function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
+  const profile = getActiveProfile();
+  const session = {
+    lesson_id: currentLessonId,
+    lesson_title: document.getElementById('exercise-title')?.textContent || 'تمرين',
+    duration_secs: durationSecs,
+    net_wpm: netWpm,
+    gross_wpm: grossWpm,
+    accuracy: accuracy,
+    timestamp: new Date().toISOString()
+  };
+
+  profile.history = profile.history || [];
+  profile.history.push(session);
+  profile.total_practice_time_secs = (profile.total_practice_time_secs || 0) + durationSecs;
+  if (netWpm > (profile.best_net_wpm || 0)) {
+    profile.best_net_wpm = netWpm;
+  }
+
+  // Update store in backend via IPC strictly with { action, payload } schema
+  sendIpc({
+    action: "SaveSessionResult",
+    payload: {
+      wpm: grossWpm,
+      net_wpm: netWpm,
+      accuracy: accuracy,
+      errors: errorKeystrokes,
+      duration_seconds: durationSecs,
+      is_test: document.getElementById('nav-tab-tests')?.classList.contains('active') || false
+    }
+  });
+
+  renderUserHeader();
+}
+
+/* ==========================================================================
+   Summary Modal & Keyboard Shortcuts (Enter -> Next, Space -> Repeat)
+   ========================================================================== */
+
+function showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy) {
+  const mins = Math.floor(elapsedSecs / 60);
+  const secs = Math.floor(elapsedSecs % 60);
+  const timeStr = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+
+  document.getElementById('summary-time').textContent = timeStr;
+  document.getElementById('summary-acc').textContent = `${accuracy}%`;
+  document.getElementById('summary-net-wpm').textContent = `${netWpm} ك/د`;
+  document.getElementById('summary-gross-wpm').textContent = `${grossWpm} ك/د`;
+  document.getElementById('summary-correct').textContent = correctKeystrokes;
+  document.getElementById('summary-errors').textContent = errorKeystrokes;
+  document.getElementById('summary-total').textContent = totalKeystrokes;
+
+  let rating = 'ممتاز 🌟';
+  let tip = 'أداء رائع ومتميز! استمر على هذا المستوى لترسيخ عادات الطباعة الصحيحة.';
+  if (accuracy < 90) {
+    rating = 'يحتاج تركيز 🎯';
+    tip = 'التركيز على تقليل الأخطاء أهم من السرعة. حاول ألا تنظر إلى لوحة المفاتيح أثناء التمرين.';
+  } else if (netWpm < 25) {
+    rating = 'جيد ومبشر 👍';
+    tip = 'بداية جيدة جداً! كرر التمرين لزيادة سرعة انسياب أصابعك على المفاتيح.';
+  }
+
+  document.getElementById('summary-rating').textContent = rating;
+  document.getElementById('summary-tip').textContent = tip;
+
+  lastCompletedResult = {
+    netWpm,
+    grossWpm,
+    accuracy,
+    durationSecs: elapsedSecs,
+    date: new Date().toISOString().split('T')[0],
+    rating: rating
+  };
+
+  const btnCert = document.getElementById('btn-modal-certificate');
+  const profile = getActiveProfile();
+  const targetWpm = (profile && profile.target_wpm) || 30;
+  if (btnCert) {
+    if (netWpm >= targetWpm && accuracy >= 90) {
+      btnCert.style.display = 'inline-flex';
+    } else {
+      btnCert.style.display = 'none';
+    }
+  }
+
+  const modal = document.getElementById('modal-summary');
+  if (modal) modal.style.display = 'flex';
+}
+
+function startWeakKeysDrillFromSummary() {
+  closeSummaryModal();
+  startWeakKeysDrill();
+}
+
+function startWeakKeysDrill() {
+  closeAllDropdowns();
+  const user = (profileStore && profileStore.active_user) || 'default';
+  const storageKey = 'user_mistakes_' + user;
+  let mistakes = {};
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (raw) mistakes = JSON.parse(raw);
+  } catch (e) {}
+
+  const sortedChars = Object.entries(mistakes)
+    .sort((a, b) => b[1] - a[1])
+    .map(entry => entry[0]);
+
+  if (sortedChars.length === 0) {
+    alert("لا توجد أخطاء مسجلة بعد لهذا المتدرب! تدرب على بعض الدروس وسيقوم النظام بتحليل نقاط ضعفك تلقائياً.");
+    return;
+  }
+
+  // Pick top 3-5 weak keys
+  const weakKeys = sortedChars.slice(0, 5);
+  const isEn = (currentLanguage === 'english');
+
+  const c1 = weakKeys[0] || (isEn ? 'e' : 'ب');
+  const c2 = weakKeys[1] || (isEn ? 'r' : 'ي');
+  const c3 = weakKeys[2] || (isEn ? 't' : 'س');
+  const c4 = weakKeys[3] || (isEn ? 'a' : 'ش');
+
+  const drillText = `${c1}${c2}${c3} ${c1}${c3}${c2} ${c2}${c1}${c3} ${c3}${c2}${c1} ${c4}${c1}${c2} ` +
+                    `${c1}${c1} ${c2}${c2} ${c3}${c3} ${c4}${c4} ${c1}${c2} ${c2}${c3} ${c3}${c4} ` +
+                    `${c3}${c1}${c4} ${c2}${c4}${c1} ${c4}${c3}${c2} ${c1}${c4}${c2} ${c3}${c1}${c2}`;
+
+  const titleEl = document.getElementById('exercise-title');
+  if (titleEl) {
+    titleEl.textContent = isEn 
+      ? `Weak Keys Adaptive Drill: Focus on (${weakKeys.join(', ')})`
+      : `تمرين نقاط الضعف الذكي: التركيز على الحروف (${weakKeys.join('، ')})`;
+  }
+
+  currentText = drillText;
+  currentTextOriginal = drillText;
+  resetExerciseState();
+  renderExerciseText();
+  updateVisualGuide();
+}
+
+/* ==========================================================================
+   Achievement Certificate Modal
+   ========================================================================== */
+
+function openCertificateModal() {
+  const profile = getActiveProfile();
+  const certModal = document.getElementById('modal-certificate');
+  if (!certModal) return;
+
+  const result = lastCompletedResult || {
+    netWpm: 45,
+    accuracy: 98,
+    date: new Date().toISOString().split('T')[0],
+    rating: 'ممتاز مع مرتبة الشرف'
+  };
+
+  const nameEl = document.getElementById('cert-trainee-name');
+  if (nameEl) nameEl.textContent = profile.name;
+  const wpmEl = document.getElementById('cert-net-wpm');
+  if (wpmEl) wpmEl.textContent = `${Math.round(result.netWpm)} ك/د`;
+  const accEl = document.getElementById('cert-accuracy');
+  if (accEl) accEl.textContent = `${result.accuracy}%`;
+  const dateEl = document.getElementById('cert-date');
+  if (dateEl) dateEl.textContent = result.date || new Date().toISOString().split('T')[0];
+  const gradeEl = document.getElementById('cert-grade');
+  if (gradeEl) gradeEl.textContent = result.rating || 'ممتاز مع مرتبة الشرف';
+  const serialEl = document.getElementById('cert-serial-num');
+  if (serialEl) serialEl.textContent = `ATT-${Date.now().toString().slice(-6)}`;
+
+  certModal.style.display = 'flex';
+}
+
+function closeCertificateModal() {
+  const certModal = document.getElementById('modal-certificate');
+  if (certModal) certModal.style.display = 'none';
+}
+
+function printCertificate() {
+  window.print();
+}
+
+/* ==========================================================================
+   Custom Articles & Dictations Engine
+   ========================================================================== */
+
+function getCustomArticles() {
+  try {
+    const raw = localStorage.getItem('custom_articles');
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveCustomArticle() {
+  const titleEl = document.getElementById('input-custom-article-title');
+  const catEl = document.getElementById('select-custom-article-category');
+  const textEl = document.getElementById('textarea-custom-article-text');
+  const feedback = document.getElementById('article-feedback');
+
+  const title = (titleEl ? titleEl.value : '').trim();
+  const category = catEl ? catEl.value : 'general';
+  const text = (textEl ? textEl.value : '').trim();
+
+  if (!title || title.length < 2) {
+    if (feedback) {
+      feedback.className = 'form-feedback error';
+      feedback.textContent = 'يرجى إدخال عنوان مناسب للمقال.';
+    }
+    return;
+  }
+  if (!text || text.length < 15) {
+    if (feedback) {
+      feedback.className = 'form-feedback error';
+      feedback.textContent = 'يرجى كتابة نص المقال (15 حرفاً على الأقل).';
+    }
+    return;
+  }
+
+  const articles = getCustomArticles();
+  const newArt = {
+    id: 'c_art_' + Date.now(),
+    category: category,
+    title: title,
+    text: text,
+    createdAt: new Date().toISOString()
+  };
+  articles.unshift(newArt);
+  try {
+    localStorage.setItem('custom_articles', JSON.stringify(articles));
+  } catch (e) {
+    if (feedback) {
+      feedback.className = 'form-feedback error';
+      feedback.textContent = 'تعذر الحفظ في الذاكرة المحلية.';
+    }
+    return;
+  }
+
+  if (titleEl) titleEl.value = '';
+  if (textEl) textEl.value = '';
+  if (feedback) {
+    feedback.className = 'form-feedback success';
+    feedback.textContent = 'تم حفظ المقال بنجاح وإضافته إلى قائمة المقالات!';
+    setTimeout(() => { if (feedback) feedback.textContent = ''; }, 3000);
+  }
+
+  renderCustomArticlesList();
+  populateArticlesDropdown(currentLanguage);
+}
+
+function deleteCustomArticle(id) {
+  if (!confirm('هل أنت متأكد من حذف هذا المقال المخصص؟')) return;
+  let articles = getCustomArticles();
+  articles = articles.filter(a => a.id !== id);
+  try {
+    localStorage.setItem('custom_articles', JSON.stringify(articles));
+  } catch (e) {}
+  renderCustomArticlesList();
+  populateArticlesDropdown(currentLanguage);
+}
+
+function renderCustomArticlesList() {
+  const container = document.getElementById('custom-articles-list');
+  if (!container) return;
+  const articles = getCustomArticles();
+  if (articles.length === 0) {
+    container.innerHTML = '<div style="font-size: 12px; color: var(--text-secondary); padding: 8px;">لا توجد مقالات مخصصة مضافة حالياً.</div>';
+    return;
+  }
+
+  container.innerHTML = articles.map(a => `
+    <div class="custom-item-row">
+      <div>
+        <span class="custom-item-title">${a.title}</span>
+        <span class="custom-item-meta">(${a.category})</span>
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="deleteCustomArticle('${a.id}')">حذف</button>
+    </div>
+  `).join('');
+}
+
+function loadCustomArticle(id) {
+  const articles = getCustomArticles();
+  const art = articles.find(a => a.id === id);
+  if (!art) return;
+  stopDictationAudio();
+  exitGameMode();
+  closeAllDropdowns();
+  setActiveNavTab('nav-tab-articles');
+  const titleEl = document.getElementById('exercise-title');
+  if (titleEl) titleEl.textContent = `مقال مخصص: ${art.title}`;
+  currentText = art.text;
+  currentTextOriginal = art.text;
+  resetExerciseState();
+  renderExerciseText();
+  updateVisualGuide();
+}
+
+function getCustomDictations() {
+  try {
+    const raw = localStorage.getItem('custom_dictations');
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveCustomDictation() {
+  const titleEl = document.getElementById('input-custom-dictation-title');
+  const fileEl = document.getElementById('input-custom-dictation-file');
+  const textEl = document.getElementById('textarea-custom-dictation-text');
+  const feedback = document.getElementById('dictation-feedback');
+
+  const title = (titleEl ? titleEl.value : '').trim();
+  const text = (textEl ? textEl.value : '').trim();
+  const file = fileEl && fileEl.files && fileEl.files[0];
+
+  if (!title || title.length < 2) {
+    if (feedback) {
+      feedback.className = 'form-feedback error';
+      feedback.textContent = 'يرجى إدخال عنوان للإملاء الصوتي.';
+    }
+    return;
+  }
+  if (!file) {
+    if (feedback) {
+      feedback.className = 'form-feedback error';
+      feedback.textContent = 'يرجى اختيار ملف صوتي (MP3 أو WAV أو OGG).';
+    }
+    return;
+  }
+  if (file.size > 1.5 * 1024 * 1024) {
+    if (feedback) {
+      feedback.className = 'form-feedback error';
+      feedback.textContent = 'حجم الملف الصوتي كبير جداً (الحد الأقصى 1.5 ميجابايت).';
+    }
+    return;
+  }
+  if (!text || text.length < 10) {
+    if (feedback) {
+      feedback.className = 'form-feedback error';
+      feedback.textContent = 'يرجى إدخال النص المطابق للمقطع الصوتي.';
+    }
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const audioDataUrl = e.target.result;
+    const dictations = getCustomDictations();
+    const newDict = {
+      id: 'c_dict_' + Date.now(),
+      title: title,
+      audioDataUrl: audioDataUrl,
+      text: text,
+      createdAt: new Date().toISOString()
+    };
+    dictations.unshift(newDict);
+    try {
+      localStorage.setItem('custom_dictations', JSON.stringify(dictations));
+    } catch (err) {
+      if (feedback) {
+        feedback.className = 'form-feedback error';
+        feedback.textContent = 'تعذر الحفظ: تجاوزت سعة الذاكرة المتاحة.';
+      }
+      return;
+    }
+
+    if (titleEl) titleEl.value = '';
+    if (fileEl) fileEl.value = '';
+    if (textEl) textEl.value = '';
+    if (feedback) {
+      feedback.className = 'form-feedback success';
+      feedback.textContent = 'تم حفظ الإملاء الصوتي بنجاح وإضافته إلى القائمة!';
+      setTimeout(() => { if (feedback) feedback.textContent = ''; }, 3000);
+    }
+
+    renderCustomDictationsList();
+    populateDictationDropdown(currentLanguage);
+  };
+  reader.readAsDataURL(file);
+}
+
+function deleteCustomDictation(id) {
+  if (!confirm('هل أنت متأكد من حذف هذا المقطع الصوتي المخصص؟')) return;
+  let dictations = getCustomDictations();
+  dictations = dictations.filter(d => d.id !== id);
+  try {
+    localStorage.setItem('custom_dictations', JSON.stringify(dictations));
+  } catch (e) {}
+  renderCustomDictationsList();
+  populateDictationDropdown(currentLanguage);
+}
+
+function renderCustomDictationsList() {
+  const container = document.getElementById('custom-dictations-list');
+  if (!container) return;
+  const dictations = getCustomDictations();
+  if (dictations.length === 0) {
+    container.innerHTML = '<div style="font-size: 12px; color: var(--text-secondary); padding: 8px;">لا توجد مقاطع إملاء صوتي مخصصة حالياً.</div>';
+    return;
+  }
+
+  container.innerHTML = dictations.map(d => `
+    <div class="custom-item-row">
+      <div>
+        <span class="custom-item-title">${d.title}</span>
+        <span class="custom-item-meta">(إملاء صوتي مخصص)</span>
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="deleteCustomDictation('${d.id}')">حذف</button>
+    </div>
+  `).join('');
+}
+
+function loadCustomDictation(id) {
+  const dictations = getCustomDictations();
+  const dict = dictations.find(d => d.id === id);
+  if (!dict) return;
+  stopDictationAudio();
+  exitGameMode();
+  closeAllDropdowns();
+  setActiveNavTab('nav-tab-dictation');
+  currentDictationId = id;
+  const titleEl = document.getElementById('exercise-title');
+  if (titleEl) titleEl.textContent = `إملاء صوتي مخصص: ${dict.title}`;
+  currentText = dict.text;
+  currentTextOriginal = dict.text;
+  resetExerciseState();
+  renderExerciseText();
+  updateVisualGuide();
+  playDictationTrack(dict.audioDataUrl, dict.title);
+}
+
+/* ==========================================================================
+   Preferences Controls
+   ========================================================================== */
+
+function changeSoundType(val) {
+  currentSoundType = val;
+  if (val === 'mute') {
+    isSoundEnabled = false;
+  } else {
+    isSoundEnabled = true;
+  }
+  const btn = document.getElementById('btn-toggle-sound');
+  if (btn) {
+    btn.style.opacity = isSoundEnabled ? '1' : '0.5';
+  }
+}
+
+function togglePaceRacerVisibility(visible) {
+  isPaceRacerVisible = visible;
+  const bar = document.getElementById('pace-racer-bar');
+  if (bar) bar.style.display = visible ? 'flex' : 'none';
+}
+
+function toggleAutoNext(enabled) {
+  isAutoNextEnabled = enabled;
+}
+
+function closeSummaryModal() {
+  const modal = document.getElementById('modal-summary');
+  if (modal) modal.style.display = 'none';
+}
+
+function goToNextLesson() {
+  closeSummaryModal();
+  if (document.getElementById('nav-tab-dictation')?.classList.contains('active')) {
+    const dictSource = (currentLanguage === 'english') ? ENGLISH_DICTATIONS : ARABIC_DICTATIONS;
+    const dictKeys = Object.keys(dictSource);
+    const currIdx = dictKeys.indexOf(currentDictationId);
+    const nextIdx = currIdx !== -1 ? (currIdx + 1) % dictKeys.length : 0;
+    loadDictation(dictKeys[nextIdx]);
+    return;
+  }
+  if (document.getElementById('nav-tab-articles')?.classList.contains('active')) {
+    const articlesSource = (currentLanguage === 'english') ? ENGLISH_ARTICLES : ARABIC_ARTICLES;
+    const catKeys = Object.keys(articlesSource);
+    loadArticle(catKeys[0], Object.keys(articlesSource[catKeys[0]])[0]);
+    return;
+  }
+  let nextLesson = currentLessonId + 1;
+  const maxLessons = currentLanguage === 'arabic' ? Object.keys(ARABIC_LESSONS).length : Object.keys(ENGLISH_LESSONS).length;
+  if (nextLesson > maxLessons) nextLesson = 1;
+  loadLesson(nextLesson);
+}
+
+function nextLesson() {
+  goToNextLesson();
+}
+
+function repeatCurrentLesson() {
+  closeSummaryModal();
+  if (document.getElementById('nav-tab-dictation')?.classList.contains('active')) {
+    loadDictation(currentDictationId);
+    return;
+  }
+  if (document.getElementById('nav-tab-articles')?.classList.contains('active')) {
+    resetExerciseState();
+    renderExerciseText();
+    updateVisualGuide();
+    return;
+  }
+  loadLesson(currentLessonId);
+}
+
+function repeatLesson() {
+  repeatCurrentLesson();
+}
+
+/* ==========================================================================
+   Navigation Dropdowns & Helpers
+   ========================================================================== */
+
+function toggleDropdown(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const isOpen = el.classList.contains('show');
+  closeAllDropdowns();
+  if (!isOpen) {
+    el.classList.add('show');
+  }
+}
+
+function closeAllDropdowns() {
+  document.querySelectorAll('.nav-dropdown.show').forEach(d => d.classList.remove('show'));
+}
+
+function setActiveNavTab(tabId) {
+  document.querySelectorAll('.nav-tab-btn').forEach(btn => btn.classList.remove('active'));
+  const target = document.getElementById(tabId);
+  if (target) target.classList.add('active');
+}
+
+function loadTest(num) {
+  stopDictationAudio();
+  exitGameMode();
+  closeAllDropdowns();
+  setActiveNavTab('nav-tab-tests');
+  currentLessonId = num;
+  const isAr = currentLanguage === 'arabic';
+  const titleEl = document.getElementById('exercise-title');
+  if (titleEl) {
+    titleEl.textContent = isAr 
+      ? `اختبار ${num}: تدريب قياس السرعة والدقة`
+      : `Test ${num}: Speed & Accuracy Assessment`;
+  }
+  const pool = isAr ? ARABIC_TESTS : ENGLISH_TESTS;
+  currentText = pool[num] || pool[1];
+  currentTextOriginal = currentText;
+  resetExerciseState();
+  renderExerciseText();
+  updateVisualGuide();
+  updateActiveDropdownItem('dropdown-tests', num);
+}
+
+function loadArticle(cat, idx) {
+  stopDictationAudio();
+  exitGameMode();
+  closeAllDropdowns();
+  setActiveNavTab('nav-tab-articles');
+  const isEn = (currentLanguage === 'english');
+  const articlesSource = isEn ? ENGLISH_ARTICLES : ARABIC_ARTICLES;
+  const catObj = articlesSource[cat] || articlesSource[Object.keys(articlesSource)[0]];
+  const art = catObj[idx] || catObj[Object.keys(catObj)[0]] || { 
+    title: isEn ? "General Article" : "مقال عام", 
+    category: isEn ? "Culture" : "ثقافة", 
+    text: isEn ? "Knowledge is the true foundation of human civilization and progress." : "العلم أساس التقدم والحضارة وبناء المجتمعات القوية." 
+  };
+  const titleEl = document.getElementById('exercise-title');
+  if (titleEl) {
+    titleEl.textContent = isEn ? `Article (${art.category}): ${art.title}` : `مقال (${art.category}): ${art.title}`;
+  }
+  currentText = art.text;
+  resetExerciseState();
+  renderExerciseText();
+  updateVisualGuide();
+}
+
+/* ==========================================================================
+   Audio Dictation Interactive Player Engine
+   ========================================================================== */
+
+function formatAudioTime(seconds) {
+  if (isNaN(seconds) || seconds < 0) return '00:00';
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+}
+
+function updateDictationPlayButton(isPlaying) {
+  const iconPlay = document.getElementById('icon-dictation-play');
+  const iconPause = document.getElementById('icon-dictation-pause');
+  const labelToggle = document.getElementById('label-dictation-toggle');
+  const eq = document.getElementById('audio-equalizer');
+  
+  if (isPlaying) {
+    if (iconPlay) iconPlay.style.display = 'none';
+    if (iconPause) iconPause.style.display = 'block';
+    if (labelToggle) labelToggle.textContent = 'إيقاف مؤقت';
+    if (eq) eq.classList.add('playing');
+  } else {
+    if (iconPlay) iconPlay.style.display = 'block';
+    if (iconPause) iconPause.style.display = 'none';
+    if (labelToggle) labelToggle.textContent = 'تشغيل';
+    if (eq) eq.classList.remove('playing');
+  }
+}
+
+async function playDictationTrack(filePath, title) {
+  stopDictationAudio();
+  
+  const bar = document.getElementById('dictation-player-bar');
+  const labelTrack = document.getElementById('dictation-track-label');
+  const labelTime = document.getElementById('dictation-time-label');
+  
+  if (bar) bar.style.display = 'flex';
+  if (labelTrack) labelTrack.textContent = `جاري تشغيل: ${title}`;
+  if (labelTime) labelTime.textContent = '00:00 / 00:00';
+  updateDictationPlayButton(false);
+
+  let audioSrc = filePath;
+  try {
+    const response = await fetch(filePath);
+    if (response.ok) {
+      const blob = await response.blob();
+      dictationBlobUrl = URL.createObjectURL(blob);
+      audioSrc = dictationBlobUrl;
+    }
+  } catch (e) {
+    audioSrc = filePath;
+  }
+
+  dictationAudio = new Audio(audioSrc);
+  dictationAudio.muted = !isSoundEnabled;
+
+  dictationAudio.addEventListener('loadedmetadata', () => {
+    if (labelTime && dictationAudio) {
+      labelTime.textContent = `00:00 / ${formatAudioTime(dictationAudio.duration)}`;
+    }
+  });
+
+  dictationAudio.addEventListener('timeupdate', () => {
+    if (labelTime && dictationAudio) {
+      labelTime.textContent = `${formatAudioTime(dictationAudio.currentTime)} / ${formatAudioTime(dictationAudio.duration)}`;
+    }
+  });
+
+  dictationAudio.addEventListener('play', () => {
+    updateDictationPlayButton(true);
+  });
+
+  dictationAudio.addEventListener('pause', () => {
+    updateDictationPlayButton(false);
+  });
+
+  dictationAudio.addEventListener('ended', () => {
+    updateDictationPlayButton(false);
+    if (dictationAudio) {
+      dictationAudio.currentTime = 0;
+    }
+  });
+
+  dictationAudio.addEventListener('error', (e) => {
+    console.warn('Dictation audio error:', e);
+    updateDictationPlayButton(false);
+    if (labelTrack) labelTrack.textContent = `تعذر تشغيل الصوت (${title})`;
+  });
+
+  try {
+    const p = dictationAudio.play();
+    if (p !== undefined) {
+      p.then(() => {
+        updateDictationPlayButton(true);
+      }).catch(err => {
+        console.warn("Autoplay deferred:", err);
+        updateDictationPlayButton(false);
+      });
+    }
+  } catch (_) {
+    updateDictationPlayButton(false);
+  }
+}
+
+function toggleDictationAudio() {
+  const isEn = (currentLanguage === 'english');
+  const dictSource = isEn ? ENGLISH_DICTATIONS : ARABIC_DICTATIONS;
+  const defaultId = isEn ? 'ENGDICT1' : 'ARBDICT1';
+  if (!dictationAudio) {
+    const dict = dictSource[currentDictationId] || dictSource[defaultId] || ARABIC_DICTATIONS['ARBDICT1'];
+    playDictationTrack(dict.file, dict.title);
+    return;
+  }
+  if (dictationAudio.paused) {
+    dictationAudio.play().catch(e => console.warn(e));
+  } else {
+    dictationAudio.pause();
+  }
+}
+
+function replayDictationAudio() {
+  const isEn = (currentLanguage === 'english');
+  const dictSource = isEn ? ENGLISH_DICTATIONS : ARABIC_DICTATIONS;
+  const defaultId = isEn ? 'ENGDICT1' : 'ARBDICT1';
+  if (!dictationAudio) {
+    const dict = dictSource[currentDictationId] || dictSource[defaultId] || ARABIC_DICTATIONS['ARBDICT1'];
+    playDictationTrack(dict.file, dict.title);
+    return;
+  }
+  dictationAudio.currentTime = 0;
+  dictationAudio.play().catch(e => console.warn(e));
+}
+
+function stopDictationAudio() {
+  if (dictationAudio) {
+    try {
+      dictationAudio.pause();
+      dictationAudio.currentTime = 0;
+    } catch (_) {}
+    dictationAudio = null;
+  }
+  if (dictationBlobUrl) {
+    try {
+      URL.revokeObjectURL(dictationBlobUrl);
+    } catch (_) {}
+    dictationBlobUrl = null;
+  }
+  const bar = document.getElementById('dictation-player-bar');
+  if (bar) bar.style.display = 'none';
+  const eq = document.getElementById('audio-equalizer');
+  if (eq) eq.classList.remove('playing');
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch (_) {}
+  }
+}
+
+function loadDictation(id) {
+  stopDictationAudio();
+  exitGameMode();
+  closeAllDropdowns();
+  setActiveNavTab('nav-tab-dictation');
+  const isEn = (currentLanguage === 'english');
+  const dictSource = isEn ? ENGLISH_DICTATIONS : ARABIC_DICTATIONS;
+  const defaultId = isEn ? 'ENGDICT1' : 'ARBDICT1';
+  currentDictationId = id || defaultId;
+  const dict = dictSource[currentDictationId] || dictSource[defaultId] || ARABIC_DICTATIONS['ARBDICT1'];
+  const titleEl = document.getElementById('exercise-title');
+  if (titleEl) {
+    titleEl.textContent = isEn ? `Audio Dictation: ${dict.title}` : `إملاء صوتي: ${dict.title}`;
+  }
+  currentText = dict.text;
+  resetExerciseState();
+  renderExerciseText();
+  updateVisualGuide();
+  playDictationTrack(dict.file, dict.title);
+}
+
+function speakText(text) {
+  if (!isSoundEnabled) return;
+  if ('speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = currentLanguage === 'arabic' ? 'ar-SA' : 'en-US';
+      utterance.rate = 0.9;
+      window.speechSynthesis.speak(utterance);
+    } catch (_) {}
+  }
+}
+
+function selectLesson(type) {
+  closeAllDropdowns();
+  const map = {
+    'home_row': 1,
+    'top_row': 2,
+    'bottom_row': 3,
+    'shift_keys': 4,
+    'numbers': 5
+  };
+  loadLesson(map[type] || 1);
+}
+
+function selectDictation(type) {
+  closeAllDropdowns();
+  const dictations = {
+    'common_words': "العلم نور والجهل ظلام والعمل عبادة والصبر مفتاح الفرج والاجتهاد طريق النجاح الدائم",
+    'wisdom': "قطرة المطر تحفر الحجر ليس بالعنف ولكن بالتكرار والدوام، ومن جد وجد ومن زرع حصد",
+    'literature': "أعز مكان في الدنى سرج سابح وخير جليس في الزمان كتاب، وبقدر الكد تكتسب المعالي"
+  };
+  currentText = dictations[type] || dictations['common_words'];
+  resetExerciseState();
+  renderExerciseText();
+  updateVisualGuide();
+  document.getElementById('exercise-title').textContent = "تمرين إملاء مكثف";
+}
+
+function selectArticle(type) {
+  closeAllDropdowns();
+  const articles = {
+    'technology': "شهد العالم في السنوات الأخيرة تطوراً هائلاً في تقنيات الذكاء الاصطناعي والحوسبة السحابية مما أحدث ثورة جذرية في معالجة البيانات وتطوير التطبيقات الذكية.",
+    'history': "يعود تاريخ نشأة الخط العربي إلى عصور ما قبل الإسلام وقد شهد قفزات نوعية في العصرين الأموي والعباسي حيث برع الخطاطون في ابتكار أساليب فنية بديعة كالكوفي والنسخ والثلث.",
+    'science': "تمثل دراسة الفلك والفيزياء الكونية إحدى أعظم المغامرات العلمية التي خاضتها البشرية لفهم نشأة المجرات وحركة الكواكب وأسرار الثقوب السوداء في الفضاء السحيق."
+  };
+  currentText = articles[type] || articles['technology'];
+  resetExerciseState();
+  renderExerciseText();
+  updateVisualGuide();
+  document.getElementById('exercise-title').textContent = "مقال تطبيقي شامل";
+}
+
+/* ==========================================================================
+   Font & UI Settings
+   ========================================================================== */
+
+function changeFont(fontName) {
+  document.documentElement.style.setProperty('--font-main', `'${fontName}', sans-serif`);
+  const stream = document.getElementById('text-display');
+  if (stream) stream.style.fontFamily = `'${fontName}', sans-serif`;
+}
+
+function adjustFontSize(delta) {
+  currentFontSize = Math.min(42, Math.max(16, currentFontSize + delta));
+  const stream = document.getElementById('text-display');
+  if (stream) stream.style.fontSize = `${currentFontSize}px`;
+}
+
+function toggleSound() {
+  isSoundEnabled = !isSoundEnabled;
+  if (dictationAudio) {
+    dictationAudio.muted = !isSoundEnabled;
+  }
+  const icon = document.getElementById('icon-sound');
+  if (!icon) return;
+  if (isSoundEnabled) {
+    icon.innerHTML = `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>`;
+  } else {
+    icon.innerHTML = `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>`;
+  }
+}
+
+/* ==========================================================================
+   Keyboard Input Event Listener
+   ========================================================================== */
+
+function setupKeyboardListener() {
+  window.addEventListener('keydown', (e) => {
+    // 1. If summary modal is open, intercept Enter, Space, and Escape
+    const modalSummary = document.getElementById('modal-summary');
+    if (modalSummary && modalSummary.style.display !== 'none') {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        goToNextLesson();
+        return;
+      } else if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault();
+        repeatCurrentLesson();
+        return;
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeSummaryModal();
+        return;
+      }
+    }
+
+    // 2. If any other modal is open, allow normal modal typing / Escape
+    const modalAdd = document.getElementById('modal-add-user');
+    const modalAnalytics = document.getElementById('modal-analytics');
+    const modalSettings = document.getElementById('modal-settings');
+    const modalCert = document.getElementById('modal-certificate');
+    if ((modalAdd && modalAdd.style.display !== 'none') || 
+        (modalAnalytics && modalAnalytics.style.display !== 'none') ||
+        (modalSettings && modalSettings.style.display !== 'none') ||
+        (modalCert && modalCert.style.display !== 'none')) {
+      if (e.key === 'Escape') {
+        closeAddUserModal();
+        closeAnalyticsModal();
+        closeSettingsModal();
+        closeCertificateModal();
+      }
+      return;
+    }
+
+    // 3. If Words War game mode is active, do not intercept typing so game-word-input functions normally
+    const gameCont = document.getElementById('game-container');
+    if (gameCont && gameCont.style.display !== 'none') {
+      if (e.key === 'Escape') {
+        exitGameMode();
+      }
+      return;
+    }
+
+    // 4. If any dropdown menu is open, handle navigation & selection
+    const openDropdown = document.querySelector('.nav-dropdown.show');
+    if (openDropdown) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeAllDropdowns();
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const visibleItems = Array.from(openDropdown.querySelectorAll('.nav-dropdown-item:not(.action-item)')).filter(it => it.style.display !== 'none');
+        if (visibleItems.length > 0) {
+          e.preventDefault();
+          let focusedIdx = visibleItems.findIndex(it => it.classList.contains('focused'));
+          if (focusedIdx !== -1) visibleItems[focusedIdx].classList.remove('focused');
+          if (e.key === 'ArrowDown') {
+            focusedIdx = (focusedIdx + 1) % visibleItems.length;
+          } else {
+            focusedIdx = (focusedIdx - 1 + visibleItems.length) % visibleItems.length;
+          }
+          visibleItems[focusedIdx].classList.add('focused');
+          visibleItems[focusedIdx].scrollIntoView({ block: 'nearest' });
+          return;
+        }
+      }
+      if (e.key === 'Enter') {
+        const focused = openDropdown.querySelector('.nav-dropdown-item.focused');
+        if (focused) {
+          e.preventDefault();
+          focused.click();
+          return;
+        }
+      }
+    }
+
+    // 5. Ignore control combinations
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+
+    if (e.key === 'Backspace') {
+      e.preventDefault();
+      handleKeystroke(null, true);
+      return;
+    }
+
+    // Normal typing character
+    if (e.key.length === 1) {
+      e.preventDefault();
+      handleKeystroke(e.key, false);
+    }
+  });
+}
+
+function setupGlobalClickHandlers() {
+  window.addEventListener('click', (e) => {
+    if (!e.target.closest('.dropdown-wrapper')) {
+      closeAllDropdowns();
+    }
+  });
+}
+
+/* ==========================================================================
+   Words War Game Mode (حرب الكلمات)
+   ========================================================================== */
+
+let gameInterval = null;
+let gameWords = [];
+let gameScore = 0;
+let gameWave = 1;
+let gameLives = 3;
+let lastWordSpawn = 0;
+
+const ARABIC_GAME_WORDS = [
+  "قلم", "كتاب", "علم", "نور", "عمل", "صبر", "طموح", "هدف", "حكمة", "وفاء",
+  "صدق", "عدل", "سلام", "وطن", "سماء", "بحر", "شمس", "قمر", "نجم", "فجر",
+  "حياة", "أمل", "قوة", "فكر", "إبداع", "نجاح", "تفوق", "نشاط", "حاسوب", "لوحة",
+  "صوت", "طريق", "حلم", "زمن", "خير", "عزم", "رؤية", "نهضة", "نصر", "أمان"
+];
+
+const ENGLISH_GAME_WORDS = [
+  "code", "data", "byte", "file", "disk", "type", "fast", "gold", "tree", "star",
+  "home", "game", "flow", "mind", "path", "read", "work", "time", "hand", "line",
+  "word", "keys", "pace", "grow", "task", "core", "test", "view", "play", "hero",
+  "plan", "safe", "true", "bold", "wave", "peak", "beam", "form", "unit", "sync"
+];
+
+function startGameMode() {
+  stopDictationAudio();
+  const workspace = document.getElementById('main-workspace');
+  if (workspace) workspace.style.display = 'none';
+
+  const statsBar = document.querySelector('.stats-bar');
+  if (statsBar) statsBar.style.display = 'none';
+
+  const gameCont = document.getElementById('game-container');
+  if (gameCont) {
+    gameCont.style.display = 'flex';
+  }
+
+  gameScore = 0;
+  gameWave = 1;
+  gameLives = 3;
+  gameWords = [];
+  lastWordSpawn = Date.now();
+
+  document.getElementById('game-score').textContent = '0';
+  document.getElementById('game-wave').textContent = '1';
+  document.getElementById('game-lives').textContent = '❤️❤️❤️';
+
+  const input = document.getElementById('game-word-input');
+  if (input) {
+    input.value = '';
+    const isEn = (currentLanguage === 'english');
+    input.placeholder = isEn 
+      ? 'Type the falling word here and press Space or Enter...' 
+      : 'اكتب الكلمة الساقطة هنا ثم اضغط Space أو Enter...';
+    input.style.direction = isEn ? 'ltr' : 'rtl';
+    setTimeout(() => input.focus(), 150);
+    input.onkeydown = handleGameInput;
+  }
+
+  const canvas = document.getElementById('game-canvas-area');
+  if (canvas) canvas.innerHTML = '';
+
+  if (gameInterval) clearInterval(gameInterval);
+  gameInterval = setInterval(gameLoop, 50);
+
+  setTimeout(() => {
+    const c = document.getElementById('game-canvas-area');
+    if (c) spawnGameWord(c, c.clientWidth);
+  }, 150);
+}
+
+function startWordsWar() {
+  closeAllDropdowns();
+  setActiveNavTab('nav-tab-game');
+  startGameMode();
+}
+
+function exitGameMode() {
+  if (gameInterval) {
+    clearInterval(gameInterval);
+    gameInterval = null;
+  }
+  const gameCont = document.getElementById('game-container');
+  if (gameCont) gameCont.style.display = 'none';
+
+  const statsBar = document.querySelector('.stats-bar');
+  if (statsBar) statsBar.style.display = 'flex';
+
+  const workspace = document.getElementById('main-workspace');
+  if (workspace) workspace.style.display = 'flex';
+
+  setActiveNavTab('nav-tab-lessons');
+  updateVisualGuide();
+}
+
+function handleGameInput(e) {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    const typed = this.value.trim();
+    this.value = '';
+    if (!typed) return;
+
+    // Check if matches any active falling word (case-insensitive for English, exact for Arabic)
+    const isEn = (currentLanguage === 'english');
+    const matchIdx = gameWords.findIndex(w => {
+      if (isEn) {
+        return w.text.toLowerCase() === typed.toLowerCase();
+      }
+      return w.text === typed;
+    });
+
+    if (matchIdx !== -1) {
+      const matched = gameWords[matchIdx];
+      if (matched.el && matched.el.parentNode) {
+        matched.el.parentNode.removeChild(matched.el);
+      }
+      gameWords.splice(matchIdx, 1);
+      gameScore += 10 * gameWave;
+      document.getElementById('game-score').textContent = gameScore;
+      playSound('success');
+
+      // Wave progression every 50 points
+      if (gameScore >= gameWave * 50) {
+        gameWave++;
+        document.getElementById('game-wave').textContent = gameWave;
+        playSound('level');
+      }
+    } else {
+      playSound('error');
+    }
+  }
+}
+
+function gameLoop() {
+  const now = Date.now();
+  const canvas = document.getElementById('game-canvas-area');
+  if (!canvas) return;
+
+  const canvasHeight = canvas.clientHeight;
+  // If the battleground has not yet finished its layout pass, do not proceed with collisions
+  if (!canvasHeight || canvasHeight < 100) return;
+
+  const canvasWidth = canvas.clientWidth || 800;
+
+  // Spawn new word according to wave cadence
+  const spawnCadence = Math.max(2200 - (gameWave * 120), 900);
+  if (now - lastWordSpawn > spawnCadence) {
+    lastWordSpawn = now;
+    spawnGameWord(canvas, canvasWidth);
+  }
+
+  // Update words positions
+  const speed = 1.0 + (gameWave * 0.25);
+  for (let i = gameWords.length - 1; i >= 0; i--) {
+    const w = gameWords[i];
+    w.top += speed;
+    if (w.el) {
+      w.el.style.top = `${w.top}px`;
+    }
+
+    // Reached bottom - only evaluate if word actually crosses the bottom of the visible canvas
+    if (w.top >= (canvasHeight - 50)) {
+      if (w.el && w.el.parentNode) {
+        w.el.parentNode.removeChild(w.el);
+      }
+      gameWords.splice(i, 1);
+      gameLives--;
+      playSound('error');
+      updateGameLives();
+
+      if (gameLives <= 0) {
+        endGame();
+        return;
+      }
+    }
+  }
+}
+
+function spawnGameWord(canvas, canvasWidth) {
+  const isEn = (currentLanguage === 'english');
+  const dictionary = isEn ? ENGLISH_GAME_WORDS : ARABIC_GAME_WORDS;
+  const wordText = dictionary[Math.floor(Math.random() * dictionary.length)];
+  const el = document.createElement('div');
+  el.className = 'falling-word-card';
+  el.textContent = wordText;
+
+  const width = canvasWidth || canvas.clientWidth || 800;
+  const maxLeft = Math.max(width - 160, 20);
+  const left = Math.floor(Math.random() * maxLeft) + 10;
+  el.style.left = `${left}px`;
+  el.style.top = `0px`;
+
+  canvas.appendChild(el);
+  gameWords.push({ text: wordText, el, top: 0 });
+}
+
+function updateGameLives() {
+  let hearts = '';
+  for (let i = 0; i < gameLives; i++) hearts += '❤️';
+  document.getElementById('game-lives').textContent = hearts || ((currentLanguage === 'english') ? '💀 Out of Lives' : '💀 انتهت المحاولات');
+}
+
+function endGame() {
+  if (gameInterval) clearInterval(gameInterval);
+  gameInterval = null;
+  const isEn = (currentLanguage === 'english');
+  const msg = isEn
+    ? `Game Over! Your total score: ${gameScore}`
+    : `انتهت اللعبة! مجموع نقاطك: ${gameScore}`;
+  setTimeout(() => {
+    alert(msg);
+    exitGameMode();
+  }, 100);
+}
+
+/* ==========================================================================
+   Application Lifecycle Initialization
+   ========================================================================== */
+
+window.addEventListener('DOMContentLoaded', () => {
+  initTheme();
+  initProfileStore();
+  updateNavLabels('arabic');
+  populateLessonsDropdown('arabic');
+  populateTestsDropdown('arabic');
+  populateArticlesDropdown('arabic');
+  populateDictationDropdown('arabic');
+  updateActiveDropdownItem('dropdown-lessons', currentLessonId || 1);
+  renderExerciseText();
+  updateVisualGuide();
+  setupKeyboardListener();
+  setupGlobalClickHandlers();
+});

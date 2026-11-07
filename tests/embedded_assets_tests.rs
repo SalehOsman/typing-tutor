@@ -1,0 +1,11 @@
+use arabictyping::ui::assets_embed::EmbeddedAssets;
+
+#[test]
+fn test_embedded_assets_load() {
+    let index = EmbeddedAssets::get("index.html");
+    assert!(index.is_some(), "index.html must be embedded");
+    let css = EmbeddedAssets::get("style.css");
+    assert!(css.is_some(), "style.css must be embedded");
+    let js = EmbeddedAssets::get("app.js");
+    assert!(js.is_some(), "app.js must be embedded");
+}

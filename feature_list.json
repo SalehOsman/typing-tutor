@@ -1,0 +1,160 @@
+[
+  {
+    "id": "FEAT-01",
+    "title": "Typing Engine Core & Metrics State Machine",
+    "description": "Pure deterministic typing engine supporting UTF-8, Arabic Unicode grapheme clusters, Gross WPM, Net WPM, CPM, Accuracy %, Error counting, and monotonic QPC timing.",
+    "verification": "cargo test --test typing_engine_tests",
+    "status": "passing",
+    "evidence": "running 6 tests\ntest test_backspace_clears_typo_without_deleting_correct_char ... ok\ntest test_metrics_calculation ... ok\ntest test_typing_session_backspace ... ok\ntest test_typing_session_correct_progression ... ok\ntest test_typing_session_initialization ... ok\ntest test_typing_session_mistake_handling ... ok\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+  },
+  {
+    "id": "FEAT-02",
+    "title": "Arabic Keyboard & 10-Finger Hand Visual Mapping",
+    "description": "Exact mapping of physical keyboard keys and Arabic/English characters to finger postures (خنصر، بنصر، وسطى، سبابة، إبهام) matching legacy bitmap assets.",
+    "verification": "cargo test --test keyboard_mapping_tests",
+    "status": "passing",
+    "evidence": "running 4 tests\ntest test_arabic_home_row_mapping ... ok\ntest test_english_qwerty_mapping ... ok\ntest test_shift_keys_mapping ... ok\ntest test_space_mapping ... ok\ntest result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+  },
+  {
+    "id": "FEAT-03",
+    "title": "Asset Registry & Curriculum Loader",
+    "description": "Embedded loader for 72 lessons/tests (Beginner, Intermed, Advanced for Arabic and English), 80 categorized articles, and 10 audio dictations.",
+    "verification": "cargo test --test asset_loader_tests",
+    "status": "passing",
+    "evidence": "running 4 tests\ntest test_load_dictations ... ok\ntest test_load_arabic_beginner_lesson_1 ... ok\ntest test_load_articles_categories ... ok\ntest test_load_all_levels_lessons_exist ... ok\ntest result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+  },
+  {
+    "id": "FEAT-04",
+    "title": "User Profile & Progress Persistence",
+    "description": "JSON-based user profile manager storing user level, target speed, lesson history, test scores, and statistics.",
+    "verification": "cargo test --test profile_tests",
+    "status": "passing",
+    "evidence": "running 3 tests\ntest test_user_profile_creation_and_defaults ... ok\ntest test_profile_json_serialization_and_deserialization ... ok\ntest test_user_profile_record_session ... ok\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+  },
+  {
+    "id": "FEAT-05",
+    "title": "Headless CLI Interactive Drill Runner",
+    "description": "CLI interactive runner in src/bin/cli.rs to practice any lesson or test directly in terminal with color feedback and live WPM.",
+    "verification": "cargo run --bin cli -- --lesson 1 --level beginner --lang arabic --dry-run",
+    "status": "passing",
+    "evidence": "Running `target\\debug\\cli.exe --lesson 1 --level beginner --lang arabic --dry-run`\nاللغة: arabic | المستوى: beginner | الدرس: 1\nنص التمرين: كمنت شسيب كمنت شسيب ...\nالوقت المنقضي: 12.00 ثانية | إجمالي الضربات: 74 | الأخطاء: 0 | دقة الطباعة: 100.0% | السرعة: 74.0 WPM | التقييم: ممتاز"
+  },
+  {
+    "id": "FEAT-06",
+    "title": "Words War Retro Minigame Engine (حرب الكلمات)",
+    "description": "Deterministic falling words game engine with target locking, score, levels, lives, and explosion events.",
+    "verification": "cargo test --test game_engine_tests",
+    "status": "passing",
+    "evidence": "running 3 tests\ntest test_words_war_falling_and_life_loss ... ok\ntest test_words_war_initialization ... ok\ntest test_words_war_target_locking_and_destruction ... ok\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+  },
+  {
+    "id": "FEAT-07",
+    "title": "Windows 11 Native Modern Desktop GUI Walking Skeleton",
+    "description": "Desktop GUI walking skeleton with bilingual menus, keyboard and hands layout, audio effects, and Words War arcade screen.",
+    "verification": "cargo build --release",
+    "status": "passing",
+    "evidence": "Compiling tao v0.37.2, wry v0.57.1, arabictyping v0.1.0\nFinished `release` profile [optimized] target(s) in 1m 15s\nBinaries generated: target/release/arabictyping.exe (846 KB), target/release/cli.exe (271 KB)\nTest suite ui_integration_tests passed: 1/1 passed in 0.00s."
+  },
+  {
+    "id": "FEAT-08",
+    "title": "Modern Fluent UI & Architecture Upgrade (مدرب الطباعة)",
+    "description": "Full production upgrade: complete rebranding (zero 'صخر'/'Sakhr'), Google Fonts switcher (Cairo, Amiri, Almarai, Tajawal), modern Fluent header with SVG icons, non-destructive Arabic cursive shaping, embedded assets via rust-embed, bidirectional IPC with profile persistence, and Inno Setup installer.",
+    "verification": "cargo test && cargo build --release",
+    "status": "passing",
+    "evidence": "All 28 tests across 12 suites passed (100%). Self-contained release binary built: F:\\arabictyping\\arabictyping.exe."
+  },
+  {
+    "id": "FEAT-09",
+    "title": "Strict Physical LTR Layout & Modern Finger Dock Indicators",
+    "description": "Enforce strict physical LTR arrangement for visual guide hardware (Left hand on screen left, Right hand on screen right, keyboard starting with ذ on left and د on right). Replace hand drawings with executive illuminated finger dock with glowing animated fingertip dots, palm base, and opposite Shift finger indicator.",
+    "verification": "cargo test --test ui_layout_direction_tests",
+    "status": "passing",
+    "evidence": "test test_ui_physical_layout_direction_and_ordering ... ok (All 13 test suites, 29/29 tests passed 100%). AgentShield Grade A (100/100). Fresh release binary generated at F:\\arabictyping\\arabictyping.exe (2.40 MB)."
+  },
+  {
+    "id": "FEAT-10",
+    "title": "Multi-User System, Daily Analytics Dashboard, Next/Repeat Shortcuts & Bilingual Theme Toggle",
+    "description": "Multi-user ProfileStore with Windows-safe atomic persistence, user switcher, daily progress analytics dashboard with pure SVG trend chart, result modal Next Lesson (Enter) / Repeat (Space) shortcuts, bilingual Arabic/English keyboard toggle fix, and Day/Night mode theme toggle.",
+    "verification": "cargo test && cargo build --release",
+    "status": "passing",
+    "evidence": "All 35 tests across 19 test suites passed (100% green). AgentShield Grade A (100/100). wry custom protocol (app://localhost/index.html) serving embedded assets directly without file:/// ERR_FILE_NOT_FOUND issues. Release binary generated at F:\\arabictyping\\arabictyping.exe (2.53 MB)."
+  },
+  {
+    "id": "FEAT-11",
+    "title": "Comprehensive Settings, Trainee Management & Advanced Practice Suite",
+    "description": "Multi-tab Fluent Settings screen, Trainee Manager with complete deletion and safety bounds, Custom Article & Audio Dictation creators, Weak-Keys Adaptive Drills, Timed Tests (1-5 min), Pace Ghost Indicator, Printable Achievement Certificate, and Symbols & Code Drills.",
+    "verification": "cargo test --test ui_settings_and_features_tests && cargo test",
+    "status": "passing",
+    "evidence": "All 36 tests across 20 suites passed (100% green). AgentShield Grade A (100/100). Standalone release executable at F:\\arabictyping\\arabictyping.exe (25.9 MB) with embedded 48kHz audio, fluent scrollbars, and full feature suite."
+  },
+  {
+    "id": "GAP-01",
+    "category": "quality",
+    "behavior": "Windows Arabic 101/102 Ligature (KeyB / Lam-Alef 'لا', 'لآ', 'لأ', 'لإ') keystroke dropping. In app.js, e.key.length === 1 check drops 'لا' because length is 2. Keyboard event handler must accept multi-character ligatures, advance cursor by 2 graphemes, and highlight KeyB on virtual keyboard.",
+    "verification": "cargo test --test keyboard_mapping_tests",
+    "status": "active"
+  },
+  {
+    "id": "GAP-02",
+    "category": "architecture",
+    "behavior": "Catastrophic O(N) DOM thrashing on every keystroke in renderExerciseText(). Replacing container.innerHTML with 3,500+ spans on every single keystroke triggers 25,000+ DOM allocations/sec and layout stalls. Refactor to render DOM spans once on drill load and perform O(1) class toggle on span[cursor-1] and span[cursor].",
+    "verification": "cargo test --test ui_integration_tests",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-03",
+    "category": "quality",
+    "behavior": "IPC SaveSessionResult hardcoding number: 1 and schema field drift between Rust SessionRecord (date_iso, exercise_type) and JS frontend (timestamp, lesson_title). Real exercise number and title must be passed and stored, and field names unified so history shows actual dates and lesson titles.",
+    "verification": "cargo test --test ipc_profile_tests",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-04",
+    "category": "architecture",
+    "behavior": "Non-atomic file replacement in save_atomic and self-destructive profile overwriting on corruption. ProfileStore::save_atomic deletes target file before renaming, causing permanent data loss on power cuts or file locks. Replace with true atomic replacement and quarantine corrupted files to profiles.json.corrupted.<timestamp> with backup recovery.",
+    "verification": "cargo test --test profile_store_tests",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-05",
+    "category": "architecture",
+    "behavior": "LocalStorage quota poisoning via base64 audio uploads. Custom dictations save multi-megabyte base64 strings in localStorage, quickly hitting 5MB quota and crashing all localStorage writes. Migrate audio blob storage to IndexedDB or physical files in %APPDATA%\\ArabicTyping\\custom_audio via IPC.",
+    "verification": "cargo test --test ui_settings_and_features_tests",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-06",
+    "category": "architecture",
+    "behavior": "Codebase split-brain and dead engine duplication. Rust src/engine/ (session, metrics, keyboard) and src/game/words_war.rs are shadow duplicates of app.js and never called by the GUI. Unify Net WPM math formulas across Rust and JS (standard: 1 full word penalty per error) and consolidate architecture.",
+    "verification": "cargo test --test typing_engine_tests",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-07",
+    "category": "architecture",
+    "behavior": "Audio concurrency race condition and WebAudio node leak. Rapidly switching dictation tracks launches multiple concurrent audio playback instances without cancellation. Keystroke sound synthesizer leaves dead oscillator nodes attached to destination. Add AbortController to track playback and disconnect audio nodes on ended.",
+    "verification": "cargo test --test ui_settings_and_features_tests",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-08",
+    "category": "documentation",
+    "behavior": "Documentation gaps and broken launcher command in README.md. Correct شغل_مدرب_الطباعة.bat to run.bat, clarify that CLI mode is an automated verification tool or implement stdin loop, remove hardcoded F:\\ drive paths, add developer prerequisites (Rust 2024, C++ Build Tools), and document all modern features.",
+    "verification": "cargo test --test rebranding_tests",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-09",
+    "category": "quality",
+    "behavior": "Silent crash on missing Evergreen WebView2 runtime. If WebView2 is absent, app silently exits with error code. Add Win32 MessageBoxW alert explaining that Microsoft Edge WebView2 Runtime is required with download link.",
+    "verification": "cargo check --bin arabictyping",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-10",
+    "category": "architecture",
+    "behavior": "UI event-loop blocking via synchronous IPC file I/O. save_atomic runs synchronously inside Wry's with_ipc_handler on Tao's UI thread. Offload disk persistence to a debounced background channel or worker thread.",
+    "verification": "cargo test --test user_ipc_tests",
+    "status": "not-started"
+  }
+]

@@ -1,0 +1,34 @@
+{
+  "methodology": "standard",
+  "stack": "rust+webview",
+  "test_cmd": "cargo test --all-targets",
+  "verify_cmd": "cargo build --release && cargo test --all-targets",
+  "mutation_cmd": "",
+  "heldout_cmd": "python -m unittest discover -s {dir} -t . -v",
+  "base_branch": "main",
+  "branch_prefix": "feature/",
+  "review": {
+    "max_rounds": 2,
+    "full_review_paths": [
+      "src/model/profile.rs",
+      "src/ui/ipc.rs",
+      "src/ui/window.rs",
+      "installer.iss",
+      "build.rs",
+      "Cargo.toml",
+      ".github/"
+    ],
+    "full_review_topics": [
+      "secrets",
+      "server",
+      "untrusted user input",
+      "authentication",
+      "payments",
+      "stored data",
+      "user profile migration",
+      "localStorage",
+      "file I/O",
+      "release packaging"
+    ]
+  }
+}

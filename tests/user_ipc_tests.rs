@@ -1,0 +1,79 @@
+use arabictyping::model::profile::ProfileStore;
+use arabictyping::ui::ipc::{handle_ipc_message, IpcRequest, IpcResponse};
+
+#[test]
+fn test_user_ipc_requests() {
+    let mut store = ProfileStore::new();
+    assert_eq!(store.active_user, "المتدرب");
+
+    // 1. GetStore
+    let res = handle_ipc_message(&mut store, IpcRequest::GetStore);
+    match res {
+        IpcResponse::Ok(val) => {
+            assert_eq!(val["active_user"], "المتدرب");
+            assert_eq!(val["profiles"].as_array().unwrap().len(), 1);
+        }
+        _ => panic!("Expected Ok response for GetStore"),
+    }
+
+    // 2. CreateUser
+    let create_req = IpcRequest::CreateUser {
+        name: "خالد".to_string(),
+        level: "متقدم".to_string(),
+        target_wpm: 50,
+        language: "arabic".to_string(),
+    };
+    let res = handle_ipc_message(&mut store, create_req);
+    match res {
+        IpcResponse::Ok(val) => {
+            assert_eq!(val["active_user"], "خالد");
+            assert_eq!(val["profiles"].as_array().unwrap().len(), 2);
+        }
+        _ => panic!("Expected Ok response for CreateUser"),
+    }
+
+    // 3. SwitchUser
+    let switch_req = IpcRequest::SwitchUser {
+        name: "المتدرب".to_string(),
+    };
+    let res = handle_ipc_message(&mut store, switch_req);
+    match res {
+        IpcResponse::Ok(val) => {
+            assert_eq!(val["active_user"], "المتدرب");
+        }
+        _ => panic!("Expected Ok response for SwitchUser"),
+    }
+
+    // 4. SaveSessionResult
+    let save_req = IpcRequest::SaveSessionResult {
+        wpm: 45.0,
+        net_wpm: 42.0,
+        accuracy: 97.0,
+        errors: 2,
+        duration_seconds: 30.0,
+        is_test: false,
+    };
+    let res = handle_ipc_message(&mut store, save_req);
+    match res {
+        IpcResponse::Ok(val) => {
+            assert!(val["saved"].as_bool().unwrap());
+        }
+        _ => panic!("Expected Ok response for SaveSessionResult"),
+    }
+
+    let active = store.get_active_profile().unwrap();
+    assert_eq!(active.history.len(), 1);
+    assert_eq!(active.history[0].net_wpm, 42.0);
+
+    // 5. DeleteUser
+    let del_req = IpcRequest::DeleteUser {
+        name: "خالد".to_string(),
+    };
+    let res = handle_ipc_message(&mut store, del_req);
+    match res {
+        IpcResponse::Ok(val) => {
+            assert_eq!(val["profiles"].as_array().unwrap().len(), 1);
+        }
+        _ => panic!("Expected Ok response for DeleteUser"),
+    }
+}

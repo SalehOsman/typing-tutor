@@ -1,0 +1,24 @@
+# Build outputs
+/target/
+/target2/
+/target_dist/
+/dist/
+*.exe
+*.pdb
+
+# WebView2 user data created next to the executable
+*.WebView2/
+
+# Legacy dictation audio: not redistributable, to be replaced before v1.0.0
+/assets/ui/audio/*.WAV
+/assets/ui/audio/*.wav
+
+# Maestro held-out runs and runtime state
+/_maestro_heldout/
+/.maestro/questions/
+
+# OS / editor
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
