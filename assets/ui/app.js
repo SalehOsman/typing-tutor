@@ -1987,6 +1987,17 @@ function populateLessonsDropdown(lang) {
   const dropdown = document.getElementById('dropdown-lessons');
   if (!dropdown) return;
   const stages = getCurriculumStages(lang);
+  const isTrainingEn = (lang === 'english');
+  const wpmUnit = isTrainingEn ? 'WPM' : (t('stats.default_wpm') || 'ك/د');
+  const catalog = buildCatalog(lang);
+  const profile = getActiveProfile();
+  const history = (profile && Array.isArray(profile.history)) ? profile.history : [];
+  const progressMap = (typeof CertificateCore !== 'undefined' && CertificateCore.buildLessonProgressMap)
+    ? CertificateCore.buildLessonProgressMap(history, lang, catalog)
+    : {};
+  const nextRecommendedId = (typeof CertificateCore !== 'undefined' && CertificateCore.resolveNextRecommendedLesson)
+    ? CertificateCore.resolveNextRecommendedLesson(progressMap, lang, catalog)
+    : null;
 
   let html = `
     <div class="dropdown-search-box">
@@ -1996,16 +2007,43 @@ function populateLessonsDropdown(lang) {
   `;
 
   stages.forEach(stg => {
-    html += `<div class="stage-header">${stg.title}</div>`;
+    const passedInStage = (stg.lessons || []).filter(l => progressMap[l.id] && progressMap[l.id].status === 'passed').length;
+    const totalInStage = (stg.lessons || []).length;
+    html += `<div class="stage-header">${stg.title} <span class="stage-counter">${passedInStage}/${totalInStage}</span></div>`;
     stg.lessons.forEach(l => {
       const numFormatted = l.id < 10 ? `0${l.id}` : `${l.id}`;
       const isActive = currentLessonId === l.id;
+      const p = progressMap[l.id] || { status: 'unstarted', attempts: 0, best: null };
+
+      let badgeHtml = '';
+      let tooltip = '';
+      if (p.status === 'passed' && p.best) {
+        const roundedWpm = Math.round(p.best.net_wpm);
+        const roundedAcc = Math.round(p.best.accuracy * 10) / 10;
+        const d = (typeof formatCertDateDisplay === 'function' && p.firstPassDate) ? formatCertDateDisplay(p.firstPassDate) : (p.firstPassDate || '');
+        tooltip = isTrainingEn
+          ? `Passed: ${roundedWpm} ${wpmUnit} · ${roundedAcc}% accuracy (${p.attempts} attempts, first: ${d})`
+          : `مكتمل: ${roundedWpm} ${wpmUnit} · دقة ${roundedAcc}% (${p.attempts} محاولات، أول نجاح: ${d})`;
+        badgeHtml = `<span class="lesson-status-badge badge-passed" title="${tooltip}">✓ ${roundedWpm} ${wpmUnit} · ${roundedAcc}%</span>`;
+      } else if (l.id === nextRecommendedId) {
+        tooltip = isTrainingEn ? 'Recommended next lesson' : 'الدرس التالي المقترح';
+        badgeHtml = `<span class="lesson-status-badge badge-next" title="${tooltip}">${t('dropdown.next_badge') || 'التالي'}</span>`;
+      } else if (p.status === 'attempted' && p.best) {
+        const roundedWpm = Math.round(p.best.net_wpm);
+        const roundedAcc = Math.round(p.best.accuracy * 10) / 10;
+        tooltip = isTrainingEn
+          ? `Attempted (${p.attempts} attempts) — Best: ${roundedWpm} ${wpmUnit} · ${roundedAcc}%`
+          : `محاولة (${p.attempts} محاولات) — أفضل محاولة: ${roundedWpm} ${wpmUnit} · ${roundedAcc}%`;
+        badgeHtml = `<span class="lesson-status-badge badge-attempted" title="${tooltip}">○ ${roundedWpm} ${wpmUnit}</span>`;
+      }
+
       html += `
-        <div class="nav-dropdown-item ${isActive ? 'active' : ''}" data-id="${l.id}">
-          <div style="display:flex; align-items:center; overflow:hidden; text-overflow:ellipsis;">
+        <div class="nav-dropdown-item ${isActive ? 'active' : ''}" data-id="${l.id}" title="${tooltip}">
+          <div style="display:flex; align-items:center; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0;">
             <span class="lesson-badge">${numFormatted}</span>
-            <span>${l.title}</span>
+            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${l.title}</span>
           </div>
+          ${badgeHtml}
           <svg class="item-check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
         </div>
       `;
