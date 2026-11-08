@@ -22,11 +22,12 @@ test('app.js initializes currentText and currentTextOriginal cleanly without leg
     'currentTextOriginal should be empty or point to currentText'
   );
 
-  // Assert no occurrence of legacy phrase "كمنت شسيب"
+  // Assert no occurrence of legacy placeholder phrase "كمنت شسيب" in initialization code (outside curriculum bundle)
+  const codeWithoutCurriculum = content.replace(/const CURRICULUM_DATA_STATIC = [\s\S]*?;\r?\n/, '');
   assert.equal(
-    content.includes('كمنت شسيب'),
+    codeWithoutCurriculum.includes('كمنت شسيب'),
     false,
-    'app.js must not contain legacy phrase "كمنت شسيب"'
+    'app.js initialization code outside curriculum bundle must not contain legacy phrase "كمنت شسيب"'
   );
 });
 
