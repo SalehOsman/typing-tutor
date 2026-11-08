@@ -1,10 +1,10 @@
 // Typing Tutor (مدرب الطباعة) - Modern Frontend Application Engine
 // 100% UTF-8 Arabic - Zero Mojibake - Full Windows 11 Fluent Support
 
-let currentText = "كمنت شسيب كمنت شسيب تنمك بيسش تنمك بيسش كمنتا شسيبلا طالب طالب طلب طلبكم بلاط طبل طب طلب الطبيب";
+let currentText = "";
 let currentTextOriginal = currentText;
 let currentTextVersion = 1;
-let currentChars = Array.from(currentText);
+let currentChars = [];
 let currentCharsVersion = 1;
 let cursor = 0;
 let totalKeystrokes = 0;
@@ -2645,7 +2645,7 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
   const isDictation = currentExerciseType === 'dictation';
   const isArticle = currentExerciseType === 'article' || currentExerciseType === 'custom-article';
   const isWeakKeys = currentExerciseType === 'weak-keys';
-  const lessonId = (isLesson || isTest) ? (currentLessonId || null) : null;
+  const lessonId = (isLesson || isTest) ? ((typeof currentLessonId === "number" && currentLessonId >= 0) ? currentLessonId : null) : null;
   const titleEl = document.getElementById('exercise-title');
   const lessonTitle = titleEl ? titleEl.textContent.trim() : (isTest ? 'اختبار' : 'تمرين');
   const nowIso = new Date().toISOString();
@@ -2751,7 +2751,7 @@ function showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy) {
   const btnCert = document.getElementById('btn-modal-certificate');
   const profile = getActiveProfile();
   const targetWpm = (profile && profile.target_wpm) || 30;
-  const isLessonOrTest = (currentExerciseType === 'lesson' || currentExerciseType === 'test') && currentLessonId > 0;
+  const isLessonOrTest = (currentExerciseType === 'lesson' || currentExerciseType === 'test') && (typeof currentLessonId === "number" && currentLessonId >= 0);
   const passed = (window.CertificateCore && window.CertificateCore.isPassingSession)
     ? window.CertificateCore.isPassingSession({ net_wpm: netWpm, accuracy: accuracy }, targetWpm)
     : (netWpm >= targetWpm && accuracy >= 90);
@@ -5009,9 +5009,15 @@ window.addEventListener('DOMContentLoaded', () => {
   migrateLegacyDictations().then(() => {
     refreshDictationsList();
   });
-  updateActiveDropdownItem('dropdown-lessons', currentLessonId || 1);
-  renderExerciseText();
-  updateVisualGuide();
+  const profile = getActiveProfile();
+  let initialLessonId = 0;
+  if (profile && Array.isArray(profile.history) && profile.history.length > 0 && window.CertificateCore) {
+    const progressMap = window.CertificateCore.buildLessonProgressMap(profile.history, currentLanguage);
+    const nextRec = window.CertificateCore.resolveNextRecommendedLesson(progressMap, currentLanguage);
+    initialLessonId = (typeof nextRec === 'number') ? nextRec : 0;
+  }
+  loadLesson(initialLessonId);
+  updateActiveDropdownItem('dropdown-lessons', (typeof currentLessonId === 'number' && currentLessonId >= 0) ? currentLessonId : 1);
   setupKeyboardListener();
   setupGlobalClickHandlers();
   setupEventListeners();
