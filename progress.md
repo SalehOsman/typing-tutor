@@ -1,5 +1,16 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-30 Curriculum Pedagogy Milestone 2 (Lessons 11..18) (2026-11-08)
+- **Status**: Active (Implementation underway).
+- **Scope**:
+  - Upgrade Lessons 11 through 18 in both Arabic and English (16 lessons total) to feature pure `new_keys` isolated lead-in drills (`>= 70` chars) at the start of stage 0 (`introduce`).
+  - Total `introduce` length strictly constrained within `[60, 180]` characters.
+  - Zero unlearned characters across all stages (Rule 1).
+  - Proper escaping (`\"` in English L17) and Unicode codepoints (`؟`, `؛`, complete ligatures in Arabic).
+  - Expand `checkRule9` in `curriculum-checker.js` and `curriculum_checker.test.js` to `maxOrder: 18`.
+  - Regenerate in-memory bundle in `app.js` and extend parity tests in `curriculum_bundle_parity.test.js` to `order <= 18`.
+  - Full test suite, cargo build, and AgentShield security audit.
+
 ## FEAT-29 Curriculum Pedagogy Milestone 1 (Lessons 5..10) (2026-11-08)
 - **Status**: Complete & Passing.
 - **Evidence**:

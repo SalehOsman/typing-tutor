@@ -318,9 +318,9 @@ test('test_real_curriculum_satisfies_all_spec_rules', (t) => {
   const r7En = checker.checkRule7(enTest, enLessons, 'english');
   assert.ok(r7En.ok, `Rule 7 English failure: ${r7En.message}`);
 
-  // Rule 9: Pure lead-in isolation (lessons 0..10)
-  const r9Ar = checker.checkRule9(arLessons, 'arabic', 10);
+  // Rule 9: Pure lead-in isolation (lessons 0..18)
+  const r9Ar = checker.checkRule9(arLessons, 'arabic', 18);
   assert.ok(r9Ar.ok, `Rule 9 Arabic failure: ${r9Ar.message}`);
-  const r9En = checker.checkRule9(enLessons, 'english', 10);
+  const r9En = checker.checkRule9(enLessons, 'english', 18);
   assert.ok(r9En.ok, `Rule 9 English failure: ${r9En.message}`);
 });

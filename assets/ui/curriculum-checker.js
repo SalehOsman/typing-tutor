@@ -373,12 +373,12 @@
 
   /**
    * Rule 9: Pure isolated new_keys lead-in for beginner lessons.
-   * For lessons with order >= 1 and order <= maxOrder (default 4),
+   * For lessons with order >= 1 and order <= maxOrder (default 18),
    * the introduce stage text must start with at least 70 characters
    * consisting strictly of the lesson's new_keys and spaces, before
    * introducing any previously learned keys or words.
    */
-  function checkRule9(lessons, lang, maxOrder = 10) {
+  function checkRule9(lessons, lang, maxOrder = 18) {
     const accumulatedPriorKeys = new Set([' ', '\n']);
     const isArabic = lang === 'arabic';
     const introAnchorKeys = isArabic ? ['ب', 'ت'] : ['f', 'j'];
