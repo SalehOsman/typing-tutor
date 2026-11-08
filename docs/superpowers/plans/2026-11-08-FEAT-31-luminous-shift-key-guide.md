@@ -27,7 +27,7 @@
 
 ### Task 1: Red Unit & Regression Tests Setup
 
-- [ ] **Step 1: Create test file `tests/js/keyboard_shift_visual_guide.test.js`**
+- [x] **Step 1: Create test file `tests/js/keyboard_shift_visual_guide.test.js`**
   - Path: `tests/js/keyboard_shift_visual_guide.test.js`
   - Tests:
     1. `test_style_css_defines_key_shift_active`: Verifies that `assets/ui/style.css` defines `.key.shift-active` with `var(--primary-color)` and glowing `box-shadow`.
@@ -36,18 +36,18 @@
     4. `test_opposite_hand_shift_key_selection_english`: Verifies that English shifted keys (all uppercase `A`..`Z`, `!`, `?`, etc.) correctly route to the opposite Shift key.
     5. `test_visual_guide_dual_hand_badges_logic`: Verifies the dual-hand badge label generation for both shifted and unshifted characters.
 
-- [ ] **Step 2: Run test to confirm Red state**
+- [x] **Step 2: Run test to confirm Red state**
   - Command: `node --test tests/js/keyboard_shift_visual_guide.test.js`
   - Verify: Test fails because `style.css` does not yet define `.key.shift-active`.
 
-- [ ] **Step 3: Commit Red state test suite**
+- [x] **Step 3: Commit Red state test suite**
   - Command: `git commit -am "test(ui): add test suite for Shift key visual illumination and dual-hand badges (Red state)"`
 
 ---
 
 ### Task 2: Style Implementation in style.css
 
-- [ ] **Step 1: Add `.key.shift-active` and animation to `assets/ui/style.css`**
+- [x] **Step 1: Add `.key.shift-active` and animation to `assets/ui/style.css`**
   - File: `assets/ui/style.css`
   - Insert right after `.key.active`:
     ```css
@@ -74,48 +74,48 @@
     }
     ```
 
-- [ ] **Step 2: Verify CSS test passes**
+- [x] **Step 2: Verify CSS test passes**
   - Command: `node --test tests/js/keyboard_shift_visual_guide.test.js`
 
 ---
 
 ### Task 3: Dual-Hand Finger Badges in app.js
 
-- [ ] **Step 1: Update `updateVisualGuide()` in `assets/ui/app.js`**
+- [x] **Step 1: Update `updateVisualGuide()` in `assets/ui/app.js`**
   - File: `assets/ui/app.js`
   - When `info.shift` is true:
     - Target hand shows `${fingerName} (${charLabel})`.
     - Opposite hand badge (`badgeRight` if left-hand key, `badgeLeft` if right-hand key) shows `${shiftFingerName} (⇧ Shift)`.
     - Retrieve `${shiftFingerName}` from `t('guide.finger_pinky')` or fallback to `الخنصر` / `Pinky`.
 
-- [ ] **Step 2: Run unit and regression test suite**
+- [x] **Step 2: Run unit and regression test suite**
   - Command: `node --test tests/js/keyboard_shift_visual_guide.test.js`
   - Verify: All tests pass with 0 failures (Green state).
 
-- [ ] **Step 3: Commit implementation**
+- [x] **Step 3: Commit implementation**
   - Command: `git commit -am "feat(ui): illuminate Shift key in luminous blue and display dual-hand badges"`
 
 ---
 
 ### Task 4: Full Regression, Rust Build & Security Verification
 
-- [ ] **Step 1: Run all JavaScript tests**
+- [x] **Step 1: Run all JavaScript tests**
   - Command: `node --test tests/js/*.test.js`
   - Verify: All 210+ tests pass.
 
-- [ ] **Step 2: Run all Rust backend tests**
+- [x] **Step 2: Run all Rust backend tests**
   - Command: `cargo test --all-targets`
   - Verify: All 29 test suites pass.
 
-- [ ] **Step 3: Rebuild release binary**
+- [x] **Step 3: Rebuild release binary**
   - Command: `cargo build --release --target-dir target_build`
   - Copy binary: `powershell -Command "Copy-Item target_build\release\typing-tutor.exe .\typing-tutor.exe -Force"`
 
-- [ ] **Step 4: Execute AgentShield security audit**
+- [x] **Step 4: Execute AgentShield security audit**
   - Command: `npx --yes ecc-agentshield scan --path .`
   - Verify: Grade A (100/100).
 
-- [ ] **Step 5: Update documentation & handoff**
+- [x] **Step 5: Update documentation & handoff**
   - Update `feature_list.json` status to `"passing"` with evidence.
   - Update `progress.md` and `session-handoff.md`.
   - Commit release.

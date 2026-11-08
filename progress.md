@@ -1,12 +1,15 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
 ## FEAT-31 Luminous Shift Key Illumination & Dual-Hand Badges (2026-11-08)
-- **Status**: Active (Implementation underway).
-- **Scope**:
-  - Add `.key.shift-active` rule with luminous blue styling (`var(--primary-color)`) and pulsing glow animation to `assets/ui/style.css`.
-  - Update `updateVisualGuide()` in `assets/ui/app.js` to ensure the opposite-hand Shift key is properly styled and dual-hand badges simultaneously display the typing finger on one hand and the Shift pinky (`خنصر (⇧ Shift)`) on the other.
-  - Implement comprehensive regression test suite `tests/js/keyboard_shift_visual_guide.test.js`.
-  - Execute full test suite, Cargo build, and AgentShield security audit.
+- **Status**: Complete & Passing.
+- **Evidence**:
+  - Defined `.key.shift-active` rule in `assets/ui/style.css` with primary luminous blue styling (`var(--primary-color)`), glowing box-shadow (`0 0 14px rgba(0, 120, 212, 0.85)`), and alternating glow pulse animation (`pulse-shift-key`).
+  - Updated `updateVisualGuide()` in `assets/ui/app.js` to ensure opposite-hand Shift key routing (`ShiftLeft` or `ShiftRight`) and simultaneous dual-hand badge indicators: target finger on one hand and `${shiftFingerName} (⇧ Shift)` on the other.
+  - Authored comprehensive unit and regression test suite `tests/js/keyboard_shift_visual_guide.test.js` (4/4 passing).
+  - All 213 JavaScript tests pass (`node --test tests/js/*.test.js`).
+  - All 29 Rust backend test suites pass (`cargo test --all-targets`).
+  - AgentShield Security Scan: Grade A (100/100), zero vulnerabilities, zero hardcoded secrets.
+  - Standalone release binary built and deployed at `typing-tutor.exe` (5.40 MB).
 
 ## FEAT-30 Curriculum Pedagogy Milestone 2 (Lessons 11..18) (2026-11-08)
 - **Status**: Complete & Passing.

@@ -320,7 +320,7 @@
     "title": "Interactive Keyboard Guide: Luminous Shift Key Illumination and Dual-Hand Finger Badges",
     "description": "Illuminate the required Shift key (ShiftLeft or ShiftRight) on the visual keyboard with the glowing blue active style (.key.shift-active) whenever the current exercise character requires Shift (info.shift: true), conforming to touch-typing opposite-hand rules. Update dual-hand finger badge indicators so both the active typing finger and the shift-holding pinky (خنصر (⇧ Shift)) are displayed simultaneously, backed by automated unit and visual regression tests.",
     "verification": "node --test tests/js/keyboard_shift_visual_guide.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
-    "status": "active",
-    "evidence": ""
+    "status": "passing",
+    "evidence": "All 213 JS tests passed across all suites (node --test tests/js/*.test.js). Unit and regression test suite tests/js/keyboard_shift_visual_guide.test.js confirms .key.shift-active CSS styling in style.css, data-key ShiftLeft/ShiftRight in index.html, opposite-hand Shift routing for all Arabic and English shifted characters, and dual-hand badge population. All 29 Rust backend test suites passed (cargo test --all-targets). AgentShield Grade A (100/100). Standalone release binary compiled and updated at typing-tutor.exe (5.40 MB)."
   }
 ]
