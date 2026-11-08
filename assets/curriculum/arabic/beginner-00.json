@@ -1,0 +1,28 @@
+{
+  "id": "ar-beginner-00",
+  "language": "arabic",
+  "level": "beginner",
+  "order": 0,
+  "unit": "intro",
+  "new_keys": [],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.ar-beginner-00.title",
+    "summary": "lesson.ar-beginner-00.summary",
+    "tip": "lesson.ar-beginner-00.tip",
+    "key_tips": {}
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "ب ب ب ت ت ت ب ت ب ت ب ب ت ت ب ت ت ب ب ب ب ت ت ت ب ت ت ب ب ب ت ت"
+    },
+    {
+      "type": "review",
+      "generated": true
+    }
+  ]
+}

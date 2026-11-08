@@ -11,22 +11,42 @@ fn test_load_arabic_beginner_lesson_1() {
     assert_eq!(lesson.level, "beginner");
     assert_eq!(lesson.lesson_number, 1);
     assert!(!lesson.lines.is_empty());
-    // Lesson 1 Home row starts with "كمنت شسيب"
-    assert!(lesson.lines[0].contains("كمنت"));
-    assert!(lesson.lines[0].contains("شسيب"));
+    assert!(lesson.lines[0].contains("ب"));
+    assert!(lesson.lines[0].contains("ت"));
+    assert!(lesson.raw_text.contains('\n') || lesson.lines.len() == 1);
 }
 
 #[test]
-fn test_load_all_levels_lessons_exist() {
+fn test_load_all_beginner_lessons_exist() {
     let registry = AssetRegistry::new("assets");
-    for level in ["beginner", "intermed", "advanced"] {
-        for num in 1..=12 {
-            let less = registry
-                .get_lesson("arabic", level, num)
-                .unwrap_or_else(|| panic!("Arabic {} lesson {} missing", level, num));
-            assert_eq!(less.lesson_number, num);
-        }
+    for num in 0..=19 {
+        let less = registry
+            .get_lesson("arabic", "beginner", num)
+            .unwrap_or_else(|| panic!("Arabic beginner lesson {} missing", num));
+        assert_eq!(less.lesson_number, num);
     }
+    for num in 0..=19 {
+        let less = registry
+            .get_lesson("english", "beginner", num)
+            .unwrap_or_else(|| panic!("English beginner lesson {} missing", num));
+        assert_eq!(less.lesson_number, num);
+    }
+}
+
+#[test]
+fn test_load_beginner_level_tests() {
+    let registry = AssetRegistry::new("assets");
+    let ar_test = registry
+        .get_test("arabic", "beginner", 1)
+        .expect("Arabic beginner test missing");
+    assert_eq!(ar_test.language, "arabic");
+    assert!(ar_test.raw_text.chars().count() >= 300);
+
+    let en_test = registry
+        .get_test("english", "beginner", 1)
+        .expect("English beginner test missing");
+    assert_eq!(en_test.language, "english");
+    assert!(en_test.raw_text.chars().count() >= 300);
 }
 
 #[test]

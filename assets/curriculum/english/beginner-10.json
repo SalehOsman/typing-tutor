@@ -1,0 +1,46 @@
+{
+  "id": "en-beginner-10",
+  "language": "english",
+  "level": "beginner",
+  "order": 10,
+  "unit": "top-row",
+  "new_keys": [
+    "q",
+    "p"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-beginner-10.title",
+    "summary": "lesson.en-beginner-10.summary",
+    "tip": "lesson.en-beginner-10.tip",
+    "key_tips": {
+      "q": "key.en.q",
+      "p": "key.en.p"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "q p q p qq pp quit quiet quote help part play drop keep step stop post path"
+    },
+    {
+      "type": "reinforce",
+      "text": "help keep that path quiet; stop at that post; play a part with hope; a deep step will help; help keep that path quiet; stop at that post; play a part with hope; a deep step will help;"
+    },
+    {
+      "type": "words",
+      "text": "quit quiet quote help part play drop keep step stop post path quit quiet quote help part play drop keep step stop post path quit quiet quote help part play drop keep step stop post path quit"
+    },
+    {
+      "type": "sentences",
+      "text": "help keep that path quiet; stop at that post; play a part with hope; a deep step will help; help keep that path quiet; stop at that post; play a part with hope; a deep step will help;"
+    },
+    {
+      "type": "review",
+      "generated": true
+    }
+  ]
+}

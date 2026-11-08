@@ -1,0 +1,46 @@
+{
+  "id": "en-beginner-11",
+  "language": "english",
+  "level": "beginner",
+  "order": 11,
+  "unit": "bottom-row",
+  "new_keys": [
+    "v",
+    "m"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-beginner-11.title",
+    "summary": "lesson.en-beginner-11.summary",
+    "tip": "lesson.en-beginner-11.tip",
+    "key_tips": {
+      "v": "key.en.v",
+      "m": "key.en.m"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "v m v m vv mm move view more make time home must seem same small team give"
+    },
+    {
+      "type": "reinforce",
+      "text": "stay home with more hope; make a good move today; more view from home; must help the team; stay home with more hope; make a good move today; more view from home; must help the team;"
+    },
+    {
+      "type": "words",
+      "text": "move view more make time home must seem same small team give move view more make time home must seem same small team give move view more make time home must seem same small team give move"
+    },
+    {
+      "type": "sentences",
+      "text": "stay home with more hope; make a good move today; more view from home; must help the team; stay home with more hope; make a good move today; more view from home; must help the team;"
+    },
+    {
+      "type": "review",
+      "generated": true
+    }
+  ]
+}

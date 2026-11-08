@@ -1214,56 +1214,52 @@ function renderSessionsTable(profile) {
    Bilingual Dictionaries & Keyboard Dynamic Layout
    ========================================================================== */
 
-const ARABIC_LESSONS = {
-  1: "كمنت شسيب كمنت شسيب تنمك بيسش تنمك بيسش كمنتا شسيبلا طالب طالب طلب طلبكم بلاط طبل طب طلب الطبيب",
-  2: "شسيب كمنت شسيب كمنت تنمك بيسش لا يبتعد الطالب عن دربه بل يدرس كل يوم بنشاط واجتهاد",
-  3: "صفحة قفعل خصلد صفحة قفعل دليل النجاح يبدأ بخطوة واثقة نحو مستقبل مشرق ومتميز",
-  4: "قراءة نافعة وبناء قراءة نافعة القراءة تغذي العقل وترتقي بالفكر وتبني الحضارات العظيمة",
-  5: "١٢٣٤ ٥٦٧٨ ٩٠ الأرقام جزء أساسي وتساعد في إنجاز الأعمال بدقة وسرعة فائقة",
-  6: "الوقت كالسيف إن لم تقطعه قطعك والنجاح ثمرة الصبر والمثابرة اليومية في كل مجال",
-  7: "الطباعة باللمس تمنح الأصابع سرعة فائقة ودقة عالية بدون الحاجة للنظر إلى المفاتيح",
-  8: "خير الكلام ما قل ودل ومن سار على الدرب وصل وقطرة الماء تثقب الحجر بالدوام",
-  9: "الذكاء الاصطناعي وثورة البرمجيات تعيد تشكيل مستقبل العمل والتعليم حول العالم",
-  10: "بلادي وإن جارت علي عزيزة وقومي وإن ضنوا علي كرام والعلم يبني بيوتا لا عماد لها",
-  11: "إن القراءة مفتاح المعرفة وبها ترتقي الشعوب وتخلد سير العلماء والأدباء عبر القرون",
-  12: "التفوق الحقيقي يأتي من المثابرة والانضباط الدائم والتركيز الكامل على تحقيق الأهداف",
-  13: "{ } [ ] ( ) < > = + - * / { user: [1, 2, 3], total: (x + y) * 2 } [a, b] = (10 > 5)",
-  14: "@ # $ % & ~ _ | \\ : ; \" ' ? email@test.com #tag $100 &rate ~home _name |pipe \"quote\"?"
+/* ==========================================================================
+   Curriculum Manifests & Caching (FEAT-24)
+   ========================================================================== */
+
+const CURRICULUM_INDEX_STATIC = {
+  arabic: {
+    language: 'arabic',
+    units: [
+      { id: 'intro', lessons: ['ar-beginner-00'] },
+      { id: 'home-row', lessons: ['ar-beginner-01', 'ar-beginner-02', 'ar-beginner-03', 'ar-beginner-04', 'ar-beginner-05'] },
+      { id: 'top-row', lessons: ['ar-beginner-06', 'ar-beginner-07', 'ar-beginner-08', 'ar-beginner-09', 'ar-beginner-10', 'ar-beginner-11'] },
+      { id: 'bottom-row', lessons: ['ar-beginner-12', 'ar-beginner-13', 'ar-beginner-14', 'ar-beginner-15', 'ar-beginner-16'] },
+      { id: 'shift-symbols', lessons: ['ar-beginner-17'] },
+      { id: 'numbers', lessons: ['ar-beginner-18'] },
+      { id: 'review', lessons: ['ar-beginner-19'] }
+    ],
+    test: 'ar-beginner-test'
+  },
+  english: {
+    language: 'english',
+    units: [
+      { id: 'intro', lessons: ['en-beginner-00'] },
+      { id: 'home-row', lessons: ['en-beginner-01', 'en-beginner-02', 'en-beginner-03', 'en-beginner-04', 'en-beginner-05'] },
+      { id: 'top-row', lessons: ['en-beginner-06', 'en-beginner-07', 'en-beginner-08', 'en-beginner-09', 'en-beginner-10'] },
+      { id: 'bottom-row', lessons: ['en-beginner-11', 'en-beginner-12', 'en-beginner-13', 'en-beginner-14', 'en-beginner-15'] },
+      { id: 'shift-symbols', lessons: ['en-beginner-16', 'en-beginner-17'] },
+      { id: 'numbers', lessons: ['en-beginner-18'] },
+      { id: 'review', lessons: ['en-beginner-19'] }
+    ],
+    test: 'en-beginner-test'
+  }
 };
 
-const ENGLISH_LESSONS = {
-  1: "asdf jkl; asdf jkl; fall glad lads flask salad fall half jak ask all falls",
-  2: "qwer tyui op qwer tyui op tree quit power water quote report wire type route",
-  3: "zxcv bnm zxcv bnm zoom verb zero calm noble next zone brave cabin voice",
-  4: "The Quick Brown Fox Jumps Over The Lazy Dog. Practice Makes Perfect Every Day!",
-  5: "12345 67890 In 2026, 45 developers built 100% reliable software with 99.9% uptime.",
-  6: "Time is what we want most, but what we use worst. Knowledge comes by eyes always open.",
-  7: "Touch typing is the ability to type without looking at the keyboard with speed and accuracy.",
-  8: "Action speaks louder than words. A journey of a thousand miles begins with a single step.",
-  9: "Rust provides memory safety without garbage collection, enabling fast and concurrent systems.",
-  10: "The universe is a vast expanse of stars, galaxies, and mysteries waiting to be explored.",
-  11: "Consistent daily deliberate practice is the key to mastering any new craft and skill.",
-  12: "Simplicity is prerequisite for reliability. Design with clarity, precision, and purpose.",
-  13: "{ } [ ] ( ) < > = + - * / const fn = (a, b) => { return [a + b] * (10 / 2) > 0; };",
-  14: "@ # $ % & ~ _ | \\ : ; \" ' ? let user_id = \"admin\"; status = (count % 2 === 0) ? 'OK' : 'ERR';"
-};
+const CURRICULUM_DATA_STATIC = {"lessons":{"arabic":{"0":{"id":"ar-beginner-00","language":"arabic","level":"beginner","order":0,"unit":"intro","new_keys":[],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-00.title","summary":"lesson.ar-beginner-00.summary","tip":"lesson.ar-beginner-00.tip","key_tips":{}},"stages":[{"type":"introduce","text":"ب ب ب ت ت ت ب ت ب ت ب ب ت ت ب ت ت ب ب ب ب ت ت ت ب ت ت ب ب ب ت ت"},{"type":"review","generated":true}]},"1":{"id":"ar-beginner-01","language":"arabic","level":"beginner","order":1,"unit":"home-row","new_keys":["ب","ت","ن","ي"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-01.title","summary":"lesson.ar-beginner-01.summary","tip":"lesson.ar-beginner-01.tip","key_tips":{"ب":"key.ar.ب","ت":"key.ar.ت","ن":"key.ar.ن","ي":"key.ar.ي"}},"stages":[{"type":"introduce","text":"ب ب ت ت ن ن ي ي بت نب ين تي بن تب ينت بني تين يبت نبني تبني بيتي بنتي"},{"type":"reinforce","text":"بت ين نب تي بني تين يبت نبني بين بنت بيت تبني بيتي بنتي نبت بني تين بين بنت بيت تبني بيتي بنتي بت ين نب تي بني تين يبت نبني بين بنت بيت تبني بيتي بنتي بت ين نب تي بني"},{"type":"words","text":"بيت بنت تين بين نبت يبني تبني بني بنتي بيتي بيت بنت تين بين نبت يبني تبني بني بنتي بيتي بيت بنت تين بين نبت يبني تبني بني بنتي بيتي بيت بنت تين بين نبت يبني تبني بني بنتي بيتي"},{"type":"sentences","text":"بنت تبني بيت بني يبني بيتي بنتي بنت تبني تين بين بيت بني بنت تبني بيت بني يبني بيتي بنتي بنت تبني تين بين بيت بني بنت تبني بيت بني يبني بيتي بنتي بنت تبني تين بين بيت بني بنت تبني بيت بني"},{"type":"review","generated":true}]},"2":{"id":"ar-beginner-02","language":"arabic","level":"beginner","order":2,"unit":"home-row","new_keys":["م","س","ك","ش"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-02.title","summary":"lesson.ar-beginner-02.summary","tip":"lesson.ar-beginner-02.tip","key_tips":{"م":"key.ar.م","س":"key.ar.س","ك":"key.ar.ك","ش":"key.ar.ش"}},"stages":[{"type":"introduce","text":"م م س س ك ك ش ش مس كم شك شم سم بك كش سكت كتب مسك شمس سكن سمك يكتب تمشي"},{"type":"reinforce","text":"سكن بيت كتب بنت مسك تين يكتب بيتي تمشي بنتي شمس بين سمك نبت سكب تين سكن بيت كتب بنت مسك تين يكتب بيتي تمشي بنتي شمس بين سمك نبت سكب تين سكن بيت كتب بنت مسك تين يكتب بيتي تمشي بنتي"},{"type":"words","text":"شمس سكن مسك كتب يكتب سمك سكب سمسم سمن سكت تمشي شبك كسب مكتب شمس سكن مسك كتب يكتب سمك سكب سمسم سمن سكت تمشي شبك كسب مكتب شمس سكن مسك كتب يكتب سمك سكب سمسم سمن سكت تمشي شبك كسب مكتب شمس"},{"type":"sentences","text":"تميم يكتب كتب شمس تسكن بيت بني بنتي تمشي بين تين بيت بني تميم كسب سمك شمس تسكن بيت بني تميم يكتب كتب بنتي تمشي بين تين بيت بني تميم كسب سمك تميم يكتب كتب شمس تسكن بيت بني بنتي تمشي بين تين"},{"type":"review","generated":true}]},"3":{"id":"ar-beginner-03","language":"arabic","level":"beginner","order":3,"unit":"home-row","new_keys":["ا","ل"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-03.title","summary":"lesson.ar-beginner-03.summary","tip":"lesson.ar-beginner-03.tip","key_tips":{"ا":"key.ar.ا","ل":"key.ar.ل"}},"stages":[{"type":"introduce","text":"ا ا ل ل ال لا بل تل كل مل سل سال مال نال نام مات نال سلام كلام كمال ميل"},{"type":"reinforce","text":"سالم كتب كتاب سلام كمال بين البيت البنت تمشي بين المكان سليم يكتب كلام سلام سالم كتب كتاب سلام كمال بين البيت البنت تمشي بين المكان سليم يكتب كلام سلام سالم كتب كتاب سلام كمال بين البيت"},{"type":"words","text":"سلام كلام كمال سالم سليمان بلال مال نال مكان امان لبن امل كل البيت البنت سلام كلام كمال سالم سليمان بلال مال نال مكان امان لبن امل كل البيت البنت سلام كلام كمال سالم سليمان بلال مال"},{"type":"sentences","text":"سالم يسكن البيت سليم يكتب الكتاب كمال ينال اللبن بلال يسلم كلام سلام كمال يسكن البيت سالم يكتب الكتاب سالم يسكن البيت سليم يكتب الكتاب كمال ينال اللبن بلال يسلم كلام سلام كمال يسكن البيت"},{"type":"review","generated":true}]},"4":{"id":"ar-beginner-04","language":"arabic","level":"beginner","order":4,"unit":"home-row","new_keys":["أ","ط"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-04.title","summary":"lesson.ar-beginner-04.summary","tip":"lesson.ar-beginner-04.tip","key_tips":{"أ":"key.ar.أ","ط":"key.ar.ط"}},"stages":[{"type":"introduce","text":"أ أ ط ط بط طب طبل طالب بلاط أنا أنت أمل أكل أمان أملس أبطال طلب بطن بسط"},{"type":"reinforce","text":"أنا طالب أسكن البيت أكتب بأمان طالب يطلب تين منال بنت كمال طبيب يسكن البيت أنا طالب أسكن البيت أكتب بأمان طالب يطلب تين منال بنت كمال طبيب يسكن البيت أنا طالب أسكن البيت أكتب بأمان طالب يطلب تين منال"},{"type":"words","text":"طالب طبل بلاط بط طبيب أنا أنت أمل أكل أمان أبطال بسط طالب طبل بلاط بط طبيب أنا أنت أمل أكل أمان أبطال بسط طالب طبل بلاط بط طبيب أنا أنت أمل أكل أمان أبطال بسط طالب طبل بلاط بط طبيب أنا أنت"},{"type":"sentences","text":"أنا طالب أكتب الكتاب كمال طبيب يسكن البيت طالب يطلب اللبن أنا طالب أكتب الكتاب كمال طبيب يسكن البيت طالب يطلب اللبن أنا طالب أكتب الكتاب كمال طبيب يسكن البيت طالب يطلب اللبن أنا طالب"},{"type":"review","generated":true}]},"5":{"id":"ar-beginner-05","language":"arabic","level":"beginner","order":5,"unit":"home-row","new_keys":["،",":","\""],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-05.title","summary":"lesson.ar-beginner-05.summary","tip":"lesson.ar-beginner-05.tip","key_tips":{"،":"key.ar.،",":":"key.ar.:","\"":"key.ar.\""}},"stages":[{"type":"introduce","text":"، ، : : \" \" كمال: \"أنا طالب، أنت كاتب\" سليم: \"أنا كاتب، أنت طالب\" سلام"},{"type":"reinforce","text":"كتب سالم: \"أنا طالب، كمال طبيب\" تكلم بلال: \"أنا كاتب، سليمان يكتب الكتاب\" كتب سالم: \"أنا طالب، كمال طبيب\" تكلم بلال: \"أنا كاتب، سليمان يكتب الكتاب\" كتب سالم: \"أنا طالب، كمال طبيب\""},{"type":"words","text":"طالب، كاتب، طبيب، أمل، أمان: \"سلام\" \"كلام\" \"مكان\" طالب، كاتب، طبيب، أمل، أمان: \"سلام\" \"كلام\" \"مكان\" طالب، كاتب، طبيب، أمل، أمان: \"سلام\" \"كلام\" \"مكان\" طالب، كاتب، طبيب، أمل، أمان:"},{"type":"sentences","text":"كتب سالم: \"أنا طالب، كمال طبيب\" تكلم بلال: \"أنا كاتب، سليمان يكتب الكتاب\" كتب سالم: \"أنا طالب، كمال طبيب\" تكلم بلال: \"أنا كاتب، سليمان يكتب الكتاب\" كتب سالم: \"أنا طالب، كمال طبيب\""},{"type":"review","generated":true}]},"6":{"id":"ar-beginner-06","language":"arabic","level":"beginner","order":6,"unit":"top-row","new_keys":["ع","ق"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-06.title","summary":"lesson.ar-beginner-06.summary","tip":"lesson.ar-beginner-06.tip","key_tips":{"ع":"key.ar.ع","ق":"key.ar.ق"}},"stages":[{"type":"introduce","text":"ع ع ق ق عق قع علق قلع عقل قلم قال علم عمل عالم عين قلب قط عسل عنب قطع"},{"type":"reinforce","text":"قال سالم: \"العلم عمل، العمل أمل\" قال كمال: \"العقل يكتب بالقلم، الطالب يتعلم بالعلم\" قال سالم: \"العلم عمل، العمل أمل\" قال كمال: \"العقل يكتب بالقلم، الطالب يتعلم بالعلم\" قال سالم: \"العلم\""},{"type":"words","text":"عقل قلم قال علم عمل عالم عين قلب قط عسل عنب قطع عقل قلم قال علم عمل عالم عين قلب قط عسل عنب قطع عقل قلم قال علم عمل عالم عين قلب قط عسل عنب قطع عقل قلم قال علم عمل عالم عين قلب قط عسل عنب قطع"},{"type":"sentences","text":"قال سالم: \"العلم عمل، العمل أمل\" قال كمال: \"العقل يكتب بالقلم، الطالب يتعلم بالعلم\" قال سالم: \"العلم عمل، العمل أمل\" قال كمال: \"العقل يكتب بالقلم، الطالب يتعلم بالعلم\" قال سالم: \"العلم\""},{"type":"review","generated":true}]},"7":{"id":"ar-beginner-07","language":"arabic","level":"beginner","order":7,"unit":"top-row","new_keys":["ه","ث"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-07.title","summary":"lesson.ar-beginner-07.summary","tip":"lesson.ar-beginner-07.tip","key_tips":{"ه":"key.ar.ه","ث":"key.ar.ث"}},"stages":[{"type":"introduce","text":"ه ه ث ث هث ثه هنا هناك سهم مهم ثلاث ثابت نبه ثمن شهب هبت مهم سهم هنا ثلاث"},{"type":"reinforce","text":"هنا ثلاث كتب، هناك قلم مهم قال كمال: \"العلم هنا أمل، العمل هنا مهم\" هنا ثلاث كتب، هناك قلم مهم قال كمال: \"العلم هنا أمل، العمل هنا مهم\" هنا ثلاث كتب، هناك قلم مهم قال كمال: \"العلم هنا أمل\""},{"type":"words","text":"ثلاث ثابت هنا هناك سهم مهم نبه ثمن شهب همس ثلاث ثابت هنا هناك سهم مهم نبه ثمن شهب همس ثلاث ثابت هنا هناك سهم مهم نبه ثمن شهب همس ثلاث ثابت هنا هناك سهم مهم نبه ثمن شهب همس ثلاث ثابت هنا"},{"type":"sentences","text":"هنا ثلاث كتب، هناك قلم مهم قال كمال: \"العلم هنا أمل، العمل هنا مهم\" هنا ثلاث كتب، هناك قلم مهم قال كمال: \"العلم هنا أمل، العمل هنا مهم\" هنا ثلاث كتب، هناك قلم مهم قال كمال: \"العلم هنا أمل\""},{"type":"review","generated":true}]},"8":{"id":"ar-beginner-08","language":"arabic","level":"beginner","order":8,"unit":"top-row","new_keys":["خ","ص"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-08.title","summary":"lesson.ar-beginner-08.summary","tip":"lesson.ar-beginner-08.tip","key_tips":{"خ":"key.ar.خ","ص":"key.ar.ص"}},"stages":[{"type":"introduce","text":"خ خ ص ص خص صخ خال صان صامت خاص مخلص خط نخل خمس قص صبي خلص صانع خال خط"},{"type":"reinforce","text":"خالي صانع مخلص، يكتب نص خاص بخط متقن قال خالي: \"العلم خمس خصال، العمل المخلص أمل\" خالي صانع مخلص، يكتب نص خاص بخط متقن قال خالي: \"العلم خمس خصال، العمل المخلص أمل\" خالي صانع مخلص"},{"type":"words","text":"صامت صان صانع خاص مخلص نص قص خال خط خمس نخل صامت صان صانع خاص مخلص نص قص خال خط خمس نخل صامت صان صانع خاص مخلص نص قص خال خط خمس نخل صامت صان صانع خاص مخلص نص قص خال خط خمس نخل صامت صان"},{"type":"sentences","text":"خالي صانع مخلص، يكتب نص خاص بخط متقن قال خالي: \"العلم خمس خصال، العمل المخلص أمل\" خالي صانع مخلص، يكتب نص خاص بخط متقن قال خالي: \"العلم خمس خصال، العمل المخلص أمل\" خالي صانع مخلص"},{"type":"review","generated":true}]},"9":{"id":"ar-beginner-09","language":"arabic","level":"beginner","order":9,"unit":"top-row","new_keys":["ح","ض"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-09.title","summary":"lesson.ar-beginner-09.summary","tip":"lesson.ar-beginner-09.tip","key_tips":{"ح":"key.ar.ح","ض":"key.ar.ض"}},"stages":[{"type":"introduce","text":"ح ح ض ض حض ضح حكم حق حليم صالح صحن ضحك ضابط بيض حلب حمل صباح لحم قمح ملح"},{"type":"reinforce","text":"ضحك صالح، صاح: \"الحق شمس، الحكم بالحق أصلح\" صاح حليم: \"العلم حق، الصاحب الصالح أمل\" ضحك صالح، صاح: \"الحق شمس، الحكم بالحق أصلح\" صاح حليم: \"العلم حق، الصاحب الصالح أمل\" ضحك صالح، صاح"},{"type":"words","text":"حكم حق حليم صالح صحن ضحك ضابط بيض حلب حمل صباح لحم حكم حق حليم صالح صحن ضحك ضابط بيض حلب حمل صباح لحم حكم حق حليم صالح صحن ضحك ضابط بيض حلب حمل صباح لحم حكم حق حليم صالح صحن ضحك ضابط بيض حلب حمل"},{"type":"sentences","text":"ضحك صالح، صاح: \"الحق شمس، الحكم بالحق أصلح\" صاح حليم: \"العلم حق، الصاحب الصالح أمل\" ضحك صالح، صاح: \"الحق شمس، الحكم بالحق أصلح\" صاح حليم: \"العلم حق، الصاحب الصالح أمل\" ضحك صالح، صاح"},{"type":"review","generated":true}]},"10":{"id":"ar-beginner-10","language":"arabic","level":"beginner","order":10,"unit":"top-row","new_keys":["ج","د","ذ"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-10.title","summary":"lesson.ar-beginner-10.summary","tip":"lesson.ar-beginner-10.tip","key_tips":{"ج":"key.ar.ج","د":"key.ar.د","ذ":"key.ar.ذ"}},"stages":[{"type":"introduce","text":"ج ج د د ذ ذ جد دج ذل جديد جميل جبل دليل دعا هذا ذلك ذكي ذهب جمل"},{"type":"reinforce","text":"هذا كتاب جديد، هذا قلم جميل قال جدي: \"النجاح دليل العمل، ذلك خلق جميل\" هذا كتاب جديد، هذا قلم جميل قال جدي: \"النجاح دليل العمل، ذلك خلق جميل\" هذا كتاب جديد، هذا قلم جميل قال جدي: \"النجاح\""},{"type":"words","text":"جديد جميل جبل جسد دليل دعا هذا هذه ذلك ذكي ذهب جمل جديد جميل جبل جسد دليل دعا هذا هذه ذلك ذكي ذهب جمل جديد جميل جبل جسد دليل دعا هذا هذه ذلك ذكي ذهب جمل جديد جميل جبل جسد دليل دعا هذا"},{"type":"sentences","text":"هذا كتاب جديد، هذا قلم جميل قال جدي: \"النجاح دليل العمل، ذلك خلق جميل\" هذا كتاب جديد، هذا قلم جميل قال جدي: \"النجاح دليل العمل، ذلك خلق جميل\" هذا كتاب جديد، هذا قلم جميل قال جدي: \"النجاح\""},{"type":"review","generated":true}]},"11":{"id":"ar-beginner-11","language":"arabic","level":"beginner","order":11,"unit":"top-row","new_keys":["غ","ف","إ"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-11.title","summary":"lesson.ar-beginner-11.summary","tip":"lesson.ar-beginner-11.tip","key_tips":{"غ":"key.ar.غ","ف":"key.ar.ف","إ":"key.ar.إ"}},"stages":[{"type":"introduce","text":"غ غ ف ف إ إ غف فغ غالي غاب فصل فهم فتح فعل إن إمام إيمان إتقان إحسان"},{"type":"reinforce","text":"إن الفهم أساس النجاح، قال إمام: \"افتح كتابك، تعلم بفهم، العلم غالي هنا\" إن الفهم أساس النجاح، قال إمام: \"افتح كتابك، تعلم بفهم، العلم غالي هنا\" إن الفهم أساس النجاح، قال إمام: \"افتح كتابك\""},{"type":"words","text":"غالي غاب فصل فهم فتح فعل إن إمام إيمان إتقان إحسان غالي غاب فصل فهم فتح فعل إن إمام إيمان إتقان إحسان غالي غاب فصل فهم فتح فعل إن إمام إيمان إتقان إحسان غالي غاب فصل فهم فتح فعل إن إمام إيمان"},{"type":"sentences","text":"إن الفهم أساس النجاح، قال إمام: \"افتح كتابك، تعلم بفهم، العلم غالي هنا\" إن الفهم أساس النجاح، قال إمام: \"افتح كتابك، تعلم بفهم، العلم غالي هنا\" إن الفهم أساس النجاح، قال إمام: \"افتح كتابك\""},{"type":"review","generated":true}]},"12":{"id":"ar-beginner-12","language":"arabic","level":"beginner","order":12,"unit":"bottom-row","new_keys":["ة","ر","لا"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-12.title","summary":"lesson.ar-beginner-12.summary","tip":"lesson.ar-beginner-12.tip","key_tips":{"ة":"key.ar.ة","ر":"key.ar.ر","لا":"key.ar.لا"}},"stages":[{"type":"introduce","text":"ة ة ر ر لا لا رة لار رسالة مدرسة رحمة رجل كبير صغير سار دار لا بلاد"},{"type":"reinforce","text":"قالت فاطمة: \"لا تمل من الدرس، العلم في المدرسة رسالة سامية\" سار الرجل في الدرب، شكر ربه قالت فاطمة: \"لا تمل من الدرس، العلم في المدرسة رسالة سامية\" سار الرجل في الدرب، شكر ربه قالت فاطمة"},{"type":"words","text":"رسالة مدرسة رحمة رجل كبير صغير سار دار لا بلاد سلام فترة شجرة رسالة مدرسة رحمة رجل كبير صغير سار دار لا بلاد سلام فترة شجرة رسالة مدرسة رحمة رجل كبير صغير سار دار لا بلاد سلام فترة شجرة"},{"type":"sentences","text":"قالت فاطمة: \"لا تمل من الدرس، العلم في المدرسة رسالة سامية\" سار الرجل في الدرب، شكر ربه قالت فاطمة: \"لا تمل من الدرس، العلم في المدرسة رسالة سامية\" سار الرجل في الدرب، شكر ربه قالت فاطمة"},{"type":"review","generated":true}]},"13":{"id":"ar-beginner-13","language":"arabic","level":"beginner","order":13,"unit":"bottom-row","new_keys":["و","ؤ"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-13.title","summary":"lesson.ar-beginner-13.summary","tip":"lesson.ar-beginner-13.tip","key_tips":{"و":"key.ar.و","ؤ":"key.ar.ؤ"}},"stages":[{"type":"introduce","text":"و و ؤ ؤ وؤ ؤو سؤال مؤمن مسؤول مؤتمر وعد ولد ورد وطن وقت نور قول يوم وصل"},{"type":"reinforce","text":"وصل الوفد في الوقت المحدد، وسأل الولد عن السؤال المهم قال مؤمن: \"الوطن غالي، ونحن نبنيه بالعمل\" وصل الوفد في الوقت المحدد، وسأل الولد عن السؤال المهم قال مؤمن: \"الوطن غالي، ونحن نبنيه بالعمل\""},{"type":"words","text":"سؤال مؤمن مسؤول مؤتمر وعد ولد ورد وطن وقت نور قول يوم وصل سؤال مؤمن مسؤول مؤتمر وعد ولد ورد وطن وقت نور قول يوم وصل سؤال مؤمن مسؤول مؤتمر وعد ولد ورد وطن وقت نور قول يوم وصل سؤال مؤمن مسؤول"},{"type":"sentences","text":"وصل الوفد في الوقت المحدد، وسأل الولد عن السؤال المهم قال مؤمن: \"الوطن غالي، ونحن نبنيه بالعمل\" وصل الوفد في الوقت المحدد، وسأل الولد عن السؤال المهم قال مؤمن: \"الوطن غالي، ونحن نبنيه بالعمل\""},{"type":"review","generated":true}]},"14":{"id":"ar-beginner-14","language":"arabic","level":"beginner","order":14,"unit":"bottom-row","new_keys":["ز","ء"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-14.title","summary":"lesson.ar-beginner-14.summary","tip":"lesson.ar-beginner-14.tip","key_tips":{"ز":"key.ar.ز","ء":"key.ar.ء"}},"stages":[{"type":"introduce","text":"ز ز ء ء زء ءز زمن زهور وزير فاز جزء سماء ماء هواء بناء رجاء دعاء جزاء"},{"type":"reinforce","text":"فاز المهندس في بناء المركز، ونال جزاء عمله قال الوزير: \"القراءة غذاء العقل، والزمن يمر سريعا\" فاز المهندس في بناء المركز، ونال جزاء عمله قال الوزير: \"القراءة غذاء العقل، والزمن يمر سريعا\""},{"type":"words","text":"زمن زهور وزير فاز جزء سماء ماء هواء بناء رجاء دعاء جزاء زمن زهور وزير فاز جزء سماء ماء هواء بناء رجاء دعاء جزاء زمن زهور وزير فاز جزء سماء ماء هواء بناء رجاء دعاء جزاء زمن زهور وزير فاز جزء"},{"type":"sentences","text":"فاز المهندس في بناء المركز، ونال جزاء عمله قال الوزير: \"القراءة غذاء العقل، والزمن يمر سريعا\" فاز المهندس في بناء المركز، ونال جزاء عمله قال الوزير: \"القراءة غذاء العقل، والزمن يمر سريعا\""},{"type":"review","generated":true}]},"15":{"id":"ar-beginner-15","language":"arabic","level":"beginner","order":15,"unit":"bottom-row","new_keys":["ظ","ئ"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-15.title","summary":"lesson.ar-beginner-15.summary","tip":"lesson.ar-beginner-15.tip","key_tips":{"ظ":"key.ar.ظ","ئ":"key.ar.ئ"}},"stages":[{"type":"introduce","text":"ظ ظ ئ ئ ظئ ئظ ظل ظهر ظفر عظيم نظام محفوظ رئيس فئة قائم دائم بيئة شاطئ"},{"type":"reinforce","text":"قال الرئيس: \"النظام العظيم يحفظ البيئة، والعمل الدائم يضمن الظفر\" جلسنا في ظل شجرة عند الشاطئ قال الرئيس: \"النظام العظيم يحفظ البيئة، والعمل الدائم يضمن الظفر\" جلسنا في ظل شجرة عند الشاطئ"},{"type":"words","text":"ظل ظهر ظفر عظيم نظام محفوظ رئيس فئة قائم دائم بيئة شاطئ ظل ظهر ظفر عظيم نظام محفوظ رئيس فئة قائم دائم بيئة شاطئ ظل ظهر ظفر عظيم نظام محفوظ رئيس فئة قائم دائم بيئة شاطئ ظل ظهر ظفر عظيم نظام"},{"type":"sentences","text":"قال الرئيس: \"النظام العظيم يحفظ البيئة، والعمل الدائم يضمن الظفر\" جلسنا في ظل شجرة عند الشاطئ قال الرئيس: \"النظام العظيم يحفظ البيئة، والعمل الدائم يضمن الظفر\" جلسنا في ظل شجرة عند الشاطئ"},{"type":"review","generated":true}]},"16":{"id":"ar-beginner-16","language":"arabic","level":"beginner","order":16,"unit":"bottom-row","new_keys":["ى","آ",".","؟"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-16.title","summary":"lesson.ar-beginner-16.summary","tip":"lesson.ar-beginner-16.tip","key_tips":{"ى":"key.ar.ى","آ":"key.ar.آ",".":"key.ar..","؟":"key.ar.؟"}},"stages":[{"type":"introduce","text":"ى ى آ آ . . ؟ ؟ على إلى حتى مستشفى آمن آمال قرآن آيات آخر الآن."},{"type":"reinforce","text":"سعى الطالب إلى النجاح وحصل على مراده. هل قرأت القرآن والآيات الكريمة؟ قال الأستاذ: \"الآن بدأ وقت العمل.\" سعى الطالب إلى النجاح وحصل على مراده. هل قرأت القرآن والآيات الكريمة؟ قال الأستاذ: \"الآن\""},{"type":"words","text":"على إلى حتى مستشفى آمن آمال قرآن آيات آخر الآن سعى هدى على إلى حتى مستشفى آمن آمال قرآن آيات آخر الآن سعى هدى على إلى حتى مستشفى آمن آمال قرآن آيات آخر الآن سعى هدى على إلى حتى مستشفى آمن آمال"},{"type":"sentences","text":"سعى الطالب إلى النجاح وحصل على مراده. هل قرأت القرآن والآيات الكريمة؟ قال الأستاذ: \"الآن بدأ وقت العمل.\" سعى الطالب إلى النجاح وحصل على مراده. هل قرأت القرآن والآيات الكريمة؟ قال الأستاذ: \"الآن\""},{"type":"review","generated":true}]},"17":{"id":"ar-beginner-17","language":"arabic","level":"beginner","order":17,"unit":"shift-symbols","new_keys":["لأ","لإ","لآ","؛"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-17.title","summary":"lesson.ar-beginner-17.summary","tip":"lesson.ar-beginner-17.tip","key_tips":{"لأ":"key.ar.لأ","لإ":"key.ar.لإ","لآ":"key.ar.لآ","؛":"key.ar.؛"}},"stages":[{"type":"introduce","text":"لأ لأ لإ لإ لآ لآ ؛ ؛ لأن لأجل لإنجاز لإتقان لآلئ للآباء هؤلاء؛"},{"type":"reinforce","text":"اجتهد الطالب لأجل النجاح؛ لأن العلم سلاح الأمم. سعى المعلم لإتقان درسه؛ فحصد ثمار جهده كاللآلئ الثمينة. اجتهد الطالب لأجل النجاح؛ لأن العلم سلاح الأمم. سعى المعلم لإتقان درسه؛ فحصد ثمار جهده كاللآلئ"},{"type":"words","text":"لأن لأجل لإنجاز لإتقان لآلئ للآباء هؤلاء لأمر لأمة لإسعاد لأن لأجل لإنجاز لإتقان لآلئ للآباء هؤلاء لأمر لأمة لإسعاد لأن لأجل لإنجاز لإتقان لآلئ للآباء هؤلاء لأمر لأمة لإسعاد لأن لأجل لإنجاز لإتقان"},{"type":"sentences","text":"اجتهد الطالب لأجل النجاح؛ لأن العلم سلاح الأمم. سعى المعلم لإتقان درسه؛ فحصد ثمار جهده كاللآلئ الثمينة. اجتهد الطالب لأجل النجاح؛ لأن العلم سلاح الأمم. سعى المعلم لإتقان درسه؛ فحصد ثمار جهده كاللآلئ"},{"type":"review","generated":true}]},"18":{"id":"ar-beginner-18","language":"arabic","level":"beginner","order":18,"unit":"numbers","new_keys":["0","1","2","3","4","5","6","7","8","9"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-18.title","summary":"lesson.ar-beginner-18.summary","tip":"lesson.ar-beginner-18.tip","key_tips":{"0":"key.ar.0","1":"key.ar.1","2":"key.ar.2","3":"key.ar.3","4":"key.ar.4","5":"key.ar.5","6":"key.ar.6","7":"key.ar.7","8":"key.ar.8","9":"key.ar.9"}},"stages":[{"type":"introduce","text":"1 2 3 4 5 6 7 8 9 0 10 20 30 50 100 2024 2026 1985 350 480 75"},{"type":"reinforce","text":"ولد الكاتب عام 1985 في دمشق. تخرج 250 طالبا عام 2024؛ وحصل 45 منهم على تقدير ممتاز بنسبة 98 في المئة. هاتف المكتب هو 0123456789 وسعر الكتاب 35 ريالا. في عام 2026 حقق الفريق 10 انتصارات متتالية."},{"type":"words","text":"10 25 50 100 250 500 1000 1985 2024 2026 98 45 35 12 10 25 50 100 250 500 1000 1985 2024 2026 98 45 35 12 10 25 50 100 250 500 1000 1985 2024 2026 98 45 35 12 10 25 50 100 250 500 1000 1985"},{"type":"sentences","text":"ولد الكاتب عام 1985 في دمشق. تخرج 250 طالبا عام 2024؛ وحصل 45 منهم على تقدير ممتاز بنسبة 98 في المئة. هاتف المكتب هو 0123456789 وسعر الكتاب 35 ريالا. في عام 2026 حقق الفريق 10 انتصارات متتالية."},{"type":"review","generated":true}]},"19":{"id":"ar-beginner-19","language":"arabic","level":"beginner","order":19,"unit":"review","new_keys":[],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.ar-beginner-19.title","summary":"lesson.ar-beginner-19.summary","tip":"lesson.ar-beginner-19.tip","key_tips":{}},"stages":[{"type":"introduce","text":"أ ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي ة ى ء 1 2 3 4 5 6"},{"type":"reinforce","text":"إن القراءة والكتابة باللمس مهارة عظيمة؛ فهي توفر الوقت وتفتح آفاق العلم والمعرفة. قال الأستاذ: \"من سار على الدرب وصل، والصبر مفتاح النجاح.\" في عام 2026 أنجزنا 100 تمرين بدقة 99 في المئة."},{"type":"words","text":"كتاب قلم مدرسة علم عمل نجاح وقت فكر صبر صدق أمانة إخلاص سلام أمل نور شمس سماء أرض ماء هواء وطن أمة مجد حضارة تاريخ لغة بيان بلاغة أدب فضل نبل خلق همة عزم إتقان توفيق فوز ظفر جائزة وسام"},{"type":"sentences","text":"إن القراءة والكتابة باللمس مهارة عظيمة؛ فهي توفر الوقت وتفتح آفاق العلم والمعرفة. قال الأستاذ: \"من سار على الدرب وصل، والصبر مفتاح النجاح.\" في عام 2026 أنجزنا 100 تمرين بدقة 99 في المئة."},{"type":"review","generated":true}]}},"english":{"0":{"id":"en-beginner-00","language":"english","level":"beginner","order":0,"unit":"intro","new_keys":[],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-00.title","summary":"lesson.en-beginner-00.summary","tip":"lesson.en-beginner-00.tip","key_tips":{}},"stages":[{"type":"introduce","text":"f j f j ff jj f f j j fj jf ff jj fj jf f j f j ff jj f f j j fj jf"},{"type":"reinforce","text":"f j f j ff jj f f j j fj jf ff jj fj jf f j f j ff jj f f j j fj jf ff jj fj jf f j f j ff jj f f j j fj jf ff jj fj jf f j f j ff jj f f j j fj jf ff jj fj jf"},{"type":"review","generated":true}]},"1":{"id":"en-beginner-01","language":"english","level":"beginner","order":1,"unit":"home-row","new_keys":["f","j"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-01.title","summary":"lesson.en-beginner-01.summary","tip":"lesson.en-beginner-01.tip","key_tips":{"f":"key.en.f","j":"key.en.j"}},"stages":[{"type":"introduce","text":"f j f j ff jj f f j j fj jf ff jj fj jf f j f j ff jj f f j j fj jf ff jj"},{"type":"reinforce","text":"f j f j ff jj f f j j fj jf ff jj fj jf f j f j ff jj f f j j fj jf ff jj fj jf f j f j ff jj f f j j fj jf ff jj fj jf f j f j ff jj f f j j fj jf ff jj fj jf"},{"type":"review","generated":true}]},"2":{"id":"en-beginner-02","language":"english","level":"beginner","order":2,"unit":"home-row","new_keys":["d","k"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-02.title","summary":"lesson.en-beginner-02.summary","tip":"lesson.en-beginner-02.tip","key_tips":{"d":"key.en.d","k":"key.en.k"}},"stages":[{"type":"introduce","text":"d k d k dd kk d d k k dk kd fd jk df kj kf jd dd kk dk kd fd jk df kj"},{"type":"reinforce","text":"dk kd fd jk df kj kf jd dd kk dk kd fd jk df kj d k d k dd kk d d k k dk kd fd jk df kj kf jd dd kk dk kd fd jk df kj d k d k dd kk d d k k dk kd fd jk df kj kf jd"},{"type":"review","generated":true}]},"3":{"id":"en-beginner-03","language":"english","level":"beginner","order":3,"unit":"home-row","new_keys":["s","l"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-03.title","summary":"lesson.en-beginner-03.summary","tip":"lesson.en-beginner-03.tip","key_tips":{"s":"key.en.s","l":"key.en.l"}},"stages":[{"type":"introduce","text":"s l s l ss ll s s l l sl ls fs jl sf lj ks ld sk dl sl ls fs jl sf lj"},{"type":"reinforce","text":"sl ls fs jl sf lj ks ld sk dl sl ls fs jl sf lj s l s l ss ll s s l l sl ls fs jl sf lj ks ld sk dl sl ls fs jl sf lj s l s l ss ll s s l l sl ls fs jl sf lj ks ld sk dl"},{"type":"review","generated":true}]},"4":{"id":"en-beginner-04","language":"english","level":"beginner","order":4,"unit":"home-row","new_keys":["a",";"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-04.title","summary":"lesson.en-beginner-04.summary","tip":"lesson.en-beginner-04.tip","key_tips":{"a":"key.en.a",";":"key.en.;"}},"stages":[{"type":"introduce","text":"a ; a ; aa ;; as ask all fall lad sad dad flask salad adds alas fall; ask;"},{"type":"reinforce","text":"ask dad; fall as a lad; all sad lads; a flask; a salad; ask all lads; alas a sad fall; dad adds a flask; ask dad; fall as a lad; all sad lads; a flask; a salad; ask all lads; alas;"},{"type":"words","text":"all ask fall lad sad dad flask salad alas adds all ask fall lad sad dad flask salad alas adds all ask fall lad sad dad flask salad alas adds all ask fall lad sad dad flask salad alas adds"},{"type":"sentences","text":"ask dad; fall as a lad; all sad lads; a flask; a salad; ask all lads; alas a sad fall; dad adds a flask; ask dad; fall as a lad; all sad lads; a flask; a salad; ask all lads; alas;"},{"type":"review","generated":true}]},"5":{"id":"en-beginner-05","language":"english","level":"beginner","order":5,"unit":"home-row","new_keys":["g","h"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-05.title","summary":"lesson.en-beginner-05.summary","tip":"lesson.en-beginner-05.tip","key_tips":{"g":"key.en.g","h":"key.en.h"}},"stages":[{"type":"introduce","text":"g h g h gg hh glad half shall flag dash flash hash hall glass gas had has"},{"type":"reinforce","text":"glad dad had a flash; half a glass shall fall; dash as a flag shall flash; had a glad half; shall a lad dash; glad dad had a flash; half a glass shall fall; dash as a flag shall flash;"},{"type":"words","text":"glad half shall flag dash flash hash hall glass gas had has glad half shall flag dash flash hash hall glass gas had has glad half shall flag dash flash hash hall glass gas had has glad half"},{"type":"sentences","text":"glad dad had a flash; half a glass shall fall; dash as a flag shall flash; had a glad half; shall a lad dash; glad dad had a flash; half a glass shall fall; dash as a flag shall flash;"},{"type":"review","generated":true}]},"6":{"id":"en-beginner-06","language":"english","level":"beginner","order":6,"unit":"top-row","new_keys":["t","y"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-06.title","summary":"lesson.en-beginner-06.summary","tip":"lesson.en-beginner-06.tip","key_tips":{"t":"key.en.t","y":"key.en.y"}},"stages":[{"type":"introduce","text":"t y t y tt yy that stay day fast task tall hat hay say lay flat last lady"},{"type":"reinforce","text":"that tall lady had that fast task; say that a day stays flat; a lady had a hat; stay at that hall; a staff had that task; that tall lady had that fast task; say that a day stays flat; stay;"},{"type":"words","text":"that stay day fast task tall hat hay say lay flat last lady that stay day fast task tall hat hay say lay flat last lady that stay day fast task tall hat hay say lay flat last lady that stay"},{"type":"sentences","text":"that tall lady had that fast task; say that a day stays flat; a lady had a hat; stay at that hall; a staff had that task; that tall lady had that fast task; say that a day stays flat; stay;"},{"type":"review","generated":true}]},"7":{"id":"en-beginner-07","language":"english","level":"beginner","order":7,"unit":"top-row","new_keys":["r","u"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-07.title","summary":"lesson.en-beginner-07.summary","tip":"lesson.en-beginner-07.tip","key_tips":{"r":"key.en.r","u":"key.en.u"}},"stages":[{"type":"introduce","text":"r u r u rr uu art star hard yard hurt dust trust rush start dark shut rust"},{"type":"reinforce","text":"start that dark art; a star had a ray; trust that hard task; dark dust had a rust; start that dark art; a star had a ray; trust that hard task; dark dust had a rust; start that dark art;"},{"type":"words","text":"art star hard yard hurt dust trust rush start dark shut rust art star hard yard hurt dust trust rush start dark shut rust art star hard yard hurt dust trust rush start dark shut rust art star"},{"type":"sentences","text":"start that dark art; a star had a ray; trust that hard task; dark dust had a rust; start that dark art; a star had a ray; trust that hard task; dark dust had a rust; start that dark art;"},{"type":"review","generated":true}]},"8":{"id":"en-beginner-08","language":"english","level":"beginner","order":8,"unit":"top-row","new_keys":["e","i"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-08.title","summary":"lesson.en-beginner-08.summary","tip":"lesson.en-beginner-08.tip","key_tips":{"e":"key.en.e","i":"key.en.i"}},"stages":[{"type":"introduce","text":"e i e i ee ii life like fire safe desk tree feel hear here real rest sure"},{"type":"reinforce","text":"rest here; feel right; a light side is real; hear that free life; feel that little tree; rest here; feel right; a light side is real; hear that free life; feel that little tree; rest here;"},{"type":"words","text":"life like fire safe desk tree feel hear here real rest sure life like fire safe desk tree feel hear here real rest sure life like fire safe desk tree feel hear here real rest sure life like fire"},{"type":"sentences","text":"rest here; feel right; a light side is real; hear that free life; feel that little tree; rest here; feel right; a light side is real; hear that free life; feel that little tree; rest here;"},{"type":"review","generated":true}]},"9":{"id":"en-beginner-09","language":"english","level":"beginner","order":9,"unit":"top-row","new_keys":["w","o"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-09.title","summary":"lesson.en-beginner-09.summary","tip":"lesson.en-beginner-09.tip","key_tips":{"w":"key.en.w","o":"key.en.o"}},"stages":[{"type":"introduce","text":"w o w o ww oo word work flow show slow grow look good wood food door floor"},{"type":"reinforce","text":"good work will show today; follow that slow flow; write a good word; look at that wood door; good work will show today; follow that slow flow; write a good word; look at that wood door;"},{"type":"words","text":"word work flow show slow grow look good wood food door floor word work flow show slow grow look good wood food door floor word work flow show slow grow look good wood food door floor word work"},{"type":"sentences","text":"good work will show today; follow that slow flow; write a good word; look at that wood door; good work will show today; follow that slow flow; write a good word; look at that wood door;"},{"type":"review","generated":true}]},"10":{"id":"en-beginner-10","language":"english","level":"beginner","order":10,"unit":"top-row","new_keys":["q","p"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-10.title","summary":"lesson.en-beginner-10.summary","tip":"lesson.en-beginner-10.tip","key_tips":{"q":"key.en.q","p":"key.en.p"}},"stages":[{"type":"introduce","text":"q p q p qq pp quit quiet quote help part play drop keep step stop post path"},{"type":"reinforce","text":"help keep that path quiet; stop at that post; play a part with hope; a deep step will help; help keep that path quiet; stop at that post; play a part with hope; a deep step will help;"},{"type":"words","text":"quit quiet quote help part play drop keep step stop post path quit quiet quote help part play drop keep step stop post path quit quiet quote help part play drop keep step stop post path quit"},{"type":"sentences","text":"help keep that path quiet; stop at that post; play a part with hope; a deep step will help; help keep that path quiet; stop at that post; play a part with hope; a deep step will help;"},{"type":"review","generated":true}]},"11":{"id":"en-beginner-11","language":"english","level":"beginner","order":11,"unit":"bottom-row","new_keys":["v","m"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-11.title","summary":"lesson.en-beginner-11.summary","tip":"lesson.en-beginner-11.tip","key_tips":{"v":"key.en.v","m":"key.en.m"}},"stages":[{"type":"introduce","text":"v m v m vv mm move view more make time home must seem same small team give"},{"type":"reinforce","text":"stay home with more hope; make a good move today; more view from home; must help the team; stay home with more hope; make a good move today; more view from home; must help the team;"},{"type":"words","text":"move view more make time home must seem same small team give move view more make time home must seem same small team give move view more make time home must seem same small team give move"},{"type":"sentences","text":"stay home with more hope; make a good move today; more view from home; must help the team; stay home with more hope; make a good move today; more view from home; must help the team;"},{"type":"review","generated":true}]},"12":{"id":"en-beginner-12","language":"english","level":"beginner","order":12,"unit":"bottom-row","new_keys":["c",","],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-12.title","summary":"lesson.en-beginner-12.summary","tip":"lesson.en-beginner-12.tip","key_tips":{"c":"key.en.c",",":"key.en.,"}},"stages":[{"type":"introduce","text":"c , c , cc ,, call city fact cool cold care clear close clock card case"},{"type":"reinforce","text":"call a doctor, take care, see that clear view; keep cool, stay close, make time; call a doctor, take care, see that clear view; keep cool, stay close, make time; call a doctor, take care;"},{"type":"words","text":"call city fact cool cold care clear close clock card case call city fact cool cold care clear close clock card case call city fact cool cold care clear close clock card case call city fact"},{"type":"sentences","text":"call a doctor, take care, see that clear view; keep cool, stay close, make time; call a doctor, take care, see that clear view; keep cool, stay close, make time; call a doctor, take care;"},{"type":"review","generated":true}]},"13":{"id":"en-beginner-13","language":"english","level":"beginner","order":13,"unit":"bottom-row","new_keys":["z","n"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-13.title","summary":"lesson.en-beginner-13.summary","tip":"lesson.en-beginner-13.tip","key_tips":{"z":"key.en.z","n":"key.en.n"}},"stages":[{"type":"introduce","text":"z n z n zz nn zone size zero zen zinc and new open man sun run fine nine"},{"type":"reinforce","text":"a new zone is open now, and nine men run in the sun; zero size is fine; a new zone is open now, and nine men run in the sun; zero size is fine; a new zone is open now, and nine men run;"},{"type":"words","text":"zone size zero zen zinc and new open man sun run fine nine zone size zero zen zinc and new open man sun run fine nine zone size zero zen zinc and new open man sun run fine nine zone size"},{"type":"sentences","text":"a new zone is open now, and nine men run in the sun; zero size is fine; a new zone is open now, and nine men run in the sun; zero size is fine; a new zone is open now, and nine men run;"},{"type":"review","generated":true}]},"14":{"id":"en-beginner-14","language":"english","level":"beginner","order":14,"unit":"bottom-row","new_keys":["x","b"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-14.title","summary":"lesson.en-beginner-14.summary","tip":"lesson.en-beginner-14.tip","key_tips":{"x":"key.en.x","b":"key.en.b"}},"stages":[{"type":"introduce","text":"x b x b xx bb text box exam next best boat back book busy baby fix mix six"},{"type":"reinforce","text":"open that box next, read the best text, and take the book back; be busy on the exam; open that box next, read the best text, and take the book back; be busy on the exam; open that box;"},{"type":"words","text":"text box exam next best boat back book busy baby fix mix six text box exam next best boat back book busy baby fix mix six text box exam next best boat back book busy baby fix mix six text"},{"type":"sentences","text":"open that box next, read the best text, and take the book back; be busy on the exam; open that box next, read the best text, and take the book back; be busy on the exam; open that box;"},{"type":"review","generated":true}]},"15":{"id":"en-beginner-15","language":"english","level":"beginner","order":15,"unit":"bottom-row","new_keys":[".","/"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-15.title","summary":"lesson.en-beginner-15.summary","tip":"lesson.en-beginner-15.tip","key_tips":{".":"key.en..","/":"key.en./"}},"stages":[{"type":"introduce","text":". / . / .. // a/b c/d w/o and/or yes. no. good. fine. new. open. next. best."},{"type":"reinforce","text":"open that new box next. read the best text, and take the cool book back. look at the clear view. open that new box next. read the best text, and take the cool book back. look at the view."},{"type":"words","text":"yes. no. good. fine. new. open. next. best. home. work. life. time. read. look. page. book. yes. no. good. fine. new. open. next. best. home. work. life. time. read. look. page. book."},{"type":"sentences","text":"open that new box next. read the best text, and take the cool book back. look at the clear view. open that new box next. read the best text, and take the cool book back. look at the view."},{"type":"review","generated":true}]},"16":{"id":"en-beginner-16","language":"english","level":"beginner","order":16,"unit":"shift-symbols","new_keys":["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","'"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-16.title","summary":"lesson.en-beginner-16.summary","tip":"lesson.en-beginner-16.tip","key_tips":{"A":"key.en.A","'":"key.en.'"}},"stages":[{"type":"introduce","text":"A B C D E F G H I J K L M N O P Q R S T U V W X Y Z ' it's don't we're"},{"type":"reinforce","text":"It's time to start. Don't look at the keyboard, and we're going to succeed. Alice and Bob met in London. It's time to start. Don't look at the keyboard, and we're going to succeed. Great."},{"type":"words","text":"London Paris Rome Tokyo America Alice Bob Carol David Emma It's Don't We're London Paris Rome Tokyo America Alice Bob Carol David Emma It's Don't We're London Paris Rome Tokyo America Alice"},{"type":"sentences","text":"It's time to start. Don't look at the keyboard, and we're going to succeed. Alice and Bob met in London. It's time to start. Don't look at the keyboard, and we're going to succeed. Great."},{"type":"review","generated":true}]},"17":{"id":"en-beginner-17","language":"english","level":"beginner","order":17,"unit":"shift-symbols","new_keys":["?","!",":","\"","-"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-17.title","summary":"lesson.en-beginner-17.summary","tip":"lesson.en-beginner-17.tip","key_tips":{"?":"key.en.?","!":"key.en.!",":":"key.en.:","\"":"key.en.\"","-":"key.en.-"}},"stages":[{"type":"introduce","text":"? ! : \" - ? ! : \" - Why? Well! Note: \"Hello\" pre-test high-speed quick-fire"},{"type":"reinforce","text":"He said: \"Are you ready?\" Yes, absolutely! Work hard, stay focused, and do well-planned tasks. He said: \"Are you ready?\" Yes, absolutely! Work hard, stay focused, and do well-planned tasks."},{"type":"words","text":"Why? How? Yes! Stop! \"Good\" \"Great\" \"Start\" \"Done\" well-known self-made full-time part-time Why? How? Yes! Stop! \"Good\" \"Great\" \"Start\" \"Done\" well-known self-made full-time part-time"},{"type":"sentences","text":"He said: \"Are you ready?\" Yes, absolutely! Work hard, stay focused, and do well-planned tasks. He said: \"Are you ready?\" Yes, absolutely! Work hard, stay focused, and do well-planned tasks."},{"type":"review","generated":true}]},"18":{"id":"en-beginner-18","language":"english","level":"beginner","order":18,"unit":"numbers","new_keys":["1","2","3","4","5","6","7","8","9","0"],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-18.title","summary":"lesson.en-beginner-18.summary","tip":"lesson.en-beginner-18.tip","key_tips":{"0":"key.en.0","1":"key.en.1","2":"key.en.2","3":"key.en.3","4":"key.en.4","5":"key.en.5","6":"key.en.6","7":"key.en.7","8":"key.en.8","9":"key.en.9"}},"stages":[{"type":"introduce","text":"1 2 3 4 5 6 7 8 9 0 10 20 30 50 100 2024 2026 1985 350 480 75 99"},{"type":"reinforce","text":"In 2026, over 150 students graduated with a 98 percent pass rate. The price of the book was 35 pounds, and call 0123456789. In 2026, over 150 students graduated with a 98 percent pass rate."},{"type":"words","text":"10 25 50 100 250 500 1000 1985 2024 2026 98 45 35 12 10 25 50 100 250 500 1000 1985 2024 2026 98 45 35 12 10 25 50 100 250 500 1000 1985 2024 2026 98 45 35 12 10 25 50 100 250 500"},{"type":"sentences","text":"In 2026, over 150 students graduated with a 98 percent pass rate. The price of the book was 35 pounds, and call 0123456789. In 2026, over 150 students graduated with a 98 percent pass rate."},{"type":"review","generated":true}]},"19":{"id":"en-beginner-19","language":"english","level":"beginner","order":19,"unit":"review","new_keys":[],"goal":{"accuracy":95,"wpm":null},"i18n":{"title":"lesson.en-beginner-19.title","summary":"lesson.en-beginner-19.summary","tip":"lesson.en-beginner-19.tip","key_tips":{}},"stages":[{"type":"introduce","text":"a b c d e f g h i j k l m n o p q r s t u v w x y z 1 2 3 4 5 6 7 8 9 0"},{"type":"reinforce","text":"Touch typing is a valuable lifelong skill; it saves time and boosts your productivity. Practice every single day with focus and steady rhythm. You are now well-prepared for the level test!"},{"type":"words","text":"keyboard screen finger posture accuracy speed practice rhythm memory focus steady confidence patience progress success review mastery challenge triumph keyboard screen finger posture"},{"type":"sentences","text":"Touch typing is a valuable lifelong skill; it saves time and boosts your productivity. Practice every single day with focus and steady rhythm. You are now well-prepared for the level test!"},{"type":"review","generated":true}]}}},"tests":{"arabic":{"id":"ar-beginner-test","language":"arabic","level":"beginner","type":"level-test","text":"إن إتقان الطباعة باللمس يمنحك سرعة ودقة فائقة؛ فهو يوفر الوقت والجهد في كتابة النصوص والرسائل الرسمية. جلس الطالب في المكتبة يقرأ كتابا مفيدا عن تاريخ الأمة وحضارتها العريقة. قال الأستاذ لتلاميذه: \"من جد وجد، ومن سار على الدرب القويم وصل إلى مبتغاه العالي.\" في عام 2026 حقق مركز التدريب نجاحا باهرا؛ حيث تخرج 150 متدربا بنسبة نجاح بلغت 98 في المئة. هل أنت مستعد لخوض المرحلة القادمة بثقة واقتدار؟ حافظ على هدوئك وواصل التدريب المستمر كل يوم."},"english":{"id":"en-beginner-test","language":"english","level":"beginner","type":"level-test","text":"Mastering touch typing gives you both speed and accuracy. It saves valuable time and energy when writing reports, emails, and code. The student sat quietly at the desk, reading an inspiring guide about ancient and modern history. The teacher told the class: \"Practice with patience, and you will achieve your highest goals.\" In the year 2026, our training centre helped over 150 learners reach a 98 percent accuracy rate. Are you ready to take the next challenge with confidence? Keep your calm posture and continue your daily practice!"}}};
 
-const ARABIC_TESTS = {
-  1: "كل كلنا كلكم كما كان كلام تكلم اتكلم كلا كل كما تماما شمل اشمل تمشينا لكننا سال سلت سمت نسيا نسيم المس السم مات شتان لبيك لسان لسانكم السنتكم ملك الملك المال لام نسم شم شما شممتما شممتم شمت الشام الشيم شم شكل شكلان شكلي اشكالكم طالب طالب طلب طلبكم بلاط طبل طب طبل طب طلب الطبيب الطالب الطبل الطالب الطبيب اشكالكم شكا شلل بلل كلل ملل سنم نسم تلاتليا تليتما تلتم كل اكل المال الكل الطالب البطل الطالب البطل بط البط بطتان طن اطنان طنان شط شط شط طش طش سط لام نسم تماما اشمل تكلمنا كتمتما تماما تكلمنا كتمتما تماما كان كمش سمك سكب سمسم شمس سمن بنيت البيت ابتسم سالم تسلمت اللبن شكيا لنا لما نما سالم شمسنا لنا كلنا ايامنا اكلنا اناملنا شيبا شبابا يشيبا سنا اسماكا سمكات سط يط طي بط طب بط كطبيب طماطم طلب طلبكم بلاط بلاطكم طبيبان مك سش مك سش بيت بيتمكما بيتنا بيتكم بنت بنات بتنكما البنت البنات بنتنا بستان باب بابان كانا امكاننا لكننا كمالياتنا اتيتما تماما شمسكما سينما سلمنا يتيما اسبانيا لبيتكما لبيتنا املنا ملينا اتنمك انتم لبيشس تبيت نبيت التب الني المس سمكتكما اسماك بات باتا لسان لسانكم السنتكم شكل شكلان شكلي اشكالي اشكالكم كتم كتما كتمتم اكتم اكتمن اكتمي الكتم لبيتكما لبيتنا املنا ميلنا ليتكما طبيب طالب طلب بلاط المس شتان لبيك نسيا تماما اشمل تمشينا لكننا سال سلت سمت نسيا نسيم المس السم مات شتان لبيك لسان لسانكم السنتكم ملك الملك المال لام نسم شم شما شممتما شممتم شمت الشام الشيم شم شكل شكلان شكلي اشكالكم الطالب البطل بط البط بطتان طن اطنان طنان شط شط شط طش طش سط لام نسم تماما اشمل تكلمنا كتمتما تماما تكلمنا كتمتما تماما كان كمش سمك سكب سمسم شمس سمن بنيت البيت ابتسم سالم تسلمت اللبن شكيا لنا لما نما سالم شمسنا لنا كلنا ايامنا اكلنا اناملنا شيبا شبابا يشيبا سنا اسماكا سمكات سط يط طي بط طب بط كطبيب طماطم طلب طلبكم بلاط بلاطكم طبيبان مك سش مك سش بيت بيتمكما بيتنا بيتكم بنت بنات بتنكما البنت البنات بنتنا بستان باب بابان كانا امكاننا لكننا كمالياتنا اتيتما تماما شمسكما سينما سلمنا يتيما اسبانيا لبيتكما لبيتنا املنا ملينا انتم تبيت نبيت التب الني المس سمكتكما اسماك بات باتا لسان لسانكم السنتكم شكل شكلان شكلي اشكالي اشكالكم كتم كتما كتمتم اكتم اكتمن اكتمي الكتم لبيتكما لبيتنا املنا ميلنا ليتكما طبيب طالب طلب بلاط المس شتان لبيك نسيا تماما اشمل تمشينا لكننا سال سلت سمت نسيا نسيم المس السم مات",
-  2: "طالب اشكالكم لام نسم تاما الشيم شكل شكيا كتمت شسيب للأ ط ك م ن ت ا يكتب كمال للناس تسكن يسكن سكب كلنا الشاب طالب كاتب كمنتا شسيبل تنمك بيسش بنيت تشبك سميت كسيت سلم السكان شالت سالت مسكت السمك كابل الكتاب نكش تاب كابل جاع جاعت عاجي علمه علمي بشعة بيان سيان نبات عابه ملك امان مكان كمان كشك سما الكتاب السيل نكش تاب جشع عقل عف اعتقل عام غابة عبيبة عابت اتقلاه علق جاع غفلت الغياب الغيظ غاب غلب غالب غفل غسان غنت مغنى الف قال قبل اقبلت بصق باصق شفت قبل اقبلا فاق فاقت حلاق بق بقل باق الباقي قال قالت الفات اقبل الصفقة القمم سينا المنيا منال سليمان سينيما الشباب ملك الشمال لمتك يا نبيل سالم لبس الكتاب سالم ماسك الكتاب يكتب كمال للناس تسكن منال بيتكم السبت يوم مشمس كل من المشمش يا منير تشرب سناء الماء شكيب من سيناء نبيل لم ينم مساء اليوم أنت وأنا لسنا من السماء لست آمل أن أكن ملكا أنت تأتينا كل شتاء سلمتم يا شباب كتب سليمان كتابا للشباب لم يشمل الكتاب كل ما كتبت التمس كامل أن يتكلم باسم سكان سينا كتب الملك كاتب يكتب في كل فن ومجال ويسعى لنشر العلم والمعرفة بين الناس في كل مكان وزمان لأن الكتابة وسيلة التفاهم الأولى وأداة حفظ التراث الفكري والإنساني عبر العصور والقرون وإن الطالب المجتهد يثابر في دراسته ويستثمر وقته الثمين في تحصيل العلوم النافعة واكتساب المهارات العملية التي تفتح أمامه أبواب المستقبل الواعد وتجعله قادرا على خدمة وطنه ومجتمعه بكل كفاءة وإخلاص وتفان وإن الطباعة باللمس تمكن الإنسان من تحويل أفكاره ومشاعره إلى نصوص مكتوبة بسرعة ودقة بالغة مما يوفر الوقت والجهد ويرفع مستوى الإنتاجية في مختلف ميادين العمل الحديثة حيث أصبحت التقنية الرقمية جزءا لا يتجزأ من حياتنا اليومية وسبيلا لتحقيق التقدم والازدهار والرفعة في سائر شؤون الحياة",
-  3: "ليس هناك وسيلة أجدى في بناء فهم متبادل بين الأب والمعلم حول التلميذ من الاجتماعات الشخصية ففي هذه الاجتماعات يمكننا التعاون بشكل أحسن وتبادل المعلومات والاقتراحات في حرية وصراحة ومعرفة مراحل نمو التلميذ وحاجاته الانفعالية فالآباء يعرفون أبناءهم من حيث حاجاتهم المادية كنوع الأكل والقراءة وسماع الراديو ومعاملة الناس واللعب والنوم ولكنهم يعرفون بذلك جانبا واحدا من حياتهم وبزيارتهم للمدرسة واجتماعهم بالمعلمين يعرفون الجانب الآخر حين يلعبون كعضو في مجتمع أو حين يعملون معه أو يتشاجرون أو يفكرون وعلى الجملة حين يعيشون في المجتمع والآباء يعيشون مع أبنائهم في أوقات الشدة والرخاء والضعف والحاجة وتحقيق الأماني والمعلم لا يراهم في هذه الحالات المعيشية المتغيرة التي تؤثر تأثيرا كبيرا في تشكيل عواطف التلميذ واتجاهاته نحو العالم الخارجي واجتماعات الآباء والمعلمين اجتماعات شخصية ودراسة المعلم عن كثب يسد النقص عند الطرفين في معرفة كافة النواحي لتكوين صورة واضحة للتلميذ ولذلك يجب أن ينشأ في كل مدرسة نظام متكامل للتوجيه والإرشاد ويهدف هذا النظام بالفصل إلى دراسة التلميذ دراسة فردية من جميع نواحي حياته في سلوكه الاجتماعي وشخصيته ومستواه الدراسي بوجه عام ومستوى تحصيله في كل مادة على حدة فتعرف نواحي قوته وضعفه ونواحي النقص والكمال فيه وعلى ضوء ذلك ترسم الخطة لتقويته أو شحذ همته وتشجيعه ومما لا شك فيه أن المعرفة الإنسانية تتجدد باستمرار وتتطلب منا مواكبة سريعة لكل جديد والتدريب المستمر على استخدام الأدوات الرقمية الحديثة التي تسهل اكتساب المعارف وتطوير القدرات الذهنية والفكرية فالإنسان الذي يتعلم مهارة جديدة كل يوم يكتسب ثقة أكبر بنفسه ويصبح أكثر قدرة على مواجهة تحديات العصر والتفوق في مجاله المهني والأكاديمي بإتقان وإبداع لا نظير له",
-  4: "تمثيلية اسبوعية رياضية عامة عظمى أظنكم لاحظت تحظي هجوم مطلوب طلبوا الجز هز ولع ولف فول طكوع طواف هزم أوسط اهلكوا كتابة سبعة هزمكن حملوا هول كهول مخترعة حدة كلى مرة رابعة عابرة مخترعة عروسة عربة الكبرى الصغرى اربعاء نؤكد يرى إن بناء المجتمعات المتقدمة يقوم على ركيزتين أساسيتين هما التعليم الراسخ والعمل الجاد المخلص فالأمم لا تنهض بالأماني المجردة وإنما تنهض بسواعد أبنائها المخلصين الذين يبذلون الغالي والنفيس في سبيل رفعة أوطانهم وإعلاء شأنها بين الأمم وقد أثبت التاريخ عبر شواهده الكثيرة أن الاستثمار في رأس المال البشري هو أعظم استثمار يمكن أن تحققه أي دولة تسعى إلى الريادة والمستقبل المشرق وإن التعليم لا يقتصر على تلقين المعارف وحفظ النظريات بل يتعداه إلى صقل المهارات وتنمية التفكير النقدي وتوسيع آفاق الخيال والإبداع لدى الأجيال الصاعدة وتعتبر مهارة الطباعة السريعة والدقيقة إحدى أهم المهارات الأساسية في عصرنا الحاضر إذ تمكن الكاتب والموظف والباحث من توثيق أفكاره وتحليل بياناته وصياغة أبحاثه بسرعة فائقة دون تشتت ذهني أو إرهاق جسدي مما يمنحه ميزة تنافسية كبرى في سوق العمل العالمي الذي يتسم بالسرعة والمنافسة الشديدة ولذا فإن التدريب اليومي المنظم والتكرار الهادف هو السبيل الأوحد لاكتساب السرعة المطلوبة والوصول إلى الإتقان الكامل حيث تصبح الأصابع كأنها تعزف على لوحة المفاتيح بتناسق تام وانسجام مطلق مع ما يدور في العقل من أفكار ورؤى خلاقة تبني الحاضر وتستشرف المستقبل بكل ثقة واقتدار وعزيمة لا تلين",
-  5: "الآَمِنِينَ الآلَاتِ الآلَةُ هَزَمَكُنَّ الزَّمَانُ زَمَلَ لَزِمَ الزَّمِيلُ هَزَمَ هَزَمَهُ هَزَمَهُمْ زَفَّ جُرْمٌ مِزَاجٌ جَزَّ الآَمِنِينَ الآسْيَوِيُّونَ الآلَاتِ الآلَةِ نُؤَكِّدُ سُؤَالٌ مُؤَشِّرٌ المُؤَدِّي سُؤَالٌ بُؤْسٌ لُؤْلُؤٌ امْرُؤٌ أَبُؤُ الأَدِيبُ الأُمُّ الأَبُ الأَكْلُ الأَرْقَامُ الأَوَّلُ الآَنِسَاتُ إِنَّ اللُّغَةَ العَرَبِيَّةَ بَحْرٌ زَاخِرٌ بِالدُّرَرِ وَالأَلْفَاظِ البَدِيعَةِ، وَقَدْ حَبَاهَا اللهُ جَلَّ جَلَالُهُ جَمَالاً وَفَصَاحَةً لَا تُضَاهَى فِي أَيِّ لِسَانٍ آخَرَ. وَإِنَّ ضَبْطَ الكَلِمَاتِ بِالحَرَكَاتِ الإِعْرَابِيَّةِ كَالفَتْحَةِ وَالضَّمَّةِ وَالكَسْرَةِ وَالسُّكُونِ، مَعَ الشَّدَّةِ وَالتَّنْوِينِ، هُوَ الَّذِي يَمْنَحُ النُّصُوصَ حَيَاةً وَدِقَّةً وَيَمْنَعُ اللَّبْسَ فِي المَعَانِي وَالدَّلَالَاتِ. قَالَ الحَكِيمُ لِتِلْمِيذِهِ: يَا بُنَيَّ، اعْلَمْ أَنَّ الصَّبْرَ مِفْتَاحُ الفَرَجِ، وَأَنَّ العِلْمَ لَا يُنَالُ بِرَاحَةِ الجَسَدِ، بَلْ بِالسَّهَرِ وَالمُثَابَرَةِ وَالإِخْلَاصِ. فَمَنْ جَدَّ وَجَدَ، وَمَنْ زَرَعَ حَصَدَ، وَمَنْ سَارَ عَلَى الدَّرْبِ القَوِيمِ وَصَلَ إِلَى مُبْتَغَاهُ العَالِي. فَكُنْ ذَا هِمَّةٍ قَوِيَّةٍ وَعَزِيمَةٍ صَادِقَةٍ، وَتَعَلَّمْ أَنْ تَكُونَ كَاتِبًا حَاذِقًا، يُتْقِنُ رَسْمَ الحُرُوفِ، وَيَزِنُ الكَلِمَاتِ بِمِيزَانِ الحِكْمَةِ وَالبَيَانِ الرَّصِينِ. وَتَذَكَّرْ دَائِمًا أَنَّ الكَلِمَةَ الطَّيِّبَةَ صَدَقَةٌ، وَأَنَّ القَلَمَ أَمَانَةٌ فِي عُنُقِ حَامِلِهِ، فَلَا تَكْتُبْ بِهِ إِلَّا مَا يَسُرُّكَ أَنْ تَرَاهُ فِي صَحِيفَتِكَ يَوْمَ الحِسَابِ، وَاجْعَلْ غَايَتَكَ نَفْعَ النَّاسِ وَإِرْشَادَهُمْ إِلَى الخَيْرِ وَالحَقِّ وَالفَضِيلَةِ، فَبِذَلِكَ تَبْقَى آثَارُكَ الحَسَنَةُ خَالِدَةً عَبْرَ الأَزْمَانِ وَالدُّهُورِ.",
-  6: "900 901 920 930 940 950 960 970 1 / 2 / 1995 - 2 / 3 / 1980 - 3 / 5 / 1970 400 جنيه 10 جنيه 30 ريال 5 ريال 700 دولار 8 دولارات 500 جنيه مصري و 600 ريال سعودي و300 دولار أمريكي 25 - 8 = 17 بلغ إجمالي الصادرات الوطنية لعام 2025 ما مقداره 450,000,000 دولار أمريكي محققا زيادة سنوية بلغت 12.5% مقارنة بعام 2024 حيث بلغت الإيرادات العامة 390,000,000 دولار موزعة على القطاعات التالية: القطاع الصناعي بنسبة 35% والقطاع الزراعي بنسبة 28% وقطاع التكنولوجيا والخدمات بنسبة 37% كما سجلت حركة التجارة الخارجية نموا ملحوظا حيث تم استيراد 1,200 طن من المواد الخام بقيمة 85,000,000 ريال سعودي وتصدير 3,450 حاوية بضائع مصنعة بتكلفة إجمالية قدرها 145,000,000 درهم إماراتي وفي قطاع الطاقة المتجددة بلغت قدرة المحطات الكهروضوئية 2,500 ميجاواط بتكلفة استثمارية تعادل (1,800 * 2) = 3,600 مليون دولار وبلغت نسبة الكفاءة الإنتاجية للمشروع 98.7% وتوضح التقارير المالية أن هامش الربح التشغيلي استقر عند 24.3% بعد خصم المصروفات الإدارية البالغة 15,400,000 دينار كويتي والضرائب المقدرة بـ 8.2% وفي مجال البرمجة وقواعد البيانات تم معالجة 10,000,000 سجل في زمن استجابة قياسي بلغ [0.045] ثانية مع معدل نجاح للعمليات يساوي 99.99% واستهلاك ذاكرة يعادل {RAM: 16GB, CPU: 8 Cores} مما يؤكد الكفاءة التشغيلية العالية للبنية التحتية الرقمية واستعدادها الكامل للمرحلة القادمة من التحول الذكي لعام 2026 وما بعده"
-};
-
-const ENGLISH_TESTS = {
-  1: "ask all salad fall flash falls flask salad falls ask all flask alas dad glad fall salad all dad glad ask fall salad Touch typing is the ability to type without looking at the keyboard. It relies on muscle memory rather than sight. When you place your fingers on the home row keys, each finger is assigned a specific set of keys. The left hand rests naturally on A, S, D, and F, while the right hand rests on J, K, L, and semicolon. Both thumbs rest gently above the space bar. Developing good typing ergonomics begins with sitting upright with your feet flat on the floor, your wrists straight, and your elbows bent at a ninety degree angle. Do not rest your wrists heavily on the desk while typing; allow your hands to float lightly above the keys like a pianist playing the piano. Consistent practice on the home row builds the neural pathways that allow your fingers to strike the correct keys automatically. Start slowly with absolute precision, because speed is a natural byproduct of accuracy. When you make a mistake, do not panic or rush; pause, correct the error calmly, and resume your steady typing rhythm. Over time, words will begin to flow directly from your mind onto the screen without conscious thought of individual keystrokes. This effortless flow state transforms typing from a tedious chore into an enjoyable and empowering skill that boosts your productivity across every digital endeavor.",
-  2: "the quick brown fox jumps over the lazy dog and runs through the quiet green valley with bright sunshine across the peaceful meadow. Learning to type with all ten fingers unlocks unprecedented speed and cognitive clarity. In our modern digital age, written communication is the primary bridge connecting human thoughts, scientific ideas, and collaborative achievements across the globe. From drafting emails and composing extensive research papers to developing complex software systems and writing creative stories, fast and accurate typing saves countless hours over a professional career. Consider the history of communication: from ancient stone carvings and handwritten manuscripts to the revolutionary invention of the printing press by Johannes Gutenberg in the fifteenth century, human beings have continually sought more efficient methods to record and distribute knowledge. The modern QWERTY keyboard layout, first designed for mechanical typewriters in the late nineteenth century to prevent metal type bars from jamming, has endured into the era of supercomputers and mobile devices. By mastering the full alphabet across the upper, home, and lower rows, your fingers become nimble instruments capable of keeping pace with the rapid stream of your thoughts.",
-  3: "typing fast requires practice and accuracy keep your fingers on the home row keys without looking down at the keyboard. High performance software engineering relies on reliable abstractions, modular architecture, and rigorous automated testing. In modern computing, developers design scalable applications that handle millions of simultaneous network requests with sub millisecond latency. Writing clean code requires discipline, attention to detail, and a deep understanding of computer architecture, operating system kernels, and memory management models. When software systems are designed with clear separation of concerns and robust error handling, they can endure unpredictable operational conditions and self heal gracefully. Continual integration pipelines, static code analysis, and unit testing suites serve as safety nets that catch regressions before they reach production users. Just as an author crafts each sentence with literary care, an engineer crafts every algorithm and data structure with intentional purpose. The journey toward technical mastery is a continuous marathon of deliberate problem solving, lifelong learning, and relentless pursuit of excellence.",
-  4: "professional software development combines elegant architecture strict testing and continuous integration workflows. Throughout human history, the most impactful breakthroughs have emerged from the intersection of curiosity, perseverance, and structured experimentation. Consider how the pioneers of computer science, from Ada Lovelace and Charles Babbage to Alan Turing and Grace Hopper, conceptualized the fundamental principles of universal computation long before modern silicon microchips existed. Their visionary work laid the intellectual groundwork for the information revolution that reshapes our daily lives today. Success in any complex domain is rarely the product of sudden inspiration; rather, it is forged through persistent daily practice, embracing constructive feedback, and systematically learning from failure. When faced with intricate challenges, breaking down large problems into bite sized, manageable components enables steady progress without overwhelming cognitive load. Stay patient, stay curious, and keep striving forward with unwavering dedication.",
-  5: "numbers and symbols practice: 12345 67890 (25 + 75 = 100) [100% accurate] $500 #top-speed @learning-rate & persistence. Financial reporting for fiscal year 2025 demonstrated strong performance: total revenue reached $480,000,000 with a net operating profit margin of 22.4% compared to $410,000,000 in 2024. Capital expenditures included $35,500,000 invested into cloud infrastructure, high performance GPU clusters, and automated continuous delivery pipelines. In technical data engineering, JSON payloads conform to strict schema definitions: {\"status\": 200, \"latency_ms\": 14.2, \"records_processed\": 1050000, \"cache_hit_ratio\": 99.8%}. Mathematical optimization models evaluate objective functions where f(x, y) = (x * 2.5) + (y / 4.0) subject to constraints: [0 <= x <= 1000] and {y != 0}. Date formatting standards require ISO-8601 compliance: 2026-11-06T18:30:00Z. Currency conversions: 1,000 USD = 3,750 SAR = 3,670 AED = 308 KWD = 49,500 EGP. Maintaining high typing accuracy on numeric and symbolic rows requires precise finger extension without moving your hand position away from the central home row.",
-  6: "final assessment speed test: excellence is never an accident; it is always the result of high intention, sincere effort, and intelligent execution. It represents the wise choice of many alternatives, choice, not chance, determines your destiny. As you complete this comprehensive speed examination, reflect on the progress you have achieved through dedicated training. Touch typing is more than a mechanical reflex; it is a direct neural interface between human intellect and the digital universe. When your typing speed exceeds sixty, seventy, or eighty words per minute with ninety-eight percent accuracy, the physical barrier between thinking and writing completely dissolves. You can capture fleeting creative thoughts, participate effortlessly in collaborative discussions, and produce polished documents with effortless confidence. Maintain your discipline, practice deliberately, and remember that true mastery is not an ultimate destination, but a lifelong standard of excellence that elevates everything you create."
+const curriculumCache = {
+  arabic: {
+    lessons: { ...CURRICULUM_DATA_STATIC.lessons.arabic },
+    test: CURRICULUM_DATA_STATIC.tests.arabic,
+    index: CURRICULUM_INDEX_STATIC.arabic
+  },
+  english: {
+    lessons: { ...CURRICULUM_DATA_STATIC.lessons.english },
+    test: CURRICULUM_DATA_STATIC.tests.english,
+    index: CURRICULUM_INDEX_STATIC.english
+  }
 };
 
 const ARABIC_ARTICLES = {
@@ -1306,6 +1302,16 @@ const ARTICLES = ARABIC_ARTICLES;
 
 const ARABIC_MAPPINGS = {
   'ذ': { code: 'Backquote', hand: 'left', finger: 'pinky' },
+  '1': { code: 'Digit1', hand: 'left', finger: 'pinky' },
+  '2': { code: 'Digit2', hand: 'left', finger: 'ring' },
+  '3': { code: 'Digit3', hand: 'left', finger: 'middle' },
+  '4': { code: 'Digit4', hand: 'left', finger: 'index' },
+  '5': { code: 'Digit5', hand: 'left', finger: 'index' },
+  '6': { code: 'Digit6', hand: 'right', finger: 'index' },
+  '7': { code: 'Digit7', hand: 'right', finger: 'index' },
+  '8': { code: 'Digit8', hand: 'right', finger: 'middle' },
+  '9': { code: 'Digit9', hand: 'right', finger: 'ring' },
+  '0': { code: 'Digit0', hand: 'right', finger: 'pinky' },
   '١': { code: 'Digit1', hand: 'left', finger: 'pinky' },
   '٢': { code: 'Digit2', hand: 'left', finger: 'ring' },
   '٣': { code: 'Digit3', hand: 'left', finger: 'middle' },
@@ -1453,7 +1459,33 @@ const ENGLISH_DIGITS_MAP = {
   '0': { code: 'Digit0', hand: 'right', finger: 'pinky' }
 };
 
-Object.assign(ARABIC_MAPPINGS, COMMON_SYMBOLS_MAP);
+const ARABIC_SYMBOLS_MAP = {
+  '،': { code: 'KeyK', hand: 'right', finger: 'middle', shift: true },
+  '.': { code: 'Period', hand: 'right', finger: 'ring', shift: true },
+  ',': { code: 'Comma', hand: 'right', finger: 'middle', shift: true },
+  '؟': { code: 'Slash', hand: 'right', finger: 'pinky', shift: true },
+  ':': { code: 'Semicolon', hand: 'right', finger: 'pinky', shift: true },
+  '؛': { code: 'KeyP', hand: 'right', finger: 'pinky', shift: true },
+  '"': { code: 'Quote', hand: 'right', finger: 'pinky', shift: true },
+  '/': { code: 'KeyL', hand: 'right', finger: 'ring', shift: true },
+  '[': { code: 'KeyF', hand: 'left', finger: 'index', shift: true },
+  ']': { code: 'KeyD', hand: 'left', finger: 'middle', shift: true },
+  'ـ': { code: 'KeyJ', hand: 'right', finger: 'index', shift: true }
+};
+
+const ARABIC_DIACRITICS_MAP = {
+  'َ': { code: 'KeyQ', hand: 'left', finger: 'pinky', shift: true },
+  'ً': { code: 'KeyW', hand: 'left', finger: 'ring', shift: true },
+  'ُ': { code: 'KeyE', hand: 'left', finger: 'middle', shift: true },
+  'ٌ': { code: 'KeyR', hand: 'left', finger: 'index', shift: true },
+  'ِ': { code: 'KeyA', hand: 'left', finger: 'pinky', shift: true },
+  'ٍ': { code: 'KeyS', hand: 'left', finger: 'ring', shift: true },
+  'ْ': { code: 'KeyX', hand: 'left', finger: 'ring', shift: true },
+  'ّ': { code: 'Backquote', hand: 'left', finger: 'pinky', shift: true },
+  '\n': { code: 'Enter', hand: 'right', finger: 'pinky' }
+};
+
+Object.assign(ARABIC_MAPPINGS, ARABIC_SYMBOLS_MAP, ARABIC_DIACRITICS_MAP);
 Object.assign(ENGLISH_MAPPINGS, ENGLISH_DIGITS_MAP, COMMON_SYMBOLS_MAP);
 
 // Add uppercase letters to English mapping with shift: true
@@ -1582,106 +1614,39 @@ function updateActiveDropdownItem(dropdownId, activeId) {
 function getCurriculumStages(lang) {
   const isTrainingEn = (lang === 'english');
   const langKey = isTrainingEn ? 'english' : 'arabic';
-  const resolveTitle = (key, fallback) => {
-    const val = t(key);
-    return (val && val !== key) ? val : fallback;
-  };
+  const indexObj = (curriculumCache[langKey] && curriculumCache[langKey].index) || CURRICULUM_INDEX_STATIC[langKey];
+  if (!indexObj || !Array.isArray(indexObj.units)) return [];
 
-  return isTrainingEn ? [
-    {
-      title: resolveTitle(`curriculum.${langKey}.stage.1.title`, "Stage 1: Home Row Fundamentals"),
-      lessons: [
-        { id: 1, title: resolveTitle(`curriculum.${langKey}.lesson.1.title`, "Lesson 1: Home Row (Basic Keys)") },
-        { id: 2, title: resolveTitle(`curriculum.${langKey}.lesson.2.title`, "Lesson 2: Home Row Extension") }
-      ]
-    },
-    {
-      title: resolveTitle(`curriculum.${langKey}.stage.2.title`, "Stage 2: Top & Bottom Rows Expansion"),
-      lessons: [
-        { id: 3, title: resolveTitle(`curriculum.${langKey}.lesson.3.title`, "Lesson 3: Top Row (Upper Characters)") },
-        { id: 4, title: resolveTitle(`curriculum.${langKey}.lesson.4.title`, "Lesson 4: Bottom Row (Lower Characters)") },
-        { id: 5, title: resolveTitle(`curriculum.${langKey}.lesson.5.title`, "Lesson 5: All Rows Combined") },
-        { id: 6, title: resolveTitle(`curriculum.${langKey}.lesson.6.title`, "Lesson 6: Shift Keys & Capital Letters") },
-        { id: 7, title: resolveTitle(`curriculum.${langKey}.lesson.7.title`, "Lesson 7: Punctuation & Symbols") }
-      ]
-    },
-    {
-      title: resolveTitle(`curriculum.${langKey}.stage.3.title`, "Stage 3: Numbers & Vocabulary Fluency"),
-      lessons: [
-        { id: 8, title: resolveTitle(`curriculum.${langKey}.lesson.8.title`, "Lesson 8: Number Row Practice") },
-        { id: 9, title: resolveTitle(`curriculum.${langKey}.lesson.9.title`, "Lesson 9: Short Words Fluency") },
-        { id: 10, title: resolveTitle(`curriculum.${langKey}.lesson.10.title`, "Lesson 10: Sentence Building") }
-      ]
-    },
-    {
-      title: resolveTitle(`curriculum.${langKey}.stage.4.title`, "Stage 4: Advanced Speed & Developer Symbols"),
-      lessons: [
-        { id: 11, title: resolveTitle(`curriculum.${langKey}.lesson.11.title`, "Lesson 11: Speed Drills") },
-        { id: 12, title: resolveTitle(`curriculum.${langKey}.lesson.12.title`, "Lesson 12: Comprehensive Review") },
-        { id: 13, title: resolveTitle(`curriculum.${langKey}.lesson.13.title`, "Lesson 13: Brackets & Code Symbols") },
-        { id: 14, title: resolveTitle(`curriculum.${langKey}.lesson.14.title`, "Lesson 14: Math Operators & Advanced Symbols") }
-      ]
-    }
-  ] : [
-    {
-      title: resolveTitle(`curriculum.${langKey}.stage.1.title`, "المرحلة الأولى: صف الارتكاز (الأساسيات)"),
-      lessons: [
-        { id: 1, title: resolveTitle(`curriculum.${langKey}.lesson.1.title`, "الدرس 1: صف الارتكاز (أصابع اليدين)") },
-        { id: 2, title: resolveTitle(`curriculum.${langKey}.lesson.2.title`, "الدرس 2: صف الارتكاز مضافاً لحرفي الألف واللام") }
-      ]
-    },
-    {
-      title: resolveTitle(`curriculum.${langKey}.stage.2.title`, "المرحلة الثانية: الصفان العلوي والسفلي (توسيع النطاق)"),
-      lessons: [
-        { id: 3, title: resolveTitle(`curriculum.${langKey}.lesson.3.title`, "الدرس 3: الصف العلوي (السبابة والوسطى)") },
-        { id: 4, title: resolveTitle(`curriculum.${langKey}.lesson.4.title`, "الدرس 4: الصف السفلي (السبابة والوسطى)") },
-        { id: 5, title: resolveTitle(`curriculum.${langKey}.lesson.5.title`, "الدرس 5: الصفان العلوي والسفلي معاً") },
-        { id: 6, title: resolveTitle(`curriculum.${langKey}.lesson.6.title`, "الدرس 6: الصف العلوي (الخنصران)") },
-        { id: 7, title: resolveTitle(`curriculum.${langKey}.lesson.7.title`, "الدرس 7: الصف السفلي كاملاً وجميع الصفوف") }
-      ]
-    },
-    {
-      title: resolveTitle(`curriculum.${langKey}.stage.3.title`, "المرحلة الثالثة: الحركات والترقيم والأرقام"),
-      lessons: [
-        { id: 8, title: resolveTitle(`curriculum.${langKey}.lesson.8.title`, "الدرس 8: الحركات والتنوين") },
-        { id: 9, title: resolveTitle(`curriculum.${langKey}.lesson.9.title`, "الدرس 9: علامات الترقيم") },
-        { id: 10, title: resolveTitle(`curriculum.${langKey}.lesson.10.title`, "الدرس 10: تدريب الأرقام والرموز") }
-      ]
-    },
-    {
-      title: resolveTitle(`curriculum.${langKey}.stage.4.title`, "المرحلة الرابعة: الطلاقة الشاملة ورموز البرمجة"),
-      lessons: [
-        { id: 11, title: resolveTitle(`curriculum.${langKey}.lesson.11.title`, "الدرس 11: تدريب شامل") },
-        { id: 12, title: resolveTitle(`curriculum.${langKey}.lesson.12.title`, "الدرس 12: تدريب السرعة العالية") },
-        { id: 13, title: resolveTitle(`curriculum.${langKey}.lesson.13.title`, "الدرس 13: الأقواس ورموز البرمجة") },
-        { id: 14, title: resolveTitle(`curriculum.${langKey}.lesson.14.title`, "الدرس 14: العمليات الرياضية والترقيم") }
-      ]
-    }
-  ];
+  return indexObj.units.map(unit => {
+    const unitTitle = t(`unit.${unit.id}`) || unit.id;
+    const lessons = (unit.lessons || []).map(lessonId => {
+      const match = lessonId.match(/-(\d+)$/);
+      const order = match ? parseInt(match[1], 10) : 0;
+      const lessonTitle = t(`lesson.${lessonId}.title`) || (isTrainingEn ? `Lesson ${order}` : `الدرس ${order}`);
+      return {
+        id: order,
+        lessonKey: lessonId,
+        title: lessonTitle
+      };
+    });
+    return {
+      title: unitTitle,
+      lessons
+    };
+  });
 }
 
 function getCurriculumTests(lang) {
   const isTrainingEn = (lang === 'english');
   const langKey = isTrainingEn ? 'english' : 'arabic';
-  const resolveTitle = (key, fallback) => {
-    const val = t(key);
-    return (val && val !== key) ? val : fallback;
-  };
-
-  return isTrainingEn ? [
-    { id: 1, title: resolveTitle(`curriculum.${langKey}.test.1.title`, "Test 1: Home Row Speed & Foundations") },
-    { id: 2, title: resolveTitle(`curriculum.${langKey}.test.2.title`, "Test 2: Full Alphabet Fluency & Prose") },
-    { id: 3, title: resolveTitle(`curriculum.${langKey}.test.3.title`, "Test 3: Rhythm, Accuracy & Expression") },
-    { id: 4, title: resolveTitle(`curriculum.${langKey}.test.4.title`, "Test 4: Professional Typing & Analysis") },
-    { id: 5, title: resolveTitle(`curriculum.${langKey}.test.5.title`, "Test 5: Diacritics, Punctuation & Quotes") },
-    { id: 6, title: resolveTitle(`curriculum.${langKey}.test.6.title`, "Test 6: Numbers, Data & Final Assessment") }
-  ] : [
-    { id: 1, title: resolveTitle(`curriculum.${langKey}.test.1.title`, "اختبار 1: الارتكاز والأساسيات") },
-    { id: 2, title: resolveTitle(`curriculum.${langKey}.test.2.title`, "اختبار 2: الحروف المشتركة وبناء الجمل") },
-    { id: 3, title: resolveTitle(`curriculum.${langKey}.test.3.title`, "اختبار 3: الكلمات المتقدمة وبلاغة التعبير") },
-    { id: 4, title: resolveTitle(`curriculum.${langKey}.test.4.title`, "اختبار 4: الجمل الطويلة والتحليل الأدبي") },
-    { id: 5, title: resolveTitle(`curriculum.${langKey}.test.5.title`, "اختبار 5: التشكيل الدقيق والرموز والهمزات") },
-    { id: 6, title: resolveTitle(`curriculum.${langKey}.test.6.title`, "اختبار 6: الأرقام والبيانات والحسابات التجارية") }
+  const testId = `${isTrainingEn ? 'en' : 'ar'}-beginner-test`;
+  const beginnerTitle = t(`test.${testId}.title`) || (isTrainingEn ? "Beginner Level Test" : "اختبار المستوى المبتدئ");
+  const interTitle = isTrainingEn ? "Intermediate Speed Drill" : "اختبار السرعة المتوسط";
+  const advTitle = isTrainingEn ? "Advanced Fluency Assessment" : "اختبار الطلاقة المتقدم";
+  return [
+    { id: 1, testKey: testId, title: beginnerTitle },
+    { id: 2, testKey: `${isTrainingEn ? 'en' : 'ar'}-intermed-test`, title: interTitle },
+    { id: 3, testKey: `${isTrainingEn ? 'en' : 'ar'}-advanced-test`, title: advTitle }
   ];
 }
 
@@ -2029,22 +1994,44 @@ function startExercise(spec) {
 
 function loadLesson(num) {
   setActiveNavTab('nav-tab-lessons');
-  const isAr = currentLanguage === "arabic";
-  const stages = getCurriculumStages(currentLanguage);
-  let catalogTitle = null;
-  for (const stg of stages) {
-    const found = (stg.lessons || []).find(l => l.id === num);
-    if (found && found.title) {
-      catalogTitle = found.title;
-      break;
+  const lessonNum = Number(num);
+  currentLessonId = lessonNum;
+  currentExerciseType = 'lesson';
+  currentArticleId = null;
+
+  const isAr = (currentLanguage !== 'english');
+  const langPath = isAr ? 'arabic' : 'english';
+
+  let lessonData = curriculumCache[langPath].lessons[lessonNum] || curriculumCache[langPath].lessons[1];
+
+  let text = '';
+  let title = '';
+  if (lessonData && Array.isArray(lessonData.stages)) {
+    const stageTexts = lessonData.stages
+      .filter(s => s && s.text && !s.generated)
+      .map(s => s.text);
+    text = stageTexts.join('\n');
+    if (lessonData.i18n && lessonData.i18n.title) {
+      title = t(lessonData.i18n.title);
     }
   }
-  const title = catalogTitle || (isAr
-    ? `الدرس ${num}: تمرين تفاعلي مكثف`
-    : `Lesson ${num}: Interactive Speed Drill`);
 
-  const pool = isAr ? ARABIC_LESSONS : ENGLISH_LESSONS;
-  const text = pool[num] || pool[1];
+  if (!title) {
+    const stages = getCurriculumStages(currentLanguage);
+    for (const stg of stages) {
+      const found = (stg.lessons || []).find(l => l.id === num);
+      if (found && found.title) { title = found.title; break; }
+    }
+  }
+  if (!title) {
+    title = isAr ? `الدرس ${num}: تمرين تفاعلي مكثف` : `Lesson ${num}: Interactive Speed Drill`;
+  }
+
+  if (!text) {
+    text = isAr
+      ? 'ب ب ت ت ن ن ي ي بت نب ين تي بن تب ينت بني تين يبت نبني تبني بيتي بنتي'
+      : 'f j f j ff jj f f j j fj jf ff jj fj jf f j f j ff jj f f j j fj jf';
+  }
 
   startExercise({
     type: 'lesson',
@@ -2098,6 +2085,37 @@ function resetExerciseState() {
   updateStatsDisplay();
 }
 
+function scrollActiveSpanIntoCenter(container, currentSpan) {
+  if (!container || !currentSpan) return;
+
+  const spanTop = currentSpan.offsetTop;
+  const spanHeight = currentSpan.offsetHeight || 0;
+  const containerHeight = container.clientHeight || 0;
+
+  // Real browser environment with layout dimensions: keep working line in middle (row 2)
+  if (typeof spanTop === 'number' && !isNaN(spanTop) && containerHeight > 0) {
+    const targetTop = Math.max(0, spanTop - (containerHeight / 2) + (spanHeight / 2));
+    if (Math.abs((container.scrollTop || 0) - targetTop) > 2) {
+      if (typeof container.scrollTo === 'function') {
+        try {
+          container.scrollTo({ top: targetTop, behavior: 'smooth' });
+          return;
+        } catch (e) {}
+      }
+      container.scrollTop = targetTop;
+      return;
+    }
+    return;
+  }
+
+  // Fallback for mock environments or headless runs without layout metrics
+  if (typeof currentSpan.scrollIntoView === 'function') {
+    try {
+      currentSpan.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    } catch (e) {}
+  }
+}
+
 function renderExerciseText(forceRebuild = true) {
   const container = document.getElementById('text-display');
   if (!container) return;
@@ -2132,10 +2150,10 @@ function renderExerciseText(forceRebuild = true) {
     container.appendChild(fragment);
   }
 
-  // Ensure active char is scrolled into view smoothly
+  // Keep active line centered smoothly
   const currentSpan = container.children[cursor];
   if (currentSpan) {
-    currentSpan.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    scrollActiveSpanIntoCenter(container, currentSpan);
   }
 }
 
@@ -2179,9 +2197,10 @@ function applySpanClassUpdates(updates) {
     }
   }
 
+  // Keep active line centered smoothly
   const currentSpan = container.children[cursor];
   if (currentSpan) {
-    currentSpan.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    scrollActiveSpanIntoCenter(container, currentSpan);
   }
 }
 
@@ -3911,15 +3930,17 @@ function goToNextLesson() {
     return;
   }
   if (currentExerciseType === 'test') {
+    const tests = getCurriculumTests(currentLanguage);
     let nextTest = (currentLessonId || 1) + 1;
-    const maxTests = currentLanguage === 'arabic' ? Object.keys(ARABIC_TESTS).length : Object.keys(ENGLISH_TESTS).length;
-    if (nextTest > maxTests) nextTest = 1;
+    if (nextTest > tests.length) nextTest = 1;
     loadTest(nextTest);
     return;
   }
-  let nextLesson = (currentLessonId || 1) + 1;
-  const maxLessons = currentLanguage === 'arabic' ? Object.keys(ARABIC_LESSONS).length : Object.keys(ENGLISH_LESSONS).length;
-  if (nextLesson > maxLessons) nextLesson = 1;
+  const stages = getCurriculumStages(currentLanguage);
+  const allLessons = stages.flatMap(s => s.lessons);
+  const maxLessons = allLessons.length;
+  let nextLesson = (currentLessonId !== undefined ? currentLessonId : 0) + 1;
+  if (nextLesson >= maxLessons) nextLesson = 0;
   loadLesson(nextLesson);
 }
 
@@ -3996,15 +4017,28 @@ function setActiveNavTab(tabId) {
 
 function loadTest(num) {
   setActiveNavTab('nav-tab-tests');
-  const isAr = currentLanguage === 'arabic';
-  const tests = getCurriculumTests(currentLanguage);
-  const foundTest = (tests || []).find(t => t.id === num);
-  const title = (foundTest && foundTest.title) || (isAr 
-    ? `اختبار ${num}: تدريب قياس السرعة والدقة`
-    : `Test ${num}: Speed & Accuracy Assessment`);
+  const testNum = Number(num);
+  currentLessonId = testNum;
+  currentExerciseType = 'test';
+  currentArticleId = null;
 
-  const pool = isAr ? ARABIC_TESTS : ENGLISH_TESTS;
-  const text = pool[num] || pool[1];
+  const isAr = (currentLanguage !== 'english');
+  const langPath = isAr ? 'arabic' : 'english';
+
+  let testData = curriculumCache[langPath].test;
+
+  let text = testData ? testData.text : '';
+  const testId = `${isAr ? 'ar' : 'en'}-beginner-test`;
+  let title = t(`test.${testId}.title`);
+  if (!title || title.startsWith('test.')) {
+    title = isAr ? `اختبار المستوى المبتدئ` : `Beginner Level Test`;
+  }
+
+  if (!text) {
+    text = isAr
+      ? 'إن إتقان الطباعة باللمس يمنحك سرعة ودقة فائقة؛ فهو يوفر الوقت والجهد في كتابة النصوص والرسائل الرسمية.'
+      : 'Mastering touch typing gives you both speed and accuracy. It saves valuable time and energy.';
+  }
 
   startExercise({
     type: 'test',
@@ -5258,6 +5292,7 @@ if (typeof window !== 'undefined') {
   window.isEditableElement = isEditableElement;
   window.deleteCustomArticle = deleteCustomArticle;
   window.deleteCustomDictation = deleteCustomDictation;
+  window.scrollActiveSpanIntoCenter = scrollActiveSpanIntoCenter;
   window.renderCustomArticlesList = renderCustomArticlesList;
   window.applyDictationPlaybackSpeed = applyDictationPlaybackSpeed;
   window.initDictationSpeed = initDictationSpeed;

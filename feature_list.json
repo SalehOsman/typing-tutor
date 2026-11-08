@@ -257,5 +257,14 @@
     "status": "passing",
     "evidence": "cargo build --release && cargo test --all-targets passed: 158 tests passed across 29 suites (0 failed). node --test tests/js/*.test.js passed: 164/164 tests passed across 9 suites (0 failed). cargo clippy --all-targets: 0 errors, 0 new warnings. Real WebView2 CDP manual verification confirmed: 1) computed background-color and color of #font-family-select option differ and match the theme (light: rgba(255, 255, 255, 0.85) / rgb(31, 31, 31); dark: rgba(32, 32, 32, 0.9) / rgb(240, 240, 240)); 2) color-scheme is declared light and dark per [data-theme]; 3) closed control remains transparent; 4) screenshot captured at C:\\Users\\saleh\\.gemini\\antigravity\\brain\\a841424f-2696-4bbf-a763-a0602144cbb0\\font-picker-dark-mode.png.",
     "review": "accepted"
+  },
+  {
+    "id": "FEAT-24",
+    "title": "New curriculum part 1 — format, beginner lessons (ar + en), content checker, Arabic symbol map",
+    "description": "Curriculum rewrite for beginner level: format specification §6 with unit indexes, 20 Arabic beginner lessons and 20 English beginner lessons (with 100% original texts), 2 beginner level tests, automated content checker enforcing all 8 spec rules with red broken fixtures, removal of legacy lessons and tests, synchronized frontend and Rust loader wiring, Arabic symbols map matching spec §8, digits 1 2 3, and i18n special key labels.",
+    "verification": "cargo build --release --target-dir target/rel && cargo test --all-targets && node --test tests/js/*.test.js",
+    "status": "passing",
+    "evidence": "cargo test --all-targets passed: 158 tests passed across 29 test suites (0 failed). node --test tests/js/*.test.js passed: 178/178 tests passed (0 failed). cargo clippy: 0 errors, 15 pre-existing warnings (0 new warnings). CLI dry-run verified for Arabic and English lesson 1 (100% accuracy). Release binary built cleanly at target/rel/release/typing-tutor.exe and verified with isolated APPDATA/LOCALAPPDATA.",
+    "review": "changes-requested"
   }
 ]

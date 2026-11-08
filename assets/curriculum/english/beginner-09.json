@@ -1,0 +1,46 @@
+{
+  "id": "en-beginner-09",
+  "language": "english",
+  "level": "beginner",
+  "order": 9,
+  "unit": "top-row",
+  "new_keys": [
+    "w",
+    "o"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-beginner-09.title",
+    "summary": "lesson.en-beginner-09.summary",
+    "tip": "lesson.en-beginner-09.tip",
+    "key_tips": {
+      "w": "key.en.w",
+      "o": "key.en.o"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "w o w o ww oo word work flow show slow grow look good wood food door floor"
+    },
+    {
+      "type": "reinforce",
+      "text": "good work will show today; follow that slow flow; write a good word; look at that wood door; good work will show today; follow that slow flow; write a good word; look at that wood door;"
+    },
+    {
+      "type": "words",
+      "text": "word work flow show slow grow look good wood food door floor word work flow show slow grow look good wood food door floor word work flow show slow grow look good wood food door floor word work"
+    },
+    {
+      "type": "sentences",
+      "text": "good work will show today; follow that slow flow; write a good word; look at that wood door; good work will show today; follow that slow flow; write a good word; look at that wood door;"
+    },
+    {
+      "type": "review",
+      "generated": true
+    }
+  ]
+}

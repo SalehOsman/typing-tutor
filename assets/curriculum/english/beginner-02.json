@@ -1,0 +1,38 @@
+{
+  "id": "en-beginner-02",
+  "language": "english",
+  "level": "beginner",
+  "order": 2,
+  "unit": "home-row",
+  "new_keys": [
+    "d",
+    "k"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-beginner-02.title",
+    "summary": "lesson.en-beginner-02.summary",
+    "tip": "lesson.en-beginner-02.tip",
+    "key_tips": {
+      "d": "key.en.d",
+      "k": "key.en.k"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "d k d k dd kk d d k k dk kd fd jk df kj kf jd dd kk dk kd fd jk df kj"
+    },
+    {
+      "type": "reinforce",
+      "text": "dk kd fd jk df kj kf jd dd kk dk kd fd jk df kj d k d k dd kk d d k k dk kd fd jk df kj kf jd dd kk dk kd fd jk df kj d k d k dd kk d d k k dk kd fd jk df kj kf jd"
+    },
+    {
+      "type": "review",
+      "generated": true
+    }
+  ]
+}

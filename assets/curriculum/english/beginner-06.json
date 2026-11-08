@@ -1,0 +1,46 @@
+{
+  "id": "en-beginner-06",
+  "language": "english",
+  "level": "beginner",
+  "order": 6,
+  "unit": "top-row",
+  "new_keys": [
+    "t",
+    "y"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-beginner-06.title",
+    "summary": "lesson.en-beginner-06.summary",
+    "tip": "lesson.en-beginner-06.tip",
+    "key_tips": {
+      "t": "key.en.t",
+      "y": "key.en.y"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "t y t y tt yy that stay day fast task tall hat hay say lay flat last lady"
+    },
+    {
+      "type": "reinforce",
+      "text": "that tall lady had that fast task; say that a day stays flat; a lady had a hat; stay at that hall; a staff had that task; that tall lady had that fast task; say that a day stays flat; stay;"
+    },
+    {
+      "type": "words",
+      "text": "that stay day fast task tall hat hay say lay flat last lady that stay day fast task tall hat hay say lay flat last lady that stay day fast task tall hat hay say lay flat last lady that stay"
+    },
+    {
+      "type": "sentences",
+      "text": "that tall lady had that fast task; say that a day stays flat; a lady had a hat; stay at that hall; a staff had that task; that tall lady had that fast task; say that a day stays flat; stay;"
+    },
+    {
+      "type": "review",
+      "generated": true
+    }
+  ]
+}

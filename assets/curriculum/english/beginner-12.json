@@ -1,0 +1,46 @@
+{
+  "id": "en-beginner-12",
+  "language": "english",
+  "level": "beginner",
+  "order": 12,
+  "unit": "bottom-row",
+  "new_keys": [
+    "c",
+    ","
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-beginner-12.title",
+    "summary": "lesson.en-beginner-12.summary",
+    "tip": "lesson.en-beginner-12.tip",
+    "key_tips": {
+      "c": "key.en.c",
+      ",": "key.en.,"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "c , c , cc ,, call city fact cool cold care clear close clock card case"
+    },
+    {
+      "type": "reinforce",
+      "text": "call a doctor, take care, see that clear view; keep cool, stay close, make time; call a doctor, take care, see that clear view; keep cool, stay close, make time; call a doctor, take care;"
+    },
+    {
+      "type": "words",
+      "text": "call city fact cool cold care clear close clock card case call city fact cool cold care clear close clock card case call city fact cool cold care clear close clock card case call city fact"
+    },
+    {
+      "type": "sentences",
+      "text": "call a doctor, take care, see that clear view; keep cool, stay close, make time; call a doctor, take care, see that clear view; keep cool, stay close, make time; call a doctor, take care;"
+    },
+    {
+      "type": "review",
+      "generated": true
+    }
+  ]
+}

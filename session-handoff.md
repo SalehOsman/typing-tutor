@@ -1,5 +1,47 @@
 # Session Handoff - مدرب الطباعة (Arabic Typing Tutor)
 
+## Quality Gate Verification (FEAT-24: New curriculum part 1 — format, beginner lessons, content checker, Arabic symbol map)
+- **Branch**: `feature/FEAT-24` (active; never merged to main)
+- **Node.js Test Suite**: 178/178 tests passing (100% green) across all test suites in `tests/js/` (14 new tests added in `curriculum_checker.test.js` and `curriculum_wiring.test.js`).
+- **Rust Test Suite**: 158/158 tests passing (100% green) across all 29 test suites (`cargo test --all-targets`).
+- **Release Binary**: Standalone optimized executable built cleanly at `target/rel/release/typing-tutor.exe`.
+- **Clippy**: 0 errors, 15 pre-existing warnings (0 new warnings) on `cargo clippy`.
+- **Real App Verification**: Real WebView2 manual launch with temp APPDATA/LOCALAPPDATA verified.
+
+### How to Try It
+```powershell
+# 1. Run all Node.js unit and curriculum checker tests
+node --test tests/js/*.test.js
+
+# 2. Run all Rust unit and integration tests
+cargo test --all-targets
+
+# 3. Test CLI headless runner with Arabic Lesson 1
+cargo run --bin cli -- --lesson 1 --level beginner --lang arabic --dry-run
+
+# 4. Test CLI headless runner with English Lesson 1
+cargo run --bin cli -- --lesson 1 --level beginner --lang english --dry-run
+
+# 5. Launch release binary with isolated clean AppData
+$env:APPDATA = "$env:TEMP\TypingTutor_Curriculum_AppData"
+$env:LOCALAPPDATA = "$env:TEMP\TypingTutor_Curriculum_LocalAppData"
+.\target\rel\release\typing-tutor.exe
+```
+
+In the GUI:
+1. **Curriculum Menu Exploration**:
+   - Click "الدروس" (Lessons) in the top nav bar: 20 Arabic beginner lessons are grouped into 7 distinct units (`intro`, `home-row`, `top-row`, `bottom-row`, `shift-symbols`, `numbers`, `review`).
+   - Switch training language to English: 20 English beginner lessons are grouped into the identical 7 units.
+2. **Keyboard Special Keys & Digit Row**:
+   - With UI = English, observe that on-screen special keys display English labels ("Backspace", "Tab", "Caps", "Enter", "Shift", "Space") while letter keys follow the training language.
+   - With UI = Arabic, special keys display Arabic labels ("مسح", "مفتاح المسافة", etc.).
+   - Arabic digit row displays Latin digits `1 2 3 4 5 6 7 8 9 0` matching Spec §11 Decision 1.
+3. **Lesson 1 & Level Test Progression**:
+   - Type Lesson 1 to completion. Stages advance seamlessly with Enter (`\n`).
+   - Open Tests dropdown and start Beginner Level Test. Complete the test to view the results.
+
+---
+
 ## Quality Gate Verification (FEAT-23: Header Font Picker Readable in Dark Mode)
 - **Branch**: `feature/FEAT-23` (active; never merged to main)
 - **Node.js Test Suite**: 164/164 tests passing (100% green) across all 9 suites in `tests/js/` (5 new tests in `font_picker_theme.test.js`).

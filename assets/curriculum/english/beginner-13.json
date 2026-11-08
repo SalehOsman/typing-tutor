@@ -1,0 +1,46 @@
+{
+  "id": "en-beginner-13",
+  "language": "english",
+  "level": "beginner",
+  "order": 13,
+  "unit": "bottom-row",
+  "new_keys": [
+    "z",
+    "n"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-beginner-13.title",
+    "summary": "lesson.en-beginner-13.summary",
+    "tip": "lesson.en-beginner-13.tip",
+    "key_tips": {
+      "z": "key.en.z",
+      "n": "key.en.n"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "z n z n zz nn zone size zero zen zinc and new open man sun run fine nine"
+    },
+    {
+      "type": "reinforce",
+      "text": "a new zone is open now, and nine men run in the sun; zero size is fine; a new zone is open now, and nine men run in the sun; zero size is fine; a new zone is open now, and nine men run;"
+    },
+    {
+      "type": "words",
+      "text": "zone size zero zen zinc and new open man sun run fine nine zone size zero zen zinc and new open man sun run fine nine zone size zero zen zinc and new open man sun run fine nine zone size"
+    },
+    {
+      "type": "sentences",
+      "text": "a new zone is open now, and nine men run in the sun; zero size is fine; a new zone is open now, and nine men run in the sun; zero size is fine; a new zone is open now, and nine men run;"
+    },
+    {
+      "type": "review",
+      "generated": true
+    }
+  ]
+}

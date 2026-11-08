@@ -1,4 +1,4 @@
-use typing_tutor::ui::assets_embed::EmbeddedAssets;
+use typing_tutor::ui::assets_embed::{CurriculumAssets, EmbeddedAssets};
 
 #[test]
 fn test_embedded_assets_load() {
@@ -64,5 +64,33 @@ fn test_embedded_assets_include_dictation_samples() {
     assert_eq!(
         readme_text.trim(),
         "Provided by the project owner, who holds the distribution rights."
+    );
+}
+
+#[test]
+fn test_embedded_curriculum_assets() {
+    assert!(
+        CurriculumAssets::get("arabic/index.json").is_some(),
+        "arabic/index.json must be embedded"
+    );
+    assert!(
+        CurriculumAssets::get("english/index.json").is_some(),
+        "english/index.json must be embedded"
+    );
+    assert!(
+        CurriculumAssets::get("arabic/beginner-00.json").is_some(),
+        "arabic/beginner-00.json must be embedded"
+    );
+    assert!(
+        CurriculumAssets::get("english/beginner-00.json").is_some(),
+        "english/beginner-00.json must be embedded"
+    );
+    assert!(
+        CurriculumAssets::get("arabic/beginner-test.json").is_some(),
+        "arabic/beginner-test.json must be embedded"
+    );
+    assert!(
+        CurriculumAssets::get("english/beginner-test.json").is_some(),
+        "english/beginner-test.json must be embedded"
     );
 }

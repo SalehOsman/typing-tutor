@@ -1,0 +1,71 @@
+{
+  "id": "en-beginner-16",
+  "language": "english",
+  "level": "beginner",
+  "order": 16,
+  "unit": "shift-symbols",
+  "new_keys": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
+    "P",
+    "Q",
+    "R",
+    "S",
+    "T",
+    "U",
+    "V",
+    "W",
+    "X",
+    "Y",
+    "Z",
+    "'"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-beginner-16.title",
+    "summary": "lesson.en-beginner-16.summary",
+    "tip": "lesson.en-beginner-16.tip",
+    "key_tips": {
+      "A": "key.en.A",
+      "'": "key.en.'"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z ' it's don't we're"
+    },
+    {
+      "type": "reinforce",
+      "text": "It's time to start. Don't look at the keyboard, and we're going to succeed. Alice and Bob met in London. It's time to start. Don't look at the keyboard, and we're going to succeed. Great."
+    },
+    {
+      "type": "words",
+      "text": "London Paris Rome Tokyo America Alice Bob Carol David Emma It's Don't We're London Paris Rome Tokyo America Alice Bob Carol David Emma It's Don't We're London Paris Rome Tokyo America Alice"
+    },
+    {
+      "type": "sentences",
+      "text": "It's time to start. Don't look at the keyboard, and we're going to succeed. Alice and Bob met in London. It's time to start. Don't look at the keyboard, and we're going to succeed. Great."
+    },
+    {
+      "type": "review",
+      "generated": true
+    }
+  ]
+}

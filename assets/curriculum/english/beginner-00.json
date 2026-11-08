@@ -1,0 +1,32 @@
+{
+  "id": "en-beginner-00",
+  "language": "english",
+  "level": "beginner",
+  "order": 0,
+  "unit": "intro",
+  "new_keys": [],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-beginner-00.title",
+    "summary": "lesson.en-beginner-00.summary",
+    "tip": "lesson.en-beginner-00.tip",
+    "key_tips": {}
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "f j f j ff jj f f j j fj jf ff jj fj jf f j f j ff jj f f j j fj jf"
+    },
+    {
+      "type": "reinforce",
+      "text": "f j f j ff jj f f j j fj jf ff jj fj jf f j f j ff jj f f j j fj jf ff jj fj jf f j f j ff jj f f j j fj jf ff jj fj jf f j f j ff jj f f j j fj jf ff jj fj jf"
+    },
+    {
+      "type": "review",
+      "generated": true
+    }
+  ]
+}

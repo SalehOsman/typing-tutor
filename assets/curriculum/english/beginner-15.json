@@ -1,0 +1,46 @@
+{
+  "id": "en-beginner-15",
+  "language": "english",
+  "level": "beginner",
+  "order": 15,
+  "unit": "bottom-row",
+  "new_keys": [
+    ".",
+    "/"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-beginner-15.title",
+    "summary": "lesson.en-beginner-15.summary",
+    "tip": "lesson.en-beginner-15.tip",
+    "key_tips": {
+      ".": "key.en..",
+      "/": "key.en./"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": ". / . / .. // a/b c/d w/o and/or yes. no. good. fine. new. open. next. best."
+    },
+    {
+      "type": "reinforce",
+      "text": "open that new box next. read the best text, and take the cool book back. look at the clear view. open that new box next. read the best text, and take the cool book back. look at the view."
+    },
+    {
+      "type": "words",
+      "text": "yes. no. good. fine. new. open. next. best. home. work. life. time. read. look. page. book. yes. no. good. fine. new. open. next. best. home. work. life. time. read. look. page. book."
+    },
+    {
+      "type": "sentences",
+      "text": "open that new box next. read the best text, and take the cool book back. look at the clear view. open that new box next. read the best text, and take the cool book back. look at the view."
+    },
+    {
+      "type": "review",
+      "generated": true
+    }
+  ]
+}

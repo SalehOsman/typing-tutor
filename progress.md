@@ -692,5 +692,38 @@
   - `node --test tests/js/*.test.js`: Passed 100% green (164 tests passed across 9 test suites, 0 failed).
   - `cargo clippy --all-targets`: 0 errors, 15 pre-existing warnings (0 new warnings).
 
+## 2026-11-08 - FEAT-24: New curriculum part 1 — format, beginner lessons (ar + en), content checker, Arabic symbol map (Task 018)
+
+- **Completed FEAT-24 Implementation (Task 018)**:
+  - **1. New Curriculum Format & Data Model (§6)**:
+    - Authored `assets/curriculum/arabic/index.json` and `assets/curriculum/english/index.json` with identical unit structures: `intro`, `home-row`, `top-row`, `bottom-row`, `shift-symbols`, `numbers`, `review`.
+    - Authored 20 Arabic beginner lessons (`assets/curriculum/arabic/beginner-00.json` to `beginner-19.json`) and 20 English beginner lessons (`assets/curriculum/english/beginner-00.json` to `beginner-19.json`). All texts are 100% original, natural Arabic/English, zero padding words.
+    - Authored Arabic beginner level test (`assets/curriculum/arabic/beginner-test.json`, 441 chars) and English beginner level test (`assets/curriculum/english/beginner-test.json`, 418 chars), strictly using beginner keys only.
+    - Added full i18n keys for all 40 lessons (titles, summaries, tips, key finger badges) and level tests in `assets/ui/i18n/ar.json` and `assets/ui/i18n/en.json`.
+  - **2. Automated Content Checker (§7)**:
+    - Implemented `assets/ui/curriculum-checker.js` validating Rules 1–8 of Spec §7 (allowed characters, new_keys mapping, duplicate keys, complete alphabet coverage, stage length bounds, i18n key existence, level test constraints, structural symmetry).
+    - Added comprehensive test suite `tests/js/curriculum_checker.test.js` with red broken fixtures for each of Rules 1–8, plus green verification on the real curriculum.
+  - **3. Legacy Asset Removal & Rust Backend Loader Update**:
+    - Removed `assets/lessons/` (72 files) and `assets/tests/` (72 files) via `git rm -rf`.
+    - Updated Rust models in `src/model/lesson.rs` (`CurriculumLesson`, `CurriculumTest`, `CurriculumUnit`, `CurriculumLevel`, `CurriculumIndex`).
+    - Updated `src/assets/loader.rs` to read the new curriculum files from disk or embedded assets, joining non-empty stages with `\n`.
+    - Updated `src/ui/assets_embed.rs` and `src/ui/window.rs` to embed `assets/curriculum/` in release builds.
+    - Verified CLI runner: `cargo run --bin cli -- --lesson 1 --level beginner --lang arabic --dry-run` and `--lang english` both execute with 100% accuracy.
+  - **4. Keyboard Fixes (§8, §11, and Special Keys)**:
+    - Implemented `ARABIC_SYMBOLS_MAP` in `assets/ui/typing-core.js` and `assets/ui/app.js` matching Spec §8 table (`،`, `.`, `,`, `؟`, `:`, `؛`, `"`, `/`, `[`, `]`, `ـ`).
+    - Updated Arabic digit row keyboard mappings and labels to display `1 2 3 4 5 6 7 8 9 0` per Spec §11 Decision 1.
+    - Added `data-i18n` attributes to special keyboard keys (Backspace, Tab, Caps, Enter, Shift, Space) in `assets/ui/index.html` so special-key labels follow the UI language while letters and digits follow the training language.
+  - **5. Frontend Wiring & Synchronous Loading**:
+    - Removed old hardcoded tables `ARABIC_LESSONS`, `ENGLISH_LESSONS`, `ARABIC_TESTS`, `ENGLISH_TESTS` from `assets/ui/app.js`.
+    - Pre-populated static curriculum in `CURRICULUM_DATA_STATIC` and `curriculumCache` in `app.js` to ensure `loadLesson` and `loadTest` execute synchronously with zero lag, keeping VM test harness invariants intact.
+    - Updated `getCurriculumStages` and `getCurriculumTests` to dynamically resolve from curriculum index and i18n.
+  - **6. Verification Summary**:
+    - `cargo test --all-targets`: Passed 100% green (158 tests passed across 29 test suites, 0 failed).
+    - `node --test tests/js/*.test.js`: Passed 100% green (178/178 tests passed, 0 failed).
+    - `cargo clippy`: 0 errors, 15 pre-existing warnings (0 new warnings).
+    - CLI dry-run verified for Arabic and English lesson 1 (100% accuracy).
+    - Release binary built cleanly at `target/rel/release/typing-tutor.exe` and verified with isolated APPDATA/LOCALAPPDATA.
+
+
 
 

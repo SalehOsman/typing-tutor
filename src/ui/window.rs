@@ -5,7 +5,7 @@ use crate::storage::{
     get_legacy_webview2_candidates, migrate_webview2_dir, prepare_data_dir,
     should_allow_profile_save, APP_DIR_NAME, LEGACY_APP_DIR_NAME, PROFILES_FILE_NAME,
 };
-use crate::ui::assets_embed::EmbeddedAssets;
+use crate::ui::assets_embed::{CurriculumAssets, EmbeddedAssets};
 use crate::ui::browser_server::{generate_browser_token, run_browser_fallback, BrowserServerState};
 use crate::ui::ipc::{
     append_log_entry, format_save_status_json, handle_ipc_message, IpcRequest, IpcResponse,
@@ -140,6 +140,15 @@ pub fn resolve_asset_with_roots(
     if let Some(asset) = EmbeddedAssets::get(target_file) {
         return Some(ResolvedAsset {
             bytes: Cow::from(asset.data),
+            mime,
+        });
+    }
+
+    if let Some(curr_file) = target_file.strip_prefix("curriculum/")
+        && let Some(asset) = CurriculumAssets::get(curr_file)
+    {
+        return Some(ResolvedAsset {
+            bytes: asset.data,
             mime,
         });
     }

@@ -1,0 +1,52 @@
+{
+  "id": "en-beginner-17",
+  "language": "english",
+  "level": "beginner",
+  "order": 17,
+  "unit": "shift-symbols",
+  "new_keys": [
+    "?",
+    "!",
+    ":",
+    "\"",
+    "-"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-beginner-17.title",
+    "summary": "lesson.en-beginner-17.summary",
+    "tip": "lesson.en-beginner-17.tip",
+    "key_tips": {
+      "?": "key.en.?",
+      "!": "key.en.!",
+      ":": "key.en.:",
+      "\"": "key.en.\"",
+      "-": "key.en.-"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "? ! : \" - ? ! : \" - Why? Well! Note: \"Hello\" pre-test high-speed quick-fire"
+    },
+    {
+      "type": "reinforce",
+      "text": "He said: \"Are you ready?\" Yes, absolutely! Work hard, stay focused, and do well-planned tasks. He said: \"Are you ready?\" Yes, absolutely! Work hard, stay focused, and do well-planned tasks."
+    },
+    {
+      "type": "words",
+      "text": "Why? How? Yes! Stop! \"Good\" \"Great\" \"Start\" \"Done\" well-known self-made full-time part-time Why? How? Yes! Stop! \"Good\" \"Great\" \"Start\" \"Done\" well-known self-made full-time part-time"
+    },
+    {
+      "type": "sentences",
+      "text": "He said: \"Are you ready?\" Yes, absolutely! Work hard, stay focused, and do well-planned tasks. He said: \"Are you ready?\" Yes, absolutely! Work hard, stay focused, and do well-planned tasks."
+    },
+    {
+      "type": "review",
+      "generated": true
+    }
+  ]
+}

@@ -25,9 +25,9 @@ const KEY_LABELS_ENGLISH = {
 
 const KEY_LABELS_ARABIC = {
   'Backquote': ['ذ', '~'],
-  'Digit1': ['١', '!'], 'Digit2': ['٢', '@'], 'Digit3': ['٣', '#'], 'Digit4': ['٤', '$'],
-  'Digit5': ['٥', '%'], 'Digit6': ['٦', '^'], 'Digit7': ['٧', '&'], 'Digit8': ['٨', '*'],
-  'Digit9': ['٩', ')'], 'Digit0': ['٠', '('], 'Minus': ['-', '_'], 'Equal': ['=', '+'],
+  'Digit1': ['1', '!'], 'Digit2': ['2', '@'], 'Digit3': ['3', '#'], 'Digit4': ['4', '$'],
+  'Digit5': ['5', '%'], 'Digit6': ['6', '^'], 'Digit7': ['7', '&'], 'Digit8': ['8', '*'],
+  'Digit9': ['9', ')'], 'Digit0': ['0', '('], 'Minus': ['-', '_'], 'Equal': ['=', '+'],
   'KeyQ': ['ض', 'َ'], 'KeyW': ['ص', 'ً'], 'KeyE': ['ث', 'ُ'], 'KeyR': ['ق', 'ٌ'], 'KeyT': ['ف', 'لإ'],
   'KeyY': ['غ', 'إ'], 'KeyU': ['ع', '‘'], 'KeyI': ['ه', '÷'], 'KeyO': ['خ', '×'], 'KeyP': ['ح', '؛'],
   'BracketLeft': ['ج', '<'], 'BracketRight': ['د', '>'], 'Backslash': ['\\', '|'],
@@ -35,6 +35,20 @@ const KEY_LABELS_ARABIC = {
   'KeyH': ['ا', 'أ'], 'KeyJ': ['ت', 'ـ'], 'KeyK': ['ن', '،'], 'KeyL': ['م', '/'], 'Semicolon': ['ك', ':'], 'Quote': ['ط', '"'],
   'KeyZ': ['ئ', '~'], 'KeyX': ['ء', 'ْ'], 'KeyC': ['ؤ', '}'], 'KeyV': ['ر', '{'], 'KeyB': ['لا', 'لآ'],
   'KeyN': ['ى', 'آ'], 'KeyM': ['ة', '\''], 'Comma': ['و', ','], 'Period': ['ز', '.'], 'Slash': ['ظ', '؟']
+};
+
+const ARABIC_SYMBOLS_MAP = {
+  '،': { code: 'KeyK', hand: 'right', finger: 'middle', shift: true },
+  '.': { code: 'Period', hand: 'right', finger: 'ring', shift: true },
+  ',': { code: 'Comma', hand: 'right', finger: 'middle', shift: true },
+  '؟': { code: 'Slash', hand: 'right', finger: 'pinky', shift: true },
+  ':': { code: 'Semicolon', hand: 'right', finger: 'pinky', shift: true },
+  '؛': { code: 'KeyP', hand: 'right', finger: 'pinky', shift: true },
+  '"': { code: 'Quote', hand: 'right', finger: 'pinky', shift: true },
+  '/': { code: 'KeyL', hand: 'right', finger: 'ring', shift: true },
+  '[': { code: 'KeyF', hand: 'left', finger: 'index', shift: true },
+  ']': { code: 'KeyD', hand: 'left', finger: 'middle', shift: true },
+  'ـ': { code: 'KeyJ', hand: 'right', finger: 'index', shift: true }
 };
 
 const CONTROL_AND_NAVIGATION_KEYS = new Set([
@@ -299,6 +313,14 @@ function resolveInputKeyForExercise(e, chars, cursor, currentLanguage) {
   // If the exercise is in Arabic (and expects an Arabic char) but the OS keyboard layout is set to English:
   // map the physical key code (e.code + e.shiftKey) to the Arabic keyboard character.
   if ((!currentLanguage || currentLanguage === 'arabic') && (isArabicChar(expected) || isArabicChar(expectedPair)) && isAsciiPrintable(rawKey)) {
+    if (!e.shiftKey && code.startsWith('Digit')) {
+      const EASTERN_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+      const WESTERN_DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+      const digitIdx = WESTERN_DIGITS.indexOf(code.replace('Digit', ''));
+      if (digitIdx !== -1 && expected === EASTERN_DIGITS[digitIdx]) {
+        return EASTERN_DIGITS[digitIdx];
+      }
+    }
     const arLabels = KEY_LABELS_ARABIC[code];
     if (arLabels) {
       return e.shiftKey ? (arLabels[1] || arLabels[0]) : arLabels[0];
@@ -307,6 +329,15 @@ function resolveInputKeyForExercise(e, chars, cursor, currentLanguage) {
 
   // Eastern Arabic numerals (٠-٩) vs Western digits (0-9) on physical Digit0..Digit9 keys
   if (!e.shiftKey && code.startsWith('Digit')) {
+    const EASTERN_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    const WESTERN_DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+    const digitChar = code.replace('Digit', '');
+    const digitIdx = WESTERN_DIGITS.indexOf(digitChar);
+    if (digitIdx !== -1) {
+      if (expected === WESTERN_DIGITS[digitIdx] || expected === EASTERN_DIGITS[digitIdx]) {
+        return expected;
+      }
+    }
     const arLabels = KEY_LABELS_ARABIC[code];
     const enLabels = KEY_LABELS_ENGLISH[code];
     if (arLabels && arLabels[0] === expected) return expected;
@@ -709,6 +740,7 @@ const TypingCoreApi = {
   LAM_ALEF_KEYS,
   KEY_LABELS_ENGLISH,
   KEY_LABELS_ARABIC,
+  ARABIC_SYMBOLS_MAP,
   isControlOrModifierKey,
   shouldCollectKeypressForKeydown,
   combineCollectedKeypressChars,

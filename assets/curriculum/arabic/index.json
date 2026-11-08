@@ -1,0 +1,58 @@
+{
+  "language": "arabic",
+  "levels": [
+    {
+      "id": "beginner",
+      "units": [
+        {
+          "id": "intro",
+          "lessons": ["ar-beginner-00"]
+        },
+        {
+          "id": "home-row",
+          "lessons": [
+            "ar-beginner-01",
+            "ar-beginner-02",
+            "ar-beginner-03",
+            "ar-beginner-04",
+            "ar-beginner-05"
+          ]
+        },
+        {
+          "id": "top-row",
+          "lessons": [
+            "ar-beginner-06",
+            "ar-beginner-07",
+            "ar-beginner-08",
+            "ar-beginner-09",
+            "ar-beginner-10",
+            "ar-beginner-11"
+          ]
+        },
+        {
+          "id": "bottom-row",
+          "lessons": [
+            "ar-beginner-12",
+            "ar-beginner-13",
+            "ar-beginner-14",
+            "ar-beginner-15",
+            "ar-beginner-16"
+          ]
+        },
+        {
+          "id": "shift-symbols",
+          "lessons": ["ar-beginner-17"]
+        },
+        {
+          "id": "numbers",
+          "lessons": ["ar-beginner-18"]
+        },
+        {
+          "id": "review",
+          "lessons": ["ar-beginner-19"]
+        }
+      ],
+      "test": "ar-beginner-test"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "id": "en-beginner-18",
+  "language": "english",
+  "level": "beginner",
+  "order": 18,
+  "unit": "numbers",
+  "new_keys": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "0"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-beginner-18.title",
+    "summary": "lesson.en-beginner-18.summary",
+    "tip": "lesson.en-beginner-18.tip",
+    "key_tips": {
+      "0": "key.en.0",
+      "1": "key.en.1",
+      "2": "key.en.2",
+      "3": "key.en.3",
+      "4": "key.en.4",
+      "5": "key.en.5",
+      "6": "key.en.6",
+      "7": "key.en.7",
+      "8": "key.en.8",
+      "9": "key.en.9"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "1 2 3 4 5 6 7 8 9 0 10 20 30 50 100 2024 2026 1985 350 480 75 99"
+    },
+    {
+      "type": "reinforce",
+      "text": "In 2026, over 150 students graduated with a 98 percent pass rate. The price of the book was 35 pounds, and call 0123456789. In 2026, over 150 students graduated with a 98 percent pass rate."
+    },
+    {
+      "type": "words",
+      "text": "10 25 50 100 250 500 1000 1985 2024 2026 98 45 35 12 10 25 50 100 250 500 1000 1985 2024 2026 98 45 35 12 10 25 50 100 250 500 1000 1985 2024 2026 98 45 35 12 10 25 50 100 250 500"
+    },
+    {
+      "type": "sentences",
+      "text": "In 2026, over 150 students graduated with a 98 percent pass rate. The price of the book was 35 pounds, and call 0123456789. In 2026, over 150 students graduated with a 98 percent pass rate."
+    },
+    {
+      "type": "review",
+      "generated": true
+    }
+  ]
+}

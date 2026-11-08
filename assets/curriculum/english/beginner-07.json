@@ -1,0 +1,46 @@
+{
+  "id": "en-beginner-07",
+  "language": "english",
+  "level": "beginner",
+  "order": 7,
+  "unit": "top-row",
+  "new_keys": [
+    "r",
+    "u"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-beginner-07.title",
+    "summary": "lesson.en-beginner-07.summary",
+    "tip": "lesson.en-beginner-07.tip",
+    "key_tips": {
+      "r": "key.en.r",
+      "u": "key.en.u"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "r u r u rr uu art star hard yard hurt dust trust rush start dark shut rust"
+    },
+    {
+      "type": "reinforce",
+      "text": "start that dark art; a star had a ray; trust that hard task; dark dust had a rust; start that dark art; a star had a ray; trust that hard task; dark dust had a rust; start that dark art;"
+    },
+    {
+      "type": "words",
+      "text": "art star hard yard hurt dust trust rush start dark shut rust art star hard yard hurt dust trust rush start dark shut rust art star hard yard hurt dust trust rush start dark shut rust art star"
+    },
+    {
+      "type": "sentences",
+      "text": "start that dark art; a star had a ray; trust that hard task; dark dust had a rust; start that dark art; a star had a ray; trust that hard task; dark dust had a rust; start that dark art;"
+    },
+    {
+      "type": "review",
+      "generated": true
+    }
+  ]
+}

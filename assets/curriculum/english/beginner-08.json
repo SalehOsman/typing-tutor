@@ -1,0 +1,46 @@
+{
+  "id": "en-beginner-08",
+  "language": "english",
+  "level": "beginner",
+  "order": 8,
+  "unit": "top-row",
+  "new_keys": [
+    "e",
+    "i"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-beginner-08.title",
+    "summary": "lesson.en-beginner-08.summary",
+    "tip": "lesson.en-beginner-08.tip",
+    "key_tips": {
+      "e": "key.en.e",
+      "i": "key.en.i"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "e i e i ee ii life like fire safe desk tree feel hear here real rest sure"
+    },
+    {
+      "type": "reinforce",
+      "text": "rest here; feel right; a light side is real; hear that free life; feel that little tree; rest here; feel right; a light side is real; hear that free life; feel that little tree; rest here;"
+    },
+    {
+      "type": "words",
+      "text": "life like fire safe desk tree feel hear here real rest sure life like fire safe desk tree feel hear here real rest sure life like fire safe desk tree feel hear here real rest sure life like fire"
+    },
+    {
+      "type": "sentences",
+      "text": "rest here; feel right; a light side is real; hear that free life; feel that little tree; rest here; feel right; a light side is real; hear that free life; feel that little tree; rest here;"
+    },
+    {
+      "type": "review",
+      "generated": true
+    }
+  ]
+}

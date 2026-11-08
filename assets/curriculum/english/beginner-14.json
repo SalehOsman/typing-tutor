@@ -1,0 +1,46 @@
+{
+  "id": "en-beginner-14",
+  "language": "english",
+  "level": "beginner",
+  "order": 14,
+  "unit": "bottom-row",
+  "new_keys": [
+    "x",
+    "b"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-beginner-14.title",
+    "summary": "lesson.en-beginner-14.summary",
+    "tip": "lesson.en-beginner-14.tip",
+    "key_tips": {
+      "x": "key.en.x",
+      "b": "key.en.b"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "x b x b xx bb text box exam next best boat back book busy baby fix mix six"
+    },
+    {
+      "type": "reinforce",
+      "text": "open that box next, read the best text, and take the book back; be busy on the exam; open that box next, read the best text, and take the book back; be busy on the exam; open that box;"
+    },
+    {
+      "type": "words",
+      "text": "text box exam next best boat back book busy baby fix mix six text box exam next best boat back book busy baby fix mix six text box exam next best boat back book busy baby fix mix six text"
+    },
+    {
+      "type": "sentences",
+      "text": "open that box next, read the best text, and take the book back; be busy on the exam; open that box next, read the best text, and take the book back; be busy on the exam; open that box;"
+    },
+    {
+      "type": "review",
+      "generated": true
+    }
+  ]
+}

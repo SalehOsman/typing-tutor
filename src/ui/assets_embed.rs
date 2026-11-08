@@ -4,3 +4,8 @@ use rust_embed::RustEmbed;
 #[derive(RustEmbed)]
 #[folder = "assets/ui/"]
 pub struct EmbeddedAssets;
+
+// Embedded Curriculum assets: index.json, beginner lessons, level tests
+#[derive(RustEmbed)]
+#[folder = "assets/curriculum/"]
+pub struct CurriculumAssets;

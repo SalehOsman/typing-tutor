@@ -1,0 +1,46 @@
+{
+  "id": "en-beginner-05",
+  "language": "english",
+  "level": "beginner",
+  "order": 5,
+  "unit": "home-row",
+  "new_keys": [
+    "g",
+    "h"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-beginner-05.title",
+    "summary": "lesson.en-beginner-05.summary",
+    "tip": "lesson.en-beginner-05.tip",
+    "key_tips": {
+      "g": "key.en.g",
+      "h": "key.en.h"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "g h g h gg hh glad half shall flag dash flash hash hall glass gas had has"
+    },
+    {
+      "type": "reinforce",
+      "text": "glad dad had a flash; half a glass shall fall; dash as a flag shall flash; had a glad half; shall a lad dash; glad dad had a flash; half a glass shall fall; dash as a flag shall flash;"
+    },
+    {
+      "type": "words",
+      "text": "glad half shall flag dash flash hash hall glass gas had has glad half shall flag dash flash hash hall glass gas had has glad half shall flag dash flash hash hall glass gas had has glad half"
+    },
+    {
+      "type": "sentences",
+      "text": "glad dad had a flash; half a glass shall fall; dash as a flag shall flash; had a glad half; shall a lad dash; glad dad had a flash; half a glass shall fall; dash as a flag shall flash;"
+    },
+    {
+      "type": "review",
+      "generated": true
+    }
+  ]
+}

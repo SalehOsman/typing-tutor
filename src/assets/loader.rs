@@ -1,5 +1,6 @@
 use crate::model::article::Article;
-use crate::model::lesson::{Lesson, TestDrill};
+use crate::model::lesson::{CurriculumLesson, CurriculumTest, Lesson, TestDrill};
+use crate::ui::assets_embed::CurriculumAssets;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -28,17 +29,61 @@ impl AssetRegistry {
     }
 
     pub fn get_lesson(&self, lang: &str, level: &str, num: u32) -> Option<Lesson> {
-        let filename = format!("{}_{}_lesson_{}.json", lang.to_lowercase(), level.to_lowercase(), num);
-        let path = self.assets_dir.join("lessons").join(filename);
-        let content = fs::read_to_string(path).ok()?;
-        serde_json::from_str(&content).ok()
+        let filename = format!("{}-{:02}.json", level.to_lowercase(), num);
+        let path = self
+            .assets_dir
+            .join("curriculum")
+            .join(lang.to_lowercase())
+            .join(&filename);
+
+        let content_opt = fs::read_to_string(&path).ok().or_else(|| {
+            let rel_path = format!("{}/{}", lang.to_lowercase(), filename);
+            CurriculumAssets::get(&rel_path)
+                .and_then(|e| String::from_utf8(e.data.into_owned()).ok())
+        });
+
+        let content = content_opt?;
+        let curr = serde_json::from_str::<CurriculumLesson>(&content).ok()?;
+        let lines: Vec<String> = curr
+            .stages
+            .into_iter()
+            .filter_map(|s| s.text)
+            .filter(|t| !t.trim().is_empty())
+            .collect();
+        let raw_text = lines.join("\n");
+
+        Some(Lesson {
+            language: curr.language,
+            level: curr.level,
+            lesson_number: curr.order,
+            raw_text,
+            lines,
+        })
     }
 
     pub fn get_test(&self, lang: &str, level: &str, num: u32) -> Option<TestDrill> {
-        let filename = format!("{}_{}_test_{}.json", lang.to_lowercase(), level.to_lowercase(), num);
-        let path = self.assets_dir.join("tests").join(filename);
-        let content = fs::read_to_string(path).ok()?;
-        serde_json::from_str(&content).ok()
+        let filename = format!("{}-test.json", level.to_lowercase());
+        let path = self
+            .assets_dir
+            .join("curriculum")
+            .join(lang.to_lowercase())
+            .join(&filename);
+
+        let content_opt = fs::read_to_string(&path).ok().or_else(|| {
+            let rel_path = format!("{}/{}", lang.to_lowercase(), filename);
+            CurriculumAssets::get(&rel_path)
+                .and_then(|e| String::from_utf8(e.data.into_owned()).ok())
+        });
+
+        let content = content_opt?;
+        let curr = serde_json::from_str::<CurriculumTest>(&content).ok()?;
+        Some(TestDrill {
+            language: curr.language,
+            level: curr.level,
+            test_number: num,
+            raw_text: curr.text.clone(),
+            lines: vec![curr.text],
+        })
     }
 
     pub fn get_articles(&self, lang: &str, category: Option<&str>) -> Vec<Article> {
