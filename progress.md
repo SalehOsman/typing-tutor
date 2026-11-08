@@ -1,5 +1,20 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-35 Curriculum Pedagogy Realignment: Lesson 01 Middle Fingers (ن ي) & Anchor Keys (ب ت) (2026-11-09)
+- **Status**: Complete & Passing.
+- **Evidence**:
+  - Realigned Arabic curriculum foundation by dedicating Lesson 00 (`assets/curriculum/arabic/beginner-00.json`) to index finger anchor keys (`ب ت`) with `new_keys: ["ب", "ت"]` and dedicated `key_tips`.
+  - Realigned Lesson 01 (`assets/curriculum/arabic/beginner-01.json`) to middle fingers with `new_keys: ["ن", "ي"]` and dedicated `key_tips`.
+  - Structured Lesson 01 `introduce` stage text with an exact 76-character pure `ن`/`ي` lead-in ($\ge 70$ required by Rule 9), followed by combinations with anchor keys (`ب ت`) and vocabulary (`بيت`, `بنت`, `تين`...), with total length 169 chars (satisfying Rule 5 $[60, 180]$ bounds).
+  - Streamlined i18n titles and summaries in `assets/ui/i18n/ar.json` and `en.json` per user feedback: cleanly phrased as "الدرس 1: إصبعا الوسطى — ن ي" without clutter ("مع مرتكز").
+  - Synchronized `CURRICULUM_DATA_STATIC` in `assets/ui/app.js` using `scripts/sync_curriculum_bundle.js`.
+  - Updated specification in `docs/curriculum-spec.md` Section 5.1 table.
+  - Authored targeted TDD regression suite `tests/js/lesson_01_middle_fingers_pedagogy.test.js` (4/4 passing).
+  - All 229 JavaScript unit tests pass across all test suites (`node --test tests/js/*.test.js`).
+  - All 29 Rust backend test suites pass (`cargo test --all-targets`).
+  - AgentShield Security Gate: Grade A (100/100), zero vulnerabilities, zero hardcoded secrets.
+  - Standalone release binary built and deployed at `typing-tutor.exe` (5.42 MB).
+
 ## FEAT-34 Introductory Onboarding Guide Visual Polish (Ergonomic Posture Alignment & Minimalist Touchpoint Badges) (2026-11-08)
 - **Status**: Complete & Passing.
 - **Evidence**:

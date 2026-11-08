@@ -4,7 +4,10 @@
   "level": "beginner",
   "order": 0,
   "unit": "intro",
-  "new_keys": [],
+  "new_keys": [
+    "ب",
+    "ت"
+  ],
   "goal": {
     "accuracy": 95,
     "wpm": null
@@ -13,7 +16,10 @@
     "title": "lesson.ar-beginner-00.title",
     "summary": "lesson.ar-beginner-00.summary",
     "tip": "lesson.ar-beginner-00.tip",
-    "key_tips": {}
+    "key_tips": {
+      "ب": "key.ar.ب",
+      "ت": "key.ar.ت"
+    }
   },
   "stages": [
     {

@@ -346,5 +346,13 @@
     "verification": "node --test tests/js/intro_guide_visual_enhancement.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
     "evidence": "node --test tests/js/intro_guide_visual_enhancement.test.js (4/4 pass), node --test tests/js/*.test.js (225/225 pass), cargo test --all-targets (29/29 suites pass), AgentShield security scan (100/100 Grade A), release binary built at typing-tutor.exe"
+  },
+  {
+    "id": "FEAT-35",
+    "title": "Curriculum Pedagogy Realignment: Lesson 01 Middle Fingers (ن ي) & Anchor Keys (ب ت)",
+    "description": "Realign Arabic curriculum foundation by dedicating Lesson 00 to index finger anchor keys (ب ت) with new_keys: ['ب', 'ت'] and dedicating Lesson 01 to middle fingers with new_keys: ['ن', 'ي']; structure Lesson 01 introduce stage with pure 2-line lead-in (>= 70 chars of pure ن and ي) followed by combinations with anchor keys (ب ت) and multi-letter vocabulary; update curriculum files, i18n dictionaries, bundle sync, and verify all curriculum checker rules (1..9) and static bundle parity.",
+    "verification": "node --test tests/js/lesson_01_middle_fingers_pedagogy.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "Authored tests/js/lesson_01_middle_fingers_pedagogy.test.js (4/4 passed). All 229 JS tests passed across all suites (node --test tests/js/*.test.js). All 29 Rust backend test suites passed (cargo test --all-targets). Real curriculum satisfies all 9 curriculum spec rules in curriculum_checker.test.js and static bundle parity in curriculum_bundle_parity.test.js. Titles refined to clean concise phrasing ('الدرس 1: إصبعا الوسطى — ن ي'). AgentShield Grade A (100/100). Standalone release binary built and verified in typing-tutor.exe."
   }
 ]
