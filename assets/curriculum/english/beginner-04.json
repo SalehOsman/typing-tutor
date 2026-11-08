@@ -24,11 +24,11 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "a ; a ; aa ;; as ask all fall lad sad dad flask salad adds alas fall; ask;"
+      "text": "a a a ; ; ; aa ;; a; ;a aaa ;;; a;a ;a; aa ;; a; ;a a a ; ; aa ;; a; ;a aa ;; a; ;a asdf jkl; fdsa ;lkj as ask all fall lad sad dad flask salad adds alas fall; ask;"
     },
     {
       "type": "reinforce",
-      "text": "ask dad; fall as a lad; all sad lads; a flask; a salad; ask all lads; alas a sad fall; dad adds a flask; ask dad; fall as a lad; all sad lads; a flask; a salad; ask all lads; alas;"
+      "text": "asdf jkl; fdsa ;lkj asdf jkl; fdsa ;lkj ask dad; fall as a lad; all sad lads; a flask; a salad; ask all lads; alas a sad fall; dad adds a flask; asdf jkl; fdsa ;lkj ask dad; a salad; alas;"
     },
     {
       "type": "words",
