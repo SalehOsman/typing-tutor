@@ -272,6 +272,7 @@
     "title": "Startup Profile Selector, Progress Resume Card, and Lesson Completion Tracking",
     "description": "Clean startup by eliminating obsolete static text, multi-user startup gate (من سيتدرب الآن؟) with keyboard navigation when multiple profiles exist, per-user preferences persistence in profiles.json, unified single-source beginner pass criteria (accuracy >= 95%) in CertificateCore and lesson tracking, single-pass O(N) progress aggregation for lesson list badges (check, circle, next), and progress-driven resume card with keyboard-first navigation.",
     "verification": "cargo test --test profile_tests && cargo test --test user_ipc_tests && node --test tests/js/*.test.js",
-    "status": "active"
+    "status": "passing",
+    "evidence": "All 197 JS tests passed (node --test tests/js/*.test.js). All Rust tests passed across all targets including profile_tests, user_ipc_tests, and ipc_profile_tests. AgentShield Grade A (100/100). Release binary and Inno Setup installer compiled successfully into dist/TypingTutor-Setup.exe (4.62 MB)."
   }
 ]

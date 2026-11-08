@@ -729,7 +729,36 @@
 
 
 
-## FEAT-25: Startup Profile Selector, Progress Resume Card, and Lesson Completion Tracking (Active)
-- **Status**: active
-- **Plan**: docs/superpowers/plans/2026-11-08-FEAT-25-profile-gate-resume-card.md
-- **Scope**: Clean startup, multi-user startup gate (من سيتدرب الآن؟), per-user preferences, unified beginner pass criteria (accuracy >= 95%), single-pass O(N) progress aggregation for lesson list badges (✓, ○, التالي), and progress-driven resume card.
+## FEAT-25: Startup Profile Selector, Progress Resume Card, and Lesson Completion Tracking (Completed)
+- **Status**: passing (100% complete)
+- **Plan**: `docs/superpowers/plans/2026-11-08-FEAT-25-profile-gate-resume-card.md`
+- **Scope & Accomplishments**:
+  1. **Elimination of Obsolete Hardcoded Text**: Removed legacy default string (`"كمنت شسيب..."`), initialized with clean empty state, and dynamically loaded the active trainee's recommended curriculum lesson on startup.
+  2. **Single-Source Beginner Pass Criteria & Progress Aggregation**:
+     - Added beginner pass criteria (accuracy >= 95%, speed informative) in `CertificateCore.isPassingSession`.
+     - Implemented `CertificateCore.buildLessonProgressMap` and `CertificateCore.resolveNextRecommendedLesson` providing single-pass O(N) authentic metrics aggregation.
+  3. **Per-User Preferences in Rust & Scoped IPC**:
+     - Created `UserPreferences` (`training_language`, `font_family`, `font_size`, `sound_theme`, `sound_enabled`) with `#[serde(default)]` backward compatibility in `src/model/profile.rs`.
+     - Scoped `SaveSessionResult` via `target_user` to prevent cross-user misattribution during async saves.
+     - Added `IpcRequest::UpdatePreferences` with disk persistence.
+  4. **Startup Profile Selector Modal ("من سيتدرب الآن؟")**:
+     - Built accessible `#modal-profile-selector` with keyboard navigation (Arrow keys + Enter).
+     - Applied single-user zero-friction rule: automatically bypassed when `profiles.length <= 1`.
+     - Pre-selected active profile with immediate initial DOM focus.
+  5. **Progress-Driven Resume Card ("تابع من حيث وصلت")**:
+     - Implemented `#resume-card` displaying authentic single-session metrics (speed & accuracy from same run).
+     - Provides instant keyboard-first action: pressing `Enter` on clean workspace immediately continues to the next recommended lesson.
+     - Automatically dismisses on first typed keystroke (`cursor > 0`) or tab navigation.
+     - Handled edge cases: all 20 lessons completed suggests speed tests; brand-new trainees receive clear welcome and start on Lesson 0.
+  6. **Lessons Dropdown Visual Badges & Unit Counters**:
+     - Injected `.stage-counter` (e.g. `3/5`) in unit headers.
+     - Added `.badge-passed` (`✓ 32 ك/د · 97%`), `.badge-attempted` (`○`), and `.badge-next` ("التالي").
+     - Guaranteed language isolation between Arabic and English curriculum tracks.
+  7. **Release Packaging**:
+     - Release binary `typing-tutor.exe` (5.38 MB) built and packaged via Inno Setup 6.
+     - Updated Windows desktop installer produced at `dist/TypingTutor-Setup.exe` (4.62 MB).
+- **Verification Evidence**:
+  - `cargo test --all-targets`: 100% green across all unittests and integration tests.
+  - `node --test tests/js/*.test.js`: 197/197 passing tests.
+  - `AgentShield`: Grade A (100/100), 0 vulnerabilities.
+  - `dist/TypingTutor-Setup.exe`: Compiled cleanly and verified.
