@@ -972,6 +972,10 @@ html[dir="ltr"] #btn-modal-next svg {
   color: var(--primary-color);
 }
 
+[data-theme="dark"] .exercise-title {
+  color: #f1f5f9;
+}
+
 .exercise-instruction {
   font-size: 12px;
   color: var(--text-secondary);
@@ -3531,6 +3535,15 @@ html[dir="ltr"] #btn-modal-next svg {
   background: var(--bg-card, #ffffff);
 }
 
+[data-theme="dark"] .intro-guide-header {
+  background: var(--card-bg, #202020);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] #intro-guide-title {
+  color: #f1f5f9;
+}
+
 .intro-guide-title-wrap {
   display: flex;
   align-items: center;
@@ -3595,6 +3608,101 @@ html[dir="ltr"] #btn-modal-next svg {
   color: var(--text-primary, #1e293b);
 }
 
+.intro-guide-placement-svg {
+  max-width: 310px;
+  height: 145px;
+}
+
+/* Ergonomic Posture Graphic (Card 1) */
+.posture-sightline {
+  stroke: var(--primary-color, #0078d4);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+}
+
+[data-theme="dark"] .posture-sightline {
+  stroke: #38bdf8;
+}
+
+.posture-elbow-badge {
+  font-size: 10px;
+  font-weight: 700;
+  fill: #107c41;
+}
+
+[data-theme="dark"] .posture-elbow-badge {
+  fill: #4ade80;
+}
+
+.posture-spine {
+  stroke: currentColor;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+
+/* Minimalist Touchpoint Badges (Card 2) */
+.touchpoint-badge {
+  cursor: default;
+}
+
+.touchpoint-pill {
+  fill: var(--bg-hover, #f1f5f9);
+  stroke: var(--border-color, #cbd5e1);
+  stroke-width: 1;
+  transition: fill 0.2s ease, stroke 0.2s ease;
+}
+
+.touchpoint-pill.pill-anchor {
+  fill: rgba(0, 120, 212, 0.12);
+  stroke: var(--primary-color, #0078d4);
+  stroke-width: 1.5;
+}
+
+.touchpoint-pill.pill-reach {
+  opacity: 0.75;
+}
+
+.touchpoint-pill.pill-thumb {
+  fill: var(--bg-hover, #f1f5f9);
+  stroke: var(--border-color, #cbd5e1);
+  stroke-width: 1;
+}
+
+[data-theme="dark"] .touchpoint-pill {
+  fill: #262626;
+  stroke: rgba(255, 255, 255, 0.18);
+}
+
+[data-theme="dark"] .touchpoint-pill.pill-anchor {
+  fill: rgba(56, 189, 248, 0.22);
+  stroke: #38bdf8;
+}
+
+.touchpoint-text {
+  font-size: 9.5px;
+  font-weight: 600;
+  fill: var(--text-secondary, #64748b);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.touchpoint-text.pill-anchor-text {
+  font-weight: 700;
+  fill: var(--primary-color, #0078d4);
+}
+
+.touchpoint-text.pill-reach-text {
+  font-size: 8.5px;
+}
+
+[data-theme="dark"] .touchpoint-text {
+  fill: #cbd5e1;
+}
+
+[data-theme="dark"] .touchpoint-text.pill-anchor-text {
+  fill: #38bdf8;
+}
+
 [data-theme="dark"] .intro-guide-svg {
   color: #e2e8f0;
 }
@@ -3610,7 +3718,11 @@ html[dir="ltr"] #btn-modal-next svg {
   margin: 0 0 8px 0;
   font-size: 15px;
   font-weight: 700;
-  color: var(--text-primary, #1e293b);
+  color: var(--text-main, #1e293b);
+}
+
+[data-theme="dark"] .intro-card-content h4 {
+  color: #f1f5f9;
 }
 
 .intro-card-content p {
@@ -3618,6 +3730,10 @@ html[dir="ltr"] #btn-modal-next svg {
   font-size: 13px;
   line-height: 1.6;
   color: var(--text-secondary, #64748b);
+}
+
+[data-theme="dark"] .intro-card-content p {
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .intro-rules-media {
@@ -3657,6 +3773,84 @@ html[dir="ltr"] #btn-modal-next svg {
   display: flex;
   align-items: flex-start;
   gap: 8px;
+}
+
+[data-theme="dark"] .intro-rules-list li {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Home Row SVG Graphic Styles */
+.keycap-base {
+  fill: var(--key-bg, #ffffff);
+  stroke: var(--key-border, #d1d1d1);
+  stroke-width: 1.5;
+  transition: fill 0.2s ease, stroke 0.2s ease;
+}
+
+[data-theme="dark"] .keycap-base {
+  fill: #2d2d2d;
+  stroke: rgba(255, 255, 255, 0.16);
+}
+
+.keycap-anchor {
+  stroke: var(--primary-color, #0078d4);
+  stroke-width: 2.5;
+  fill: rgba(0, 120, 212, 0.12);
+}
+
+[data-theme="dark"] .keycap-anchor {
+  stroke: #60a5fa;
+  fill: rgba(43, 136, 216, 0.22);
+}
+
+.keycap-char-ar {
+  fill: var(--text-main, #1a1a1a);
+  font-size: 15px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+[data-theme="dark"] .keycap-char-ar {
+  fill: #ffffff;
+}
+
+.keycap-char-en {
+  fill: var(--text-secondary, #64748b);
+  font-size: 9px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+[data-theme="dark"] .keycap-char-en {
+  fill: rgba(255, 255, 255, 0.75);
+}
+
+.hand-translucent {
+  fill: var(--primary-color, #0078d4);
+  fill-opacity: 0.10;
+  stroke: var(--primary-color, #0078d4);
+  stroke-opacity: 0.85;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+[data-theme="dark"] .hand-translucent {
+  fill: #60a5fa;
+  fill-opacity: 0.14;
+  stroke: #93c5fd;
+  stroke-opacity: 0.90;
+}
+
+.tactile-pulse {
+  stroke: var(--primary-color, #0078d4);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 2;
+}
+
+[data-theme="dark"] .tactile-pulse {
+  stroke: #60a5fa;
 }
 
 .rule-num {

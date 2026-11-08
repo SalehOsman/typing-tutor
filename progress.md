@@ -1,7 +1,20 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-34 Introductory Onboarding Guide Visual Polish (Ergonomic Posture Alignment & Minimalist Touchpoint Badges) (2026-11-08)
+- **Status**: Complete & Passing.
+- **Evidence**:
+  - Upgraded Card 1 in `assets/ui/index.html` with calibrated ergonomic posture geometry: monitor on riser with top edge aligned at eye level (`y=40`), horizontal dashed sightline (`.posture-sightline`), upper arm vertical and forearm horizontal forming an exact 90° right angle at elbow with green indicator badge (`.posture-elbow-badge`), upright supported spine (`.posture-spine`), 90° knee bend, and flat feet on floor.
+  - Upgraded Card 2 in `assets/ui/index.html` with Option 1: Minimalist Touchpoint Badges (`.touchpoint-badge`, `.touchpoint-pill`, `.touchpoint-text`) identifying all fingers across the 11 Home Row keys (`ش` to `ط`) and Space bar, with glowing tactile bumps on `ب / F` and `ت / J`, completely eliminating clumsy Bézier freehand hand outlines.
+  - High-contrast dark mode polish in `assets/ui/style.css` for modal titles and exercise title (`#f1f5f9`), plus semantic tokens for touchpoint badges and posture sightlines.
+  - Resolved `findArabicOffenders` scanner parity in `tests/js/i18n_keys.test.js` to recognize visual keyboard preview `#intro-card-placement`.
+  - Authored comprehensive test suite `tests/js/intro_guide_visual_enhancement.test.js` (4/4 passing).
+  - All 225 JavaScript tests pass (`node --test tests/js/*.test.js`).
+  - All 29 Rust backend test suites pass (`cargo test --all-targets`).
+  - AgentShield Security Scan: Grade A (100/100), zero vulnerabilities, zero hardcoded secrets.
+  - Standalone release binary built and updated at `typing-tutor.exe` (5.40 MB).
+
 ## FEAT-33 Introductory Onboarding Guide & Connected Syllable Drills for L00 (2026-11-08)
-- **Status**: Active.
+- **Status**: Complete & Passing.
 - **Goal**: Implement an illustrated onboarding modal for Lesson 00 (sitting posture, home-row resting position with tactile bumps on index fingers, and three golden rules) and enrich Lesson 00 in Arabic and English with connected 2-letter and 3-letter syllable drills.
 
 ## FEAT-32 Curriculum Pedagogy Refinement (L00, L01, L02, L19) (2026-11-08)

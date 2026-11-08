@@ -148,7 +148,7 @@ function findArabicOffenders(htmlContent) {
       if (arabicRegex.test(textNode)) {
         const trimmed = textNode.trim();
         if (trimmed.length > 0) {
-          const inIgnored = stack.some(item => item.id === 'keyboard-view' || item.id === 'text-display');
+          const inIgnored = stack.some(item => item.id === 'keyboard-view' || item.id === 'text-display' || item.id === 'intro-card-placement');
           if (!inIgnored) {
             const parent = stack[stack.length - 1];
             if (!parent || !parent.hasDataI18n) {
@@ -191,7 +191,7 @@ function findArabicOffenders(htmlContent) {
         const hasDataI18nPlaceholder = Boolean(attrs['data-i18n-placeholder']);
         const hasDataI18nAriaLabel = Boolean(attrs['data-i18n-aria-label']);
 
-        const inIgnored = stack.some(item => item.id === 'keyboard-view' || item.id === 'text-display') || id === 'keyboard-view' || id === 'text-display';
+        const inIgnored = stack.some(item => item.id === 'keyboard-view' || item.id === 'text-display' || item.id === 'intro-card-placement') || id === 'keyboard-view' || id === 'text-display' || id === 'intro-card-placement';
 
         if (!inIgnored) {
           if (attrs['title'] && arabicRegex.test(attrs['title']) && !hasDataI18nTitle) {

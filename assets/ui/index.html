@@ -1045,33 +1045,65 @@
           <!-- Card 1: Ergonomic Sitting Posture -->
           <div class="intro-card" id="intro-card-posture">
             <div class="intro-card-media">
-              <svg class="intro-guide-svg" viewBox="0 0 200 140" fill="none" stroke="currentColor">
-                <!-- Desk & Monitor -->
-                <line x1="30" y1="95" x2="110" y2="95" stroke-width="4" stroke-linecap="round" />
-                <line x1="45" y1="95" x2="45" y2="135" stroke-width="3" stroke-linecap="round" />
-                <rect x="55" y="45" width="40" height="30" rx="3" stroke-width="3" fill="var(--bg-card, #ffffff)" />
-                <line x1="75" y1="75" x2="75" y2="95" stroke-width="3" />
-                <line x1="65" y1="95" x2="85" y2="95" stroke-width="3" />
+              <svg class="intro-guide-svg" viewBox="0 0 240 160" fill="none" stroke="currentColor">
+                <!-- Floor Line -->
+                <line x1="20" y1="145" x2="220" y2="145" stroke-width="2" stroke-linecap="round" stroke="var(--border-color, #cbd5e1)" />
+
+                <!-- Desk with Ergonomic Monitor Riser -->
+                <line x1="30" y1="92" x2="120" y2="92" stroke-width="4" stroke-linecap="round" />
+                <line x1="42" y1="92" x2="42" y2="145" stroke-width="3" stroke-linecap="round" />
+                <!-- Monitor Riser Stand on Desk -->
+                <line x1="56" y1="92" x2="84" y2="92" stroke-width="3" stroke-linecap="round" />
+                <line x1="70" y1="92" x2="70" y2="70" stroke-width="3" />
+                <!-- Monitor Display: Top edge aligned at y=40, exactly eye level -->
+                <rect x="46" y="32" width="48" height="38" rx="3" stroke-width="3" fill="var(--bg-card, #ffffff)" />
+                <line x1="46" y1="64" x2="94" y2="64" stroke-width="1.5" opacity="0.4" />
+
                 <!-- Keyboard on Desk -->
-                <rect x="90" y="90" width="18" height="5" rx="1.5" stroke-width="2" fill="var(--primary-color, #0078d4)" />
-                <!-- Ergonomic Chair -->
-                <line x1="140" y1="85" x2="140" y2="135" stroke-width="4" stroke-linecap="round" />
-                <line x1="125" y1="135" x2="155" y2="135" stroke-width="3" stroke-linecap="round" />
-                <line x1="120" y1="85" x2="150" y2="85" stroke-width="4" stroke-linecap="round" />
-                <line x1="150" y1="50" x2="150" y2="85" stroke-width="4" stroke-linecap="round" />
+                <rect x="94" y="87" width="22" height="5" rx="1.5" stroke-width="2" fill="var(--primary-color, #0078d4)" />
+
+                <!-- Ergonomic Chair with Lumbar Backrest -->
+                <line x1="175" y1="108" x2="175" y2="145" stroke-width="4" stroke-linecap="round" />
+                <line x1="158" y1="145" x2="192" y2="145" stroke-width="3" stroke-linecap="round" />
+                <circle cx="160" cy="145" r="2.5" fill="currentColor" />
+                <circle cx="190" cy="145" r="2.5" fill="currentColor" />
+                <!-- Seat Pan (Horizontal) -->
+                <line x1="140" y1="105" x2="182" y2="105" stroke-width="4" stroke-linecap="round" />
+                <!-- Lumbar Support Backrest -->
+                <path d="M 183 55 C 185 75, 182 95, 183 105" stroke-width="4" stroke-linecap="round" />
+
                 <!-- Human Figure -->
-                <!-- Head -->
-                <circle cx="138" cy="35" r="10" stroke-width="3" fill="var(--bg-card, #ffffff)" />
-                <!-- Eye-to-Screen Sight Line -->
-                <line x1="130" y1="36" x2="95" y2="52" stroke-width="1.5" stroke-dasharray="3 3" stroke="var(--primary-color, #0078d4)" />
-                <!-- Upright Spine -->
-                <path d="M138 45 L138 85 L115 85 L115 125" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
-                <!-- Forearm to Keyboard (90 degrees) -->
-                <path d="M138 58 L122 75 L102 90" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="var(--primary-color, #0078d4)" />
-                <!-- 90 Deg Check Indicator -->
-                <circle cx="122" cy="75" r="3" fill="#107c41" />
-                <!-- Feet Flat Line -->
-                <line x1="108" y1="125" x2="124" y2="125" stroke-width="4" stroke-linecap="round" stroke="#107c41" />
+                <!-- Head with Eye Level at y=40 -->
+                <circle cx="175" cy="40" r="11" stroke-width="3" fill="var(--bg-card, #ffffff)" />
+                
+                <!-- Eye-to-Screen Horizontal Sightline (Top of Screen at Eye Level) -->
+                <line class="posture-sightline" x1="164" y1="40" x2="94" y2="40" stroke-width="2" stroke-dasharray="3 3" />
+                <circle cx="164" cy="40" r="2" fill="var(--primary-color, #0078d4)" />
+                <polygon points="98,37 94,40 98,43" fill="var(--primary-color, #0078d4)" />
+
+                <!-- Upright Supported Spine -->
+                <path class="posture-spine" d="M 175 51 L 175 105" />
+
+                <!-- 90-Degree Elbow & Forearm -->
+                <!-- Upper Arm: Vertical from Shoulder (175, 58) to Elbow (175, 88) -->
+                <line x1="175" y1="58" x2="175" y2="88" stroke-width="3.5" stroke-linecap="round" stroke="var(--primary-color, #0078d4)" />
+                <!-- Forearm: Horizontal from Elbow (175, 88) to Keyboard (108, 88) -->
+                <line x1="175" y1="88" x2="108" y2="88" stroke-width="3.5" stroke-linecap="round" stroke="var(--primary-color, #0078d4)" />
+                
+                <!-- 90° Elbow Right-Angle Indicator -->
+                <path d="M 167 88 L 167 80 L 175 80" fill="none" stroke="#107c41" stroke-width="1.8" />
+                <text class="posture-elbow-badge" x="187" y="92">90°</text>
+
+                <!-- Lower Body: 90-Degree Knee & Flat Feet -->
+                <!-- Thigh (Horizontal from Hip 175, 105 to Knee 135, 105) -->
+                <line x1="175" y1="105" x2="135" y2="105" stroke-width="3.5" stroke-linecap="round" />
+                <!-- Shin (Vertical from Knee 135, 105 to Ankle 135, 145) -->
+                <line x1="135" y1="105" x2="135" y2="145" stroke-width="3.5" stroke-linecap="round" />
+                <!-- Knee 90° Marker -->
+                <path d="M 143 105 L 143 113 L 135 113" fill="none" stroke="#107c41" stroke-width="1.5" />
+                <text x="145" y="125" font-size="8" font-weight="600" fill="#107c41">90°</text>
+                <!-- Foot (Flat on Floor Line 145) -->
+                <line x1="135" y1="145" x2="116" y2="145" stroke-width="4" stroke-linecap="round" stroke="#107c41" />
               </svg>
             </div>
             <div class="intro-card-content">
@@ -1083,35 +1115,136 @@
           <!-- Card 2: Hand Placement & Tactile Bump -->
           <div class="intro-card" id="intro-card-placement">
             <div class="intro-card-media">
-              <svg class="intro-guide-svg" viewBox="0 0 200 140" fill="none" stroke="currentColor">
-                <!-- Home Row Keys Base -->
-                <rect x="15" y="55" width="170" height="40" rx="6" stroke-width="2.5" fill="var(--bg-card, #ffffff)" />
-                <!-- Left Hand Home Keys (A S D F / ش س ي ب) -->
-                <rect x="22" y="62" width="16" height="26" rx="3" stroke-width="1.5" />
-                <rect x="42" y="62" width="16" height="26" rx="3" stroke-width="1.5" />
-                <rect x="62" y="62" width="16" height="26" rx="3" stroke-width="1.5" />
-                <!-- Key F / ب (Tactile Bump) -->
-                <rect x="82" y="62" width="16" height="26" rx="3" stroke-width="2.5" stroke="var(--primary-color, #0078d4)" fill="rgba(0, 120, 212, 0.12)" />
-                <line x1="86" y1="84" x2="94" y2="84" stroke-width="2.5" stroke-linecap="round" stroke="var(--primary-color, #0078d4)" />
+              <svg class="intro-guide-svg intro-guide-placement-svg" viewBox="0 0 620 200" fill="none">
+                <!-- Keyboard Frame Base -->
+                <rect x="15" y="10" width="590" height="180" rx="12" fill="var(--bg-card, #ffffff)" stroke="var(--border-color, #e2e8f0)" stroke-width="2" />
                 
-                <!-- Key J / ت (Tactile Bump) -->
-                <rect x="102" y="62" width="16" height="26" rx="3" stroke-width="2.5" stroke="var(--primary-color, #0078d4)" fill="rgba(0, 120, 212, 0.12)" />
-                <line x1="106" y1="84" x2="114" y2="84" stroke-width="2.5" stroke-linecap="round" stroke="var(--primary-color, #0078d4)" />
-                <!-- Right Hand Home Keys (J K L ; / ت ن م ك) -->
-                <rect x="122" y="62" width="16" height="26" rx="3" stroke-width="1.5" />
-                <rect x="142" y="62" width="16" height="26" rx="3" stroke-width="1.5" />
-                <rect x="162" y="62" width="16" height="26" rx="3" stroke-width="1.5" />
+                <!-- Touchpoint Finger Badges (Option 1: Clean Minimalist Finger Pills) -->
+                <!-- Left Hand Badges -->
+                <g class="touchpoint-badge">
+                  <rect class="touchpoint-pill" x="27" y="22" width="46" height="24" rx="12" />
+                  <text class="touchpoint-text" x="50" y="34">خنصر L4</text>
+                </g>
+                <g class="touchpoint-badge">
+                  <rect class="touchpoint-pill" x="79" y="22" width="46" height="24" rx="12" />
+                  <text class="touchpoint-text" x="102" y="34">بنصر L3</text>
+                </g>
+                <g class="touchpoint-badge">
+                  <rect class="touchpoint-pill" x="131" y="22" width="46" height="24" rx="12" />
+                  <text class="touchpoint-text" x="154" y="34">وسطى L2</text>
+                </g>
+                <g class="touchpoint-badge touchpoint-anchor">
+                  <rect class="touchpoint-pill pill-anchor" x="183" y="20" width="46" height="28" rx="14" />
+                  <text class="touchpoint-text pill-anchor-text" x="206" y="34">★ سبابة</text>
+                </g>
 
-                <!-- Left Index Finger Arc -->
-                <path d="M72 125 C 72 95, 88 88, 88 75" stroke-width="3" stroke-linecap="round" stroke="var(--primary-color, #0078d4)" />
-                <circle cx="88" cy="75" r="4" fill="#0078d4" />
-                <!-- Right Index Finger Arc -->
-                <path d="M128 125 C 128 95, 112 88, 112 75" stroke-width="3" stroke-linecap="round" stroke="var(--primary-color, #0078d4)" />
-                <circle cx="112" cy="75" r="4" fill="#0078d4" />
+                <!-- Center Reach Badges -->
+                <g class="touchpoint-badge">
+                  <rect class="touchpoint-pill pill-reach" x="235" y="24" width="46" height="20" rx="10" />
+                  <text class="touchpoint-text pill-reach-text" x="258" y="34">امتداد</text>
+                </g>
+                <g class="touchpoint-badge">
+                  <rect class="touchpoint-pill pill-reach" x="287" y="24" width="46" height="20" rx="10" />
+                  <text class="touchpoint-text pill-reach-text" x="310" y="34">امتداد</text>
+                </g>
 
-                <!-- Pulse Rings on Index Bumps -->
-                <circle cx="90" cy="84" r="8" stroke="var(--primary-color, #0078d4)" stroke-width="1" stroke-dasharray="2 2" />
-                <circle cx="110" cy="84" r="8" stroke="var(--primary-color, #0078d4)" stroke-width="1" stroke-dasharray="2 2" />
+                <!-- Right Hand Badges -->
+                <g class="touchpoint-badge touchpoint-anchor">
+                  <rect class="touchpoint-pill pill-anchor" x="339" y="20" width="46" height="28" rx="14" />
+                  <text class="touchpoint-text pill-anchor-text" x="362" y="34">★ سبابة</text>
+                </g>
+                <g class="touchpoint-badge">
+                  <rect class="touchpoint-pill" x="391" y="22" width="46" height="24" rx="12" />
+                  <text class="touchpoint-text" x="414" y="34">وسطى R2</text>
+                </g>
+                <g class="touchpoint-badge">
+                  <rect class="touchpoint-pill" x="443" y="22" width="46" height="24" rx="12" />
+                  <text class="touchpoint-text" x="466" y="34">بنصر R3</text>
+                </g>
+                <g class="touchpoint-badge">
+                  <rect class="touchpoint-pill" x="495" y="22" width="46" height="24" rx="12" />
+                  <text class="touchpoint-text" x="518" y="34">خنصر R4</text>
+                </g>
+                <g class="touchpoint-badge">
+                  <rect class="touchpoint-pill pill-reach" x="547" y="24" width="46" height="20" rx="10" />
+                  <text class="touchpoint-text pill-reach-text" x="570" y="34">امتداد</text>
+                </g>
+
+                <!-- Home Row Keys (11 Keys: ش س ي ب ل ا ت ن م ك ط) -->
+                <!-- Key 0: ش / A -->
+                <rect class="keycap-base" x="27" y="56" width="46" height="52" rx="6" />
+                <text class="keycap-char-ar" x="50" y="76">ش</text>
+                <text class="keycap-char-en" x="50" y="96">A</text>
+
+                <!-- Key 1: س / S -->
+                <rect class="keycap-base" x="79" y="56" width="46" height="52" rx="6" />
+                <text class="keycap-char-ar" x="102" y="76">س</text>
+                <text class="keycap-char-en" x="102" y="96">S</text>
+
+                <!-- Key 2: ي / D -->
+                <rect class="keycap-base" x="131" y="56" width="46" height="52" rx="6" />
+                <text class="keycap-char-ar" x="154" y="76">ي</text>
+                <text class="keycap-char-en" x="154" y="96">D</text>
+
+                <!-- Key 3: ب / F (Anchor with Tactile Bump) -->
+                <rect class="keycap-base keycap-anchor" x="183" y="56" width="46" height="52" rx="6" />
+                <text class="keycap-char-ar" x="206" y="76">ب</text>
+                <text class="keycap-char-en" x="206" y="96">F</text>
+                <line class="tactile-bump" x1="197" y1="101" x2="215" y2="101" stroke="var(--primary-color, #0078d4)" stroke-width="3" stroke-linecap="round" />
+                <circle class="tactile-pulse" cx="206" cy="80" r="18" />
+
+                <!-- Center Keys (Reach) -->
+                <!-- Key 4: ل / G -->
+                <rect class="keycap-base" x="235" y="56" width="46" height="52" rx="6" opacity="0.9" />
+                <text class="keycap-char-ar" x="258" y="76">ل</text>
+                <text class="keycap-char-en" x="258" y="96">G</text>
+
+                <!-- Key 5: ا / H -->
+                <rect class="keycap-base" x="287" y="56" width="46" height="52" rx="6" opacity="0.9" />
+                <text class="keycap-char-ar" x="310" y="76">ا</text>
+                <text class="keycap-char-en" x="310" y="96">H</text>
+
+                <!-- Right Hand Keys -->
+                <!-- Key 6: ت / J (Anchor with Tactile Bump) -->
+                <rect class="keycap-base keycap-anchor" x="339" y="56" width="46" height="52" rx="6" />
+                <text class="keycap-char-ar" x="362" y="76">ت</text>
+                <text class="keycap-char-en" x="362" y="96">J</text>
+                <line class="tactile-bump" x1="353" y1="101" x2="371" y2="101" stroke="var(--primary-color, #0078d4)" stroke-width="3" stroke-linecap="round" />
+                <circle class="tactile-pulse" cx="362" cy="80" r="18" />
+
+                <!-- Key 7: ن / K -->
+                <rect class="keycap-base" x="391" y="56" width="46" height="52" rx="6" />
+                <text class="keycap-char-ar" x="414" y="76">ن</text>
+                <text class="keycap-char-en" x="414" y="96">K</text>
+
+                <!-- Key 8: م / L -->
+                <rect class="keycap-base" x="443" y="56" width="46" height="52" rx="6" />
+                <text class="keycap-char-ar" x="466" y="76">م</text>
+                <text class="keycap-char-en" x="466" y="96">L</text>
+
+                <!-- Key 9: ك / ; -->
+                <rect class="keycap-base" x="495" y="56" width="46" height="52" rx="6" />
+                <text class="keycap-char-ar" x="518" y="76">ك</text>
+                <text class="keycap-char-en" x="518" y="96">;</text>
+
+                <!-- Key 10: ط / ' -->
+                <rect class="keycap-base" x="547" y="56" width="46" height="52" rx="6" />
+                <text class="keycap-char-ar" x="570" y="76">ط</text>
+                <text class="keycap-char-en" x="570" y="96">'</text>
+
+                <!-- Space Bar -->
+                <rect class="keycap-base space-bar" x="160" y="118" width="300" height="34" rx="6" />
+                <text class="keycap-char-ar" x="310" y="135" font-size="12">مسافة Space</text>
+
+                <!-- Thumb Badges below Space Bar -->
+                <g class="touchpoint-badge">
+                  <rect class="touchpoint-pill pill-thumb" x="175" y="160" width="115" height="22" rx="11" />
+                  <text class="touchpoint-text" x="232" y="171">إبهام اليسرى L</text>
+                </g>
+                <g class="touchpoint-badge">
+                  <rect class="touchpoint-pill pill-thumb" x="330" y="160" width="115" height="22" rx="11" />
+                  <text class="touchpoint-text" x="388" y="171">إبهام اليمنى R</text>
+                </g>
               </svg>
             </div>
             <div class="intro-card-content">

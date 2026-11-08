@@ -336,6 +336,15 @@
     "title": "Introductory Onboarding Guide (Posture, Home-Row Resting & Typing Rules) & Connected Bigram/Trigram Drills for Lesson 00",
     "description": "Provide an illustrated onboarding modal for Lesson 00 featuring ergonomic sitting posture, home-row finger placement with tactile bumps on index fingers, and three golden typing rules with bilingual i18n support and quick shortcut dismissal. Enrich Lesson 00 curriculum in Arabic (ar-beginner-00) and English (en-beginner-00) with connected 2-letter and 3-letter syllable drills (e.g. بت تب بب تت تبب ببت / fj jf ff jj fjj jff) within [60, 180] bounds and zero unlearned keys.",
     "verification": "node --test tests/js/intro_onboarding_guide.test.js && node --test tests/js/foundation_review_pedagogy.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
-    "status": "active"
+    "status": "passing",
+    "evidence": "Authored tests/js/intro_onboarding_guide.test.js (4/4 passed). All 221 JS tests passed across all suites (node --test tests/js/*.test.js). All 29 Rust backend test suites passed (cargo test --all-targets). Zero remote origin CSP invariant verified. AgentShield Grade A (100/100). Standalone release binary built and verified in typing-tutor.exe."
+  },
+  {
+    "id": "FEAT-34",
+    "title": "Introductory Onboarding Guide Visual Polish (Ergonomic Posture Alignment & Minimalist Touchpoint Badges)",
+    "description": "Fix dark-mode contrast halation and poor visibility in onboarding modal (#modal-intro-guide) and exercise title (.exercise-title) using semantic high-contrast tokens (#f1f5f9 / --text-main) and balanced secondary text; upgrade Card 1 with accurate ergonomic posture geometry (monitor at eye level, horizontal sightline, 90° right-angle elbow, 90° knee, upright supported spine, feet flat); upgrade Card 2 with clean minimalist touchpoint badges across all 11 Arabic 101 home row keys (ش through ط) and space bar, glowing tactile bump indicators on index keys (ب / F and ت / J) with strict zero-remote-origin CSP, responsive light/dark theme styling, and complete removal of clumsy Bézier hand paths.",
+    "verification": "node --test tests/js/intro_guide_visual_enhancement.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "node --test tests/js/intro_guide_visual_enhancement.test.js (4/4 pass), node --test tests/js/*.test.js (225/225 pass), cargo test --all-targets (29/29 suites pass), AgentShield security scan (100/100 Grade A), release binary built at typing-tutor.exe"
   }
 ]
