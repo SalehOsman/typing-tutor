@@ -1395,6 +1395,28 @@ html[dir="ltr"] #btn-modal-next svg {
   color: #ffffff !important;
 }
 
+.key.shift-active {
+  background: var(--primary-color) !important;
+  color: #ffffff !important;
+  border-color: #005a9e !important;
+  box-shadow: 0 0 14px rgba(0, 120, 212, 0.85);
+  transform: translateY(-2px);
+  animation: pulse-shift-key 1.5s infinite alternate;
+}
+
+.key.shift-active .key-sub {
+  color: #ffffff !important;
+}
+
+@keyframes pulse-shift-key {
+  0% {
+    box-shadow: 0 0 8px rgba(0, 120, 212, 0.6);
+  }
+  100% {
+    box-shadow: 0 0 18px rgba(0, 120, 212, 0.95), 0 0 4px #ffffff;
+  }
+}
+
 /* Words War Arcade Screen */
 .game-screen {
   display: none;

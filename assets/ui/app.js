@@ -2683,6 +2683,21 @@ function updateVisualGuide() {
   } else {
     if (badgeRight) badgeRight.textContent = labelText;
   }
+
+  // Dual-hand badge support: if Shift is required, indicate shift pinky on opposite hand!
+  if (info.shift) {
+    const shiftFingerKey = 'guide.finger_pinky';
+    const shiftFingerName = (typeof t === 'function' && t(shiftFingerKey) !== shiftFingerKey)
+      ? t(shiftFingerKey)
+      : (FINGER_NAMES_ARABIC.pinky || (currentUiLanguage === 'ar' ? 'الخنصر' : 'Pinky'));
+    const shiftBadgeText = `${shiftFingerName} (⇧ Shift)`;
+
+    if (info.hand === 'left') {
+      if (badgeRight) badgeRight.textContent = shiftBadgeText;
+    } else {
+      if (badgeLeft) badgeLeft.textContent = shiftBadgeText;
+    }
+  }
 }
 
 /* ==========================================================================
