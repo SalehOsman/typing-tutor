@@ -2132,11 +2132,38 @@ function renderExerciseText(forceRebuild = true) {
     container.appendChild(fragment);
   }
 
-  // Ensure active char is scrolled into view smoothly
-  const currentSpan = container.children[cursor];
-  if (currentSpan) {
-    currentSpan.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-  }
+  // Keep the line being typed as the second visible line
+  lastScrolledLineTop = null;
+  keepCurrentLineSecond(container, false);
+}
+
+let lastScrolledLineTop = null;
+
+/**
+ * Scrolls the exercise box so the line holding the cursor is the SECOND visible line:
+ * one line of context above it, the upcoming text below it. The first line of the text
+ * stays first (nothing above it), and the box never scrolls past its end. Scrolls only
+ * when the cursor moves to a new line, so typing within a line causes no movement.
+ */
+function keepCurrentLineSecond(container, smooth = true) {
+  if (!container) return;
+  const span = container.children[Math.min(cursor, container.children.length - 1)];
+  if (!span) return;
+
+  const style = getComputedStyle(container);
+  const lineHeight = parseFloat(style.lineHeight) || span.offsetHeight || 0;
+  const paddingTop = parseFloat(style.paddingTop) || 0;
+  const spanTop = span.getBoundingClientRect().top - container.getBoundingClientRect().top
+    + container.scrollTop - paddingTop;
+  const lineIndex = Math.max(0, Math.round(spanTop / (lineHeight || 1)));
+  const lineTop = lineIndex * lineHeight;
+  if (lastScrolledLineTop === lineTop) return;
+  lastScrolledLineTop = lineTop;
+
+  const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
+  const target = Math.min(maxScroll, Math.max(0, lineTop - lineHeight));
+  if (Math.abs(container.scrollTop - target) < 1) return;
+  container.scrollTo({ top: target, behavior: smooth ? 'smooth' : 'auto' });
 }
 
 function appendExerciseSpans(oldLength, newLength) {
@@ -2179,10 +2206,7 @@ function applySpanClassUpdates(updates) {
     }
   }
 
-  const currentSpan = container.children[cursor];
-  if (currentSpan) {
-    currentSpan.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-  }
+  keepCurrentLineSecond(container, true);
 }
 
 /* ==========================================================================
