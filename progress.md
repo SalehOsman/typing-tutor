@@ -1,5 +1,15 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-28 Eliminate Enter Key in Intro and Home-Row Lessons (2026-11-08)
+- **Status**: Complete & Passing.
+- **Evidence**:
+  - Implemented `composeLessonText(lessonData, lessonNum)` in `typing-core.js` ensuring lessons 0..5 (Intro & Home Row) join stage texts using `' '` (spaces) with zero `\n`, eliminating premature Enter keystroke prompts.
+  - Wired into `loadLesson` in `assets/ui/app.js`.
+  - Added unit test suite `tests/js/lesson_text_composition.test.js` (3/3 passing), confirming all real Arabic and English lessons 0..5 compose with zero `\n`.
+  - All 208 JS tests green (100% passing).
+  - Security audit: AgentShield Grade A (100/100).
+  - Rebuilt and updated release executable at `typing-tutor.exe` (5.39 MB).
+
 ## FEAT-27 Realistic Keyboard Special Key Labels (2026-11-08)
 - **Status**: Complete & Passing.
 - **Evidence**:

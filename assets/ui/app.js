@@ -2396,10 +2396,16 @@ function loadLesson(num) {
   let text = '';
   let title = '';
   if (lessonData && Array.isArray(lessonData.stages)) {
-    const stageTexts = lessonData.stages
-      .filter(s => s && s.text && !s.generated)
-      .map(s => s.text);
-    text = stageTexts.join('\n');
+    if (window.TypingCore && typeof window.TypingCore.composeLessonText === 'function') {
+      text = window.TypingCore.composeLessonText(lessonData, lessonNum);
+    } else {
+      const stageTexts = lessonData.stages
+        .filter(s => s && s.text && !s.generated)
+        .map(s => String(s.text).trim())
+        .filter(Boolean);
+      const isIntroOrHomeRow = (lessonData.unit === 'intro' || lessonData.unit === 'home-row' || lessonNum <= 5);
+      text = stageTexts.join(isIntroOrHomeRow ? ' ' : '\n');
+    }
     if (lessonData.i18n && lessonData.i18n.title) {
       title = t(lessonData.i18n.title);
     }

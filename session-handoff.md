@@ -4,8 +4,9 @@
 - **Features Completed**:
   - `FEAT-26`: Curriculum Pedagogy Upgrade (Lessons 0..4) — Pure Lead-ins, Classical Home-Row Drills, Authentic Texts, Parity Enforcement & Scoped Rule 9 Validator.
   - `FEAT-27`: Realistic Keyboard Special Key Labels — Physical Arabic Keyboard Standardization (`⌫ Backspace`, `↹ Tab`, `⇪ Caps Lock`, `⇧ Shift`, `↵ Enter`, `Space`).
-- **Branch**: `feature/FEAT-27`
-- **Working Tree**: Clean, all 205 tests passing, standalone release binary compiled and updated.
+  - `FEAT-28`: Eliminate Enter Key in Intro and Home-Row Lessons (Lessons 0..5) — Seamless stage text composition with spaces (`' '`), reserving `'\n'` for subsequent lessons starting from lesson 6.
+- **Branch**: `feature/FEAT-28`
+- **Working Tree**: Clean, all 208 tests passing, standalone release binary compiled and updated.
 
 ---
 

@@ -754,6 +754,34 @@ function resolveRepeatTarget(state) {
   return { kind: 'lesson', id };
 }
 
+/**
+ * Composes stage texts for a lesson adhering to curriculum pedagogy:
+ * - Lessons in 'intro' and 'home-row' units (lessons 0..5) MUST NOT require the Enter key.
+ *   Their stages are joined with a space (' ') for uninterrupted continuous typing.
+ * - Subsequent lessons where Enter is integrated use '\n' between stages.
+ *
+ * @param {object} lessonData - Lesson object with stages array
+ * @param {number|string} [lessonNum] - Lesson order / number
+ * @returns {string} - Composed exercise text
+ */
+function composeLessonText(lessonData, lessonNum) {
+  if (!lessonData || !Array.isArray(lessonData.stages)) return '';
+  const stageTexts = lessonData.stages
+    .filter(s => s && s.text && !s.generated)
+    .map(s => String(s.text).trim())
+    .filter(Boolean);
+  if (stageTexts.length === 0) return '';
+
+  const order = (typeof lessonNum === 'number')
+    ? lessonNum
+    : (lessonData && typeof lessonData.order === 'number' ? lessonData.order : Number(lessonNum || 0));
+
+  const unit = lessonData && lessonData.unit ? String(lessonData.unit).toLowerCase() : '';
+  const isIntroOrHomeRow = (unit === 'intro' || unit === 'home-row' || order <= 5);
+  const separator = isIntroOrHomeRow ? ' ' : '\n';
+  return stageTexts.join(separator);
+}
+
 const TypingCoreApi = {
   LAM_ALEF_KEYS,
   KEY_LABELS_ENGLISH,
@@ -778,7 +806,8 @@ const TypingCoreApi = {
   formatAccuracy,
   getInitials,
   normalizeExerciseText,
-  resolveRepeatTarget
+  resolveRepeatTarget,
+  composeLessonText
 };
 
 if (typeof module !== 'undefined' && module.exports) {

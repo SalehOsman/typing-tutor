@@ -290,5 +290,13 @@
     "verification": "node --test tests/js/keyboard_special_keys.test.js && node --test tests/js/*.test.js",
     "status": "passing",
     "evidence": "All 205 JS tests passed across all suites (node --test tests/js/*.test.js). Specific regression test keyboard_special_keys.test.js confirms exact labels (⌫ Backspace, ↹ Tab, ⇪ Caps Lock, ⇧ Shift, ↵ Enter, Space) and zero occurrences of archaic literal translations in index.html, ar.json, and en.json. AgentShield Grade A (100/100). Fresh release binary compiled and updated at typing-tutor.exe (5.39 MB)."
+  },
+  {
+    "id": "FEAT-28",
+    "title": "Eliminate Enter Key in Intro and Home-Row Lessons (Lessons 0..5)",
+    "description": "Eliminate unexpected Enter key requirements between stages in Intro and Home-Row lessons (orders 0..5) by implementing composeLessonText in typing-core.js to join stages with spaces (' ') for seamless continuous typing flow, while preserving newline separation ('\\n') for subsequent lessons starting from lesson 6.",
+    "verification": "node --test tests/js/lesson_text_composition.test.js && node --test tests/js/*.test.js",
+    "status": "passing",
+    "evidence": "All 208 JS tests passed across all suites (node --test tests/js/*.test.js). Unit test lesson_text_composition.test.js verifies that all real curriculum lessons 0..5 in Arabic and English compose with zero newline characters. AgentShield Grade A (100/100). Release binary updated at typing-tutor.exe (5.39 MB)."
   }
 ]
