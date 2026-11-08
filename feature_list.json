@@ -312,7 +312,7 @@
     "title": "Curriculum Pedagogy Upgrade Milestone 2: Pure Isolated Lead-ins for Lessons 11..18 (Bottom Row, Shift Symbols & Numbers) in Arabic & English",
     "description": "Pedagogical refactoring for Lessons 11..18 in Arabic (ar-beginner-11..18: غ ف إ, ة ر لا, و ؤ, ز ء, ظ ئ, ى آ . ؟, لأ لإ لآ ؛, 0..9) and English (en-beginner-11..18: v m, c ,, z n, x b, . /, A..Z ', ? ! : \" -, 0..9): pure >= 70 character new_keys isolation lead-ins in introduce stage within [60, 180] bounds, zero unlearned characters, exact punctuation escaping, single-source bundle parity via scripts/sync_curriculum_bundle.js, and expanded Rule 9 validation up to maxOrder: 18 in curriculum-checker.js.",
     "verification": "node --test tests/js/curriculum_checker.test.js && node --test tests/js/curriculum_bundle_parity.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
-    "status": "active",
-    "evidence": ""
+    "status": "passing",
+    "evidence": "All 209 JS tests passed across all suites (node --test tests/js/*.test.js). Real curriculum satisfies Rules 1..9 up to order 18 in both languages (node --test tests/js/curriculum_checker.test.js). In-memory static bundle parity confirmed strictly equal up to order 18 (node --test tests/js/curriculum_bundle_parity.test.js). All 29 Rust backend test suites passed (cargo test --all-targets). AgentShield Grade A (100/100). Standalone release binary compiled and updated at typing-tutor.exe (5.40 MB)."
   }
 ]

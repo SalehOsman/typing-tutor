@@ -1,15 +1,21 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
 ## FEAT-30 Curriculum Pedagogy Milestone 2 (Lessons 11..18) (2026-11-08)
-- **Status**: Active (Implementation underway).
-- **Scope**:
-  - Upgrade Lessons 11 through 18 in both Arabic and English (16 lessons total) to feature pure `new_keys` isolated lead-in drills (`>= 70` chars) at the start of stage 0 (`introduce`).
-  - Total `introduce` length strictly constrained within `[60, 180]` characters.
-  - Zero unlearned characters across all stages (Rule 1).
-  - Proper escaping (`\"` in English L17) and Unicode codepoints (`؟`, `؛`, complete ligatures in Arabic).
-  - Expand `checkRule9` in `curriculum-checker.js` and `curriculum_checker.test.js` to `maxOrder: 18`.
-  - Regenerate in-memory bundle in `app.js` and extend parity tests in `curriculum_bundle_parity.test.js` to `order <= 18`.
-  - Full test suite, cargo build, and AgentShield security audit.
+- **Status**: Complete & Passing.
+- **Evidence**:
+  - Upgraded all 16 lesson files (`ar-beginner-11..18` and `en-beginner-11..18`) with pure `new_keys` isolated lead-ins (72 to 134 characters, strictly `>= 70` chars required).
+  - Preserved cumulative vocabulary (Rule 1) and exact stage length bounds `[60, 180]` (Rule 5: verified 114 to 137 chars across all 16 lessons).
+  - Arabic Lessons 16 & 17: strictly formatted with exact Arabic question mark `؟` (`\u061F`), Arabic semicolon `؛` (`\u061B`), and complete ligatures (`لا`, `لأ`, `لإ`, `لآ`).
+  - English Lesson 16: 108 characters of pure uppercase/apostrophe drill prior to lowercase letter introduction.
+  - English Lesson 17: strictly formatted with valid JSON double-quote escaping `\"` and 75 chars of pure punctuation lead-in.
+  - Lesson 18: Western Arabic digits `0..9` aligned across both languages per curriculum spec §11.
+  - Expanded automated Rule 9 validator in `assets/ui/curriculum-checker.js` and `tests/js/curriculum_checker.test.js` to `maxOrder: 18`.
+  - Extended in-memory bundle parity test `tests/js/curriculum_bundle_parity.test.js` to `order <= 18`.
+  - Synchronized `CURRICULUM_DATA_STATIC` in `assets/ui/app.js` using `scripts/sync_curriculum_bundle.js`.
+  - All 209 JavaScript tests pass (`node --test tests/js/*.test.js`).
+  - All 29 Rust backend test suites pass (`cargo test --all-targets`).
+  - AgentShield Security Scan: Grade A (100/100), zero vulnerabilities, zero hardcoded secrets.
+  - Standalone release binary built and updated at `typing-tutor.exe` (5.40 MB).
 
 ## FEAT-29 Curriculum Pedagogy Milestone 1 (Lessons 5..10) (2026-11-08)
 - **Status**: Complete & Passing.
