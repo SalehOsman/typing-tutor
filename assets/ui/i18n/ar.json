@@ -569,5 +569,9 @@
   "key.en.9": "البنصر الأيمن يصعد لرقم 9.",
   "lesson.en-beginner-19.title": "الدرس 19: المراجعة الشاملة للمستوى المبتدئ",
   "lesson.en-beginner-19.summary": "مراجعة وتثبيت جميع الحروف والأرقام والرموز الإنجليزية.",
-  "lesson.en-beginner-19.tip": "حافظ على إيقاع هادئ ودقيق واستعد لاختبار المستوى."
+  "lesson.en-beginner-19.tip": "حافظ على إيقاع هادئ ودقيق واستعد لاختبار المستوى.",
+  "profile_selector.title": "من سيتدرب الآن؟",
+  "profile_selector.hint": "اختر حسابك للمتابعة بالأسهم و Enter، أو أضف متدرباً جديداً",
+  "profile_selector.add_new": "+ متدرب جديد",
+  "profile_selector.confirm": "دخول (Enter)"
 }

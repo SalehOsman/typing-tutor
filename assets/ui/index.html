@@ -542,6 +542,23 @@
     </div>
   </div>
 
+  <!-- Startup Profile Selector Modal ("من سيتدرب الآن؟") -->
+  <div class="modal-overlay profile-selector-modal" id="modal-profile-selector" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="profile-selector-title">
+    <div class="modal-card modal-card-md profile-selector-card">
+      <div class="modal-header">
+        <h3 id="profile-selector-title" data-i18n="profile_selector.title">من سيتدرب الآن؟</h3>
+      </div>
+      <div class="modal-body">
+        <p class="profile-selector-hint" data-i18n="profile_selector.hint">اختر حسابك للمتابعة بالأسهم و Enter، أو أضف متدرباً جديداً</p>
+        <div class="profile-selector-cards" id="profile-selector-cards"></div>
+      </div>
+      <div class="modal-footer profile-selector-footer">
+        <button class="btn btn-outline" id="btn-selector-add-user" data-i18n="profile_selector.add_new">+ متدرب جديد</button>
+        <button class="btn btn-primary" id="btn-selector-confirm" data-i18n="profile_selector.confirm">دخول (Enter)</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Add User Modal -->
   <div class="modal-overlay" id="modal-add-user" style="display: none;">
     <div class="modal-card modal-card-sm">

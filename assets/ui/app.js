@@ -584,6 +584,7 @@ function initProfileStore() {
           profileStore = data;
           renderUserHeader();
           renderTraineesManagementList();
+          checkAndShowProfileSelector();
         }
       })
       .catch(() => {});
@@ -767,6 +768,158 @@ function populateUsersDropdown() {
 
     container.appendChild(row);
   });
+}
+
+
+let selectedProfileIndex = 0;
+
+function applyActiveUserPreferences(profile) {
+  if (!profile || !profile.preferences) return;
+  const prefs = profile.preferences;
+
+  if (prefs.training_language && prefs.training_language !== currentLanguage) {
+    currentLanguage = prefs.training_language;
+    updateKeyboardForLanguage(currentLanguage);
+    updateNavLabels();
+    populateLessonsDropdown(currentLanguage);
+    populateTestsDropdown(currentLanguage);
+    populateArticlesDropdown(currentLanguage);
+  }
+
+  if (prefs.font_family) {
+    changeFont(prefs.font_family, false);
+  }
+
+  if (typeof prefs.font_size === 'number' && prefs.font_size >= 16 && prefs.font_size <= 42) {
+    currentFontSize = prefs.font_size;
+    const stream = document.getElementById('text-display');
+    if (stream) stream.style.fontSize = currentFontSize + 'px';
+  }
+
+  if (prefs.sound_theme && ['mechanical', 'typewriter', 'soft', 'mute'].includes(prefs.sound_theme)) {
+    currentSoundType = prefs.sound_theme;
+    isSoundEnabled = (prefs.sound_theme !== 'mute' && prefs.sound_enabled !== false);
+    try {
+      localStorage.setItem('key_sound', currentSoundType);
+    } catch (_) {}
+    syncSoundUi();
+  }
+}
+
+function checkAndShowProfileSelector() {
+  const modal = document.getElementById('modal-profile-selector');
+  if (!modal) return;
+  if (!profileStore || !Array.isArray(profileStore.profiles) || profileStore.profiles.length <= 1) {
+    modal.style.display = 'none';
+    const active = getActiveProfile();
+    if (active) applyActiveUserPreferences(active);
+    return;
+  }
+
+  const cardsContainer = document.getElementById('profile-selector-cards');
+  if (!cardsContainer) return;
+  cardsContainer.innerHTML = '';
+
+  const activeIdx = profileStore.profiles.findIndex(p => p.name === profileStore.active_user);
+  selectedProfileIndex = activeIdx >= 0 ? activeIdx : 0;
+
+  profileStore.profiles.forEach((p, idx) => {
+    const card = document.createElement('div');
+    card.className = 'profile-selector-item' + (idx === selectedProfileIndex ? ' selected' : '');
+    card.setAttribute('tabindex', '0');
+    card.dataset.index = String(idx);
+    card.dataset.name = p.name;
+
+    const initials = (window.TypingCore && TypingCore.getInitials) ? TypingCore.getInitials(p.name) : (p.name ? p.name.slice(0, 2) : '??');
+    const escName = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(p.name) : p.name;
+    const escLevel = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(formatLevel(p.level)) : formatLevel(p.level);
+
+    let summaryText = 'لم يبدأ بعد';
+    if (p.history && p.history.length > 0 && window.CertificateCore) {
+      const pMap = window.CertificateCore.buildLessonProgressMap(p.history, p.language || 'arabic');
+      const nextRec = window.CertificateCore.resolveNextRecommendedLesson(pMap, p.language || 'arabic');
+      summaryText = (typeof nextRec === 'number') ? ('التالي: درس ' + nextRec) : 'أتم كافة الدروس ✓';
+    }
+
+    card.innerHTML = `
+      <div class="profile-selector-avatar">${initials}</div>
+      <div class="profile-selector-name">${escName}</div>
+      <div class="profile-selector-badge">${escLevel}</div>
+      <div class="profile-selector-sub">${summaryText}</div>
+    `;
+
+    card.addEventListener('click', () => {
+      selectProfileByIndex(idx);
+      confirmProfileSelection();
+    });
+
+    cardsContainer.appendChild(card);
+  });
+
+  modal.style.display = 'flex';
+  setupProfileSelectorKeyboardNav();
+}
+
+function selectProfileByIndex(idx) {
+  const cards = document.querySelectorAll('.profile-selector-item');
+  if (!cards.length) return;
+  selectedProfileIndex = (idx + cards.length) % cards.length;
+  cards.forEach((c, i) => {
+    if (i === selectedProfileIndex) {
+      c.classList.add('selected');
+      c.focus();
+    } else {
+      c.classList.remove('selected');
+    }
+  });
+}
+
+function confirmProfileSelection() {
+  const modal = document.getElementById('modal-profile-selector');
+  if (!modal) return;
+  const cards = document.querySelectorAll('.profile-selector-item');
+  const targetCard = cards[selectedProfileIndex];
+  if (targetCard && targetCard.dataset.name) {
+    switchActiveUser(targetCard.dataset.name);
+  }
+  modal.style.display = 'none';
+}
+
+function setupProfileSelectorKeyboardNav() {
+  const modal = document.getElementById('modal-profile-selector');
+  if (!modal || modal._navSetup) return;
+  modal._navSetup = true;
+
+  modal.addEventListener('keydown', (e) => {
+    if (modal.style.display === 'none') return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      selectProfileByIndex(selectedProfileIndex + 1);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      selectProfileByIndex(selectedProfileIndex - 1);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      confirmProfileSelection();
+    }
+  });
+
+  const btnConfirm = document.getElementById('btn-selector-confirm');
+  if (btnConfirm) {
+    btnConfirm.addEventListener('click', (e) => {
+      e.preventDefault();
+      confirmProfileSelection();
+    });
+  }
+
+  const btnAdd = document.getElementById('btn-selector-add-user');
+  if (btnAdd) {
+    btnAdd.addEventListener('click', (e) => {
+      e.preventDefault();
+      modal.style.display = 'none';
+      openAddUserModal();
+    });
+  }
 }
 
 function switchActiveUser(name) {
@@ -4642,6 +4795,10 @@ function setupKeyboardListener() {
     }
 
     // 4. If any other modal is open, allow normal modal typing / Escape
+    const modalProfileSelector = document.getElementById('modal-profile-selector');
+    if (modalProfileSelector && modalProfileSelector.style.display !== 'none') {
+      return;
+    }
     const modalAdd = document.getElementById('modal-add-user');
     const modalAnalytics = document.getElementById('modal-analytics');
     const modalSettings = document.getElementById('modal-settings');
@@ -5043,6 +5200,7 @@ window.addEventListener('DOMContentLoaded', () => {
   loadLesson(initialLessonId);
   updateActiveDropdownItem('dropdown-lessons', (typeof currentLessonId === 'number' && currentLessonId >= 0) ? currentLessonId : 1);
   setupKeyboardListener();
+  checkAndShowProfileSelector();
   setupGlobalClickHandlers();
   setupEventListeners();
   updateExerciseFontPicker();
