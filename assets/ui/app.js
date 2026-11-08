@@ -2085,37 +2085,6 @@ function resetExerciseState() {
   updateStatsDisplay();
 }
 
-function scrollActiveSpanIntoCenter(container, currentSpan) {
-  if (!container || !currentSpan) return;
-
-  const spanTop = currentSpan.offsetTop;
-  const spanHeight = currentSpan.offsetHeight || 0;
-  const containerHeight = container.clientHeight || 0;
-
-  // Real browser environment with layout dimensions: keep working line in middle (row 2)
-  if (typeof spanTop === 'number' && !isNaN(spanTop) && containerHeight > 0) {
-    const targetTop = Math.max(0, spanTop - (containerHeight / 2) + (spanHeight / 2));
-    if (Math.abs((container.scrollTop || 0) - targetTop) > 2) {
-      if (typeof container.scrollTo === 'function') {
-        try {
-          container.scrollTo({ top: targetTop, behavior: 'smooth' });
-          return;
-        } catch (e) {}
-      }
-      container.scrollTop = targetTop;
-      return;
-    }
-    return;
-  }
-
-  // Fallback for mock environments or headless runs without layout metrics
-  if (typeof currentSpan.scrollIntoView === 'function') {
-    try {
-      currentSpan.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
-    } catch (e) {}
-  }
-}
-
 function renderExerciseText(forceRebuild = true) {
   const container = document.getElementById('text-display');
   if (!container) return;
@@ -2150,10 +2119,39 @@ function renderExerciseText(forceRebuild = true) {
     container.appendChild(fragment);
   }
 
-  // Keep active line centered smoothly
-  const currentSpan = container.children[cursor];
-  if (currentSpan) {
-    scrollActiveSpanIntoCenter(container, currentSpan);
+  // Keep the line being typed as the second visible line
+  lastScrolledLineTop = null;
+  keepCurrentLineSecond(container, false);
+}
+
+let lastScrolledLineTop = null;
+
+/**
+ * Scrolls the exercise box so the line holding the cursor is the SECOND visible line:
+ * one line of context above it, the upcoming text below it. The first line of the text
+ * stays first (nothing above it), and the box never scrolls past its end. Scrolls only
+ * when the cursor moves to a new line, so typing within a line causes no movement.
+ */
+function keepCurrentLineSecond(container, smooth = true) {
+  if (!container || !container.children || typeof container.getBoundingClientRect !== 'function') return;
+  const span = container.children[Math.min(cursor, container.children.length - 1)];
+  if (!span || typeof span.getBoundingClientRect !== 'function') return;
+
+  const style = getComputedStyle(container);
+  const lineHeight = parseFloat(style.lineHeight) || span.offsetHeight || 0;
+  if (!lineHeight) return;
+  const paddingTop = parseFloat(style.paddingTop) || 0;
+  const spanTop = span.getBoundingClientRect().top - container.getBoundingClientRect().top
+    + (container.scrollTop || 0) - paddingTop;
+  const maxScroll = Math.max(0, (container.scrollHeight || 0) - (container.clientHeight || 0));
+  const plan = window.TypingCore.computeSecondLineScroll(spanTop, lineHeight, maxScroll);
+  if (lastScrolledLineTop === plan.lineTop) return;
+  lastScrolledLineTop = plan.lineTop;
+  if (Math.abs((container.scrollTop || 0) - plan.scrollTop) < 1) return;
+  if (typeof container.scrollTo === 'function') {
+    container.scrollTo({ top: plan.scrollTop, behavior: smooth ? 'smooth' : 'auto' });
+  } else {
+    container.scrollTop = plan.scrollTop;
   }
 }
 
@@ -2197,11 +2195,7 @@ function applySpanClassUpdates(updates) {
     }
   }
 
-  // Keep active line centered smoothly
-  const currentSpan = container.children[cursor];
-  if (currentSpan) {
-    scrollActiveSpanIntoCenter(container, currentSpan);
-  }
+  keepCurrentLineSecond(container, true);
 }
 
 /* ==========================================================================
@@ -5292,7 +5286,6 @@ if (typeof window !== 'undefined') {
   window.isEditableElement = isEditableElement;
   window.deleteCustomArticle = deleteCustomArticle;
   window.deleteCustomDictation = deleteCustomDictation;
-  window.scrollActiveSpanIntoCenter = scrollActiveSpanIntoCenter;
   window.renderCustomArticlesList = renderCustomArticlesList;
   window.applyDictationPlaybackSpeed = applyDictationPlaybackSpeed;
   window.initDictationSpeed = initDictationSpeed;

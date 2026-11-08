@@ -604,6 +604,24 @@ function buildWeakKeysDrill(mistakes, lang) {
  * - Net WPM   = max(0, Gross WPM - (errorKeystrokes / elapsedMinutes))  [1 full word penalty per error]
  * - Accuracy  = unrounded (correctKeystrokes / totalKeystrokes) * 100 (never rounded in stored session records or pass check)
  */
+/**
+ * Scroll plan that keeps the line holding the cursor as the SECOND visible line of the box.
+ * spanTop: the cursor's top inside the scrollable content (px, padding excluded);
+ * lineHeight: px per text line; maxScroll: scrollHeight - clientHeight.
+ * Returns { lineIndex, lineTop, scrollTop }: line 0 stays at the top (scrollTop 0), every
+ * later line sits one line below the top, and scrollTop never exceeds maxScroll.
+ */
+function computeSecondLineScroll(spanTop, lineHeight, maxScroll) {
+  const lh = Number(lineHeight) > 0 ? Number(lineHeight) : 0;
+  if (!lh) return { lineIndex: 0, lineTop: 0, scrollTop: 0 };
+  const top = Number(spanTop) > 0 ? Number(spanTop) : 0;
+  const max = Number(maxScroll) > 0 ? Number(maxScroll) : 0;
+  const lineIndex = Math.max(0, Math.round(top / lh));
+  const lineTop = lineIndex * lh;
+  const scrollTop = Math.min(max, Math.max(0, lineTop - lh));
+  return { lineIndex, lineTop, scrollTop };
+}
+
 function calculateTypingMetrics({ totalKeystrokes = 0, correctKeystrokes = 0, errorKeystrokes = 0, elapsedSecs = 0 }) {
   const elapsedMins = elapsedSecs > 0 ? elapsedSecs / 60 : 0;
   const rawGross = elapsedMins > 0 ? (totalKeystrokes / 5) / elapsedMins : 0;
@@ -755,6 +773,7 @@ const TypingCoreApi = {
   filterWeakKeysByLanguage,
   buildWeakKeysDrill,
   calculateTypingMetrics,
+  computeSecondLineScroll,
   formatWpm,
   formatAccuracy,
   getInitials,
