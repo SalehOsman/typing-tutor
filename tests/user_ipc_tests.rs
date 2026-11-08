@@ -50,6 +50,7 @@ fn test_user_ipc_requests() {
 
     // 4. SaveSessionResult
     let save_req = IpcRequest::SaveSessionResult {
+        target_user: None,
         exercise_type: None,
         lesson_id: Some(1),
         lesson_title: Some("الدرس الأول".to_string()),
@@ -74,7 +75,58 @@ fn test_user_ipc_requests() {
     assert_eq!(active.history.len(), 1);
     assert_eq!(active.history[0].net_wpm, 42.0);
 
-    // 5. DeleteUser
+    // 5. UpdatePreferences
+    use typing_tutor::model::profile::UserPreferences;
+    let update_pref_req = IpcRequest::UpdatePreferences {
+        username: "المتدرب".to_string(),
+        preferences: UserPreferences {
+            training_language: "english".to_string(),
+            font_family: "Amiri".to_string(),
+            font_size: 26,
+            sound_theme: "soft".to_string(),
+            sound_enabled: false,
+        },
+    };
+    let res = handle_ipc_message(&mut store, update_pref_req);
+    match res {
+        IpcResponse::Ok(val) => {
+            assert_eq!(val["status"], "updated");
+        }
+        _ => panic!("Expected Ok response for UpdatePreferences"),
+    }
+    let p = store.get_active_profile().unwrap();
+    let prefs = p.preferences.as_ref().unwrap();
+    assert_eq!(prefs.font_family, "Amiri");
+    assert_eq!(prefs.font_size, 26);
+    assert_eq!(prefs.sound_enabled, false);
+
+    // 6. SaveSessionResult with explicit target_user
+    let save_scoped_req = IpcRequest::SaveSessionResult {
+        target_user: Some("خالد".to_string()),
+        exercise_type: None,
+        lesson_id: Some(2),
+        lesson_title: Some("درس 2".to_string()),
+        language: Some("arabic".to_string()),
+        date_iso: Some("2026-11-08T11:00:00Z".to_string()),
+        wpm: 50.0,
+        net_wpm: 48.0,
+        accuracy: 99.0,
+        errors: 0,
+        duration_seconds: 40.0,
+        is_test: false,
+    };
+    let res = handle_ipc_message(&mut store, save_scoped_req);
+    match res {
+        IpcResponse::Ok(val) => {
+            assert!(val["saved"].as_bool().unwrap());
+        }
+        _ => panic!("Expected Ok response for scoped SaveSessionResult"),
+    }
+    let khaled = store.profiles.iter().find(|p| p.name == "خالد").unwrap();
+    assert_eq!(khaled.history.len(), 1);
+    assert_eq!(khaled.history[0].net_wpm, 48.0);
+
+    // 7. DeleteUser
     let del_req = IpcRequest::DeleteUser {
         name: "خالد".to_string(),
     };

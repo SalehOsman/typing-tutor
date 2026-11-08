@@ -134,7 +134,49 @@ pub struct OverallStats {
     pub best_net_wpm: f64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+fn default_pref_training_language() -> String {
+    "arabic".to_string()
+}
+fn default_pref_font_family() -> String {
+    "Cairo".to_string()
+}
+fn default_pref_font_size() -> u32 {
+    24
+}
+fn default_pref_sound_theme() -> String {
+    "mechanical".to_string()
+}
+fn default_pref_sound_enabled() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UserPreferences {
+    #[serde(default = "default_pref_training_language")]
+    pub training_language: String,
+    #[serde(default = "default_pref_font_family")]
+    pub font_family: String,
+    #[serde(default = "default_pref_font_size")]
+    pub font_size: u32,
+    #[serde(default = "default_pref_sound_theme")]
+    pub sound_theme: String,
+    #[serde(default = "default_pref_sound_enabled")]
+    pub sound_enabled: bool,
+}
+
+impl Default for UserPreferences {
+    fn default() -> Self {
+        Self {
+            training_language: default_pref_training_language(),
+            font_family: default_pref_font_family(),
+            font_size: default_pref_font_size(),
+            sound_theme: default_pref_sound_theme(),
+            sound_enabled: default_pref_sound_enabled(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UserProfile {
     pub name: String,
     pub language: String,
@@ -142,6 +184,8 @@ pub struct UserProfile {
     pub target_wpm: u32,
     pub completed_lessons: Vec<u32>,
     pub history: Vec<SessionRecord>,
+    #[serde(default)]
+    pub preferences: Option<UserPreferences>,
 }
 
 impl UserProfile {
@@ -153,6 +197,7 @@ impl UserProfile {
             target_wpm,
             completed_lessons: Vec::new(),
             history: Vec::new(),
+            preferences: None,
         }
     }
 
@@ -511,7 +556,7 @@ impl ProfileStore {
         Ok(())
     }
 
-    pub fn record_active_session(&mut self, mut record: SessionRecord) {
+    pub fn record_user_session(&mut self, target_user: Option<&str>, mut record: SessionRecord) {
         // Metric sanitization (RFC 8259 compliance)
         if !record.gross_wpm.is_finite() || record.gross_wpm < 0.0 {
             record.gross_wpm = 0.0;
@@ -528,9 +573,20 @@ impl ProfileStore {
             record.duration_secs = 0.0;
         }
 
+        if let Some(t_user) = target_user {
+            if let Some(profile) = self.profiles.iter_mut().find(|p| p.name == t_user) {
+                profile.add_record(record);
+                return;
+            }
+        }
+
         if let Some(active) = self.get_active_profile_mut() {
             active.add_record(record);
         }
+    }
+
+    pub fn record_active_session(&mut self, record: SessionRecord) {
+        self.record_user_session(None, record);
     }
 }
 

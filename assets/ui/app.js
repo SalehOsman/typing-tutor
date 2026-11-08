@@ -241,6 +241,7 @@ function setUiLanguage(lang, persist = true) {
     if (typeof populateLessonsDropdown === 'function') populateLessonsDropdown(currentLanguage);
     if (typeof populateTestsDropdown === 'function') populateTestsDropdown(currentLanguage);
     if (typeof populateArticlesDropdown === 'function') populateArticlesDropdown(currentLanguage);
+  persistUserPreferences({ training_language: currentLanguage });
     if (typeof populateDictationDropdown === 'function') populateDictationDropdown(currentLanguage);
     if (typeof renderSampleDictationsList === 'function') renderSampleDictationsList();
     if (typeof updateTrainingLangToggleTooltip === 'function') updateTrainingLangToggleTooltip();
@@ -606,6 +607,25 @@ function initProfileStore() {
     }
   }
   renderUserHeader();
+}
+
+function persistUserPreferences(prefs) {
+  const profile = getActiveProfile();
+  if (!profile) return;
+  profile.preferences = Object.assign({}, profile.preferences || {}, prefs);
+  sendIpc({
+    action: "UpdatePreferences",
+    payload: {
+      username: profile.name,
+      preferences: {
+        training_language: profile.preferences.training_language || currentLanguage || 'arabic',
+        font_family: profile.preferences.font_family || 'Cairo',
+        font_size: typeof profile.preferences.font_size === 'number' ? profile.preferences.font_size : currentFontSize,
+        sound_theme: profile.preferences.sound_theme || currentSoundType || 'mechanical',
+        sound_enabled: typeof profile.preferences.sound_enabled === 'boolean' ? profile.preferences.sound_enabled : isSoundEnabled
+      }
+    }
+  });
 }
 
 function sendIpc(reqObj) {
@@ -2694,6 +2714,7 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
   sendIpc({
     action: "SaveSessionResult",
     payload: {
+      target_user: (profile && profile.name) || profileStore.active_user,
       lesson_id: lessonId,
       lesson_title: lessonTitle,
       language: sessionLang,
@@ -3878,6 +3899,7 @@ function changeSoundType(val) {
   } catch (e) {}
   isSoundEnabled = (val !== 'mute');
   syncSoundUi();
+  persistUserPreferences({ sound_theme: val, sound_enabled: (val !== "mute") });
   if (isSoundEnabled) {
     playSound('click');
   }
@@ -4499,12 +4521,14 @@ function changeFont(fontName, persist = true) {
   if (mainSelect && mainSelect.value !== fontName) mainSelect.value = fontName;
   if (prefSelect && prefSelect.value !== fontName) prefSelect.value = fontName;
   applyExerciseFont(fontName);
+  persistUserPreferences({ font_family: fontName });
 }
 
 function adjustFontSize(delta) {
   currentFontSize = Math.min(42, Math.max(16, currentFontSize + delta));
   const stream = document.getElementById('text-display');
   if (stream) stream.style.fontSize = `${currentFontSize}px`;
+  persistUserPreferences({ font_size: currentFontSize });
 }
 
 function toggleSound() {

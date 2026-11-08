@@ -1,4 +1,4 @@
-use crate::model::profile::{ExerciseType, ProfileStore, SessionRecord};
+use crate::model::profile::{ExerciseType, ProfileStore, SessionRecord, UserPreferences};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -20,7 +20,13 @@ pub enum IpcRequest {
     DeleteUser {
         name: String,
     },
+    UpdatePreferences {
+        username: String,
+        preferences: UserPreferences,
+    },
     SaveSessionResult {
+        #[serde(default)]
+        target_user: Option<String>,
         #[serde(default)]
         exercise_type: Option<ExerciseType>,
         #[serde(default)]
@@ -112,7 +118,19 @@ pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcRespo
             },
             Err(e) => IpcResponse::Error(e.to_string()),
         },
+        IpcRequest::UpdatePreferences { username, preferences } => {
+            if let Some(profile) = store.profiles.iter_mut().find(|p| p.name == username) {
+                profile.preferences = Some(preferences);
+                IpcResponse::Ok(serde_json::json!({
+                    "status": "updated",
+                    "username": username
+                }))
+            } else {
+                IpcResponse::Error(format!("User '{}' not found", username))
+            }
+        },
         IpcRequest::SaveSessionResult {
+            target_user,
             exercise_type,
             lesson_id,
             lesson_title,
@@ -157,7 +175,7 @@ pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcRespo
                 accuracy,
                 error_count: errors,
             };
-            store.record_active_session(record);
+            store.record_user_session(target_user.as_deref(), record);
             IpcResponse::Ok(serde_json::json!({
                 "saved": true,
                 "active_user": store.active_user,

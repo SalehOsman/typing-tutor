@@ -133,3 +133,80 @@ fn test_session_record_deserialization_missing_both_errors() {
         err
     );
 }
+
+#[test]
+fn test_user_preferences_defaults_and_backward_compatibility() {
+    use typing_tutor::model::profile::{UserPreferences, UserProfile};
+
+    let legacy_json = r#"{
+        "name": "سالم",
+        "language": "arabic",
+        "level": "مبتدئ",
+        "target_wpm": 30,
+        "completed_lessons": [],
+        "history": []
+    }"#;
+    let profile: UserProfile = serde_json::from_str(legacy_json).expect("legacy profile should deserialize");
+    assert_eq!(profile.preferences, None);
+
+    let modern_json = r#"{
+        "name": "سالم",
+        "language": "arabic",
+        "level": "مبتدئ",
+        "target_wpm": 30,
+        "completed_lessons": [],
+        "history": [],
+        "preferences": {
+            "training_language": "english",
+            "font_family": "Amiri",
+            "font_size": 28,
+            "sound_theme": "typewriter",
+            "sound_enabled": false
+        }
+    }"#;
+    let prof2: UserProfile = serde_json::from_str(modern_json).expect("modern profile should deserialize");
+    let prefs = prof2.preferences.expect("preferences must be present");
+    assert_eq!(prefs.training_language, "english");
+    assert_eq!(prefs.font_family, "Amiri");
+    assert_eq!(prefs.font_size, 28);
+    assert_eq!(prefs.sound_theme, "typewriter");
+    assert_eq!(prefs.sound_enabled, false);
+
+    let def = UserPreferences::default();
+    assert_eq!(def.training_language, "arabic");
+    assert_eq!(def.font_family, "Cairo");
+    assert_eq!(def.font_size, 24);
+    assert_eq!(def.sound_theme, "mechanical");
+    assert_eq!(def.sound_enabled, true);
+}
+
+#[test]
+fn test_profile_store_record_user_session_scoped() {
+    use typing_tutor::model::profile::{ExerciseType, ProfileStore, SessionRecord, UserProfile};
+
+    let mut store = ProfileStore::new();
+    assert_eq!(store.active_user, "المتدرب");
+    store.profiles.push(UserProfile::new("سالم", "arabic", "مبتدئ", 30));
+
+    let record = SessionRecord {
+        exercise_type: ExerciseType::Lesson { number: 0 },
+        date_iso: "2026-11-08T10:00:00Z".to_string(),
+        timestamp: Some("2026-11-08T10:00:00Z".to_string()),
+        lesson_id: Some(0),
+        lesson_title: Some("الدرس 0".to_string()),
+        language: Some("arabic".to_string()),
+        duration_secs: 30.0,
+        gross_wpm: 25.0,
+        net_wpm: 25.0,
+        accuracy: 98.0,
+        error_count: 0,
+    };
+
+    // Record targeting "سالم" explicitly
+    store.record_user_session(Some("سالم"), record.clone());
+
+    let salem = store.profiles.iter().find(|p| p.name == "سالم").unwrap();
+    let motadarreb = store.profiles.iter().find(|p| p.name == "المتدرب").unwrap();
+    assert_eq!(salem.history.len(), 1, "Salem must receive the recorded session");
+    assert_eq!(motadarreb.history.len(), 0, "Active user must not receive session targeted to Salem");
+}
