@@ -266,5 +266,12 @@
     "status": "passing",
     "evidence": "cargo test --all-targets passed: 158 tests passed across 29 test suites (0 failed). node --test tests/js/*.test.js passed: 178/178 tests passed (0 failed). cargo clippy: 0 errors, 15 pre-existing warnings (0 new warnings). CLI dry-run verified for Arabic and English lesson 1 (100% accuracy). Release binary built cleanly at target/rel/release/typing-tutor.exe and verified with isolated APPDATA/LOCALAPPDATA.",
     "review": "changes-requested"
+  },
+  {
+    "id": "FEAT-25",
+    "title": "Startup Profile Selector, Progress Resume Card, and Lesson Completion Tracking",
+    "description": "Clean startup by eliminating obsolete static text, multi-user startup gate (من سيتدرب الآن؟) with keyboard navigation when multiple profiles exist, per-user preferences persistence in profiles.json, unified single-source beginner pass criteria (accuracy >= 95%) in CertificateCore and lesson tracking, single-pass O(N) progress aggregation for lesson list badges (check, circle, next), and progress-driven resume card with keyboard-first navigation.",
+    "verification": "cargo test --test profile_tests && cargo test --test user_ipc_tests && node --test tests/js/*.test.js",
+    "status": "active"
   }
 ]

@@ -727,3 +727,9 @@
 
 
 
+
+
+## FEAT-25: Startup Profile Selector, Progress Resume Card, and Lesson Completion Tracking (Active)
+- **Status**: active
+- **Plan**: docs/superpowers/plans/2026-11-08-FEAT-25-profile-gate-resume-card.md
+- **Scope**: Clean startup, multi-user startup gate (من سيتدرب الآن؟), per-user preferences, unified beginner pass criteria (accuracy >= 95%), single-pass O(N) progress aggregation for lesson list badges (✓, ○, التالي), and progress-driven resume card.
