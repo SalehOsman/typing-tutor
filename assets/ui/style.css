@@ -3374,6 +3374,118 @@ html[dir="ltr"] #btn-modal-next svg {
   align-items: center;
 }
 
+/* Progress-Driven Resume Card ("تابع من حيث وصلت") */
+.resume-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: var(--card-bg, #ffffff);
+  border: 1px solid var(--primary-color, #0078d4);
+  border-inline-start-width: 4px;
+  border-radius: 8px;
+  padding: 10px 16px;
+  margin-bottom: 12px;
+  box-shadow: 0 2px 10px rgba(0, 120, 212, 0.08);
+  animation: fadeInResume 0.25s ease-out;
+}
+
+[data-theme="dark"] .resume-card {
+  background: #1e1e1e;
+  border-color: rgba(0, 120, 212, 0.4);
+  border-inline-start-color: var(--primary-color, #0078d4);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+@keyframes fadeInResume {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.resume-card-content {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text-main, #242424);
+}
+
+.resume-greeting {
+  font-weight: 700;
+  color: var(--primary-color, #0078d4);
+}
+
+.resume-divider {
+  color: var(--card-border, #e0e0e0);
+  font-size: 11px;
+}
+
+.resume-summary {
+  color: var(--text-secondary, #616161);
+}
+
+.resume-next-info {
+  font-weight: 600;
+  color: var(--text-main, #242424);
+}
+
+.resume-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Lesson dropdown badge enhancements */
+.stage-counter {
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(0, 120, 212, 0.1);
+  color: var(--primary-color, #0078d4);
+  padding: 1px 7px;
+  border-radius: 10px;
+  margin-inline-start: 8px;
+}
+
+.lesson-status-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.badge-passed {
+  background: rgba(16, 124, 65, 0.12);
+  color: #107c41;
+}
+
+[data-theme="dark"] .badge-passed {
+  background: rgba(78, 185, 102, 0.18);
+  color: #4eb966;
+}
+
+.badge-attempted {
+  background: rgba(216, 59, 1, 0.12);
+  color: #d83b01;
+}
+
+[data-theme="dark"] .badge-attempted {
+  background: rgba(247, 99, 38, 0.18);
+  color: #f76326;
+}
+
+.badge-next {
+  background: var(--primary-color, #0078d4);
+  color: #ffffff;
+  font-weight: 700;
+}
+
 @media print {
   html,
   body {

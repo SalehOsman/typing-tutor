@@ -806,6 +806,139 @@ function applyActiveUserPreferences(profile) {
   }
 }
 
+function getCurriculumLessonTitle(id, lang) {
+  const effectiveLang = (lang === 'english') ? 'english' : 'arabic';
+  const stages = getCurriculumStages(effectiveLang);
+  for (const s of stages) {
+    const found = (s.lessons || []).find(l => l.id === id);
+    if (found && found.title) return found.title;
+  }
+  return (effectiveLang === 'english') ? `Lesson ${id}` : `الدرس ${id}`;
+}
+
+function hideResumeCard() {
+  const card = document.getElementById('resume-card');
+  if (card) {
+    card.style.display = 'none';
+  }
+}
+
+function updateResumeCard(username) {
+  const card = document.getElementById('resume-card');
+  if (!card) return;
+
+  const targetName = (typeof username === 'string' && username.trim().length > 0)
+    ? username.trim()
+    : (profileStore && profileStore.active_user ? profileStore.active_user : '');
+
+  const profile = (profileStore && Array.isArray(profileStore.profiles))
+    ? profileStore.profiles.find(p => p.username === targetName)
+    : null;
+
+  const greetingEl = document.getElementById('resume-greeting');
+  const summaryEl = document.getElementById('resume-summary');
+  const nextInfoEl = document.getElementById('resume-next-info');
+  const btnNext = document.getElementById('btn-resume-next');
+  const btnRepeat = document.getElementById('btn-resume-repeat');
+  const btnBrowse = document.getElementById('btn-resume-browse');
+
+  const displayName = (profile && profile.display_name) || targetName || (currentLanguage === 'english' ? 'Trainee' : 'المتدرب');
+  const greetingText = t('resume.greeting', { name: displayName }) || (currentLanguage === 'english' ? `Welcome ${displayName} 👋` : `أهلاً ${displayName} 👋`);
+  if (greetingEl) greetingEl.textContent = greetingText;
+
+  const catalog = buildCatalog(currentLanguage);
+  const history = (profile && Array.isArray(profile.history)) ? profile.history : [];
+  const progressMap = (typeof CertificateCore !== 'undefined' && CertificateCore.buildLessonProgressMap)
+    ? CertificateCore.buildLessonProgressMap(history, currentLanguage, catalog)
+    : {};
+
+  // Derive previous passed lesson from history (scan in reverse for latest passed Lesson in currentLanguage)
+  let previousLessonId = null;
+  let previousLessonBest = null;
+
+  for (let i = history.length - 1; i >= 0; i--) {
+    const rec = history[i];
+    if (rec && rec.exercise_type && rec.exercise_type.type === 'Lesson') {
+      const num = rec.exercise_type.number;
+      if (typeof num === 'number' && num >= 0) {
+        if (!rec.language || rec.language === currentLanguage) {
+          const goal = { accuracy: 95, wpm: null };
+          if (typeof CertificateCore !== 'undefined' && CertificateCore.isPassingSession(rec, 30, goal)) {
+            previousLessonId = num;
+            previousLessonBest = {
+              net_wpm: typeof rec.net_wpm === 'number' ? rec.net_wpm : 0,
+              accuracy: typeof rec.accuracy === 'number' ? rec.accuracy : 0
+            };
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  // Next recommended lesson
+  const nextLessonId = (typeof CertificateCore !== 'undefined' && CertificateCore.resolveNextRecommendedLesson)
+    ? CertificateCore.resolveNextRecommendedLesson(progressMap, currentLanguage, catalog)
+    : 0;
+
+  if (summaryEl) {
+    if (previousLessonId !== null) {
+      const prevTitle = getCurriculumLessonTitle(previousLessonId, currentLanguage);
+      const acc = Math.round((previousLessonBest ? previousLessonBest.accuracy : 95) * 10) / 10;
+      summaryEl.textContent = t('resume.last_completed', { lesson: prevTitle, accuracy: acc }) ||
+        (currentLanguage === 'english'
+          ? `Last completed: ${prevTitle} (${acc}% accuracy)`
+          : `آخر ما أنجزته: ${prevTitle} بدقة ${acc}%`);
+    } else {
+      summaryEl.textContent = t('resume.no_completed') ||
+        (currentLanguage === 'english' ? 'Fresh start: Beginner track ready' : 'بداية جديدة: مسار المبتدئين بانتظارك');
+    }
+  }
+
+  const effectiveNextId = (nextLessonId !== null) ? nextLessonId : 0;
+  const nextTitle = getCurriculumLessonTitle(effectiveNextId, currentLanguage);
+  if (nextInfoEl) {
+    nextInfoEl.textContent = t('resume.next_lesson', { lesson: nextTitle }) ||
+      (currentLanguage === 'english' ? `Next: ${nextTitle}` : `التالي: ${nextTitle}`);
+  }
+
+  if (btnRepeat) {
+    if (previousLessonId !== null) {
+      btnRepeat.style.display = 'inline-flex';
+      btnRepeat.disabled = false;
+      btnRepeat.onclick = () => {
+        loadLesson(previousLessonId);
+        hideResumeCard();
+      };
+    } else {
+      btnRepeat.style.display = 'none';
+      btnRepeat.disabled = true;
+    }
+  }
+
+  if (btnNext) {
+    btnNext.onclick = () => {
+      loadLesson(effectiveNextId);
+      hideResumeCard();
+    };
+  }
+
+  if (btnBrowse) {
+    btnBrowse.onclick = () => {
+      toggleDropdown('dropdown-lessons');
+      hideResumeCard();
+    };
+  }
+
+  card.style.display = 'flex';
+}
+
+if (typeof window !== 'undefined') {
+  window.updateResumeCard = updateResumeCard;
+  window.hideResumeCard = hideResumeCard;
+  window.getCurriculumLessonTitle = getCurriculumLessonTitle;
+}
+
 function checkAndShowProfileSelector() {
   const modal = document.getElementById('modal-profile-selector');
   if (!modal) return;
@@ -813,6 +946,7 @@ function checkAndShowProfileSelector() {
     modal.style.display = 'none';
     const active = getActiveProfile();
     if (active) applyActiveUserPreferences(active);
+    if (typeof updateResumeCard === 'function') updateResumeCard();
     return;
   }
 
@@ -883,6 +1017,7 @@ function confirmProfileSelection() {
     switchActiveUser(targetCard.dataset.name);
   }
   modal.style.display = 'none';
+  if (typeof updateResumeCard === 'function') updateResumeCard(targetCard ? targetCard.dataset.name : null);
 }
 
 function setupProfileSelectorKeyboardNav() {
@@ -923,12 +1058,28 @@ function setupProfileSelectorKeyboardNav() {
 }
 
 function switchActiveUser(name) {
-  if (name === profileStore.active_user) return;
   profileStore.active_user = name;
   renderUserHeader();
   renderTraineesManagementList();
   closeAllDropdowns();
   sendIpc({ action: "SwitchUser", payload: { name } });
+
+  const active = getActiveProfile();
+  if (active) applyActiveUserPreferences(active);
+
+  // Resume recommended lesson for switched user
+  const activeCatalog = buildCatalog(currentLanguage);
+  const activeHistory = (active && Array.isArray(active.history)) ? active.history : [];
+  const activeProgress = (typeof CertificateCore !== 'undefined' && CertificateCore.buildLessonProgressMap)
+    ? CertificateCore.buildLessonProgressMap(activeHistory, currentLanguage, activeCatalog)
+    : {};
+  const resumeLessonId = (typeof CertificateCore !== 'undefined' && CertificateCore.resolveNextRecommendedLesson)
+    ? CertificateCore.resolveNextRecommendedLesson(activeProgress, currentLanguage, activeCatalog)
+    : 0;
+  loadLesson(typeof resumeLessonId === 'number' ? resumeLessonId : 0);
+
+  if (typeof updateResumeCard === 'function') updateResumeCard(name);
+  if (typeof populateLessonsDropdown === 'function') populateLessonsDropdown(currentLanguage);
 }
 
 function deleteUser(name) {
@@ -2468,6 +2619,7 @@ function updateVisualGuide() {
    ========================================================================== */
 
 function handleKeystroke(charEntered, isBackspace = false) {
+  if (typeof hideResumeCard === 'function') hideResumeCard();
   syncCurrentChars();
 
   if (cursor >= currentChars.length) {
@@ -4853,6 +5005,19 @@ function setupKeyboardListener() {
     // 6. Ignore control combinations
     if (e.ctrlKey || e.altKey || e.metaKey) return;
 
+    // If resume card is visible and typing has not started yet, Enter confirms next lesson!
+    const resumeCard = document.getElementById('resume-card');
+    if (resumeCard && resumeCard.style.display !== 'none' && cursor === 0 && !startTime) {
+      if (e.key === 'Enter') {
+        const btnNext = document.getElementById('btn-resume-next');
+        if (btnNext) {
+          e.preventDefault();
+          btnNext.click();
+          return;
+        }
+      }
+    }
+
     // 7. If current exercise is already completed (inactive screen after closing summary modal),
     // allow Enter (next lesson) and Space (repeat lesson) directly!
     if (isExerciseCompleted) {
@@ -5201,6 +5366,7 @@ window.addEventListener('DOMContentLoaded', () => {
   updateActiveDropdownItem('dropdown-lessons', (typeof currentLessonId === 'number' && currentLessonId >= 0) ? currentLessonId : 1);
   setupKeyboardListener();
   checkAndShowProfileSelector();
+  if (typeof updateResumeCard === 'function') updateResumeCard();
   setupGlobalClickHandlers();
   setupEventListeners();
   updateExerciseFontPicker();

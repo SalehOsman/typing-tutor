@@ -573,5 +573,13 @@
   "profile_selector.title": "من سيتدرب الآن؟",
   "profile_selector.hint": "اختر حسابك للمتابعة بالأسهم و Enter، أو أضف متدرباً جديداً",
   "profile_selector.add_new": "+ متدرب جديد",
-  "profile_selector.confirm": "دخول (Enter)"
+  "profile_selector.confirm": "دخول (Enter)",
+  "resume.greeting": "أهلاً {name} 👋",
+  "resume.last_completed": "آخر ما أنجزته: {lesson} بدقة {accuracy}%",
+  "resume.no_completed": "بداية جديدة: مسار المبتدئين بانتظارك",
+  "resume.next_lesson": "التالي: {lesson}",
+  "resume.btn_next": "تابع ⏎",
+  "resume.btn_repeat": "أعد السابق",
+  "resume.btn_browse": "اختر درساً آخر",
+  "dropdown.next_badge": "التالي"
 }
