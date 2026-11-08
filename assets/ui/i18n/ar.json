@@ -586,5 +586,16 @@
   "resume.btn_test": "اختبار السرعة ⏎",
   "profile_selector.not_started": "لم يبدأ بعد",
   "profile_selector.next_lesson": "التالي: {lesson}",
-  "profile_selector.all_completed": "أتم كافة الدروس ✓"
+  "profile_selector.all_completed": "أتم كافة الدروس ✓",
+  "intro_guide.modal_title": "دليل البداية: وضعية الجلوس وقواعد الطباعة السليمة",
+  "intro_guide.btn_open": "إرشادات الجلسة الصحيحة",
+  "intro_guide.btn_start": "فهمت الوضعية، ابدأ التمرين الآن (مسافة Space)",
+  "intro_guide.posture_title": "1. الجلسة الصحية المريحة",
+  "intro_guide.posture_desc": "اجلس بظهر مستقيم مستند للكرسي، القدمان منبسطتان على الأرض، المرفقان بزاوية 90 درجة، والشاشة في مستوى العين على بعد ذراع.",
+  "intro_guide.placement_title": "2. تموضع اليدين والسبابتين",
+  "intro_guide.placement_desc": "ضع أصابعك بارتخاء على صف الارتكاز. تحسس بسبابتيك النتوء البارز الصغير على حرفي (ب) و (ت) لتحديد مكان اليدين دائماً دون النظر.",
+  "intro_guide.rules_title": "3. القواعد الذهبية الثلاث",
+  "intro_guide.rule_no_look": "لا تنظر أبداً إلى لوحة المفاتيح؛ اعتمد على شاشة البرنامج ولوحة المفاتيح الإرشادية.",
+  "intro_guide.rule_accuracy": "الدقة أولاً وقبل كل شيء؛ السرعة تأتي تلقائياً مع التدريب والتكرار المستمر.",
+  "intro_guide.rule_rhythm": "حافظ على إيقاع نقر هادئ ومنتظم يشبه دقات الساعة دون تسرع أو توقف مفاجئ."
 }

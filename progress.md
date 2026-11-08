@@ -1,5 +1,9 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-33 Introductory Onboarding Guide & Connected Syllable Drills for L00 (2026-11-08)
+- **Status**: Active.
+- **Goal**: Implement an illustrated onboarding modal for Lesson 00 (sitting posture, home-row resting position with tactile bumps on index fingers, and three golden rules) and enrich Lesson 00 in Arabic and English with connected 2-letter and 3-letter syllable drills.
+
 ## FEAT-32 Curriculum Pedagogy Refinement (L00, L01, L02, L19) (2026-11-08)
 - **Status**: Complete & Passing.
 - **Evidence**:

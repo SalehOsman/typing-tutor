@@ -18,7 +18,7 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "f f f j j j fj jf f f j j ff jj fj jf f f f j j j fj jf f f j j ff jj fj jf fj jf f j f j"
+      "text": "f f f j j j fj jf fj fj jf jf ff ff jj jj fj jf jf fj fjj jff fjf jfj fj jf fjj jff ff jj fj"
     },
     {
       "type": "reinforce",

@@ -3508,6 +3508,185 @@ html[dir="ltr"] #btn-modal-next svg {
   font-weight: 700;
 }
 
+/* ==========================================================================
+   Introductory Onboarding Guide Modal (FEAT-33)
+   ========================================================================== */
+.intro-guide-modal {
+  z-index: 10020;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+}
+
+.intro-guide-card {
+  max-width: 920px;
+  width: 95%;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.28);
+}
+
+.intro-guide-header {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border-color, #e0e0e0);
+  background: var(--bg-card, #ffffff);
+}
+
+.intro-guide-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.intro-guide-icon-badge {
+  font-size: 24px;
+}
+
+.intro-guide-body {
+  padding: 24px;
+  max-height: calc(85vh - 140px);
+  overflow-y: auto;
+}
+
+.intro-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+.intro-card {
+  background: var(--bg-main, #f8f9fa);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+[data-theme="dark"] .intro-card {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.intro-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+}
+
+.intro-card-media {
+  background: #ffffff;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 140px;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+}
+
+[data-theme="dark"] .intro-card-media {
+  background: rgba(0, 0, 0, 0.25);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.intro-guide-svg {
+  width: 100%;
+  max-width: 190px;
+  height: 130px;
+  color: var(--text-primary, #1e293b);
+}
+
+[data-theme="dark"] .intro-guide-svg {
+  color: #e2e8f0;
+}
+
+.intro-card-content {
+  padding: 16px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.intro-card-content h4 {
+  margin: 0 0 8px 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary, #1e293b);
+}
+
+.intro-card-content p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary, #64748b);
+}
+
+.intro-rules-media {
+  background: linear-gradient(135deg, rgba(0, 120, 212, 0.08), rgba(16, 124, 65, 0.08));
+}
+
+.intro-rule-badge-row {
+  display: flex;
+  gap: 16px;
+}
+
+.rule-icon-circle {
+  font-size: 32px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--bg-card, #ffffff);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.intro-rules-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.intro-rules-list li {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary, #64748b);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.rule-num {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--primary-color, #0078d4);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.intro-guide-footer {
+  padding: 16px 24px;
+  border-top: 1px solid var(--border-color, #e0e0e0);
+  background: var(--bg-card, #ffffff);
+  display: flex;
+  justify-content: center;
+}
+
+.intro-guide-footer .btn {
+  min-width: 280px;
+  font-weight: 700;
+}
+
 @media print {
   html,
   body {

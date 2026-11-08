@@ -330,5 +330,12 @@
     "verification": "node --test tests/js/curriculum_checker.test.js && node --test tests/js/curriculum_bundle_parity.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
     "evidence": "All 217 JS tests passed across all suites (node --test tests/js/*.test.js). Unit test tests/js/foundation_review_pedagogy.test.js confirms >= 80 chars pure anchor drills in L00, >= 75 chars pure non-word drills in L01, >= 80 chars pure non-word drills in L02 before any words appear, and structured rhythmic review in L19. Rule 9 enhanced to validate Order 0 anchor keys. Static in-memory bundle parity strictly verified up to order 19 in tests/js/curriculum_bundle_parity.test.js. All 29 Rust test suites passed (cargo test --all-targets). AgentShield Grade A (100/100). Standalone release binary compiled and deployed at typing-tutor.exe (5.40 MB)."
+  },
+  {
+    "id": "FEAT-33",
+    "title": "Introductory Onboarding Guide (Posture, Home-Row Resting & Typing Rules) & Connected Bigram/Trigram Drills for Lesson 00",
+    "description": "Provide an illustrated onboarding modal for Lesson 00 featuring ergonomic sitting posture, home-row finger placement with tactile bumps on index fingers, and three golden typing rules with bilingual i18n support and quick shortcut dismissal. Enrich Lesson 00 curriculum in Arabic (ar-beginner-00) and English (en-beginner-00) with connected 2-letter and 3-letter syllable drills (e.g. بت تب بب تت تبب ببت / fj jf ff jj fjj jff) within [60, 180] bounds and zero unlearned keys.",
+    "verification": "node --test tests/js/intro_onboarding_guide.test.js && node --test tests/js/foundation_review_pedagogy.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
+    "status": "active"
   }
 ]

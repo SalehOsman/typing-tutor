@@ -249,6 +249,9 @@
             <div class="exercise-instruction" id="exercise-instruction" data-i18n="nav.instruction_default">انظر إلى الحرف المستهدف والمفتاح المضاء وضع أصابعك في مواضعها الصحيحة</div>
           </div>
           <div class="exercise-header-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-show-intro-guide" style="display: none;" title="إرشادات الجلسة الصحيحة وقواعد التدريب" data-i18n-title="intro_guide.btn_open">
+              <span id="lbl-show-intro-guide" data-i18n="intro_guide.btn_open">📖 إرشادات الجلسة</span>
+            </button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-header-repeat" title="إعادة التمرين الحالي من البداية" data-i18n-title="header.repeat_title">
               <span id="lbl-header-repeat" data-i18n="header.repeat">🔄 إعادة الدرس</span>
             </button>
@@ -1023,6 +1026,122 @@
         <button type="button" class="btn btn-primary" id="btn-dialog-confirm">
           <span id="lbl-dialog-confirm" data-i18n="common.ok">موافق</span>
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Introductory Onboarding Guide Modal (Lesson 00 Posture, Hand Placement & Typing Rules) -->
+  <div class="modal-overlay intro-guide-modal" id="modal-intro-guide" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="intro-guide-title">
+    <div class="modal-card modal-card-lg intro-guide-card">
+      <div class="modal-header intro-guide-header">
+        <div class="intro-guide-title-wrap">
+          <span class="intro-guide-icon-badge">🎓</span>
+          <h3 id="intro-guide-title" data-i18n="intro_guide.modal_title">دليل البداية: وضعية الجلوس وقواعد الطباعة السليمة</h3>
+        </div>
+        <button class="modal-close-icon" id="btn-close-intro-guide" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body intro-guide-body">
+        <div class="intro-guide-grid">
+          <!-- Card 1: Ergonomic Sitting Posture -->
+          <div class="intro-card" id="intro-card-posture">
+            <div class="intro-card-media">
+              <svg class="intro-guide-svg" viewBox="0 0 200 140" fill="none" stroke="currentColor">
+                <!-- Desk & Monitor -->
+                <line x1="30" y1="95" x2="110" y2="95" stroke-width="4" stroke-linecap="round" />
+                <line x1="45" y1="95" x2="45" y2="135" stroke-width="3" stroke-linecap="round" />
+                <rect x="55" y="45" width="40" height="30" rx="3" stroke-width="3" fill="var(--bg-card, #ffffff)" />
+                <line x1="75" y1="75" x2="75" y2="95" stroke-width="3" />
+                <line x1="65" y1="95" x2="85" y2="95" stroke-width="3" />
+                <!-- Keyboard on Desk -->
+                <rect x="90" y="90" width="18" height="5" rx="1.5" stroke-width="2" fill="var(--primary-color, #0078d4)" />
+                <!-- Ergonomic Chair -->
+                <line x1="140" y1="85" x2="140" y2="135" stroke-width="4" stroke-linecap="round" />
+                <line x1="125" y1="135" x2="155" y2="135" stroke-width="3" stroke-linecap="round" />
+                <line x1="120" y1="85" x2="150" y2="85" stroke-width="4" stroke-linecap="round" />
+                <line x1="150" y1="50" x2="150" y2="85" stroke-width="4" stroke-linecap="round" />
+                <!-- Human Figure -->
+                <!-- Head -->
+                <circle cx="138" cy="35" r="10" stroke-width="3" fill="var(--bg-card, #ffffff)" />
+                <!-- Eye-to-Screen Sight Line -->
+                <line x1="130" y1="36" x2="95" y2="52" stroke-width="1.5" stroke-dasharray="3 3" stroke="var(--primary-color, #0078d4)" />
+                <!-- Upright Spine -->
+                <path d="M138 45 L138 85 L115 85 L115 125" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+                <!-- Forearm to Keyboard (90 degrees) -->
+                <path d="M138 58 L122 75 L102 90" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="var(--primary-color, #0078d4)" />
+                <!-- 90 Deg Check Indicator -->
+                <circle cx="122" cy="75" r="3" fill="#107c41" />
+                <!-- Feet Flat Line -->
+                <line x1="108" y1="125" x2="124" y2="125" stroke-width="4" stroke-linecap="round" stroke="#107c41" />
+              </svg>
+            </div>
+            <div class="intro-card-content">
+              <h4 data-i18n="intro_guide.posture_title">1. الجلسة الصحية المريحة</h4>
+              <p data-i18n="intro_guide.posture_desc">اجلس بظهر مستقيم مستند للكرسي، القدمان منبسطتان على الأرض، المرفقان بزاوية 90 درجة، والشاشة في مستوى العين على بعد ذراع.</p>
+            </div>
+          </div>
+
+          <!-- Card 2: Hand Placement & Tactile Bump -->
+          <div class="intro-card" id="intro-card-placement">
+            <div class="intro-card-media">
+              <svg class="intro-guide-svg" viewBox="0 0 200 140" fill="none" stroke="currentColor">
+                <!-- Home Row Keys Base -->
+                <rect x="15" y="55" width="170" height="40" rx="6" stroke-width="2.5" fill="var(--bg-card, #ffffff)" />
+                <!-- Left Hand Home Keys (A S D F / ش س ي ب) -->
+                <rect x="22" y="62" width="16" height="26" rx="3" stroke-width="1.5" />
+                <rect x="42" y="62" width="16" height="26" rx="3" stroke-width="1.5" />
+                <rect x="62" y="62" width="16" height="26" rx="3" stroke-width="1.5" />
+                <!-- Key F / ب (Tactile Bump) -->
+                <rect x="82" y="62" width="16" height="26" rx="3" stroke-width="2.5" stroke="var(--primary-color, #0078d4)" fill="rgba(0, 120, 212, 0.12)" />
+                <line x1="86" y1="84" x2="94" y2="84" stroke-width="2.5" stroke-linecap="round" stroke="var(--primary-color, #0078d4)" />
+                
+                <!-- Key J / ت (Tactile Bump) -->
+                <rect x="102" y="62" width="16" height="26" rx="3" stroke-width="2.5" stroke="var(--primary-color, #0078d4)" fill="rgba(0, 120, 212, 0.12)" />
+                <line x1="106" y1="84" x2="114" y2="84" stroke-width="2.5" stroke-linecap="round" stroke="var(--primary-color, #0078d4)" />
+                <!-- Right Hand Home Keys (J K L ; / ت ن م ك) -->
+                <rect x="122" y="62" width="16" height="26" rx="3" stroke-width="1.5" />
+                <rect x="142" y="62" width="16" height="26" rx="3" stroke-width="1.5" />
+                <rect x="162" y="62" width="16" height="26" rx="3" stroke-width="1.5" />
+
+                <!-- Left Index Finger Arc -->
+                <path d="M72 125 C 72 95, 88 88, 88 75" stroke-width="3" stroke-linecap="round" stroke="var(--primary-color, #0078d4)" />
+                <circle cx="88" cy="75" r="4" fill="#0078d4" />
+                <!-- Right Index Finger Arc -->
+                <path d="M128 125 C 128 95, 112 88, 112 75" stroke-width="3" stroke-linecap="round" stroke="var(--primary-color, #0078d4)" />
+                <circle cx="112" cy="75" r="4" fill="#0078d4" />
+
+                <!-- Pulse Rings on Index Bumps -->
+                <circle cx="90" cy="84" r="8" stroke="var(--primary-color, #0078d4)" stroke-width="1" stroke-dasharray="2 2" />
+                <circle cx="110" cy="84" r="8" stroke="var(--primary-color, #0078d4)" stroke-width="1" stroke-dasharray="2 2" />
+              </svg>
+            </div>
+            <div class="intro-card-content">
+              <h4 data-i18n="intro_guide.placement_title">2. تموضع اليدين والسبابتين</h4>
+              <p data-i18n="intro_guide.placement_desc">ضع أصابعك بارتخاء على صف الارتكاز. تحسس بسبابتيك النتوء البارز الصغير على حرفي (ب) و (ت) لتحديد مكان اليدين دائماً دون النظر.</p>
+            </div>
+          </div>
+
+          <!-- Card 3: The Three Golden Rules -->
+          <div class="intro-card" id="intro-card-rules">
+            <div class="intro-card-media intro-rules-media">
+              <div class="intro-rule-badge-row">
+                <span class="rule-icon-circle">🙈</span>
+                <span class="rule-icon-circle">🎯</span>
+                <span class="rule-icon-circle">⏱️</span>
+              </div>
+            </div>
+            <div class="intro-card-content">
+              <h4 data-i18n="intro_guide.rules_title">3. القواعد الذهبية الثلاث</h4>
+              <ul class="intro-rules-list">
+                <li><strong class="rule-num">1</strong> <span data-i18n="intro_guide.rule_no_look">لا تنظر أبداً إلى لوحة المفاتيح؛ اعتمد على شاشة البرنامج ولوحة المفاتيح الإرشادية.</span></li>
+                <li><strong class="rule-num">2</strong> <span data-i18n="intro_guide.rule_accuracy">الدقة أولاً وقبل كل شيء؛ السرعة تأتي تلقائياً مع التدريب والتكرار المستمر.</span></li>
+                <li><strong class="rule-num">3</strong> <span data-i18n="intro_guide.rule_rhythm">حافظ على إيقاع نقر هادئ ومنتظم يشبه دقات الساعة دون تسرع أو توقف مفاجئ.</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer intro-guide-footer">
+        <button type="button" class="btn btn-primary btn-lg" id="btn-start-intro-typing" data-i18n="intro_guide.btn_start">فهمت الوضعية، ابدأ التمرين الآن (مسافة Space)</button>
       </div>
     </div>
   </div>
