@@ -581,5 +581,10 @@
   "resume.btn_next": "Resume ⏎",
   "resume.btn_repeat": "Repeat Previous",
   "resume.btn_browse": "Choose Another",
-  "dropdown.next_badge": "Next"
+  "dropdown.next_badge": "Next",
+  "resume.all_completed": "All lessons completed! Try speed tests 🏆",
+  "resume.btn_test": "Speed Test ⏎",
+  "profile_selector.not_started": "Not started yet",
+  "profile_selector.next_lesson": "Next: {lesson}",
+  "profile_selector.all_completed": "All lessons completed ✓"
 }

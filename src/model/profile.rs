@@ -48,11 +48,33 @@ fn read_valid_store<P: AsRef<Path>>(path: P) -> Option<ProfileStore> {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum ExerciseType {
-    Lesson { number: u32 },
-    Test { number: u32 },
-    Article { category: String, filename: String },
-    Dictation { id: String },
-    WordsWarGame { score: u32, level: u32 },
+    Lesson {
+        number: u32,
+    },
+    Test {
+        number: u32,
+    },
+    Article {
+        #[serde(default)]
+        category: String,
+        #[serde(default)]
+        filename: String,
+        #[serde(default)]
+        title: Option<String>,
+    },
+    Dictation {
+        id: String,
+    },
+    WordsWarGame {
+        score: u32,
+        level: u32,
+    },
+    WeakKeys {
+        #[serde(default)]
+        target_keys: Vec<String>,
+    },
+    #[serde(other)]
+    Other,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -203,7 +225,8 @@ impl UserProfile {
 
     pub fn add_record(&mut self, record: SessionRecord) {
         if let ExerciseType::Lesson { number } = record.exercise_type {
-            if number > 0 && !self.completed_lessons.contains(&number) {
+            let is_real_lesson = number > 0 || record.lesson_id == Some(0);
+            if is_real_lesson && !self.completed_lessons.contains(&number) {
                 self.completed_lessons.push(number);
                 self.completed_lessons.sort_unstable();
             }

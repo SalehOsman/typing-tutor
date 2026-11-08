@@ -832,7 +832,7 @@ function updateResumeCard(username) {
     : (profileStore && profileStore.active_user ? profileStore.active_user : '');
 
   const profile = (profileStore && Array.isArray(profileStore.profiles))
-    ? profileStore.profiles.find(p => p.username === targetName)
+    ? profileStore.profiles.find(p => (p.name === targetName || p.username === targetName))
     : null;
 
   const greetingEl = document.getElementById('resume-greeting');
@@ -842,7 +842,7 @@ function updateResumeCard(username) {
   const btnRepeat = document.getElementById('btn-resume-repeat');
   const btnBrowse = document.getElementById('btn-resume-browse');
 
-  const displayName = (profile && profile.display_name) || targetName || (currentLanguage === 'english' ? 'Trainee' : 'المتدرب');
+  const displayName = (profile && (profile.name || profile.display_name)) || targetName || (currentLanguage === 'english' ? 'Trainee' : 'المتدرب');
   const greetingText = t('resume.greeting', { name: displayName }) || (currentLanguage === 'english' ? `Welcome ${displayName} 👋` : `أهلاً ${displayName} 👋`);
   if (greetingEl) greetingEl.textContent = greetingText;
 
@@ -895,11 +895,32 @@ function updateResumeCard(username) {
     }
   }
 
-  const effectiveNextId = (nextLessonId !== null) ? nextLessonId : 0;
-  const nextTitle = getCurriculumLessonTitle(effectiveNextId, currentLanguage);
-  if (nextInfoEl) {
-    nextInfoEl.textContent = t('resume.next_lesson', { lesson: nextTitle }) ||
-      (currentLanguage === 'english' ? `Next: ${nextTitle}` : `التالي: ${nextTitle}`);
+  if (nextLessonId === null) {
+    const allCompletedMsg = t('resume.all_completed') ||
+      (currentLanguage === 'english' ? 'All lessons completed! Try speed tests 🏆' : 'أتممت كافة الدروس بنجاح! جرب اختبارات السرعة 🏆');
+    if (nextInfoEl) {
+      nextInfoEl.textContent = allCompletedMsg;
+    }
+    if (btnNext) {
+      btnNext.textContent = t('resume.btn_test') || (currentLanguage === 'english' ? 'Speed Test ⏎' : 'اختبار السرعة ⏎');
+      btnNext.onclick = () => {
+        loadTest(1);
+        hideResumeCard();
+      };
+    }
+  } else {
+    const nextTitle = getCurriculumLessonTitle(nextLessonId, currentLanguage);
+    if (nextInfoEl) {
+      nextInfoEl.textContent = t('resume.next_lesson', { lesson: nextTitle }) ||
+        (currentLanguage === 'english' ? `Next: ${nextTitle}` : `التالي: ${nextTitle}`);
+    }
+    if (btnNext) {
+      btnNext.textContent = t('resume.btn_next') || (currentLanguage === 'english' ? 'Resume ⏎' : 'تابع ⏎');
+      btnNext.onclick = () => {
+        loadLesson(nextLessonId);
+        hideResumeCard();
+      };
+    }
   }
 
   if (btnRepeat) {
@@ -914,13 +935,6 @@ function updateResumeCard(username) {
       btnRepeat.style.display = 'none';
       btnRepeat.disabled = true;
     }
-  }
-
-  if (btnNext) {
-    btnNext.onclick = () => {
-      loadLesson(effectiveNextId);
-      hideResumeCard();
-    };
   }
 
   if (btnBrowse) {
@@ -968,11 +982,18 @@ function checkAndShowProfileSelector() {
     const escName = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(p.name) : p.name;
     const escLevel = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(formatLevel(p.level)) : formatLevel(p.level);
 
-    let summaryText = 'لم يبدأ بعد';
+    const userTrainingLang = (p.preferences && p.preferences.training_language) || p.language || 'arabic';
+    const isEn = (currentUiLanguage === 'english');
+    let summaryText = t('profile_selector.not_started') || (isEn ? 'Not started yet' : 'لم يبدأ بعد');
     if (p.history && p.history.length > 0 && window.CertificateCore) {
-      const pMap = window.CertificateCore.buildLessonProgressMap(p.history, p.language || 'arabic');
-      const nextRec = window.CertificateCore.resolveNextRecommendedLesson(pMap, p.language || 'arabic');
-      summaryText = (typeof nextRec === 'number') ? ('التالي: درس ' + nextRec) : 'أتم كافة الدروس ✓';
+      const pMap = window.CertificateCore.buildLessonProgressMap(p.history, userTrainingLang);
+      const nextRec = window.CertificateCore.resolveNextRecommendedLesson(pMap, userTrainingLang);
+      if (typeof nextRec === 'number') {
+        const nextTitle = getCurriculumLessonTitle(nextRec, userTrainingLang);
+        summaryText = t('profile_selector.next_lesson', { lesson: nextTitle }) || (isEn ? `Next: ${nextTitle}` : `التالي: ${nextTitle}`);
+      } else {
+        summaryText = t('profile_selector.all_completed') || (isEn ? 'All lessons completed ✓' : 'أتم كافة الدروس ✓');
+      }
     }
 
     card.innerHTML = `
@@ -992,6 +1013,7 @@ function checkAndShowProfileSelector() {
 
   modal.style.display = 'flex';
   setupProfileSelectorKeyboardNav();
+  selectProfileByIndex(selectedProfileIndex);
 }
 
 function selectProfileByIndex(idx) {
@@ -3026,7 +3048,12 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
     }
     exerciseType = { type: 'Dictation', id: dictId };
   } else if (isArticle) {
-    exerciseType = { type: 'Article', title: lessonTitle };
+    exerciseType = {
+      type: 'Article',
+      category: (typeof currentArticleCategory === 'string' && currentArticleCategory) ? currentArticleCategory : 'general',
+      filename: (typeof currentArticleFilename === 'string' && currentArticleFilename) ? currentArticleFilename : ((lessonTitle || 'article') + '.txt'),
+      title: lessonTitle
+    };
   } else if (isWeakKeys) {
     exerciseType = { type: 'WeakKeys', target_keys: [] };
   } else {

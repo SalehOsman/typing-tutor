@@ -581,5 +581,10 @@
   "resume.btn_next": "تابع ⏎",
   "resume.btn_repeat": "أعد السابق",
   "resume.btn_browse": "اختر درساً آخر",
-  "dropdown.next_badge": "التالي"
+  "dropdown.next_badge": "التالي",
+  "resume.all_completed": "أتممت كافة الدروس بنجاح! جرب اختبارات السرعة 🏆",
+  "resume.btn_test": "اختبار السرعة ⏎",
+  "profile_selector.not_started": "لم يبدأ بعد",
+  "profile_selector.next_lesson": "التالي: {lesson}",
+  "profile_selector.all_completed": "أتم كافة الدروس ✓"
 }

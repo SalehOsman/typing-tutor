@@ -210,3 +210,44 @@ fn test_profile_store_record_user_session_scoped() {
     assert_eq!(salem.history.len(), 1, "Salem must receive the recorded session");
     assert_eq!(motadarreb.history.len(), 0, "Active user must not receive session targeted to Salem");
 }
+
+#[test]
+fn test_lesson_zero_is_added_to_completed_lessons() {
+    let mut user = UserProfile::new("سالم", "arabic", "مبتدئ", 30);
+    assert!(user.completed_lessons.is_empty());
+
+    user.add_record(SessionRecord {
+        exercise_type: ExerciseType::Lesson { number: 0 },
+        date_iso: "2026-11-08T10:00:00Z".to_string(),
+        timestamp: None,
+        lesson_id: Some(0),
+        lesson_title: Some("الدرس 0".to_string()),
+        language: Some("arabic".to_string()),
+        duration_secs: 60.0,
+        gross_wpm: 25.0,
+        net_wpm: 25.0,
+        accuracy: 98.0,
+        error_count: 0,
+    });
+
+    assert_eq!(user.completed_lessons, vec![0]);
+}
+
+#[test]
+fn test_deserialize_various_exercise_types_gracefully() {
+    let weak_keys_json = r#"{"type": "WeakKeys", "target_keys": ["س", "ش"]}"#;
+    let ex1: ExerciseType = serde_json::from_str(weak_keys_json).unwrap();
+    assert_eq!(ex1, ExerciseType::WeakKeys { target_keys: vec!["س".to_string(), "ش".to_string()] });
+
+    let article_json = r#"{"type": "Article", "title": "مقال تجريبي"}"#;
+    let ex2: ExerciseType = serde_json::from_str(article_json).unwrap();
+    assert_eq!(ex2, ExerciseType::Article {
+        category: String::new(),
+        filename: String::new(),
+        title: Some("مقال تجريبي".to_string()),
+    });
+
+    let unknown_json = r#"{"type": "FutureGameMode", "level": 99}"#;
+    let ex3: ExerciseType = serde_json::from_str(unknown_json).unwrap();
+    assert_eq!(ex3, ExerciseType::Other);
+}
