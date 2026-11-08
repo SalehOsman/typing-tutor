@@ -248,6 +248,11 @@ function setUiLanguage(lang, persist = true) {
     if (typeof renderUserHeader === 'function') renderUserHeader();
     if (typeof updateStatsDisplay === 'function') updateStatsDisplay();
     if (typeof updateVisualGuide === 'function') updateVisualGuide();
+    if (typeof updateResumeCard === 'function') updateResumeCard();
+    const profileModal = document.getElementById('modal-profile-selector');
+    if (profileModal && profileModal.style.display !== 'none' && typeof checkAndShowProfileSelector === 'function') {
+      checkAndShowProfileSelector();
+    }
   }
 }
 
@@ -983,7 +988,7 @@ function checkAndShowProfileSelector() {
     const escLevel = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(formatLevel(p.level)) : formatLevel(p.level);
 
     const userTrainingLang = (p.preferences && p.preferences.training_language) || p.language || 'arabic';
-    const isEn = (currentUiLanguage === 'english');
+    const isEn = (currentUiLanguage === 'en' || currentUiLanguage === 'english');
     let summaryText = t('profile_selector.not_started') || (isEn ? 'Not started yet' : 'لم يبدأ بعد');
     if (p.history && p.history.length > 0 && window.CertificateCore) {
       const pMap = window.CertificateCore.buildLessonProgressMap(p.history, userTrainingLang);
