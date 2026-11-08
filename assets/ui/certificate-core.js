@@ -19,14 +19,25 @@ const ARABIC_STAGE_ORDINALS = [
  * Default targetWpm is 30 everywhere.
  * @param {object} session
  * @param {number} [targetWpm=30]
+ * @param {object} [goal=null] Optional curriculum goal e.g. { accuracy: 95, wpm: null }
  * @returns {boolean}
  */
-function isPassingSession(session, targetWpm) {
+function isPassingSession(session, targetWpm, goal) {
   if (!session || typeof session !== 'object') return false;
   const netWpm = session.net_wpm;
   const accuracy = session.accuracy;
   if (typeof netWpm !== 'number' || Number.isNaN(netWpm)) return false;
   if (typeof accuracy !== 'number' || Number.isNaN(accuracy)) return false;
+
+  if (goal && typeof goal === 'object' && typeof goal.accuracy === 'number') {
+    if (goal.wpm === null || goal.wpm === undefined) {
+      return accuracy >= goal.accuracy;
+    }
+    if (typeof goal.wpm === 'number') {
+      return netWpm >= goal.wpm && accuracy >= goal.accuracy;
+    }
+  }
+
   const target = (typeof targetWpm === 'number' && !Number.isNaN(targetWpm) && targetWpm > 0)
     ? targetWpm
     : 30;
@@ -128,13 +139,14 @@ function computeAchievements(history, targetWpm, catalog, language) {
   safeStages.forEach((stage, stageIndex) => {
     const lessons = (stage && Array.isArray(stage.lessons)) ? stage.lessons : [];
     lessons.forEach(lesson => {
-      if (lesson && typeof lesson.id === 'number' && lesson.id > 0) {
+      if (lesson && typeof lesson.id === 'number' && lesson.id >= 0) {
         const title = (lesson.title || '').trim();
         if (title) catalogTitlesSet.add(title);
         lessonCatalogMap.set(lesson.id, {
           id: lesson.id,
           title: lesson.title || '',
-          stageIndex
+          stageIndex,
+          goal: lesson.goal || null
         });
       }
     });
@@ -142,12 +154,13 @@ function computeAchievements(history, targetWpm, catalog, language) {
 
   const testCatalogMap = new Map();
   safeTests.forEach(testItem => {
-    if (testItem && typeof testItem.id === 'number' && testItem.id > 0) {
+    if (testItem && typeof testItem.id === 'number' && testItem.id >= 0) {
       const title = (testItem.title || '').trim();
       if (title) catalogTitlesSet.add(title);
       testCatalogMap.set(testItem.id, {
         id: testItem.id,
-        title: testItem.title || ''
+        title: testItem.title || '',
+        goal: testItem.goal || null
       });
     }
   });
@@ -165,7 +178,7 @@ function computeAchievements(history, targetWpm, catalog, language) {
     if (!ex || typeof ex !== 'object') continue;
     const exType = ex.type;
     const exNum = ex.number;
-    if (typeof exNum !== 'number' || exNum <= 0) continue;
+    if (typeof exNum !== 'number' || exNum < 0) continue;
 
     const isKnownLesson = (exType === 'Lesson' && lessonCatalogMap.has(exNum));
     const isKnownTest = (exType === 'Test' && testCatalogMap.has(exNum));
@@ -184,7 +197,9 @@ function computeAchievements(history, targetWpm, catalog, language) {
       lastSessionDate = pickLaterDate(lastSessionDate, recDate);
     }
 
-    if (!isPassingSession(record, effectiveTarget)) continue;
+    const catInfo = isKnownLesson ? lessonCatalogMap.get(exNum) : (isKnownTest ? testCatalogMap.get(exNum) : null);
+    const catGoal = catInfo ? catInfo.goal : null;
+    if (!isPassingSession(record, effectiveTarget, catGoal)) continue;
 
     const candidateBest = {
       net_wpm: record.net_wpm,
@@ -692,11 +707,135 @@ function resolveSummaryCertificateRequests(achievements, sessionContext) {
   return null;
 }
 
+/**
+ * Single-pass O(N) progress aggregation for beginner curriculum lessons.
+ * Accepts trainee session history, training language, and optional catalog.
+ * Returns an Object map keyed by lesson ID (0..19):
+ * { [id]: { id, status: 'passed' | 'attempted' | 'unstarted', attempts: number, best: { net_wpm, accuracy, date_iso } | null, firstPassDate: string | null } }
+ *
+ * @param {Array} history
+ * @param {string} [language='arabic']
+ * @param {object} [catalog=null]
+ * @returns {object}
+ */
+function buildLessonProgressMap(history, language = 'arabic', catalog = null) {
+  const safeHistory = Array.isArray(history) ? history : [];
+  const effectiveLanguage = (language === 'english') ? 'english' : 'arabic';
+
+  // Extract lesson IDs and goals from catalog if present, else default to 20 beginner lessons (0..19)
+  const lessonMetaMap = new Map();
+  if (catalog && Array.isArray(catalog.stages)) {
+    catalog.stages.forEach(stage => {
+      const stageLessons = (stage && Array.isArray(stage.lessons)) ? stage.lessons : [];
+      stageLessons.forEach(l => {
+        if (l && typeof l.id === 'number' && l.id >= 0) {
+          lessonMetaMap.set(l.id, {
+            id: l.id,
+            goal: l.goal || { accuracy: 95, wpm: null }
+          });
+        }
+      });
+    });
+  }
+
+  // If no lessons discovered from catalog, populate standard 0..19 beginner lessons
+  if (lessonMetaMap.size === 0) {
+    for (let i = 0; i < 20; i++) {
+      lessonMetaMap.set(i, {
+        id: i,
+        goal: { accuracy: 95, wpm: null }
+      });
+    }
+  }
+
+  const progressMap = {};
+  for (const [id] of lessonMetaMap.entries()) {
+    progressMap[id] = {
+      id,
+      status: 'unstarted',
+      attempts: 0,
+      best: null,
+      firstPassDate: null
+    };
+  }
+
+  for (const record of safeHistory) {
+    if (!record || typeof record !== 'object') continue;
+    const ex = record.exercise_type;
+    if (!ex || typeof ex !== 'object') continue;
+    if (ex.type !== 'Lesson') continue;
+    const num = ex.number;
+    if (typeof num !== 'number' || num < 0 || !lessonMetaMap.has(num)) continue;
+
+    // Filter by training language if present on record
+    if (record.language && record.language !== effectiveLanguage) {
+      continue;
+    }
+
+    const entry = progressMap[num];
+    entry.attempts += 1;
+
+    const recDate = (typeof record.date_iso === 'string' && record.date_iso.trim().length > 0)
+      ? record.date_iso
+      : null;
+
+    const goal = lessonMetaMap.get(num).goal;
+    const passed = isPassingSession(record, 30, goal);
+
+    const currentCandidate = {
+      net_wpm: typeof record.net_wpm === 'number' ? record.net_wpm : 0,
+      accuracy: typeof record.accuracy === 'number' ? record.accuracy : 0,
+      date_iso: recDate
+    };
+
+    if (passed) {
+      entry.status = 'passed';
+      if (recDate) {
+        entry.firstPassDate = pickEarlierDate(entry.firstPassDate, recDate);
+      }
+      entry.best = pickBestSession(entry.best, currentCandidate);
+    } else if (entry.status !== 'passed') {
+      entry.status = 'attempted';
+      entry.best = pickBestSession(entry.best, currentCandidate);
+    }
+  }
+
+  return progressMap;
+}
+
+/**
+ * Resolves the next recommended beginner lesson ID for the active language.
+ * Scans lessons in numeric order (0..19). Returns the earliest uncompleted lesson ID.
+ * Returns null if all beginner lessons have been passed.
+ *
+ * @param {object} progressMap
+ * @param {string} [language='arabic']
+ * @param {object} [catalog=null]
+ * @returns {number|null}
+ */
+function resolveNextRecommendedLesson(progressMap, language = 'arabic', catalog = null) {
+  if (!progressMap || typeof progressMap !== 'object') return 0;
+  const ids = Object.keys(progressMap)
+    .map(Number)
+    .filter(n => !Number.isNaN(n) && n >= 0)
+    .sort((a, b) => a - b);
+
+  for (const id of ids) {
+    if (progressMap[id] && progressMap[id].status !== 'passed') {
+      return id;
+    }
+  }
+
+  return null;
+}
+
 const CertificateCoreApi = {
   isPassingSession,
   computeAchievements,
   certificateFor,
-  resolveSummaryCertificateRequests
+  resolveSummaryCertificateRequests,
+  buildLessonProgressMap,
+  resolveNextRecommendedLesson
 };
 
 if (typeof module !== 'undefined' && module.exports) {
