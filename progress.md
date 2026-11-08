@@ -1,5 +1,13 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-31 Luminous Shift Key Illumination & Dual-Hand Badges (2026-11-08)
+- **Status**: Active (Implementation underway).
+- **Scope**:
+  - Add `.key.shift-active` rule with luminous blue styling (`var(--primary-color)`) and pulsing glow animation to `assets/ui/style.css`.
+  - Update `updateVisualGuide()` in `assets/ui/app.js` to ensure the opposite-hand Shift key is properly styled and dual-hand badges simultaneously display the typing finger on one hand and the Shift pinky (`خنصر (⇧ Shift)`) on the other.
+  - Implement comprehensive regression test suite `tests/js/keyboard_shift_visual_guide.test.js`.
+  - Execute full test suite, Cargo build, and AgentShield security audit.
+
 ## FEAT-30 Curriculum Pedagogy Milestone 2 (Lessons 11..18) (2026-11-08)
 - **Status**: Complete & Passing.
 - **Evidence**:
