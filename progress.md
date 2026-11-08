@@ -1,5 +1,14 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-29 Curriculum Pedagogy Milestone 1 (Lessons 5..10) (2026-11-08)
+- **Status**: Active (Phase 2 Planning & Readiness Approved).
+- **Scope**:
+  - Pure isolated `new_keys` lead-in (>= 70 chars) for Lessons 5..10 in Arabic and English.
+  - Expand `checkRule9` in `assets/ui/curriculum-checker.js` to `maxOrder = 10`.
+  - Extend `tests/js/curriculum_bundle_parity.test.js` to `order <= 10`.
+  - Regenerate in-memory static bundle via `scripts/sync_curriculum_bundle.js`.
+  - Full regression test run across JS and Rust suites, followed by AgentShield security scan.
+
 ## FEAT-28 Eliminate Enter Key in Intro and Home-Row Lessons (2026-11-08)
 - **Status**: Complete & Passing.
 - **Evidence**:

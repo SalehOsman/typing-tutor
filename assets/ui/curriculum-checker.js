@@ -378,7 +378,7 @@
    * consisting strictly of the lesson's new_keys and spaces, before
    * introducing any previously learned keys or words.
    */
-  function checkRule9(lessons, lang, maxOrder = 4) {
+  function checkRule9(lessons, lang, maxOrder = 10) {
     const accumulatedPriorKeys = new Set([' ', '\n']);
     const isArabic = lang === 'arabic';
     const introAnchorKeys = isArabic ? ['ب', 'ت'] : ['f', 'j'];

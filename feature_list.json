@@ -298,5 +298,12 @@
     "verification": "node --test tests/js/lesson_text_composition.test.js && node --test tests/js/*.test.js",
     "status": "passing",
     "evidence": "All 208 JS tests passed across all suites (node --test tests/js/*.test.js). Unit test lesson_text_composition.test.js verifies that all real curriculum lessons 0..5 in Arabic and English compose with zero newline characters. AgentShield Grade A (100/100). Release binary updated at typing-tutor.exe (5.39 MB)."
+  },
+  {
+    "id": "FEAT-29",
+    "title": "Curriculum Pedagogy Upgrade Milestone 1: Pure Isolated Lead-ins for Lessons 5..10 (Home Row Completion & Top Row) in Arabic & English",
+    "description": "Pedagogical refactoring for Lessons 5..10 in Arabic (ar-beginner-05..10: ، : \", ع ق, ه ث, خ ص, ح ض, ج د ذ) and English (en-beginner-05..10: g h, t y, r u, e i, w o, q p): pure 70-85 character new_keys isolation lead-ins in introduce stage within [60, 180] bounds, zero unlearned characters, no Tashkeel in L10, exact Arabic comma U+060C, single-source bundle parity via scripts/sync_curriculum_bundle.js, and expanded Rule 9 validation up to maxOrder: 10 in curriculum-checker.js.",
+    "verification": "node --test tests/js/curriculum_checker.test.js && node --test tests/js/curriculum_bundle_parity.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
+    "status": "active"
   }
 ]
