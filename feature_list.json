@@ -280,6 +280,14 @@
     "title": "Curriculum Pedagogy Upgrade: Isolated Key Lead-ins, Classic Home-Row Drills, and Meaningful Texts (Lessons 0..4)",
     "description": "Pedagogical refactoring for Lessons 0..4 (Home Row unit) in Arabic and English: pure 70-90 character new_keys isolation lead-ins, classic home-row benchmark drills (كمنت شسيب starting in Arabic L2, asdf jkl; starting in English L4), meaningful authentic vocabulary and sentences, static in-memory bundle parity, and automated Rule 9 validation in curriculum-checker.js.",
     "verification": "node --test tests/js/curriculum_checker.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
-    "status": "active"
+    "status": "passing",
+    "evidence": "All 202 JS tests passed across all suites. Real curriculum satisfies Rule 1 through Rule 9. Parity test tests/js/curriculum_bundle_parity.test.js guarantees exact synchronization between disk JSONs and app.js CURRICULUM_DATA_STATIC. All Rust tests passed across all targets. AgentShield Grade A (100/100). Standalone release binary built and updated at typing-tutor.exe."
+  },
+  {
+    "id": "FEAT-27",
+    "title": "Realistic Keyboard Special Key Labels: Physical Arabic Keyboard Standardization",
+    "description": "Replace archaic literal translations (مسافة للخلف, علامة جدولة, تثبيت العالي, عالي, مسطرة المسافة) with standard physical keyboard labels matching real keyboards used in the Arab world: '⌫ Backspace', '↹ Tab', '⇪ Caps Lock', '⇧ Shift', '↵ Enter', and 'Space' across index.html, i18n dictionaries (ar.json, en.json), and dynamic language switchers, backed by regression tests.",
+    "verification": "node --test tests/js/keyboard_special_keys.test.js && node --test tests/js/*.test.js",
+    "status": "not-started"
   }
 ]

@@ -40,33 +40,11 @@
 - Modify: `assets/ui/curriculum-checker.js:25-30,370-388`
 - Modify: `tests/js/curriculum_checker.test.js:90-110,240-254`
 
-- [ ] **Step 1: Write failing red tests for Rule 9 and expanded bounds**
-  - In `tests/js/curriculum_checker.test.js`, add:
-    - `test_rule_9_rejects_impure_lead_in_broken_fixture`: passes an `introduce` stage whose first 70 characters contain characters not in `new_keys`. Asserts `res.ok === false`, `res.rule === 9`, `res.code === 'ERR_IMPURE_LEAD_IN'`.
-    - `test_rule_9_rejects_too_short_lead_in_broken_fixture`: passes an `introduce` stage where the pure lead-in has fewer than 70 characters before introducing older keys. Asserts `res.ok === false`, `res.rule === 9`, `res.code === 'ERR_SHORT_LEAD_IN'`.
-    - `test_rule_9_accepts_valid_lead_in`: passes a lesson with >= 70 characters of pure new_keys and asserts `res.ok === true`.
-    - `test_rule_5_allows_introduce_up_to_180`: asserts `STAGE_BOUNDS.introduce.max === 180`.
-
-- [ ] **Step 2: Run tests to verify they fail (Red)**
-  - Run `node --test tests/js/curriculum_checker.test.js`.
-  - Expect failure on the new Rule 9 tests.
-
-- [ ] **Step 3: Implement Rule 9 and update STAGE_BOUNDS in curriculum-checker.js (Green)**
-  - In `assets/ui/curriculum-checker.js`:
-    - Update `STAGE_BOUNDS.introduce.max = 180`.
-    - Implement `checkRule9(lessons, lang, maxOrder = 4)`:
-      - Loops through lessons with `order >= 1 && order <= maxOrder`.
-      - If `lesson.new_keys` is non-empty, checks `introduce` stage text.
-      - Finds the prefix of characters before any key outside `lesson.new_keys` (excluding `' '`).
-      - Verifies that this prefix reaches at least 70 characters in total length.
-      - Exports `checkRule9` in the module return object.
-    - Wire `checkRule9` into the main validator or exports.
-
-- [ ] **Step 4: Run tests to verify they pass (Green)**
-  - Run `node --test tests/js/curriculum_checker.test.js`.
-
-- [ ] **Step 5: Commit changes**
-  - `git commit -am "feat(curriculum): implement Rule 9 pure lead-in validator and expand introduce max bound to 180"`
+- [x] **Step 1: Write failing red tests for Rule 9 and expanded bounds**
+- [x] **Step 2: Run tests to verify they fail (Red)**
+- [x] **Step 3: Implement Rule 9 and update STAGE_BOUNDS in curriculum-checker.js (Green)**
+- [x] **Step 4: Run tests to verify they pass (Green)**
+- [x] **Step 5: Commit changes**
 
 ---
 
@@ -79,42 +57,13 @@
 - Modify: `assets/curriculum/arabic/beginner-03.json`
 - Modify: `assets/curriculum/arabic/beginner-04.json`
 
-- [ ] **Step 1: Update `beginner-00.json`**
-  - Orientation on `ب` and `ت` anchor positions.
-  - Set `introduce.text`: `"ب ب ب ت ت ت ب ت ب ت ب ب ت ت ب ت ت ب ب ب ب ت ت ت ب ت ت ب ب ب ت ت"` (66 chars).
-
-- [ ] **Step 2: Update `beginner-01.json` (`ب ت ن ي`)**
-  - Pure lead-in (74 chars): `"ب ب ب ت ت ت ن ن ن ي ي ي بت بت نب نب ين ين تي تي بن بن بني بني تين تين "`
-  - Followed by words (`بيت بنت تين بين نبت يبني تبني بني بيتي بنتي بنت تبني بيت بني يبني بيتي بنتي` -> total 148 chars).
-  - Reinforce, words, and sentences verified for semantic quality and bounds.
-
-- [ ] **Step 3: Update `beginner-02.json` (`م س ك ش`)**
-  - Pure lead-in (84 chars): `"م م م س س س ك ك ك ش ش ش مس مس كم كم شك شك شم شم سم سم مك مك كش كش شمس شمس مشمش كشك "`
-  - Followed by home-row unlock & drills (`كمنت شسيب كمنت شسيب تنمك بيسش تنمك بيسش سكت كتب مسك سمك يكتب تمشي` -> total 149 chars).
-  - Reinforce: includes standard benchmark drills `كمنت شسيب تنمك بيسش` and vocabulary (175 chars).
-  - Words: authentic vocabulary (`شمس`, `سكن`, `مسك`, `كتب`, `يكتب`, `سمك`, `سكب`, `سمسم`, `سمن`, `سكت`, `تمشي`, `شبك`, `كسب`, `مكتب`).
-  - Sentences: coherent sentences (`تميم يكتب كتب شمس تسكن بيت بني بنتي تمشي بين بيت بني تميم كسب سمك...`).
-
-- [ ] **Step 4: Update `beginner-03.json` (`ا ل`)**
-  - Pure lead-in (85 chars): `"ا ا ا ل ل ل ال ال لا لا الل الل الا الا لال لال الا الا ال ال لا لا ال ال لال لال الا "`
-  - Followed by words (`سلام كلام كمال سالم بلال الكتاب البيت البنت سليم المكان` -> total 140 chars).
-  - Reinforce: includes benchmark drills and integration (178 chars).
-  - Words: `سلام كلام كمال سالم بلال مال نال مكان امان لبن كل البيت البنت...`
-  - Sentences: `سالم يسكن البيت سليم يكتب الكتاب كمال ينال اللبن بلال يسلم كلام سلام...`
-
-- [ ] **Step 5: Update `beginner-04.json` (`أ ط`)**
-  - Pure lead-in (83 chars): `"أ أ أ ط ط ط أط أط طأ طأ أطأ أطأ طأط طأط أأأ ططط أط أط طأ طأ أأط ططأ أطأ طأط أط طأ "`
-  - Followed by words (`طالب طبيب طبل بلاط بط أنا أنت أمل أكل أمان أبطال طلب بطن بسط` -> total 142 chars).
-  - Reinforce: `كمنت شسيب تنمك بيسش أنا طالب أسكن البيت أكتب بأمان طالب يطلب تين منال بنت كمال طبيب يسكن البيت...` (183 chars).
-  - Words: `طالب طبل بلاط بط طبيب أنا أنت أمل أكل أمان أبطال بسط...`
-  - Sentences: `أنا طالب أكتب الكتاب كمال طبيب يسكن البيت طالب يطلب اللبن...`
-
-- [ ] **Step 6: Run validator on Arabic curriculum**
-  - Run `node --test tests/js/curriculum_checker.test.js`.
-  - Verify all rules (1 through 9) pass for Arabic lessons 0..4.
-
-- [ ] **Step 7: Commit changes**
-  - `git commit -am "feat(curriculum): upgrade Arabic lessons 0..4 with pure lead-ins, home-row benchmark drills, and authentic texts"`
+- [x] **Step 1: Update `beginner-00.json`**
+- [x] **Step 2: Update `beginner-01.json` (`ب ت ن ي`)**
+- [x] **Step 3: Update `beginner-02.json` (`م س ك ش`)**
+- [x] **Step 4: Update `beginner-03.json` (`ا ل`)**
+- [x] **Step 5: Update `beginner-04.json` (`أ ط`)**
+- [x] **Step 6: Run validator on Arabic curriculum**
+- [x] **Step 7: Commit changes**
 
 ---
 
@@ -127,36 +76,13 @@
 - Modify: `assets/curriculum/english/beginner-03.json`
 - Modify: `assets/curriculum/english/beginner-04.json`
 
-- [ ] **Step 1: Update `beginner-00.json`**
-  - Orientation on `f` and `j` anchor positions (66 chars).
-
-- [ ] **Step 2: Update `beginner-01.json` (`f j`)**
-  - Pure lead-in (79 chars): `"f f f j j j ff jj fj jf fff jjj fjf jfj ff jj fj jf f f j j ff jj fj jf ff jj fj jf "`
-  - Reinforce: rhythmic drills on `f` and `j` (160 chars).
-
-- [ ] **Step 3: Update `beginner-02.json` (`d k`)**
-  - Pure lead-in (79 chars): `"d d d k k k dd kk dk kd ddd kkk dkd kdk dd kk dk kd d d k k dd kk dk kd dd kk dk kd "`
-  - Followed by `dfjk` cluster drills (`fd jk df kj kf jd fjdk kdfj dkfj jkdf fdjk kjfd dfjk kfjd df jk` -> total 139 chars).
-  - Reinforce: `d k` drills and 4-finger cluster combos (`fjdk`, `kdfj`, `dfjk`, etc. -> 176 chars).
-
-- [ ] **Step 4: Update `beginner-03.json` (`s l`)**
-  - Pure lead-in (79 chars): `"s s s l l l ss ll sl ls sss lll sls lsl ss ll sl ls s s l l ss ll sl ls ss ll sl ls "`
-  - Followed by 6-finger cluster drills (`fs jl sf lj ks ld sk dl sdf jkl lkj fds sfd jlk dsf kjl fds jkl` -> total 142 chars).
-  - Reinforce: rhythmic drills with `sdf jkl` clusters (185 chars).
-
-- [ ] **Step 5: Update `beginner-04.json` (`a ;`)**
-  - Pure lead-in (79 chars): `"a a a ; ; ; aa ;; a; ;a aaa ;;; a;a ;a; aa ;; a; ;a a a ; ; aa ;; a; ;a aa ;; a; ;a "`
-  - Followed by full home-row unlock & benchmark drills (`asdf jkl; fdsa ;lkj as ask all fall lad sad dad flask salad adds alas fall; ask;` -> total 159 chars).
-  - Reinforce: classical benchmark drills `asdf jkl; fdsa ;lkj` combined with authentic sentences (184 chars).
-  - Words: authentic words made from home-row letters (`dad`, `ask`, `fall`, `all`, `lad`, `sad`, `salad`, `flask`, `alas`, `adds` -> 186 chars).
-  - Sentences: coherent sentences (`ask dad; fall as a lad; all sad lads; a flask; a salad; ask all lads; alas a sad fall; dad adds a flask;` -> 181 chars).
-
-- [ ] **Step 6: Run validator on English curriculum**
-  - Run `node --test tests/js/curriculum_checker.test.js`.
-  - Verify all rules (1 through 9) pass for English lessons 0..4.
-
-- [ ] **Step 7: Commit changes**
-  - `git commit -am "feat(curriculum): upgrade English lessons 0..4 with pure lead-ins, cluster drills, benchmark drills, and real words"`
+- [x] **Step 1: Update `beginner-00.json`**
+- [x] **Step 2: Update `beginner-01.json` (`f j`)**
+- [x] **Step 3: Update `beginner-02.json` (`d k`)**
+- [x] **Step 4: Update `beginner-03.json` (`s l`)**
+- [x] **Step 5: Update `beginner-04.json` (`a ;`)**
+- [x] **Step 6: Run validator on English curriculum**
+- [x] **Step 7: Commit changes**
 
 ---
 

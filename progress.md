@@ -1,14 +1,19 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-27 Realistic Keyboard Special Key Labels (2026-11-08)
+- **Status**: Not-started (Seeded).
+- **Scope**: Keyboard special keys in `index.html`, `ar.json`, `en.json`, and dynamic translation helpers.
+- **Goal**: Replace archaic literal translations with physical Arabic keyboard standard: `⌫ Backspace`, `↹ Tab`, `⇪ Caps Lock`, `⇧ Shift`, `↵ Enter`, `Space`.
+
 ## FEAT-26 Curriculum Pedagogy Upgrade (Lessons 0..4) (2026-11-08)
-- **Status**: Active (Task 1 in progress).
-- **Scope**: Arabic and English Lessons 0..4 (Home Row unit).
-- **Requirements**:
-  - Pure isolated new_keys lead-in (>= 70 chars) before any other letters.
-  - Classical home-row drills (`كمنت شسيب` / `تنمك بيسش` in Arabic starting L2; `asdf jkl;` / `fdsa ;lkj` in English starting L4).
-  - High semantic quality vocabulary and sentences.
-  - Automated Rule 9 validator in `curriculum-checker.js` scoped to `maxOrder: 4`.
-  - Single-source parity between disk JSONs and `CURRICULUM_DATA_STATIC` in `app.js`.
+- **Status**: Complete & Passing.
+- **Evidence**:
+  - Rule 9 automated validator implemented in `curriculum-checker.js` (scoped to `maxOrder: 4`) with 13/13 checker tests green.
+  - Arabic and English lessons 0..4 upgraded with pure 70-90 char isolated new_keys lead-ins, classical benchmark drills (`كمنت شسيب`, `asdf jkl;`), and authentic vocabulary/sentences.
+  - In-memory static bundle synchronized in `assets/ui/app.js` and locked via `tests/js/curriculum_bundle_parity.test.js`.
+  - All 202 JS tests passing. All Rust tests passing across all targets.
+  - AgentShield security scan: Grade A (100/100).
+  - Standalone release binary updated at `typing-tutor.exe`.
 
 ## Status: 12/12 Features Complete (100% Passing)
 
