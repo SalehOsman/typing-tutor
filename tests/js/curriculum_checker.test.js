@@ -9,6 +9,72 @@ const checker = require('../../assets/ui/curriculum-checker.js');
 // 8 Broken-Fixture Tests (Red tests proving validator catches every violation)
 // ============================================================================
 
+test('test_rule_9_rejects_impure_lead_in_broken_fixture', () => {
+  const brokenLessons = [
+    {
+      id: 'ar-beginner-01',
+      order: 1,
+      unit: 'home-row',
+      new_keys: ['ب', 'ت', 'ن', 'ي'],
+      stages: [
+        { type: 'introduce', text: 'ب ب ت ت س س ن ن ي ي بت نب ين تي بن تب ينت بني تين يبت نبني تبني بيتي' }
+      ]
+    }
+  ];
+  const res = checker.checkRule9(brokenLessons, 'arabic', 4);
+  assert.equal(res.ok, false);
+  assert.equal(res.rule, 9);
+  assert.equal(res.code, 'ERR_IMPURE_LEAD_IN');
+});
+
+test('test_rule_9_rejects_too_short_lead_in_broken_fixture', () => {
+  const brokenLessons = [
+    {
+      id: 'ar-beginner-01',
+      order: 1,
+      unit: 'home-row',
+      new_keys: ['ب', 'ت', 'ن', 'ي'],
+      stages: [
+        { type: 'introduce', text: 'ب ب ب ت ت ت ن ن ن ي ي ي بت بت نب نب ين ين تي تي بن بن بني بني تين تين ' }
+      ]
+    },
+    {
+      id: 'ar-beginner-02',
+      order: 2,
+      unit: 'home-row',
+      new_keys: ['م', 'س', 'ك', 'ش'],
+      stages: [
+        // Pure for only 24 chars, then introduces learned 'ب' (from L1)
+        { type: 'introduce', text: 'م م س س ك ك ش ش مس كم ب ت ن ي سكت كتب مسك شمس سكن سمك يكتب تمشي' }
+      ]
+    }
+  ];
+  const res = checker.checkRule9(brokenLessons, 'arabic', 4);
+  assert.equal(res.ok, false);
+  assert.equal(res.rule, 9);
+  assert.equal(res.code, 'ERR_SHORT_LEAD_IN');
+});
+
+test('test_rule_9_accepts_valid_lead_in', () => {
+  const validLessons = [
+    {
+      id: 'en-beginner-01',
+      order: 1,
+      unit: 'home-row',
+      new_keys: ['f', 'j'],
+      stages: [
+        { type: 'introduce', text: 'f f f j j j ff jj fj jf fff jjj fjf jfj ff jj fj jf f f j j ff jj fj jf ff jj fj jf ' }
+      ]
+    }
+  ];
+  const res = checker.checkRule9(validLessons, 'english', 4);
+  assert.equal(res.ok, true);
+});
+
+test('test_rule_5_allows_introduce_up_to_180', () => {
+  assert.equal(checker.STAGE_BOUNDS.introduce.max, 180);
+});
+
 test('test_rule_1_rejects_unlearned_character_broken_fixture', () => {
   const brokenLessons = [
     {
@@ -251,4 +317,10 @@ test('test_real_curriculum_satisfies_all_spec_rules', (t) => {
   assert.ok(r7Ar.ok, `Rule 7 Arabic failure: ${r7Ar.message}`);
   const r7En = checker.checkRule7(enTest, enLessons, 'english');
   assert.ok(r7En.ok, `Rule 7 English failure: ${r7En.message}`);
+
+  // Rule 9: Pure lead-in isolation (lessons 0..4)
+  const r9Ar = checker.checkRule9(arLessons, 'arabic', 4);
+  assert.ok(r9Ar.ok, `Rule 9 Arabic failure: ${r9Ar.message}`);
+  const r9En = checker.checkRule9(enLessons, 'english', 4);
+  assert.ok(r9En.ok, `Rule 9 English failure: ${r9En.message}`);
 });

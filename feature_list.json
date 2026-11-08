@@ -274,5 +274,12 @@
     "verification": "cargo test --test profile_tests && cargo test --test user_ipc_tests && node --test tests/js/*.test.js",
     "status": "passing",
     "evidence": "All 197 JS tests passed (node --test tests/js/*.test.js). All Rust tests passed across all targets including profile_tests, user_ipc_tests, and ipc_profile_tests. AgentShield Grade A (100/100). Release binary and Inno Setup installer compiled successfully into dist/TypingTutor-Setup.exe (4.62 MB)."
+  },
+  {
+    "id": "FEAT-26",
+    "title": "Curriculum Pedagogy Upgrade: Isolated Key Lead-ins, Classic Home-Row Drills, and Meaningful Texts (Lessons 0..4)",
+    "description": "Pedagogical refactoring for Lessons 0..4 (Home Row unit) in Arabic and English: pure 70-90 character new_keys isolation lead-ins, classic home-row benchmark drills (كمنت شسيب starting in Arabic L2, asdf jkl; starting in English L4), meaningful authentic vocabulary and sentences, static in-memory bundle parity, and automated Rule 9 validation in curriculum-checker.js.",
+    "verification": "node --test tests/js/curriculum_checker.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
+    "status": "active"
   }
 ]

@@ -1,5 +1,15 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-26 Curriculum Pedagogy Upgrade (Lessons 0..4) (2026-11-08)
+- **Status**: Active (Task 1 in progress).
+- **Scope**: Arabic and English Lessons 0..4 (Home Row unit).
+- **Requirements**:
+  - Pure isolated new_keys lead-in (>= 70 chars) before any other letters.
+  - Classical home-row drills (`كمنت شسيب` / `تنمك بيسش` in Arabic starting L2; `asdf jkl;` / `fdsa ;lkj` in English starting L4).
+  - High semantic quality vocabulary and sentences.
+  - Automated Rule 9 validator in `curriculum-checker.js` scoped to `maxOrder: 4`.
+  - Single-source parity between disk JSONs and `CURRICULUM_DATA_STATIC` in `app.js`.
+
 ## Status: 12/12 Features Complete (100% Passing)
 
 - **FEAT-01**: Typing Engine Core & Metrics State Machine — **passing**

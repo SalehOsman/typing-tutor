@@ -23,7 +23,7 @@
   const DIGITS = new Set('0123456789'.split(''));
 
   const STAGE_BOUNDS = {
-    introduce: { min: 60, max: 150 },
+    introduce: { min: 60, max: 180 },
     reinforce: { min: 150, max: 300 },
     words: { min: 150, max: 300 },
     sentences: { min: 150, max: 350 }
@@ -371,6 +371,96 @@
     return { ok: true };
   }
 
+  /**
+   * Rule 9: Pure isolated new_keys lead-in for beginner lessons.
+   * For lessons with order >= 1 and order <= maxOrder (default 4),
+   * the introduce stage text must start with at least 70 characters
+   * consisting strictly of the lesson's new_keys and spaces, before
+   * introducing any previously learned keys or words.
+   */
+  function checkRule9(lessons, lang, maxOrder = 4) {
+    const accumulatedPriorKeys = new Set([' ', '\n']);
+    const isArabic = lang === 'arabic';
+    const introAnchorKeys = isArabic ? ['ب', 'ت'] : ['f', 'j'];
+
+    for (const lesson of lessons) {
+      if (lesson.order === 0) {
+        introAnchorKeys.forEach(k => accumulatedPriorKeys.add(k));
+        continue;
+      }
+
+      if (lesson.order >= 1 && lesson.order <= maxOrder) {
+        const newKeys = lesson.new_keys || [];
+        if (newKeys.length > 0) {
+          const introStage = (lesson.stages || []).find(s => s.type === 'introduce');
+          if (!introStage || !introStage.text) {
+            return {
+              ok: false,
+              rule: 9,
+              code: 'ERR_MISSING_INTRODUCE_STAGE',
+              lessonId: lesson.id,
+              message: `Lesson ${lesson.id} missing introduce stage text`
+            };
+          }
+
+          const text = introStage.text;
+          const allowedNew = new Set([' ', '\n']);
+          newKeys.forEach(k => {
+            allowedNew.add(k);
+            if (k === 'لا') { allowedNew.add('ل'); allowedNew.add('ا'); }
+            if (k === 'لأ') { allowedNew.add('ل'); allowedNew.add('أ'); }
+            if (k === 'لإ') { allowedNew.add('ل'); allowedNew.add('إ'); }
+            if (k === 'لآ') { allowedNew.add('ل'); allowedNew.add('آ'); }
+          });
+
+          let firstForeignIdx = -1;
+          for (let c = 0; c < text.length; c++) {
+            if (!allowedNew.has(text[c])) {
+              firstForeignIdx = c;
+              break;
+            }
+          }
+
+          const pureLength = firstForeignIdx === -1 ? text.length : firstForeignIdx;
+          if (pureLength < 70) {
+            const foreignChar = firstForeignIdx !== -1 ? text[firstForeignIdx] : null;
+            if (foreignChar && !accumulatedPriorKeys.has(foreignChar)) {
+              return {
+                ok: false,
+                rule: 9,
+                code: 'ERR_IMPURE_LEAD_IN',
+                lessonId: lesson.id,
+                char: foreignChar,
+                index: firstForeignIdx,
+                message: `Lead-in in ${lesson.id} contains foreign key "${foreignChar}" at index ${firstForeignIdx}`
+              };
+            }
+            return {
+              ok: false,
+              rule: 9,
+              code: 'ERR_SHORT_LEAD_IN',
+              lessonId: lesson.id,
+              pureLength: pureLength,
+              minRequired: 70,
+              message: `Lead-in in ${lesson.id} is only ${pureLength} characters (< 70 required) before introducing other keys`
+            };
+          }
+        }
+      }
+
+      // Add to accumulated prior keys
+      (lesson.new_keys || []).forEach(k => {
+        accumulatedPriorKeys.add(k);
+        if (k === 'لا') { accumulatedPriorKeys.add('ل'); accumulatedPriorKeys.add('ا'); }
+        if (k === 'لأ') { accumulatedPriorKeys.add('ل'); accumulatedPriorKeys.add('أ'); }
+        if (k === 'لإ') { accumulatedPriorKeys.add('ل'); accumulatedPriorKeys.add('إ'); }
+        if (k === 'لآ') { accumulatedPriorKeys.add('ل'); accumulatedPriorKeys.add('آ'); }
+      });
+    }
+
+    return { ok: true };
+  }
+
   return {
     ALL_ARABIC_LETTERS,
     ALL_ENGLISH_LETTERS,
@@ -384,6 +474,7 @@
     checkRule5,
     checkRule6,
     checkRule7,
-    checkRule8
+    checkRule8,
+    checkRule9
   };
 }));
