@@ -1,9 +1,14 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
 ## FEAT-27 Realistic Keyboard Special Key Labels (2026-11-08)
-- **Status**: Not-started (Seeded).
-- **Scope**: Keyboard special keys in `index.html`, `ar.json`, `en.json`, and dynamic translation helpers.
-- **Goal**: Replace archaic literal translations with physical Arabic keyboard standard: `⌫ Backspace`, `↹ Tab`, `⇪ Caps Lock`, `⇧ Shift`, `↵ Enter`, `Space`.
+- **Status**: Complete & Passing.
+- **Evidence**:
+  - Replaced archaic literal translations (`مسافة للخلف`, `علامة جدولة`, `تثبيت العالي`, `عالي`, `مسطرة المسافة`) with standard physical keyboard labels matching physical keyboards in the Arab world: `⌫ Backspace`, `↹ Tab`, `⇪ Caps Lock`, `⇧ Shift`, `↵ Enter`, `Space`.
+  - Updated `assets/ui/index.html`, `assets/ui/i18n/ar.json`, and `assets/ui/i18n/en.json`.
+  - Added unit and negative regression test suite `tests/js/keyboard_special_keys.test.js` (3/3 passing).
+  - All 205 JS tests pass (100% green).
+  - AgentShield security scan: Grade A (100/100).
+  - Updated release executable built and deployed to `typing-tutor.exe` (5.39 MB).
 
 ## FEAT-26 Curriculum Pedagogy Upgrade (Lessons 0..4) (2026-11-08)
 - **Status**: Complete & Passing.

@@ -288,6 +288,7 @@
     "title": "Realistic Keyboard Special Key Labels: Physical Arabic Keyboard Standardization",
     "description": "Replace archaic literal translations (مسافة للخلف, علامة جدولة, تثبيت العالي, عالي, مسطرة المسافة) with standard physical keyboard labels matching real keyboards used in the Arab world: '⌫ Backspace', '↹ Tab', '⇪ Caps Lock', '⇧ Shift', '↵ Enter', and 'Space' across index.html, i18n dictionaries (ar.json, en.json), and dynamic language switchers, backed by regression tests.",
     "verification": "node --test tests/js/keyboard_special_keys.test.js && node --test tests/js/*.test.js",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "All 205 JS tests passed across all suites (node --test tests/js/*.test.js). Specific regression test keyboard_special_keys.test.js confirms exact labels (⌫ Backspace, ↹ Tab, ⇪ Caps Lock, ⇧ Shift, ↵ Enter, Space) and zero occurrences of archaic literal translations in index.html, ar.json, and en.json. AgentShield Grade A (100/100). Fresh release binary compiled and updated at typing-tutor.exe (5.39 MB)."
   }
 ]

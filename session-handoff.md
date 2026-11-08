@@ -1,42 +1,42 @@
 # Session Handoff — Typing Tutor (مدرب الطباعة)
 
 ## Session Summary
-- **Feature Completed**: `FEAT-25` — Startup Profile Selector, Progress Resume Card, and Lesson Completion Tracking
-- **Branch**: `feature/FEAT-25`
-- **Working Tree**: Clean, all tests passing, production installer packaged.
+- **Features Completed**:
+  - `FEAT-26`: Curriculum Pedagogy Upgrade (Lessons 0..4) — Pure Lead-ins, Classical Home-Row Drills, Authentic Texts, Parity Enforcement & Scoped Rule 9 Validator.
+  - `FEAT-27`: Realistic Keyboard Special Key Labels — Physical Arabic Keyboard Standardization (`⌫ Backspace`, `↹ Tab`, `⇪ Caps Lock`, `⇧ Shift`, `↵ Enter`, `Space`).
+- **Branch**: `feature/FEAT-27`
+- **Working Tree**: Clean, all 205 tests passing, standalone release binary compiled and updated.
 
 ---
 
 ## Deliverables & Key Changes
-1. **Startup Clean State & Elimination of Obsolete Text**:
-   - Eliminated hardcoded string `"كمنت شسيب..."` from `app.js`.
-   - App boots with clean state and dynamically loads the active user's next recommended curriculum lesson.
-   - Fixed lesson 0 truthiness checks (`typeof currentLessonId === 'number' && currentLessonId >= 0`).
 
-2. **Per-User Preferences & Scoped Persistence**:
-   - Added `UserPreferences` in `src/model/profile.rs` (`training_language`, `font_family`, `font_size`, `sound_theme`, `sound_enabled`).
-   - Scoped `SaveSessionResult` IPC request via `target_user` to prevent cross-user misattribution.
-   - Added `IpcRequest::UpdatePreferences` with asynchronous persistence to `profiles.json`.
+### 1. Curriculum Pedagogy Upgrade (FEAT-26):
+- **Pure Isolated Key Lead-ins**:
+  - Added Rule 9 validator in `assets/ui/curriculum-checker.js` scoped to `maxOrder: 4`.
+  - Every lesson introducing new keys (Lessons 1..4) starts with at least 70–90 characters of pure new keys without premature key contamination.
+- **Classic Home-Row Drills & Meaningful Texts**:
+  - Arabic Lesson 2 introduces full home row (`كمنت شسيب` / `تنمك بيسش`) with authentic vocabulary (`شمس`, `سكن`, `كتب`, `سمك`, `مكتب`) and sentences.
+  - Arabic Lessons 3 and 4 introduce center reach (`ا ل`) and side keys (`أ ط`) with rich vocabulary and nominal sentences.
+  - English Lessons 1..3 provide rhythmic lead-ins and cluster drills (`dfjk`, `sdf jkl`).
+  - English Lesson 4 unlocks all 8 home keys with classic drills (`asdf jkl;`, `fdsa ;lkj`) and authentic vocabulary (`dad`, `ask`, `fall`, `all`, `salad`, `flask`) and sentences.
+- **Single-Source In-Memory Parity**:
+  - Created `scripts/sync_curriculum_bundle.js` and automated parity test `tests/js/curriculum_bundle_parity.test.js`.
+  - `CURRICULUM_DATA_STATIC` in `app.js` and disk JSONs are strictly identical.
 
-3. **Startup Profile Selector ("من سيتدرب الآن؟")**:
-   - Created accessible modal `#modal-profile-selector` in `index.html` with arrow-key and enter navigation.
-   - Single-user zero-friction rule: automatically bypassed when `profiles.length <= 1`.
-   - Active user preselected with immediate keyboard focus.
-
-4. **Progress-Driven Resume Card ("تابع من حيث وصلت")**:
-   - Added `#resume-card` above workspace with authentic single-session metrics (speed & accuracy from same test run).
-   - Pressing `Enter` continues directly to next lesson.
-   - Automatically hides on first typed keystroke (`cursor > 0`) or tab switch.
-   - Graceful edge-case handling for 100% curriculum completion (suggests speed test).
-
-5. **Visual Badges & Unit Counters in Lessons Menu**:
-   - Injected unit counters (`.stage-counter`, e.g. `3/5`) into stage headers.
-   - Added badges: `.badge-passed` (`✓ 32 ك/د · 97%`), `.badge-attempted` (`○`), and `.badge-next` ("التالي").
-   - Strict language isolation between Arabic and English tracks.
-
-6. **Desktop Installer Release**:
-   - Compiled release binary `typing-tutor.exe` (5.38 MB).
-   - Compiled Inno Setup installer at `dist/TypingTutor-Setup.exe` (4.62 MB).
+### 2. Realistic Keyboard Special Key Labels (FEAT-27):
+- **Physical Keyboard Standardization**:
+  - Replaced archaic literal machine translations (`مسافة للخلف`, `علامة جدولة`, `تثبيت العالي`, `عالي`, `مسطرة المسافة`).
+  - Standardized special keys to physical keyboard convention across the Arab world:
+    - Backspace: `⌫ Backspace`
+    - Tab: `↹ Tab`
+    - Caps Lock: `⇪ Caps Lock`
+    - Shift: `⇧ Shift`
+    - Enter: `↵ Enter`
+    - Space: `Space`
+- **Clean Localization & Markup**:
+  - Synchronized `assets/ui/index.html`, `assets/ui/i18n/ar.json`, and `assets/ui/i18n/en.json`.
+  - Added unit and negative regression test suite `tests/js/keyboard_special_keys.test.js` (3/3 passing).
 
 ---
 
@@ -44,29 +44,10 @@
 
 | Test Suite | Command | Result | Notes |
 |---|---|---|---|
-| JavaScript Tests | `node --test tests/js/*.test.js` | **197 passed, 0 failed** | Covers UI, resume card, badges, curriculum, i18n, CSP |
-| Rust Unit & Integration Tests | `cargo test --all-targets` | **100% passed, 0 failed** | Covers profile store, IPC, assets, audio dictation, typing engine |
+| JavaScript Tests | `node --test tests/js/*.test.js` | **205 passed, 0 failed** | All 205 JS tests green (curriculum, keyboard, wiring, metrics, profile) |
+| Curriculum Checker | `node --test tests/js/curriculum_checker.test.js` | **13 passed, 0 failed** | Rules 1..9 satisfied 100% |
+| Bundle Parity | `node --test tests/js/curriculum_bundle_parity.test.js` | **1 passed, 0 failed** | Disk JSONs and app.js CURRICULUM_DATA_STATIC strictly deep-equal |
+| Keyboard Special Keys | `node --test tests/js/keyboard_special_keys.test.js` | **3 passed, 0 failed** | Exact physical labels & 0 archaic phrases verified |
+| Rust Unit & Integration Tests | `cargo test --all-targets` | **100% passed, 0 failed** | All backend tests pass |
 | Security Gate | `npx --yes ecc-agentshield scan --path .` | **Grade A (100/100)** | Zero vulnerabilities, 0 hardcoded secrets |
-| Desktop Installer Build | `ISCC.exe installer.iss` | **Success** | `dist/TypingTutor-Setup.exe` (4.62 MB) |
-
----
-
-## Key Files Modified
-- [`assets/ui/app.js`](file:///F:/arabictyping/assets/ui/app.js)
-- [`assets/ui/index.html`](file:///F:/arabictyping/assets/ui/index.html)
-- [`assets/ui/style.css`](file:///F:/arabictyping/assets/ui/style.css)
-- [`assets/ui/certificate-core.js`](file:///F:/arabictyping/assets/ui/certificate-core.js)
-- [`assets/ui/i18n/ar.json`](file:///F:/arabictyping/assets/ui/i18n/ar.json)
-- [`assets/ui/i18n/en.json`](file:///F:/arabictyping/assets/ui/i18n/en.json)
-- [`src/model/profile.rs`](file:///F:/arabictyping/src/model/profile.rs)
-- [`src/ui/ipc.rs`](file:///F:/arabictyping/src/ui/ipc.rs)
-- [`tests/profile_tests.rs`](file:///F:/arabictyping/tests/profile_tests.rs)
-- [`tests/user_ipc_tests.rs`](file:///F:/arabictyping/tests/user_ipc_tests.rs)
-- [`tests/ipc_profile_tests.rs`](file:///F:/arabictyping/tests/ipc_profile_tests.rs)
-- [`tests/js/startup_clean_state.test.js`](file:///F:/arabictyping/tests/js/startup_clean_state.test.js)
-- [`tests/js/progress_aggregation.test.js`](file:///F:/arabictyping/tests/js/progress_aggregation.test.js)
-- [`tests/js/profile_selector_modal.test.js`](file:///F:/arabictyping/tests/js/profile_selector_modal.test.js)
-- [`tests/js/resume_card.test.js`](file:///F:/arabictyping/tests/js/resume_card.test.js)
-- [`tests/js/lesson_badges.test.js`](file:///F:/arabictyping/tests/js/lesson_badges.test.js)
-- [`feature_list.json`](file:///F:/arabictyping/feature_list.json)
-- [`progress.md`](file:///F:/arabictyping/progress.md)
+| Standalone Release Binary | `cargo build --release` | **Success** | Updated `typing-tutor.exe` (5.39 MB) |
