@@ -779,7 +779,8 @@ function composeLessonText(lessonData, lessonNum) {
   const unit = lessonData && lessonData.unit ? String(lessonData.unit).toLowerCase() : '';
   const isIntroOrHomeRow = (unit === 'intro' || unit === 'home-row' || order <= 5);
   const separator = isIntroOrHomeRow ? ' ' : '\n';
-  return stageTexts.join(separator);
+  const joined = stageTexts.join(separator);
+  return isIntroOrHomeRow ? joined.replace(/ {2,}/g, ' ').trim() : joined.trim();
 }
 
 const TypingCoreApi = {

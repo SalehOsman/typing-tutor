@@ -40,6 +40,22 @@ test('test_compose_lesson_text_intro_and_home_row_contain_zero_newline', () => {
   assert.ok(composedHome.includes('ب ب ت ت ن ن ي ي بت ين نب تي بني بيت بنت تين بين بنت تبني بيت بني'));
 });
 
+test('test_compose_lesson_text_prevents_consecutive_spaces_between_stages', () => {
+  const mockLessonWithPaddedStages = {
+    id: 'ar-beginner-02',
+    order: 2,
+    unit: 'home-row',
+    stages: [
+      { type: 'introduce', text: 'م م س س   ' },
+      { type: 'reinforce', text: '  مس سم كش  ' }
+    ]
+  };
+
+  const composed = typingCore.composeLessonText(mockLessonWithPaddedStages, 2);
+  assert.equal(composed.includes('  '), false, 'Composed text must not contain double spaces');
+  assert.equal(composed, 'م م س س مس سم كش');
+});
+
 test('test_compose_lesson_text_subsequent_lessons_use_newline', () => {
   const mockTopRowLesson = {
     id: 'ar-beginner-06',
