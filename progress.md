@@ -1,13 +1,19 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
 ## FEAT-29 Curriculum Pedagogy Milestone 1 (Lessons 5..10) (2026-11-08)
-- **Status**: Active (Phase 2 Planning & Readiness Approved).
-- **Scope**:
-  - Pure isolated `new_keys` lead-in (>= 70 chars) for Lessons 5..10 in Arabic and English.
-  - Expand `checkRule9` in `assets/ui/curriculum-checker.js` to `maxOrder = 10`.
-  - Extend `tests/js/curriculum_bundle_parity.test.js` to `order <= 10`.
-  - Regenerate in-memory static bundle via `scripts/sync_curriculum_bundle.js`.
-  - Full regression test run across JS and Rust suites, followed by AgentShield security scan.
+- **Status**: Complete & Passing.
+- **Evidence**:
+  - Upgraded all 12 lesson files (`ar-beginner-05..10` and `en-beginner-05..10`) with pure `new_keys` isolated lead-ins (73-78 characters, >= 70 chars required).
+  - Preserved cumulative vocabulary (Rule 1) and exact length bounds `[60, 180]` (Rule 5).
+  - Arabic Lesson 05: strictly formatted with escaped ASCII double-quotes `\"` and exact Arabic comma `\u060C`.
+  - Arabic Lesson 10: strictly unvocalized plain letters (`ج`, `د`, `ذ`), zero Tashkeel or Shaddah.
+  - Expanded automated Rule 9 validator in `assets/ui/curriculum-checker.js` to `maxOrder: 10`.
+  - Extended in-memory bundle parity test `tests/js/curriculum_bundle_parity.test.js` to `order <= 10`.
+  - Synchronized `CURRICULUM_DATA_STATIC` in `assets/ui/app.js` using `scripts/sync_curriculum_bundle.js`.
+  - All 209 JavaScript tests pass (node --test tests/js/*.test.js).
+  - All 29 Rust backend test suites pass (cargo test --all-targets).
+  - AgentShield Security Scan: Grade A (100/100), zero vulnerabilities, zero hardcoded secrets.
+  - Standalone release binary built and updated at `typing-tutor.exe` (5.39 MB).
 
 ## FEAT-28 Eliminate Enter Key in Intro and Home-Row Lessons (2026-11-08)
 - **Status**: Complete & Passing.
