@@ -24,7 +24,7 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "q p q p qq pp quit quiet quote help part play drop keep step stop post path"
+      "text": "q q p p qp pq q q p p qp pq qq pp qp pq q q p p qq pp qp pq q q p p qp pq quit quiet quote help part play drop keep step stop post path"
     },
     {
       "type": "reinforce",
