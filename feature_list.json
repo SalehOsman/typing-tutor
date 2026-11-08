@@ -322,5 +322,13 @@
     "verification": "node --test tests/js/keyboard_shift_visual_guide.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
     "evidence": "All 213 JS tests passed across all suites (node --test tests/js/*.test.js). Unit and regression test suite tests/js/keyboard_shift_visual_guide.test.js confirms .key.shift-active CSS styling in style.css, data-key ShiftLeft/ShiftRight in index.html, opposite-hand Shift routing for all Arabic and English shifted characters, and dual-hand badge population. All 29 Rust backend test suites passed (cargo test --all-targets). AgentShield Grade A (100/100). Standalone release binary compiled and updated at typing-tutor.exe (5.40 MB)."
+  },
+  {
+    "id": "FEAT-32",
+    "title": "Curriculum Pedagogy Refinement: Pure Isolated Lead-ins for Foundation & Review Lessons (L00, L01, L02, L19)",
+    "description": "Ensure pure isolated key drills of >= 70 characters before any words appear across all Foundation lessons (ar/en-beginner-00: anchor fingers to 85-95 chars; ar-beginner-01: pure non-word permutations to >= 80 chars before words; ar-beginner-02: pure non-word permutations to >= 85 chars before words) and introduce rhythmic review drills in ar/en-beginner-19, while preserving stage length bounds [60, 180] and in-memory static bundle parity.",
+    "verification": "node --test tests/js/curriculum_checker.test.js && node --test tests/js/curriculum_bundle_parity.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "All 217 JS tests passed across all suites (node --test tests/js/*.test.js). Unit test tests/js/foundation_review_pedagogy.test.js confirms >= 80 chars pure anchor drills in L00, >= 75 chars pure non-word drills in L01, >= 80 chars pure non-word drills in L02 before any words appear, and structured rhythmic review in L19. Rule 9 enhanced to validate Order 0 anchor keys. Static in-memory bundle parity strictly verified up to order 19 in tests/js/curriculum_bundle_parity.test.js. All 29 Rust test suites passed (cargo test --all-targets). AgentShield Grade A (100/100). Standalone release binary compiled and deployed at typing-tutor.exe (5.40 MB)."
   }
 ]

@@ -386,6 +386,30 @@
     for (const lesson of lessons) {
       if (lesson.order === 0) {
         introAnchorKeys.forEach(k => accumulatedPriorKeys.add(k));
+        const introStage = (lesson.stages || []).find(s => s.type === 'introduce');
+        if (introStage && introStage.text) {
+          const text = introStage.text;
+          const allowedAnchor = new Set([' ', '\n', ...introAnchorKeys]);
+          let pureLength = 0;
+          for (let c = 0; c < text.length; c++) {
+            if (allowedAnchor.has(text[c])) {
+              pureLength++;
+            } else {
+              break;
+            }
+          }
+          if (pureLength < 70) {
+            return {
+              ok: false,
+              rule: 9,
+              code: 'ERR_SHORT_LEAD_IN',
+              lessonId: lesson.id,
+              pureLength,
+              minRequired: 70,
+              message: `Lead-in in ${lesson.id} is only ${pureLength} characters (< 70 required)`
+            };
+          }
+        }
         continue;
       }
 

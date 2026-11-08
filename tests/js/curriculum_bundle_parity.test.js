@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-test('test_curriculum_static_bundle_parity_with_disk_lessons_0_to_18', () => {
+test('test_curriculum_static_bundle_parity_with_disk_lessons_0_to_19', () => {
   const appJsPath = path.resolve(__dirname, '../../assets/ui/app.js');
   const curriculumDir = path.resolve(__dirname, '../../assets/curriculum');
 
@@ -25,7 +25,7 @@ test('test_curriculum_static_bundle_parity_with_disk_lessons_0_to_18', () => {
   assert.ok(staticBundle.lessons.english, 'staticBundle.lessons.english present');
 
   for (const lang of ['arabic', 'english']) {
-    for (let order = 0; order <= 18; order++) {
+    for (let order = 0; order <= 19; order++) {
       const num = order < 10 ? `0${order}` : `${order}`;
       const diskPath = path.join(curriculumDir, lang, `beginner-${num}.json`);
       assert.ok(fs.existsSync(diskPath), `Disk lesson file exists: ${diskPath}`);

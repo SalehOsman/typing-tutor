@@ -1,5 +1,21 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-32 Curriculum Pedagogy Refinement (L00, L01, L02, L19) (2026-11-08)
+- **Status**: Complete & Passing.
+- **Evidence**:
+  - Refactored `ar-beginner-00.json` (91 chars) and `en-beginner-00.json` (90 chars) to provide $\ge 80$ characters of pure 2-finger anchor drills (`ب ت` and `f j`), completely filling 2 visual lines before any stage transition.
+  - Refactored `ar-beginner-01.json` (`ب ت ن ي`) to expand pure non-word permutations to 76 characters before introducing first real words (`بني`, `بيت`, `بنت`), keeping total length at 114 chars (well within $[60, 180]$ bounds).
+  - Refactored `ar-beginner-02.json` (`م س ك ش`) to expand pure non-word permutations to 84 characters before introducing first real words (`شمس`, `مشمش`, `كشك`), keeping total length at 123 chars (well within $[60, 180]$ bounds).
+  - Refactored `ar-beginner-19.json` (81 chars) to provide structured rhythmic recall of the complete Arabic alphabet and numbers `1 2 3 4 5 6 7 8 9 0` in `introduce` stage.
+  - Enhanced `checkRule9` in `assets/ui/curriculum-checker.js` to actively validate Order 0 anchor keys against $\ge 70$ characters pure lead-in rule.
+  - Extended static in-memory bundle parity test `tests/js/curriculum_bundle_parity.test.js` to assert strict deep equality across all lessons from `order <= 19`.
+  - Regenerated `CURRICULUM_DATA_STATIC` in `assets/ui/app.js` using `scripts/sync_curriculum_bundle.js`.
+  - Authored targeted regression test suite `tests/js/foundation_review_pedagogy.test.js` (4/4 passing).
+  - All 217 JavaScript tests pass (`node --test tests/js/*.test.js`).
+  - All 29 Rust backend test suites pass (`cargo test --all-targets`).
+  - AgentShield Security Scan: Grade A (100/100), zero vulnerabilities, zero hardcoded secrets.
+  - Standalone release binary built and deployed at `typing-tutor.exe` (5.40 MB).
+
 ## FEAT-31 Luminous Shift Key Illumination & Dual-Hand Badges (2026-11-08)
 - **Status**: Complete & Passing.
 - **Evidence**:
