@@ -434,5 +434,12 @@
     "verification": "node --test tests/js/support_donation_modal.test.js && cargo test --test support_url_tests && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
     "evidence": "All 5 tests in tests/js/support_donation_modal.test.js passed. All 4 tests in tests/support_url_tests.rs passed. All 281 tests in tests/js/*.test.js passed. All 32 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,495,808 bytes)."
+  },
+  {
+    "id": "FEAT-46",
+    "title": "Project Restructuring, Dead Code Pruning, Hygiene, and v1.0.0 Release Preparation",
+    "description": "Prepare project for official v1.0.0 GitHub open-source release: prune dead audio module and root binaries, move scripts and packaging with path fixes, exclude internal .maestro agent artifacts, prune 20 merged branches, configure Cargo v1.0.0 metadata and release profile (LTO/strip), add MIT LICENSE, CHANGELOG, CONTRIBUTING, and configure GitHub Actions CI and Release workflows.",
+    "verification": "cargo check && cargo test --all-targets && node --test tests/js && git status",
+    "status": "active"
   }
 ]

@@ -1,5 +1,19 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-46 Project Restructuring, Dead Code Pruning, Hygiene, and v1.0.0 Release Preparation (2026-11-09)
+- **Status**: Active (Planning Complete & Audited — Ready for Execution).
+- **Plan**: `docs/superpowers/plans/2026-11-09-FEAT-46-restructuring-hygiene-and-v1.0.0-release.md`
+- **Audit**: Passed EGM Swarm review (`egm-design`, `egm-zoom-out`, `egm-implementation-readiness`).
+- **Tasks**:
+  - Task 1: Dead Code & Ghost Binaries Cleanup (`src/audio/mod.rs`, root executables).
+  - Task 2: File Restructuring & Path Realignment (`packaging/installer.iss`, `scripts/generate_icon.ps1`, `run.bat`, `README.md`).
+  - Task 3: Git Hygiene & Internal Artifacts Exclusion (`.maestro/` exclusion, branch pruning).
+  - Task 4: Cargo v1.0.0 Metadata & Release Profile Optimization (LTO, strip, panic abort).
+  - Task 5: Open Source Governance & Documentation (`LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`).
+  - Task 6: GitHub Actions Workflows (`ci.yml`, `release.yml`).
+  - Task 7: Full Verification Gate & Git Tag `v1.0.0`.
+
+
 ## FEAT-43 Curriculum-Wide Concise Standard Track & Post-Completion Intensive Drills Rollout (2026-11-09)
 - **Status**: Complete & Passing (on isolated branch `feature/FEAT-38` for user review).
 - **Evidence**:
