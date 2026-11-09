@@ -2039,9 +2039,10 @@ function getCurriculumTests(lang) {
   const testId = `${isTrainingEn ? 'en' : 'ar'}-beginner-test`;
   const titleKey = `test.${testId}.title`;
   const val = t(titleKey);
-  const beginnerTitle = (val && val !== titleKey)
+  const isUiEn = (typeof currentUiLanguage !== 'undefined' && currentUiLanguage === 'en');
+  const beginnerTitle = (val && val !== titleKey && !val.startsWith('test.'))
     ? val
-    : (isTrainingEn ? "Beginner Level Test" : "اختبار المستوى المبتدئ");
+    : ((isTrainingEn || isUiEn) ? "Beginner Level Test" : "اختبار المستوى المبتدئ");
   const interTitle = isTrainingEn ? "Intermediate Speed Drill" : "اختبار السرعة المتوسط";
   const advTitle = isTrainingEn ? "Advanced Fluency Assessment" : "اختبار الطلاقة المتقدم";
   return [

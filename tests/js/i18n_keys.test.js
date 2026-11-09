@@ -509,6 +509,13 @@ test('test_ar_beginner_test_i18n_keys_and_dropdown_guard', () => {
     appJs.includes('val !==') || appJs.includes('translated !=='),
     'app.js getCurriculumTests must guard against returning raw translation keys'
   );
+  assert.ok(
+    appJs.includes("!val.startsWith('test.')"),
+    'app.js getCurriculumTests must guard against raw key prefixes'
+  );
+
+  assert.ok(ar['test.en-beginner-test.title'], 'ar.json must contain test.en-beginner-test.title');
+  assert.ok(en['test.en-beginner-test.title'], 'en.json must contain test.en-beginner-test.title');
 });
 
 
