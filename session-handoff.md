@@ -1,4 +1,4 @@
-# Session Handoff — FEAT-38, FEAT-39 & FEAT-40: Progress Card, Differentiated Feedback & Trainee Creation Isolation
+# Session Handoff — FEAT-38, FEAT-39, FEAT-40 & FEAT-41: Progress Card, Feedback, Isolation & Lesson 1 Intensive Prototype
 
 ## Branch & Isolation Status
 - **Git Branch**: `feature/FEAT-38` (Independent branch for user trial and feedback, as requested by the user: *"اريد تجربة ذلك على فرع مستقل حتى ان ظهر بشكل غير جيد نلغى هذا الفرع"*).
@@ -25,23 +25,40 @@
 - **Trainee Creation State Isolation**: Updated `submitAddNewUser()` in `assets/ui/app.js` to trigger full user re-initialization (`switchActiveUser(name)`), which immediately clears the lessons dropdown to 0/20, resets `#resume-card` to fresh start, and auto-loads introductory Lesson 00 for the newly created trainee.
 - **Certificate Accuracy Parity**: Aligned certificate praise text templates in `assets/ui/app.js` across stage, course, and achievements certificates to truthful `95%` minimum accuracy requirement (`الحد الأدنى للدقة: 95%` / `Min Accuracy: 95%`).
 
+### 4. FEAT-41: Lesson 01 Concise Standard Track & Post-Completion Intensive Mode Prototype
+- **Pedagogical Pacing Rationale**: Trainees experienced fatigue and excessive pressure trying to maintain 95% accuracy over a 709-character text (~7–9 mins).
+- **Default Standard Track**: Lesson 01 now automatically loads a concise ~211-character drill directly: introduces `ن ي` alongside anchor keys `ب ت` and core vocabulary (`بيت بنت تين نبت بني تبين يبني`), keeping pure lead-in >= 70 characters and taking ~1.5–2 minutes to complete.
+- **Post-Completion Intensive Drill**: Upon passing Lesson 01 ($\ge 95\%$), the summary completion modal (`#modal-summary`) reveals the button `[🎯 خوض التمرين المكثف]`. Clicking it loads the comprehensive 709-character drill with the badge indicator `(تمرين مكثف 🎯)`.
+- Advancing to the next lesson automatically resets mode to `standard`. Repeating the intensive drill via `[أعد الدرس]` maintains intensive mode.
+
 ## Verification & Health
 - **JS Unit Tests**:
+  - `node --test tests/js/lesson_01_concise_intensive_prototype.test.js` (5/5 passing).
   - `node --test tests/js/trainee_creation_and_cert_parity.test.js` (5/5 passing).
   - `node --test tests/js/completion_feedback_criteria.test.js` (6/6 passing).
   - `node --test tests/js/resume_card_2row_focus.test.js` (4/4 passing).
-  - All 252 tests pass in `tests/js/*.test.js`.
+  - All 257 tests pass in `tests/js/*.test.js`.
 - **Rust Backend**: `cargo test --all-targets` (29/29 test suites passing).
 - **Security Gate**: `npx --yes ecc-agentshield scan --path .` (Grade A 100/100).
-- **Release Executable**: Built and updated at `typing-tutor.exe` (5,448,192 bytes).
+- **Release Executable**: Built and updated at `typing-tutor.exe` (5,450,752 bytes).
 
 ## Instructions for User Review
 1. Launch the updated application: [typing-tutor.exe](file:///f:/arabictyping/typing-tutor.exe).
-2. Open Settings -> Trainees -> Click `+ إضافة متدرب جديد...`:
-   - Notice the Add Trainee modal now appears immediately on top in the foreground.
-   - Notice the hint text below target speed is clean plain text: `تحقيق دقة لا تقل عن 95% للاجتياز.` (no `<bdi>` code).
-3. Create a new trainee (e.g. `متدرب تجريبي`):
-   - Notice the dropdown immediately resets to an empty 0/20 state for the new trainee (no checkmarks or stats carried over from the previous user).
-   - Notice the resume card resets to "بداية جديدة: مسار المبتدئين جاهز للتدريب" with Lesson 00 loaded.
-4. View the certificate:
-   - Notice the minimum accuracy requirement displays as `الحد الأدنى للدقة: 95%`.
+2. **Review Trainee Creation & Modals (FEAT-40)**:
+   - Open Settings -> Trainees -> Click `+ إضافة متدرب جديد...`:
+     - The Add Trainee modal appears immediately on top in the foreground.
+     - The hint text below target speed is clean plain text: `تحقيق دقة لا تقل عن 95% للاجتياز.` (no raw `<bdi>` code).
+   - Create a new trainee (e.g. `متدرب تجريبي`):
+     - Notice the dropdown immediately resets to an empty 0/20 state for the new trainee.
+     - Notice the resume card resets to "بداية جديدة: مسار المبتدئين جاهز للتدريب" with Lesson 00 loaded.
+   - View the certificate:
+     - Notice the minimum accuracy requirement displays as `الحد الأدنى للدقة: 95%`.
+3. **Review Lesson 1 Concise Drill & Intensive Mode Prototype (FEAT-41)**:
+   - Select **الدرس 1** (`إصبعا الوسطى — ن ي`):
+     - Notice the text is concise (~211 characters), taking ~1.5 minutes to complete.
+   - Complete the drill with $\ge 95\%$ accuracy:
+     - In the completion summary modal, observe the new button: `[🎯 خوض التمرين المكثف]`.
+   - Click `[🎯 خوض التمرين المكثف]`:
+     - The modal closes and loads the comprehensive 709-character drill for Lesson 1 with the title indicator `الدرس 1: إصبعا الوسطى — ن ي (تمرين مكثف 🎯)`.
+   - Complete or navigate to the next lesson:
+     - Next lesson automatically loads its standard track.

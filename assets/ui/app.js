@@ -16,6 +16,7 @@ let timerInterval = null;
 let isSoundEnabled = true;
 let currentLanguage = "arabic";
 let currentLessonId = 1;
+let currentLessonMode = 'standard';
 let currentExerciseType = 'lesson';
 let currentArticleId = null;
 let currentExerciseRunId = 0;
@@ -2494,10 +2495,11 @@ function startExercise(spec) {
   return runId;
 }
 
-function loadLesson(num) {
+function loadLesson(num, mode = 'standard') {
   setActiveNavTab('nav-tab-lessons');
   const lessonNum = Number(num);
   currentLessonId = lessonNum;
+  currentLessonMode = (mode === 'intensive') ? 'intensive' : 'standard';
   currentExerciseType = 'lesson';
   currentArticleId = null;
 
@@ -2510,7 +2512,7 @@ function loadLesson(num) {
   let title = '';
   if (lessonData && Array.isArray(lessonData.stages)) {
     if (window.TypingCore && typeof window.TypingCore.composeLessonText === 'function') {
-      text = window.TypingCore.composeLessonText(lessonData, lessonNum);
+      text = window.TypingCore.composeLessonText(lessonData, lessonNum, currentLessonMode);
     } else {
       const stageTexts = lessonData.stages
         .filter(s => s && s.text && !s.generated)
@@ -2533,6 +2535,11 @@ function loadLesson(num) {
   }
   if (!title) {
     title = isAr ? `الدرس ${num}: تمرين تفاعلي مكثف` : `Lesson ${num}: Interactive Speed Drill`;
+  }
+
+  if (currentLessonMode === 'intensive') {
+    const intensiveBadge = t('lesson.badge_intensive') || (isAr ? 'تمرين مكثف 🎯' : 'Intensive Drill 🎯');
+    title = `${title} (${intensiveBadge})`;
   }
 
   if (!text) {
@@ -3449,6 +3456,15 @@ function showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy) {
       btnCert.style.display = 'inline-flex';
     } else {
       btnCert.style.display = 'none';
+    }
+  }
+
+  const btnIntensive = document.getElementById('btn-modal-intensive');
+  if (btnIntensive) {
+    if (currentExerciseType === 'lesson' && currentLessonId === 1 && passed && currentLessonMode !== 'intensive') {
+      btnIntensive.style.display = 'inline-flex';
+    } else {
+      btnIntensive.style.display = 'none';
     }
   }
 
@@ -4678,7 +4694,7 @@ function repeatCurrentLesson() {
     startWeakKeysDrill();
     return;
   }
-  loadLesson(typeof target.id === 'number' ? target.id : 1);
+  loadLesson(typeof target.id === 'number' ? target.id : 1, currentLessonMode);
 }
 
 function repeatLesson() {
@@ -5936,6 +5952,10 @@ function setupEventListeners() {
   bindClick('btn-modal-next', () => goToNextLesson());
   bindClick('btn-inline-next', () => goToNextLesson());
   bindClick('btn-header-next', () => goToNextLesson());
+  bindClick('btn-modal-intensive', () => {
+    closeSummaryModal();
+    loadLesson(currentLessonId || 1, 'intensive');
+  });
   bindClick('btn-modal-weak-keys', () => startWeakKeysDrillFromSummary());
   bindClick('btn-modal-certificate', () => openCertificateModal());
   bindClick('btn-modal-close', () => closeSummaryModal());

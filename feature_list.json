@@ -394,5 +394,13 @@
     "verification": "node --test tests/js/trainee_creation_and_cert_parity.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
     "evidence": "All 5 tests in tests/js/trainee_creation_and_cert_parity.test.js passed. All 252 tests in tests/js/*.test.js passed. All 29 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,448,192 bytes)."
+  },
+  {
+    "id": "FEAT-41",
+    "title": "Lesson 01 Concise Standard Track & Post-Completion Intensive Mode Prototype",
+    "description": "Prototype the two-tier lesson pacing model on Lesson 01 (ar-beginner-01): standard mode serves a concise ~210-character drill (introduce + vocabulary) for swift 1.5-min mastery; post-completion modal displays [🎯 خوض التمرين المكثف] upon passing, loading the full 709-character comprehensive drill with badge indicator.",
+    "verification": "node --test tests/js/lesson_01_concise_intensive_prototype.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "All 5 tests in tests/js/lesson_01_concise_intensive_prototype.test.js passed. All 257 tests in tests/js/*.test.js passed. All 29 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,450,752 bytes)."
   }
 ]

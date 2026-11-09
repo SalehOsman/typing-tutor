@@ -764,7 +764,7 @@ function resolveRepeatTarget(state) {
  * @param {number|string} [lessonNum] - Lesson order / number
  * @returns {string} - Composed exercise text
  */
-function composeLessonText(lessonData, lessonNum) {
+function composeLessonText(lessonData, lessonNum, mode = 'standard') {
   if (!lessonData || !Array.isArray(lessonData.stages)) return '';
   const stageTexts = lessonData.stages
     .filter(s => s && s.text && !s.generated)
@@ -779,6 +779,21 @@ function composeLessonText(lessonData, lessonNum) {
   const unit = lessonData && lessonData.unit ? String(lessonData.unit).toLowerCase() : '';
   const isIntroOrHomeRow = (unit === 'intro' || unit === 'home-row' || order <= 5);
   const separator = isIntroOrHomeRow ? ' ' : '\n';
+
+  // Prototype: Lesson 01 concise standard drill vs full intensive drill
+  if (order === 1 && (lessonData.id === 'ar-beginner-01' || (!lessonData.id && lessonData.language !== 'english'))) {
+    if (mode === 'intensive') {
+      const fullJoined = stageTexts.join(separator);
+      return fullJoined.replace(/ {2,}/g, ' ').trim();
+    }
+    // Standard mode for comprehensive Lesson 01: concise ~211 character drill (stage 0 introduce + closing vocabulary)
+    if (stageTexts.length >= 4 && (stageTexts[0] || '').length >= 100) {
+      const introStage = stageTexts[0] || '';
+      const conciseText = `${introStage} بيت بنت تين نبت بني تبين يبني`.replace(/ {2,}/g, ' ').trim();
+      return conciseText;
+    }
+  }
+
   const joined = stageTexts.join(separator);
   return isIntroOrHomeRow ? joined.replace(/ {2,}/g, ' ').trim() : joined.trim();
 }

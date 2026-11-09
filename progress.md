@@ -1,5 +1,18 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-41 Lesson 01 Concise Standard Track & Post-Completion Intensive Mode Prototype (2026-11-09)
+- **Status**: Complete & Passing (on isolated branch `feature/FEAT-38` for user review).
+- **Evidence**:
+  - Implemented two-tier lesson pacing on Lesson 01 (`ar-beginner-01`) per pedagogical feedback regarding beginner cognitive fatigue under the 95% accuracy gate:
+    1. **Default Standard Track**: Automatically loads concise ~211-character drill combining `introduce` stage and core vocabulary (`بيت بنت تين نبت بني تبين يبني`), keeping pure lead-in >= 70, zero unlearned letters, and target duration ~1.5 minutes.
+    2. **Post-Completion Intensive Drill**: Added `#btn-modal-intensive` (`[🎯 خوض التمرين المكثف]`) in summary modal (`#modal-summary`), displayed exclusively after passing standard Lesson 01 ($\ge 95\%$).
+    3. **Intensive Mode Drill Execution**: Clicking the button immediately loads the comprehensive 709-character drill with title indicator (`الدرس 1: إصبعا الوسطى — ن ي (تمرين مكثف 🎯)`), preserving repeating capability via `repeatCurrentLesson()`, while advancing to next lesson automatically resets mode to standard.
+  - Authored targeted TDD suite `tests/js/lesson_01_concise_intensive_prototype.test.js` (5/5 passing).
+  - All 257 JavaScript tests pass across all test suites (`node --test tests/js/*.test.js`).
+  - All 29 Rust backend test suites pass (`cargo test --all-targets`).
+  - AgentShield Security Gate: Grade A (100/100), zero vulnerabilities, zero hardcoded secrets.
+  - Standalone release binary built cleanly at `typing-tutor.exe` (5,450,752 bytes).
+
 ## FEAT-40 Trainee Creation Isolation, Modal Stacking Order & Certificate Accuracy Parity (2026-11-09)
 - **Status**: Complete & Passing (on isolated branch `feature/FEAT-38` for user review).
 - **Evidence**:
