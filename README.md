@@ -39,11 +39,11 @@
 - انقر نقراً مزدوجاً على ملف التشغيل: [`run.bat`](run.bat)
 - أو شغّل الملف التنفيذي مباشرة:
   ```powershell
-  .\typing-tutor.exe
+  .\run.bat
   ```
 - أو لتشغيل التطبيق مباشرة في وضع المتصفح المستقل:
   ```powershell
-  .\typing-tutor.exe --browser
+  .\run.bat --browser
   ```
 
 ### 2. البناء والتشغيل عبر Cargo
@@ -68,5 +68,5 @@ node --test tests/js
 ## 📦 التثبيت والتوزيع (Windows Installer)
 
 يتضمن المشروع ملف إعداد **Inno Setup** لإنشاء مثبت رسمي لنظام ويندوز:
-- ملف الإعداد: [`installer.iss`](installer.iss)
+- ملف الإعداد: [`packaging/installer.iss`](packaging/installer.iss)
 - ينتج حزمة التثبيت `dist\TypingTutor-Setup.exe` مع اختصارات سطح المكتب وقائمة ابدأ باسم **Typing Tutor**.

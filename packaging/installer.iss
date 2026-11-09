@@ -16,6 +16,7 @@ AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\TypingTutor
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
+SourceDir=..
 OutputDir=dist
 OutputBaseFilename=TypingTutor-Setup
 SetupIconFile=assets\ui\app.ico
@@ -33,7 +34,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "typing-tutor.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "target\release\typing-tutor.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "assets\ui\app.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]

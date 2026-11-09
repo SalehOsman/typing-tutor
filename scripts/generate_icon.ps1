@@ -6,8 +6,8 @@
 
 Add-Type -AssemblyName System.Drawing
 
-$repoRoot = $PSScriptRoot
-if (-not $repoRoot) { $repoRoot = Get-Location }
+$repoRoot = Split-Path -Parent $PSScriptRoot
+if (-not $repoRoot) { $repoRoot = (Get-Location).Path }
 
 $assetsUi = Join-Path $repoRoot "assets\ui"
 $assetsIcon = Join-Path $repoRoot "assets\icon"
