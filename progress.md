@@ -1,5 +1,26 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-42 Fullscreen Window Launch, Topmost Focus, Inline Intensive Drill & Resume Card Badge Clarification (2026-11-09)
+- **Status**: Complete & Passing (on isolated branch `feature/FEAT-38` for user review).
+- **Evidence**:
+  - Implemented application launch window UX in `src/ui/window.rs`:
+    - Configured Tao `WindowBuilder` with `.with_maximized(true)` and `.with_focused(true)` so the desktop application opens maximized across the full screen.
+    - Brought application to the foreground on launch above all open windows via elevation cycle: `w.set_always_on_top(true); w.set_always_on_top(false); w.set_focus();`.
+  - Added inline intensive drill action `#btn-inline-intensive` (`[🎯 خوض التمرين المكثف]`) to `#exercise-completed-bar` in `assets/ui/index.html`.
+  - Updated `assets/ui/app.js`:
+    - Synchronized `#btn-inline-intensive` tooltip and `#lbl-inline-intensive` label in `updateNavLabels()` for real-time bilingual language toggle.
+    - Eliminated stale state in `checkCompletion()`: computed metrics and pass status *before* calling `setExerciseCompletedUi(true)`.
+    - Bound click handler on `#btn-inline-intensive` to launch `loadLesson(currentLessonId || 1, 'intensive')`.
+    - Protected keyboard accessibility in `setupKeyboardListener`: prevented global Space/Enter hijacking when focused element is a `BUTTON`.
+    - Removed misleading `resume-attempt-badge` from `#resume-next-info` in `updateResumeCard(username)` to eliminate trainee confusion between previous failed attempts on next lessons and current lesson passing scores.
+  - Authored targeted TDD suites:
+    - `tests/js/inline_intensive_and_window_launch.test.js` (6/6 passing).
+    - `tests/window_launch_tests.rs` (1/1 passing).
+  - All 263 JavaScript unit tests pass across all test suites (`node --test tests/js/*.test.js`).
+  - All 30 Rust backend test suites pass (`cargo test --all-targets`).
+  - AgentShield Security Gate: Grade A (100/100), zero vulnerabilities, zero hardcoded secrets.
+  - Standalone release binary built cleanly at `typing-tutor.exe` (5,454,336 bytes).
+
 ## FEAT-41 Lesson 01 Concise Standard Track & Post-Completion Intensive Mode Prototype (2026-11-09)
 - **Status**: Complete & Passing (on isolated branch `feature/FEAT-38` for user review).
 - **Evidence**:

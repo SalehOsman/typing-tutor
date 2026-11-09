@@ -547,13 +547,20 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut window_builder = WindowBuilder::new()
         .with_title("Typing Tutor")
+        .with_maximized(true)
+        .with_focused(true)
         .with_inner_size(tao::dpi::LogicalSize::new(1240.0, 840.0));
     if let Some(icon) = window_icon {
         window_builder = window_builder.with_window_icon(Some(icon));
     }
 
     let window = match window_builder.build(&event_loop) {
-        Ok(w) => w,
+        Ok(w) => {
+            w.set_always_on_top(true);
+            w.set_always_on_top(false);
+            w.set_focus();
+            w
+        }
         Err(e) => {
             eprintln!("Window creation failed ({}), falling back to Universal Browser Mode...", e);
             return run_browser_fallback(browser_state);

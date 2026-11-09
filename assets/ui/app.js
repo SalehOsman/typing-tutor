@@ -959,18 +959,10 @@ function updateResumeCard(username) {
     }
   } else {
     const nextTitle = getCurriculumLessonTitle(nextLessonId, currentLanguage);
-    const nextProgress = progressMap[nextLessonId];
-    let attemptBadge = '';
-    if (nextProgress && nextProgress.status === 'attempted' && nextProgress.best) {
-      const attemptAcc = Math.round(nextProgress.best.accuracy * 10) / 10;
-      const attemptText = t('resume.previous_attempt', { accuracy: attemptAcc }) ||
-        (currentLanguage === 'english' ? `Previous attempt ${attemptAcc}%` : `محاولة سابقة ${attemptAcc}%`);
-      attemptBadge = ` <span class="resume-attempt-badge" title="${attemptText}">🎯 <bdi>${attemptText}</bdi></span>`;
-    }
     if (nextInfoEl) {
       const baseLabel = t('resume.next_lesson', { lesson: nextTitle }) ||
         (currentLanguage === 'english' ? `Next: ${nextTitle}` : `التالي: ${nextTitle}`);
-      nextInfoEl.innerHTML = `<span class="resume-next-title">${baseLabel}</span>${attemptBadge}`;
+      nextInfoEl.innerHTML = `<span class="resume-next-title">${baseLabel}</span>`;
     }
     if (btnNext) {
       btnNext.textContent = t('resume.btn_next') || (currentLanguage === 'english' ? 'Resume ⏎' : 'تابع ⏎');
@@ -2013,6 +2005,11 @@ function updateNavLabels(lang) {
   const lblInlineSummary = document.getElementById('lbl-inline-summary');
   if (lblInlineSummary) lblInlineSummary.textContent = t('completed_bar.summary');
 
+  const lblInlineIntensive = document.getElementById('lbl-inline-intensive');
+  if (lblInlineIntensive) lblInlineIntensive.textContent = t('summary.btn_intensive_drill');
+  const btnInlineIntensive = document.getElementById('btn-inline-intensive');
+  if (btnInlineIntensive) btnInlineIntensive.title = t('summary.btn_intensive_drill_title') || 'تمرين شامل ومكثف على نفس الحروف لتثبيت الذاكرة العضلية';
+
   const lblInlineNext = document.getElementById('lbl-inline-next');
   if (lblInlineNext) lblInlineNext.textContent = t('completed_bar.next');
 }
@@ -2586,6 +2583,15 @@ function setExerciseCompletedUi(completed) {
   const completedBar = document.getElementById('exercise-completed-bar');
   if (completedBar) {
     completedBar.style.display = isExerciseCompleted ? 'flex' : 'none';
+  }
+  const btnInlineIntensive = document.getElementById('btn-inline-intensive');
+  if (btnInlineIntensive) {
+    const showIntensive = isExerciseCompleted &&
+      currentExerciseType === 'lesson' &&
+      Number(currentLessonId) === 1 &&
+      Boolean(lastExercisePassed) &&
+      currentLessonMode !== 'intensive';
+    btnInlineIntensive.style.display = showIntensive ? 'inline-flex' : 'none';
   }
   const lblCompletedMsg = document.getElementById('lbl-completed-bar-msg');
   if (lblCompletedMsg) {
@@ -3191,7 +3197,6 @@ function checkCompletion(forceFinish = false) {
     timerInterval = null;
   }
 
-  setExerciseCompletedUi(true);
   playSound('success');
 
   const elapsedSecs = startTime ? Math.max((Date.now() - startTime) / 1000, 1) : 1;
@@ -3206,6 +3211,24 @@ function checkCompletion(forceFinish = false) {
   const grossWpm = finalMetrics.grossWpm;
   const netWpm = finalMetrics.netWpm;
   const accuracy = finalMetrics.accuracy;
+
+  // Determine pass status before updating UI to eliminate stale state
+  const activeProf = getActiveProfile();
+  const currentTargetWpm = (activeProf && typeof activeProf.target_wpm === 'number') ? activeProf.target_wpm : 30;
+  const isLessonCheck = currentExerciseType === 'lesson';
+  const isTestCheck = currentExerciseType === 'test';
+  let evalGoal = null;
+  if (isLessonCheck) {
+    evalGoal = { accuracy: 95, wpm: null };
+  } else if (isTestCheck) {
+    evalGoal = { accuracy: 95, wpm: currentTargetWpm };
+  }
+  const isPassed = (window.CertificateCore && window.CertificateCore.isPassingSession)
+    ? window.CertificateCore.isPassingSession({ net_wpm: netWpm, accuracy: accuracy }, currentTargetWpm, evalGoal)
+    : (isLessonCheck ? accuracy >= 95 : (netWpm >= currentTargetWpm && accuracy >= 95));
+  lastExercisePassed = Boolean(isPassed);
+
+  setExerciseCompletedUi(true);
 
   // Save session to user profile (never store rounded accuracy)
   saveSessionResult(elapsedSecs, netWpm, grossWpm, accuracy);
@@ -5421,6 +5444,9 @@ function setupKeyboardListener() {
     // 7. If current exercise is already completed (inactive screen after closing summary modal),
     // allow Enter (next lesson) and Space (repeat lesson) directly!
     if (isExerciseCompleted) {
+      if (document.activeElement && (document.activeElement.tagName === 'BUTTON' || (typeof document.activeElement.closest === 'function' && document.activeElement.closest('button')))) {
+        return; // Yield to focused button for accessible native keyboard activation
+      }
       if (e.key === 'Enter') {
         e.preventDefault();
         if (lastExercisePassed) {
@@ -5954,6 +5980,9 @@ function setupEventListeners() {
   bindClick('btn-header-next', () => goToNextLesson());
   bindClick('btn-modal-intensive', () => {
     closeSummaryModal();
+    loadLesson(currentLessonId || 1, 'intensive');
+  });
+  bindClick('btn-inline-intensive', () => {
     loadLesson(currentLessonId || 1, 'intensive');
   });
   bindClick('btn-modal-weak-keys', () => startWeakKeysDrillFromSummary());

@@ -402,5 +402,13 @@
     "verification": "node --test tests/js/lesson_01_concise_intensive_prototype.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
     "evidence": "All 5 tests in tests/js/lesson_01_concise_intensive_prototype.test.js passed. All 257 tests in tests/js/*.test.js passed. All 29 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,450,752 bytes)."
+  },
+  {
+    "id": "FEAT-42",
+    "title": "Fullscreen Window Launch, Topmost Focus, Inline Intensive Drill & Resume Card Badge Clarification",
+    "description": "Configure Tao window to launch maximized across the full screen and focused above open windows (with_maximized, with_focused, set_always_on_top toggle and set_focus); add inline #btn-inline-intensive action to #exercise-completed-bar on passing Lesson 1; and remove misleading previous attempt badge from resume-card next-lesson display.",
+    "verification": "node --test tests/js/inline_intensive_and_window_launch.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "All 6 tests in tests/js/inline_intensive_and_window_launch.test.js passed. All 263 tests in tests/js/*.test.js passed. All 30 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,454,336 bytes)."
   }
 ]
