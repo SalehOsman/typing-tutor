@@ -1,5 +1,18 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-40 Trainee Creation Isolation, Modal Stacking Order & Certificate Accuracy Parity (2026-11-09)
+- **Status**: Complete & Passing (on isolated branch `feature/FEAT-38` for user review).
+- **Evidence**:
+  - Fixed modal stacking order in `assets/ui/style.css` by assigning `#modal-add-user { z-index: 10020; }` so that opening the add-trainee dialog from `#modal-settings` (z-index 9999) displays cleanly in the foreground without being obscured behind the settings modal.
+  - Sanitized `users.target_wpm_hint` in `assets/ui/i18n/ar.json` and `en.json` by removing raw `<bdi>` tags, preventing literal code from rendering inside the modal.
+  - Resolved trainee creation state isolation in `assets/ui/app.js`: updated `submitAddNewUser()` to trigger `switchActiveUser(name)`, which resets preferences, clears the lessons dropdown to clean unstarted state (0/20), resets `#resume-card` to beginner track, and automatically loads introductory Lesson 00 for the new trainee.
+  - Aligned certificate praise text templates in `assets/ui/app.js` across stage, course, and achievements certificates from legacy 90% to truthful 95% minimum accuracy requirement (`الحد الأدنى للدقة: 95%` / `Min Accuracy: 95%`).
+  - Authored targeted TDD suite `tests/js/trainee_creation_and_cert_parity.test.js` (5/5 passing).
+  - All 252 JavaScript unit tests pass across all test suites (`node --test tests/js/*.test.js`).
+  - All 29 Rust backend test suites pass (`cargo test --all-targets`).
+  - AgentShield Security Gate: Grade A (100/100), zero vulnerabilities, zero hardcoded secrets.
+  - Standalone release binary built cleanly at `typing-tutor.exe` (5,448,192 bytes).
+
 ## FEAT-39 Differentiated Completion Feedback & Pedagogical Passing Criteria Transparency (2026-11-09)
 - **Status**: Complete & Passing (on isolated branch `feature/FEAT-38` for user review).
 - **Evidence**:

@@ -15,7 +15,7 @@ const ARABIC_STAGE_ORDINALS = [
 ];
 
 /**
- * Rule 1: A session passes when net_wpm >= targetWpm of the active profile AND unrounded accuracy >= 90.
+ * Rule 1: A session passes when net_wpm >= targetWpm of the active profile AND unrounded accuracy >= 90 (or goal.accuracy when specified).
  * Default targetWpm is 30 everywhere.
  * @param {object} session
  * @param {number} [targetWpm=30]

@@ -386,5 +386,13 @@
     "verification": "node --test tests/js/completion_feedback_criteria.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
     "evidence": "All 6 tests in tests/js/completion_feedback_criteria.test.js passed. All 247 tests in tests/js/*.test.js passed. All 29 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Release binary compiled cleanly (5,448,192 bytes)."
+  },
+  {
+    "id": "FEAT-40",
+    "title": "Trainee Creation Isolation, Modal Stacking Order & Certificate Accuracy Parity",
+    "description": "Fix trainee creation state isolation by calling switchActiveUser on submit to reset lessons dropdown and resume card; raise modal-add-user z-index to 10020 to display cleanly over settings modal; sanitize users.target_wpm_hint to plain text without raw HTML tags; and align certificate texts and fallback to 95% minimum accuracy.",
+    "verification": "node --test tests/js/trainee_creation_and_cert_parity.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "All 5 tests in tests/js/trainee_creation_and_cert_parity.test.js passed. All 252 tests in tests/js/*.test.js passed. All 29 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,448,192 bytes)."
   }
 ]

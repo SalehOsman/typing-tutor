@@ -1541,6 +1541,10 @@ html[dir="ltr"] #btn-modal-next svg {
   z-index: 10050;
 }
 
+#modal-add-user {
+  z-index: 10020;
+}
+
 .modal-overlay.app-dialog-modal.active,
 .modal-overlay.active {
   display: flex;

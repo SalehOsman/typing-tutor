@@ -1,4 +1,4 @@
-# Session Handoff — FEAT-38 & FEAT-39: Floating Progress Card, Differentiated Feedback & Real-Time Invalidation
+# Session Handoff — FEAT-38, FEAT-39 & FEAT-40: Progress Card, Differentiated Feedback & Trainee Creation Isolation
 
 ## Branch & Isolation Status
 - **Git Branch**: `feature/FEAT-38` (Independent branch for user trial and feedback, as requested by the user: *"اريد تجربة ذلك على فرع مستقل حتى ان ظهر بشكل غير جيد نلغى هذا الفرع"*).
@@ -12,36 +12,36 @@
   - **Row 2**: Displays next recommended lesson (`#resume-next-info`, e.g. `التالي: الدرس 5: علامات الترقيم...`), previous attempt badge if attempted (`🎯 محاولة سابقة 94.7%`), explicit passing criteria badge (`#resume-goal-badge`, `📋 شرط الاجتياز المنهجي: دقة ≥ 95%`), and the 3 action buttons (`[تابع ⏎]`, `[أعد السابق]`, `[اختر درساً آخر]`).
   - Applied `<bdi>` Unicode isolation to prevent BiDi number and slash flipping in Arabic RTL.
 - **Floating Small-Screen Focus Mode & Zero CLS (`@media (max-height: 820px)`)**:
-  - On screens with viewport height $\le 820\text{px}$ (including 1080p laptops at 125% and 150% scaling, and 1366x768 screens), `#resume-card` floats as an absolute overlay (`position: absolute; top: 10px; inset-inline: 16px; z-index: 20; backdrop-filter: blur(25px)`).
-  - Because it is taken out of flow on small screens, hiding it produces **Zero Cumulative Layout Shift (CLS = 0)**: the exercise text and keyboard remain completely stationary.
-  - On first keystroke (`cursor > 0`), `.is-typing` is added to `#main-workspace`, triggering a smooth slide up and fade out (`opacity: 0; transform: translateY(-16px); pointer-events: none`).
-  - On exercise completion or reset, `.is-typing` is removed, smoothly restoring the card with updated metrics.
-  - Hover peek support: hovering near the top while typing gently reveals the floating card (`opacity: 0.96; pointer-events: auto`).
-- **Small-Screen Ergonomic Padding & Heights**:
-  - Compacted vertical paddings for `.main-workspace`, `.stats-bar`, `.exercise-card`, `.hand-card`, and keyboard keys (`.key` height `34px`) under `@media (max-height: 820px)` and `@media (max-height: 720px)` so that the text box and full virtual keyboard fit on screen without vertical scrolling.
+  - Absolute floating overlay with backdrop blur (`backdrop-filter: blur(25px)`). Hides smoothly on typing and returns on completion/reset with Zero Layout Shift.
 
-### 2. FEAT-39: Differentiated Completion Feedback & Pedagogical Passing Criteria Transparency
-- **Passing Criteria Transparency across 4 Touchpoints**:
-  1. `modal-add-user`: Added contextual hint explaining that target speed is a personal goal tested in official speed tests, while lessons require $\ge 95\%$ accuracy to cement muscle memory without speed pressure.
-  2. `modal-intro-guide`: Golden Rule 2 explicitly states that accuracy $\ge 95\%$ is required to pass lessons.
-  3. `modal-summary`: Added dynamic `#summary-status-banner` above the stats grid. On pass ($\ge 95\%$), displays green celebratory banner. On retry ($< 95\%$), displays high-contrast amber retry banner, demotes `btn-modal-next` to outline, promotes `btn-modal-repeat` to primary, focuses it, and maps `Enter` to repeat the lesson safely instead of skipping ahead.
-  4. `#completed-bar`: Dynamically displays retry message with orange accent when accuracy $< 95\%$.
-- **Safe Accuracy Display**: Accuracy in the range $[94.5\%, 95.0\%)$ displays with 1 decimal place (e.g. `94.7%`) to eliminate the visual rounding contradiction where `Math.round(94.7)` showed `95%` on a failed attempt.
-- **Real-Time Dropdown & Card Invalidation**: Invokes `populateLessonsDropdown` and `updateResumeCard` immediately in `saveSessionResult` and `setExerciseCompletedUi`, updating checkmarks, stage counters, percentages, and next lesson indicators in real time without requiring an app restart.
+### 2. FEAT-39: Differentiated Completion Feedback & Passing Transparency
+- **Passing Criteria Transparency**: Contextual hint in `modal-add-user`, Rule 2 in `modal-intro-guide`, dynamic pass/retry status banner in `modal-summary`, and safe decimal accuracy formatting (`94.7%` instead of rounding to `95%`).
+- **Keyboard Enter Safety**: Enter repeats failed lesson on retry; advances on pass.
+- **Real-Time Dropdown Refresh**: Dropdown checkmarks and resume card refresh immediately upon lesson completion without restarting the app.
+
+### 3. FEAT-40: Trainee Creation Isolation, Modal Stacking & Certificate Accuracy Parity
+- **Modal Stacking Fix**: Added `#modal-add-user { z-index: 10020; }` in `assets/ui/style.css` so that opening the Add Trainee dialog from inside `#modal-settings` (z-index 9999) displays cleanly in the foreground without requiring the user to close settings manually.
+- **Plain Text Hint Sanitation**: Removed literal `<bdi>` and `</bdi>` tags from `users.target_wpm_hint` in `ar.json` and `en.json`, ensuring clean typography without exposed code.
+- **Trainee Creation State Isolation**: Updated `submitAddNewUser()` in `assets/ui/app.js` to trigger full user re-initialization (`switchActiveUser(name)`), which immediately clears the lessons dropdown to 0/20, resets `#resume-card` to fresh start, and auto-loads introductory Lesson 00 for the newly created trainee.
+- **Certificate Accuracy Parity**: Aligned certificate praise text templates in `assets/ui/app.js` across stage, course, and achievements certificates to truthful `95%` minimum accuracy requirement (`الحد الأدنى للدقة: 95%` / `Min Accuracy: 95%`).
 
 ## Verification & Health
 - **JS Unit Tests**:
-  - `node --test tests/js/resume_card_2row_focus.test.js` (4/4 passing).
+  - `node --test tests/js/trainee_creation_and_cert_parity.test.js` (5/5 passing).
   - `node --test tests/js/completion_feedback_criteria.test.js` (6/6 passing).
-  - `node --test tests/js/*.test.js` (247/247 passing).
+  - `node --test tests/js/resume_card_2row_focus.test.js` (4/4 passing).
+  - All 252 tests pass in `tests/js/*.test.js`.
 - **Rust Backend**: `cargo test --all-targets` (29/29 test suites passing).
 - **Security Gate**: `npx --yes ecc-agentshield scan --path .` (Grade A 100/100).
 - **Release Executable**: Built and updated at `typing-tutor.exe` (5,448,192 bytes).
 
-## Next Steps for User Review
-1. Close any running instances of the app and run `typing-tutor.exe`.
-2. Observe the 2-row layout in the floating resume card above the exercise.
-3. Start typing in a lesson: notice the floating card smoothly disappears upwards without shifting the exercise text or keyboard.
-4. Finish a lesson with $\ge 95\%$ accuracy: observe the green pass banner in the summary modal with `Enter` mapped to Next.
-5. Finish a lesson with $< 95\%$ accuracy: observe the amber retry banner with `Enter` safely mapped to Repeat.
-6. Notice that the dropdown checkmarks and next lesson indicators update immediately upon completion without restarting the application!
+## Instructions for User Review
+1. Launch the updated application: [typing-tutor.exe](file:///f:/arabictyping/typing-tutor.exe).
+2. Open Settings -> Trainees -> Click `+ إضافة متدرب جديد...`:
+   - Notice the Add Trainee modal now appears immediately on top in the foreground.
+   - Notice the hint text below target speed is clean plain text: `تحقيق دقة لا تقل عن 95% للاجتياز.` (no `<bdi>` code).
+3. Create a new trainee (e.g. `متدرب تجريبي`):
+   - Notice the dropdown immediately resets to an empty 0/20 state for the new trainee (no checkmarks or stats carried over from the previous user).
+   - Notice the resume card resets to "بداية جديدة: مسار المبتدئين جاهز للتدريب" with Lesson 00 loaded.
+4. View the certificate:
+   - Notice the minimum accuracy requirement displays as `الحد الأدنى للدقة: 95%`.

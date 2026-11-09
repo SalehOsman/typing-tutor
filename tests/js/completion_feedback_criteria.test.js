@@ -68,8 +68,9 @@ test('test_i18n_completion_feedback_keys_parity', () => {
     assert.ok(en[k].length > 5, `en.json key ${k} must not be empty`);
   }
 
-  // Ensure <bdi> isolation is used in Arabic for numbers/percentages
-  assert.ok(ar['users.target_wpm_hint'].includes('<bdi>'), 'ar users.target_wpm_hint must use <bdi>');
+  // Ensure target_wpm_hint is plain text without raw HTML tags since [data-i18n] uses textContent
+  assert.ok(ar['users.target_wpm_hint'].includes('95%'), 'ar users.target_wpm_hint must mention 95%');
+  assert.ok(!ar['users.target_wpm_hint'].includes('<bdi>'), 'ar users.target_wpm_hint must not contain raw <bdi>');
   assert.ok(ar['summary.status_lesson_passed'].includes('<bdi>'), 'ar summary.status_lesson_passed must use <bdi>');
   assert.ok(ar['summary.status_lesson_retry'].includes('<bdi>'), 'ar summary.status_lesson_retry must use <bdi>');
 });

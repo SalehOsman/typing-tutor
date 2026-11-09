@@ -330,7 +330,7 @@
   "users.stats_none": "—",
   "users.switch_trainee_label": "Registered Trainees",
   "users.target_wpm_label": "Target Speed (WPM):",
-  "users.target_wpm_hint": "Target speed defines passing in official tests, whereas daily lessons require achieving at least <bdi>95%</bdi> accuracy to pass.",
+  "users.target_wpm_hint": "Target speed defines passing in official tests, whereas daily lessons require achieving at least 95% accuracy to pass.",
   "weak_keys.no_mistakes": "No mistakes recorded yet in {lang} for this trainee! Practice some lessons first and the system will automatically analyze your weak keys.",
   "lesson.ar-beginner-00.title": "Introductory Lesson: Index Anchors (Baa & Taa)",
   "lesson.ar-beginner-00.summary": "Introduction to keyboard layout, proper posture, and index finger anchor keys.",

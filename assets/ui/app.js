@@ -1410,9 +1410,6 @@ function submitAddNewUser() {
   };
 
   profileStore.profiles.push(newProfile);
-  profileStore.active_user = name;
-  renderUserHeader();
-  renderTraineesManagementList();
   closeAddUserModal();
 
   sendIpc({
@@ -1424,6 +1421,8 @@ function submitAddNewUser() {
       language: currentLanguage || "arabic"
     }
   });
+
+  switchActiveUser(name);
 }
 
 /* ==========================================================================
@@ -3692,8 +3691,8 @@ function openCertificateModal(request, switcherOptions) {
     const compDate = formatCertDateDisplay(cert.completedDate);
     if (praiseEl) {
       praiseEl.textContent = isEn
-        ? `Passed all ${cert.rows.length} lessons of this stage (${targetLabel}, minimum accuracy: 90%), completed on ${compDate}:`
-        : `أتم جميع دروس هذه المرحلة (${cert.rows.length} دروس — ${targetLabel}، ودقة لا تقل عن 90%) بتاريخ ${compDate}:`;
+        ? `Passed all ${cert.rows.length} lessons of this stage (${targetLabel}, minimum accuracy: 95%), completed on ${compDate}:`
+        : `أتم جميع دروس هذه المرحلة (${cert.rows.length} دروس — ${targetLabel}، ودقة لا تقل عن 95%) بتاريخ ${compDate}:`;
     }
     if (metricsBand) metricsBand.style.display = 'none';
     if (wpmEl) wpmEl.textContent = '';
@@ -3737,8 +3736,8 @@ function openCertificateModal(request, switcherOptions) {
     const compDate = formatCertDateDisplay(cert.completedDate);
     if (praiseEl) {
       praiseEl.textContent = isEn
-        ? `Completed all four stages of the Touch Typing curriculum (${targetLabel}, minimum accuracy: 90%) on ${compDate}:`
-        : `أتم بنجاح جميع المراحل الأربع لدورة الطباعة باللمس (${targetLabel}، ودقة لا تقل عن 90%) بتاريخ ${compDate}:`;
+        ? `Completed all four stages of the Touch Typing curriculum (${targetLabel}, minimum accuracy: 95%) on ${compDate}:`
+        : `أتم بنجاح جميع المراحل الأربع لدورة الطباعة باللمس (${targetLabel}، ودقة لا تقل عن 95%) بتاريخ ${compDate}:`;
     }
     if (metricsBand) metricsBand.style.display = 'none';
     if (wpmEl) wpmEl.textContent = '';
@@ -3774,8 +3773,8 @@ function openCertificateModal(request, switcherOptions) {
     const endDisp = formatCertDateDisplay(cert.lastSessionDate);
     if (praiseEl) {
       praiseEl.textContent = isEn
-        ? `Training Period: ${startDisp} → ${endDisp} | ${targetLabel} (Min Accuracy: 90%)`
-        : `فترة التدريب: ${startDisp} ← ${endDisp} | ${targetLabel} (الحد الأدنى للدقة: 90%)`;
+        ? `Training Period: ${startDisp} → ${endDisp} | ${targetLabel} (Min Accuracy: 95%)`
+        : `فترة التدريب: ${startDisp} ← ${endDisp} | ${targetLabel} (الحد الأدنى للدقة: 95%)`;
     }
     if (metricsBand) metricsBand.style.display = 'none';
     if (wpmEl) wpmEl.textContent = '';
