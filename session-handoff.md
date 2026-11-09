@@ -1,12 +1,13 @@
-# Session Handoff — FEAT-38, FEAT-39, FEAT-40, FEAT-41, FEAT-42 & FEAT-43
+# Session Handoff — FEAT-38 through FEAT-45 (Merged to Main)
 
 ## Branch & Isolation Status
-- **Git Branch**: `feature/FEAT-38` (Independent branch for user trial and feedback, as requested by the user: *"اريد تجربة ذلك على فرع مستقل حتى ان ظهر بشكل غير جيد نلغى هذا الفرع"*).
-- **Merge Status**: Staged and committed on `feature/FEAT-38`. NOT merged to `main` pending user review.
+- **Git Branch**: `main`
+- **Merge Status**: `feature/FEAT-38` has been fully and cleanly merged into `main` via fast-forward merge and deleted.
+- **Repository State**: Clean, all tests passing.
 
-## Summary of Completed Work
+## Summary of Delivered Features
 
-### 1. FEAT-38: 2-Row Curriculum Progress Resume Card & Small-Screen Focus Mode
+### 1. FEAT-38: 2-Row Curriculum Progress Resume Card & Focus Mode
 - Restructured `#resume-card` in `assets/ui/index.html` into two semantic rows (`.resume-card-row-top`, `.resume-card-row-bottom`).
 - Absolute floating overlay with backdrop blur (`backdrop-filter: blur(25px)`). Hides smoothly on typing and returns on completion/reset with Zero Layout Shift.
 
@@ -20,41 +21,31 @@
 - Trainee creation isolated by triggering `switchActiveUser(name)`.
 - Certificate texts and fallback aligned to `95%` minimum accuracy.
 
-### 4. FEAT-41: Lesson 01 Concise Standard Track & Post-Completion Intensive Mode Prototype
-- Lesson 01 automatically loads concise ~211-character drill directly (~1.5 min duration).
-- Summary modal reveals `[🎯 خوض التمرين المكثف]` upon passing ($\ge 95\%$), loading comprehensive 709-character drill.
+### 4. FEAT-41 & FEAT-43: Curriculum Pacing Two-Tier (Concise Standard & Intensive Track)
+- **Standard Track**: Every multi-stage lesson across all 20 lessons (Lessons 1 to 19) in Arabic and English now automatically serves a concise ~200-character drill (introductory pure lead-in + core vocabulary) taking ~1.5 minutes, eliminating cognitive fatigue and 95% accuracy failure frustration.
+- **Intensive Drill**: Upon passing any lesson ($\ge 95\%$), both the summary modal (`#modal-summary`) and the inline completed bar (`#exercise-completed-bar`) display `[🎯 خوض التمرين المكثف]`, launching the full ~650–710 character deep drill with `(تمرين مكثف 🎯)` title badge.
+- **Orientation Exemption**: Lesson 0 (introductory orientation drill) correctly remains full unclipped text (94 chars in Arabic, 252 chars in English) without intensive buttons.
 
 ### 5. FEAT-42: Fullscreen Window Launch, Topmost Focus, Inline Intensive Drill & Resume Card Badge Clarification
 - Tao window launches maximized across the full screen and elevated to the foreground above open windows.
 - Added inline `#btn-inline-intensive` action to `#exercise-completed-bar`.
 - Removed misleading previous attempt badge from `#resume-next-info` in `#resume-card`.
 
-### 6. FEAT-43: Curriculum-Wide Concise Standard Track & Post-Completion Intensive Drills Rollout
-- **Standard Track**: Every multi-stage lesson across all 20 lessons (Lessons 1 to 19) in Arabic and English now automatically serves a concise ~200-character drill (introductory pure lead-in + core vocabulary) taking ~1.5 minutes, eliminating cognitive fatigue and 95% accuracy failure frustration.
-- **Intensive Drill**: Upon passing any lesson ($\ge 95\%$), both the summary modal (`#modal-summary`) and the inline completed bar (`#exercise-completed-bar`) display `[🎯 خوض التمرين المكثف]`, launching the full ~650–710 character deep drill with `(تمرين مكثف 🎯)` title badge.
-- **Orientation Exemption**: Lesson 0 (introductory orientation drill) correctly remains full unclipped text (94 chars in Arabic, 252 chars in English) without intensive buttons.
-- **Pure Algorithm & Zero Duplication**: Composition is handled dynamically in `TypingCore.composeLessonText` without modifying or duplicating underlying JSON curriculum files, preserving 100% compliance with Rules 1–9.
+### 6. FEAT-44: Words War Retro Minigame Engine — Adaptive Multi-Tier Engine & Exit Action
+- **3 Adaptive Difficulty Tiers**: Beginner (2-3 chars, slow velocity, 5 hearts), Intermediate (4-5 chars, moderate velocity, 3 hearts), Pro (6-10 chars, fast velocity, 3 hearts).
+- **Curriculum-Learned Vocabulary Toggle**: Optional toggle to constrain word drops strictly to vocabulary learned in passed lessons.
+- **Dynamic Wave Acceleration**: Velocity scales smoothly per wave and combo streaks with strict safety cap at 1.8x.
+- **Dedicated Exit Button**: Added `[🚪 إنهاء اللعبة والعودة]` button (`#btn-game-exit-summary`) to return directly to the main curriculum from the game-over/victory card.
+
+### 7. FEAT-45: In-App Support / Donation Modal, Safe External Navigation & Single-Instance Mutex
+- **Discreet Header Support Button**: `[☕ دعم المشروع] / [☕ Support]` added to the top navigation bar.
+- **Pledge & Ko-fi Modal**: `#modal-support` displays permanent free software guarantee (`🕊️ هذا البرنامج مجاني 100% وسيبقى دائماً مجانياً للجميع`), transparent voluntary support message, and official Ko-fi link (`https://ko-fi.com/salehosman`).
+- **Safe External Navigation**: Native `ShellExecuteW` on Windows routes external links to the OS default browser without navigating WebView2 or disrupting active typing buffers.
+- **Local App Virtual Host Exemption (`is_local_app_url`)**: Exempted `http://app.localhost`, `https://app.localhost`, `app://`, `about:`, `data:`, `blob:` from external interception, eliminating startup black screens and unwanted browser popups.
+- **Single-Instance Application Mutex (`SingleInstanceGuard`)**: Named Windows Mutex (`Local\TypingTutorAppMutex`) with `focus_existing_window` brings the active window to the front and terminates subsequent instances cleanly, preventing WebView2 data directory collisions and frozen windows.
 
 ## Verification & Health
-- **JS Unit Tests**:
-  - `node --test tests/js/curriculum_wide_concise_intensive.test.js` (5/5 passing).
-  - `node --test tests/js/inline_intensive_and_window_launch.test.js` (6/6 passing).
-  - `node --test tests/js/lesson_01_concise_intensive_prototype.test.js` (5/5 passing).
-  - `node --test tests/js/trainee_creation_and_cert_parity.test.js` (5/5 passing).
-  - `node --test tests/js/completion_feedback_criteria.test.js` (6/6 passing).
-  - `node --test tests/js/resume_card_2row_focus.test.js` (4/4 passing).
-  - All 268 unit tests pass across all test suites in `tests/js/*.test.js`.
-- **Rust Backend**:
-  - All 30 test suites pass cleanly (`cargo test --all-targets`).
-- **AgentShield Security Scan**:
-  - Grade: **A (100/100)**, 0 vulnerabilities, 0 hardcoded secrets.
-- **Binary**:
-  - Standalone executable updated at `.\typing-tutor.exe` (5,456,384 bytes).
-
-## Testing Instructions for the User
-1. Launch `typing-tutor.exe`. The application opens maximized across the entire screen in the foreground.
-2. Select any lesson from Lesson 1 to Lesson 19 (e.g. Lesson 1, Lesson 2, Lesson 5, Lesson 10).
-3. Notice that the standard drill text is concise (~200 characters), taking ~1.5 minutes to complete.
-4. Complete the lesson with $\ge 95\%$ accuracy.
-5. In both the summary modal and the bottom completion bar, the gold action `[🎯 خوض التمرين المكثف]` appears.
-6. Clicking it launches the full ~700-character drill with the badge `(تمرين مكثف 🎯)`.
+- **JS Unit Tests**: 281/281 passed across all test suites in `tests/js/*.test.js`.
+- **Rust Backend**: 32/32 test suites passed cleanly (`cargo test --all-targets`).
+- **AgentShield Security Scan**: Grade **A (100/100)**, 0 vulnerabilities, 0 hardcoded secrets.
+- **Executable**: Release binary compiled and updated at `.\typing-tutor.exe` (5,495,808 bytes).
