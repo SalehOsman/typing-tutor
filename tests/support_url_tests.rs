@@ -64,3 +64,24 @@ fn test_window_rs_contains_wry_navigation_handlers() {
         "window.rs must deny popup webview creation via NewWindowResponse::Deny"
     );
 }
+
+#[cfg(target_os = "windows")]
+#[test]
+fn test_single_instance_guard_behavior() {
+    use typing_tutor::ui::window::SingleInstanceGuard;
+
+    let mutex_name = "Local\\TypingTutorUnitTestMutex";
+    let guard1 = SingleInstanceGuard::try_acquire(mutex_name);
+    assert!(guard1.is_some(), "First acquisition must succeed");
+
+    // Second acquisition of same mutex must return None
+    let guard2 = SingleInstanceGuard::try_acquire(mutex_name);
+    assert!(guard2.is_none(), "Concurrent acquisition of same mutex must return None");
+
+    // Dropping first guard releases mutex
+    drop(guard1);
+
+    // After release, acquisition succeeds again
+    let guard3 = SingleInstanceGuard::try_acquire(mutex_name);
+    assert!(guard3.is_some(), "Acquisition after drop must succeed");
+}

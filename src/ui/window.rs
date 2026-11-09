@@ -113,6 +113,82 @@ pub fn open_external_url(url: &str) -> Result<(), String> {
     }
 }
 
+#[cfg(target_os = "windows")]
+pub struct SingleInstanceGuard {
+    handle: isize,
+}
+
+#[cfg(target_os = "windows")]
+impl SingleInstanceGuard {
+    pub fn try_acquire(name: &str) -> Option<Self> {
+        use std::ffi::OsStr;
+        use std::os::windows::ffi::OsStrExt;
+
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn CreateMutexW(
+                lpMutexAttributes: *mut std::ffi::c_void,
+                bInitialOwner: i32,
+                lpName: *const u16,
+            ) -> isize;
+            fn GetLastError() -> u32;
+            fn CloseHandle(hObject: isize) -> i32;
+        }
+
+        let wide_name: Vec<u16> = OsStr::new(name).encode_wide().chain(Some(0)).collect();
+        let handle = unsafe { CreateMutexW(std::ptr::null_mut(), 1, wide_name.as_ptr()) };
+        if handle == 0 {
+            return None;
+        }
+        const ERROR_ALREADY_EXISTS: u32 = 183;
+        if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+            unsafe { CloseHandle(handle) };
+            return None;
+        }
+        Some(SingleInstanceGuard { handle })
+    }
+}
+
+#[cfg(target_os = "windows")]
+impl Drop for SingleInstanceGuard {
+    fn drop(&mut self) {
+        if self.handle != 0 {
+            #[link(name = "kernel32")]
+            unsafe extern "system" {
+                fn ReleaseMutex(hMutex: isize) -> i32;
+                fn CloseHandle(hObject: isize) -> i32;
+            }
+            unsafe {
+                ReleaseMutex(self.handle);
+                CloseHandle(self.handle);
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+pub fn focus_existing_window(title: &str) {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn FindWindowW(lpClassName: *const u16, lpWindowName: *const u16) -> isize;
+        fn SetForegroundWindow(hWnd: isize) -> i32;
+        fn ShowWindow(hWnd: isize, nCmdShow: i32) -> i32;
+    }
+
+    let wide_title: Vec<u16> = OsStr::new(title).encode_wide().chain(Some(0)).collect();
+    let hwnd = unsafe { FindWindowW(std::ptr::null(), wide_title.as_ptr()) };
+    if hwnd != 0 {
+        const SW_RESTORE: i32 = 9;
+        unsafe {
+            ShowWindow(hwnd, SW_RESTORE);
+            SetForegroundWindow(hwnd);
+        }
+    }
+}
+
 pub fn get_mime_type(file_name: &str) -> &'static str {
     let lower = file_name.to_lowercase();
     if lower.ends_with(".html") {
@@ -537,6 +613,20 @@ fn get_appdata_paths() -> (PathBuf, PathBuf, PathBuf, bool) {
 
 pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
     let force_browser_mode = env::args().any(|arg| arg == "--browser" || arg == "--web");
+
+    #[cfg(target_os = "windows")]
+    let _single_instance = if !force_browser_mode {
+        match SingleInstanceGuard::try_acquire("Local\\ArabicTypingTutorAppMutex") {
+            Some(guard) => Some(guard),
+            None => {
+                focus_existing_window("Typing Tutor");
+                return Ok(());
+            }
+        }
+    } else {
+        None
+    };
+
     let (dictations_dir, profiles_path, webview2_dir, initial_allow_save) = get_appdata_paths();
 
     let dictation_store = match DictationStore::open(&dictations_dir) {
