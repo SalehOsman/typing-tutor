@@ -2033,17 +2033,29 @@ function getCurriculumStages(lang) {
   });
 }
 
+function resolveCurriculumTestTitle(testId, isTrainingEn, uiLang) {
+  const isUiEn = (uiLang === 'en');
+  const key = `test.${testId}.title`;
+  const translated = (typeof t === 'function') ? t(key) : '';
+  if (translated && translated !== key && !translated.startsWith('test.')) {
+    return translated;
+  }
+  if (testId === 'ar-beginner-test') {
+    return isUiEn ? "Beginner Level Test (Arabic)" : "اختبار المستوى المبتدئ";
+  }
+  if (testId === 'en-beginner-test') {
+    return isUiEn ? "Beginner Level Test (English)" : "اختبار المستوى المبتدئ (إنجليزي)";
+  }
+  return isUiEn ? "Speed Test" : "اختبار السرعة";
+}
+
 function getCurriculumTests(lang) {
   const isTrainingEn = (lang === 'english');
   const testId = `${isTrainingEn ? 'en' : 'ar'}-beginner-test`;
-  const titleKey = `test.${testId}.title`;
-  const val = t(titleKey);
   const isUiEn = (typeof currentUiLanguage !== 'undefined' && currentUiLanguage === 'en');
-  const beginnerTitle = (val && val !== titleKey && !val.startsWith('test.'))
-    ? val
-    : ((isTrainingEn || isUiEn) ? "Beginner Level Test" : "اختبار المستوى المبتدئ");
-  const interTitle = isTrainingEn ? "Intermediate Speed Drill" : "اختبار السرعة المتوسط";
-  const advTitle = isTrainingEn ? "Advanced Fluency Assessment" : "اختبار الطلاقة المتقدم";
+  const beginnerTitle = resolveCurriculumTestTitle(testId, isTrainingEn, currentUiLanguage);
+  const interTitle = isUiEn ? "Intermediate Speed Drill" : "اختبار السرعة المتوسط";
+  const advTitle = isUiEn ? "Advanced Fluency Assessment" : "اختبار الطلاقة المتقدم";
   return [
     { id: 1, testKey: testId, title: beginnerTitle },
     { id: 2, testKey: `${isTrainingEn ? 'en' : 'ar'}-intermed-test`, title: interTitle },
@@ -4535,10 +4547,7 @@ function loadTest(num) {
 
   let text = testData ? testData.text : '';
   const testId = `${isAr ? 'ar' : 'en'}-beginner-test`;
-  let title = t(`test.${testId}.title`);
-  if (!title || title.startsWith('test.')) {
-    title = isAr ? `اختبار المستوى المبتدئ` : `Beginner Level Test`;
-  }
+  let title = resolveCurriculumTestTitle(testId, !isAr, currentUiLanguage);
 
   if (!text) {
     text = isAr
