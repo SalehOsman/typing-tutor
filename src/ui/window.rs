@@ -616,7 +616,7 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
 
     #[cfg(target_os = "windows")]
     let _single_instance = if !force_browser_mode {
-        match SingleInstanceGuard::try_acquire("Local\\ArabicTypingTutorAppMutex") {
+        match SingleInstanceGuard::try_acquire("Local\\TypingTutorAppMutex") {
             Some(guard) => Some(guard),
             None => {
                 focus_existing_window("Typing Tutor");
