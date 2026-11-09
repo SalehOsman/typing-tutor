@@ -42,6 +42,7 @@
   --accent-color: #ffaa00;
   --bg-color: #f3f3f3;
   --card-bg: rgba(255, 255, 255, 0.85);
+  --table-header-bg: #ffffff;
   --card-border: rgba(0, 0, 0, 0.08);
   --text-main: #1f1f1f;
   --text-secondary: #5c5c5c;
@@ -2019,18 +2020,21 @@ html[dir="ltr"] #btn-modal-next svg {
 
 .fluent-table th,
 .history-table th {
-  background: rgba(0, 120, 212, 0.08);
+  background: var(--table-header-bg);
   color: var(--primary-color);
   padding: 6px 10px;
   font-weight: 700;
   border-bottom: 1px solid var(--card-border);
   position: sticky;
   top: 0;
+  z-index: 10;
+  box-shadow: 0 1px 0 var(--card-border);
+  background-clip: padding-box;
 }
 
 [data-theme="dark"] .fluent-table th,
 [data-theme="dark"] .history-table th {
-  background: rgba(43, 136, 216, 0.15);
+  background: var(--table-header-bg);
   color: #78a9ff;
 }
 
@@ -2064,6 +2068,7 @@ html[dir="ltr"] #btn-modal-next svg {
   --accent-color: #ffb92e;
   --bg-color: #1a1a1a;
   --card-bg: rgba(32, 32, 32, 0.9);
+  --table-header-bg: #242424;
   --card-border: rgba(255, 255, 255, 0.08);
   --text-main: #f0f0f0;
   --text-secondary: #a8a8a8;
@@ -3297,9 +3302,9 @@ html[dir="ltr"] #btn-modal-next svg {
   gap: 12px;
 }
 
-/* Print CSS: Print ONLY the certificate on A4 landscape */
+/* Print CSS: Print ONLY the certificate on A4 portrait */
 @page {
-  size: A4 landscape;
+  size: A4 portrait;
   margin: 0;
 }
 
@@ -3882,10 +3887,14 @@ html[dir="ltr"] #btn-modal-next svg {
 }
 
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
   html,
   body {
-    width: 297mm !important;
-    height: 210mm !important;
+    width: 210mm !important;
+    height: 297mm !important;
     background: #ffffff !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -3911,8 +3920,8 @@ html[dir="ltr"] #btn-modal-next svg {
     background: #ffffff !important;
     padding: 6mm !important;
     margin: 0 !important;
-    width: 297mm !important;
-    height: 210mm !important;
+    width: 210mm !important;
+    height: 297mm !important;
     box-sizing: border-box !important;
   }
   .certificate-modal-wrapper {

@@ -354,5 +354,13 @@
     "verification": "node --test tests/js/lesson_01_middle_fingers_pedagogy.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
     "evidence": "Authored tests/js/lesson_01_middle_fingers_pedagogy.test.js (4/4 passed). All 229 JS tests passed across all suites (node --test tests/js/*.test.js). All 29 Rust backend test suites passed (cargo test --all-targets). Real curriculum satisfies all 9 curriculum spec rules in curriculum_checker.test.js and static bundle parity in curriculum_bundle_parity.test.js. Titles refined to clean concise phrasing ('الدرس 1: إصبعا الوسطى — ن ي'). AgentShield Grade A (100/100). Standalone release binary built and verified in typing-tutor.exe."
+  },
+  {
+    "id": "FEAT-36",
+    "title": "Performance & Analytics Integration, Session Table Polish, and Truthful Portrait Stage-Based Certificate",
+    "description": "Consolidate trainee menu actions into a unified 'Performance & Analytics' item; replace semi-transparent table header backgrounds with 100% solid/opaque styling to eliminate scroll bleed-through; format session history timestamps to display local date and time (YYYY-MM-DD HH:MM); propagate curriculum lesson goals so beginner lessons are judged truthfully on accuracy (>= 95%); restructure Achievements Certificate to display high-level stage/unit summaries across the 7 curriculum units without individual lesson pills; update print styling to A4 portrait (210mm x 297mm) fitting the certificate on a single page.",
+    "verification": "node --test tests/js/performance_analytics_cert_polish.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "Verified all 236 JS tests passed in node --test tests/js/*.test.js; all 29 Rust backend test suites passed in cargo test --all-targets; AgentShield security audit Grade A 100/100; release binary built and verified at typing-tutor.exe (5,430,272 bytes)."
   }
 ]

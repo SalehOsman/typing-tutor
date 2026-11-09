@@ -883,3 +883,20 @@
   - `node --test tests/js/*.test.js`: 197/197 passing tests.
   - `AgentShield`: Grade A (100/100), 0 vulnerabilities.
   - `dist/TypingTutor-Setup.exe`: Compiled cleanly and verified.
+
+
+## Feature FEAT-36: Performance & Analytics Integration, Table Polish, Lesson 0 Repeat Fix, and Stage-Based Portrait Certificate
+- **Status**: Completed & Passing
+- **Key Deliverables**:
+  1. Consolidated trainee menu: replaced separate 'سجل الأداء' and 'التحليلات البيانية' with single unified 'سجل الأداء والتحليلات' triggering the analytics modal.
+  2. Solid table headers: defined `--table-header-bg` (#ffffff light, #242424 dark) with z-index: 10, completely preventing scrolling rows bleed-through behind sticky headers.
+  3. Formatted session timestamps: updated session history table to show local date and time `YYYY-MM-DD HH:MM` via `formatSessionDateTime`.
+  4. Truthful beginner pass criteria in curriculum: attached `goal` to curriculum stages, enabling beginner lessons to pass on accuracy >= 95%.
+  5. Falsy-zero safety in lesson repetition: eliminated `0 || 1` traps in `repeatCurrentLesson` and `updateExerciseHeader`, ensuring Lesson 0 repeats cleanly to Lesson 0 instead of coercing to Lesson 1.
+  6. Stage-based achievements certificate: restructured `openCertificateModal` for achievements to render `cert-ach-stages-table` summary across the 7 curriculum units, eliminating individual lesson pills.
+  7. A4 portrait printing: configured root `@page` and `@media print` to A4 portrait (`210mm x 297mm`), ensuring clean single-page printing.
+- **Verification Evidence**:
+  - `node --test tests/js/*.test.js`: 236/236 passing tests.
+  - `cargo test --all-targets`: 29/29 passing suites.
+  - `npx --yes ecc-agentshield scan --path .`: Grade A (100/100).
+  - `typing-tutor.exe`: Release binary compiled and updated (5,430,272 bytes).

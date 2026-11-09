@@ -328,7 +328,7 @@ function updateExerciseHeader() {
   const titleEl = document.getElementById('exercise-title');
   if (!titleEl) return;
   if (currentExerciseType === 'lesson') {
-    const num = currentLessonId || 1;
+    const num = (typeof currentLessonId === 'number') ? currentLessonId : 1;
     const stages = getCurriculumStages(currentLanguage);
     let catalogTitle = null;
     for (const stg of stages) {
@@ -1534,6 +1534,24 @@ function renderAnalyticsChart(profile) {
   wrapper.innerHTML = svgHtml;
 }
 
+function formatSessionDateTime(rawDate) {
+  if (!rawDate) return (currentUiLanguage === 'en') ? 'Today' : 'اليوم';
+  try {
+    const d = new Date(rawDate);
+    if (isNaN(d.getTime())) {
+      return String(rawDate).split('T')[0];
+    }
+    const yr = d.getFullYear();
+    const mo = String(d.getMonth() + 1).padStart(2, '0');
+    const da = String(d.getDate()).padStart(2, '0');
+    const hr = String(d.getHours()).padStart(2, '0');
+    const mi = String(d.getMinutes()).padStart(2, '0');
+    return `${yr}-${mo}-${da} ${hr}:${mi}`;
+  } catch (_) {
+    return String(rawDate).split('T')[0];
+  }
+}
+
 function renderSessionsTable(profile) {
   const table = document.getElementById('analytics-history-table');
   const tbody = table ? (table.querySelector('tbody') || document.getElementById('tbody-user-sessions')) : document.getElementById('tbody-user-sessions');
@@ -1553,7 +1571,7 @@ function renderSessionsTable(profile) {
     const secs = Math.round((h.duration_secs || 0) % 60);
     const timeStr = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
     const rawDate = h.date_iso || h.timestamp;
-    const dateStr = rawDate ? rawDate.split('T')[0] : ((currentUiLanguage === 'en') ? 'Today' : 'اليوم');
+    const dateStr = formatSessionDateTime(rawDate);
     let displayTitle = h.lesson_title;
     if (!displayTitle) {
       if (h.exercise_type && typeof h.exercise_type === 'object') {
@@ -1998,10 +2016,14 @@ function getCurriculumStages(lang) {
       const match = lessonId.match(/-(\d+)$/);
       const order = match ? parseInt(match[1], 10) : 0;
       const lessonTitle = t(`lesson.${lessonId}.title`) || (isTrainingEn ? `Lesson ${order}` : `الدرس ${order}`);
+      const lessonData = (curriculumCache[langKey] && curriculumCache[langKey].lessons && curriculumCache[langKey].lessons[order])
+        || (CURRICULUM_DATA_STATIC.lessons && CURRICULUM_DATA_STATIC.lessons[langKey] && CURRICULUM_DATA_STATIC.lessons[langKey][order]);
+      const goal = (lessonData && lessonData.goal) ? lessonData.goal : { accuracy: 95, wpm: null };
       return {
         id: order,
         lessonKey: lessonId,
-        title: lessonTitle
+        title: lessonTitle,
+        goal: (lessonData && lessonData.goal) ? lessonData.goal : { accuracy: 95, wpm: null }
       };
     });
     return {
@@ -2306,10 +2328,10 @@ function toggleLanguage() {
     startGameMode();
   } else if (currentExerciseType === 'weak-keys') {
     if (!startWeakKeysDrill(true)) {
-      loadLesson(currentLessonId || 1);
+      loadLesson(typeof currentLessonId === 'number' ? currentLessonId : 1);
     }
   } else {
-    loadLesson(currentLessonId || 1);
+    loadLesson(typeof currentLessonId === 'number' ? currentLessonId : 1);
   }
 }
 
@@ -3568,48 +3590,80 @@ function openCertificateModal(request, switcherOptions) {
     if (dateEl) dateEl.textContent = endDisp;
 
     if (rowsContainer) {
-      const stagesHtml = (cert.stages || []).map(s => {
+      const thStage = isEn ? 'Curriculum Stage / Unit' : 'المرحلة التعليمية';
+      const thLessons = isEn ? 'Passed' : 'الدروس المجتازة';
+      const thStatus = isEn ? 'Status' : 'الحالة';
+      const thSpeed = isEn ? 'Avg Speed' : 'متوسط السرعة';
+      const thAcc = isEn ? 'Best Accuracy' : 'أعلى دقة';
+
+      const stagesRows = (cert.stages || []).map(s => {
+        const badgeClass = s.completed ? 'cert-status-badge is-completed' : 'cert-status-badge is-progress';
         const badgeText = s.completed
           ? (isEn ? `✔ Completed (${formatCertDateDisplay(s.completedDate)})` : `✔ مكتملة (${formatCertDateDisplay(s.completedDate)})`)
           : s.statusText;
-        const lessonsListHtml = (s.lessons && s.lessons.length > 0)
-          ? `<div class="cert-stage-lessons-list">` + s.lessons.map(l => {
-              const best = l.best || { net_wpm: 0, accuracy: 0, date_iso: l.firstPassDate };
-              const d = formatCertDateDisplay(best.date_iso || l.firstPassDate);
-              return `<span class="cert-lesson-pill">${escapeCertHtml(l.title)}: ${Math.round(best.net_wpm)} ${wpmUnit} (${Math.round(best.accuracy * 10) / 10}%) — ${escapeCertHtml(d)}</span>`;
-            }).join('') + `</div>`
-          : '';
+        const speedText = s.avgNetWpm ? `${s.avgNetWpm} ${wpmUnit}` : '—';
+        const accText = s.maxAccuracy ? `${s.maxAccuracy}%` : '—';
+
         return `
-          <div class="cert-ach-stage-block ${s.completed ? 'is-completed' : 'is-unfinished'}">
-            <div class="cert-ach-stage-header">
-              <strong>${escapeCertHtml(s.title)}</strong>
-              <span class="cert-ach-stage-status">${escapeCertHtml(badgeText)}</span>
-            </div>
-            ${lessonsListHtml}
-          </div>
+          <tr>
+            <td style="font-weight:700;">${escapeCertHtml(s.title)}</td>
+            <td style="text-align:center;">${s.passed} / ${s.total}</td>
+            <td style="text-align:center;"><span class="${badgeClass}">${escapeCertHtml(badgeText)}</span></td>
+            <td style="text-align:center; font-weight:600;">${speedText}</td>
+            <td style="text-align:center; font-weight:600;">${accText}</td>
+          </tr>
         `;
       }).join('');
 
-      let testsHtml = '';
+      let testsSection = '';
       if (cert.tests && cert.tests.length > 0) {
-        const testsHeader = isEn ? 'Passed Speed Tests' : 'اختبارات السرعة المجتازة';
-        const testPills = cert.tests.map(t => {
+        const thTest = isEn ? 'Speed Test' : 'اختبار السرعة';
+        const thTestSpeed = isEn ? 'Speed' : 'السرعة';
+        const thTestAcc = isEn ? 'Accuracy' : 'الدقة';
+        const thTestDate = isEn ? 'Date' : 'التاريخ';
+        const testRows = cert.tests.map(t => {
           const best = t.best || { net_wpm: 0, accuracy: 0, date_iso: t.firstPassDate };
           const d = formatCertDateDisplay(best.date_iso || t.firstPassDate);
-          return `<span class="cert-lesson-pill">${escapeCertHtml(t.title)}: ${Math.round(best.net_wpm)} ${wpmUnit} (${Math.round(best.accuracy * 10) / 10}%) — ${escapeCertHtml(d)}</span>`;
+          return `
+            <tr>
+              <td style="font-weight:700;">✔ ${escapeCertHtml(t.title)}</td>
+              <td style="text-align:center; font-weight:600;">${Math.round(best.net_wpm)} ${wpmUnit}</td>
+              <td style="text-align:center; font-weight:600;">${Math.round(best.accuracy * 10) / 10}%</td>
+              <td style="text-align:center;">${escapeCertHtml(d)}</td>
+            </tr>
+          `;
         }).join('');
-        testsHtml = `
-          <div class="cert-ach-stage-block is-completed">
-            <div class="cert-ach-stage-header">
-              <strong>${testsHeader}</strong>
-              <span class="cert-ach-stage-status">✔ ${cert.tests.length}</span>
-            </div>
-            <div class="cert-stage-lessons-list">${testPills}</div>
-          </div>
+        testsSection = `
+          <h4 style="margin: 12px 0 6px; font-size: 13px; color: var(--primary-color);">${isEn ? 'Passed Speed Tests' : 'اختبارات السرعة المجتازة'}</h4>
+          <table class="cert-table cert-ach-tests-table">
+            <thead>
+              <tr>
+                <th>${thTest}</th>
+                <th>${thTestSpeed}</th>
+                <th>${thTestAcc}</th>
+                <th>${thTestDate}</th>
+              </tr>
+            </thead>
+            <tbody>${testRows}</tbody>
+          </table>
         `;
       }
 
-      rowsContainer.innerHTML = `<div class="cert-achievements-grid">${stagesHtml}${testsHtml}</div>`;
+      rowsContainer.innerHTML = `
+        <table class="cert-table cert-ach-stages-table">
+          <thead>
+            <tr>
+              <th>${thStage}</th>
+              <th>${thLessons}</th>
+              <th>${thStatus}</th>
+              <th>${thSpeed}</th>
+              <th>${thAcc}</th>
+            </tr>
+          </thead>
+          <tbody>${stagesRows}</tbody>
+        </table>
+        ${testsSection}
+      `;
     }
   }
 
@@ -4405,7 +4459,7 @@ function repeatCurrentLesson() {
         currentLessonId,
         currentArticleId
       })
-    : { kind: currentExerciseType || 'lesson', id: currentLessonId || 1 };
+    : { kind: currentExerciseType || 'lesson', id: (typeof currentLessonId === 'number' ? currentLessonId : 1) };
 
   if (target.kind === 'dictation') {
     loadDictation(target.id);
@@ -4432,7 +4486,7 @@ function repeatCurrentLesson() {
     startWeakKeysDrill();
     return;
   }
-  loadLesson(target.id || 1);
+  loadLesson(typeof target.id === 'number' ? target.id : 1);
 }
 
 function repeatLesson() {
@@ -5565,7 +5619,6 @@ function setupEventListeners() {
   });
   bindClick('btn-user-action-add', () => { closeAllDropdowns(); openAddUserModal(); });
   bindClick('btn-user-action-manage', () => { closeAllDropdowns(); openSettingsModal('trainees'); });
-  bindClick('btn-user-action-performance', () => { closeAllDropdowns(); openAnalyticsModal(); });
   bindClick('btn-user-action-analytics', () => { closeAllDropdowns(); openAnalyticsModal(); });
 
   // Nav tabs & drills

@@ -394,14 +394,14 @@ test('test_print_css_modal_overlay_isolation: verifies @media print hides all .m
   );
 });
 
-test('test_print_css_page_landscape_setup: verifies @page specifies landscape orientation', () => {
+test('test_print_css_page_portrait_setup: verifies @page specifies portrait orientation', () => {
   const cssPath = path.resolve(__dirname, '../../assets/ui/style.css');
   const css = fs.readFileSync(cssPath, 'utf8');
 
   assert.match(
     css,
-    /@page\s*\{[^}]*size:\s*A4\s+landscape/i,
-    'style.css must define @page { size: A4 landscape; }'
+    /@page\s*\{[^}]*size:\s*A4\s+portrait/i,
+    'style.css must define @page { size: A4 portrait; }'
   );
 });
 

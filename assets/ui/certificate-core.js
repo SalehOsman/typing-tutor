@@ -584,6 +584,15 @@ function certificateFor(achievements, request, catalog, options) {
         })
         .filter(Boolean);
 
+      let sumWpm = 0;
+      let maxAcc = 0;
+      stagePassedLessons.forEach(l => {
+        sumWpm += (l.netWpm || 0);
+        if (l.accuracy > maxAcc) maxAcc = l.accuracy;
+      });
+      const avgNetWpm = stagePassedLessons.length > 0 ? Math.round(sumWpm / stagePassedLessons.length) : null;
+      const maxAccuracy = stagePassedLessons.length > 0 ? Math.round(maxAcc * 10) / 10 : null;
+
       const statusText = s.completed
         ? (isEn ? `✔ Completed (${s.completedDate})` : `✔ مكتملة (${s.completedDate})`)
         : (isEn ? `Passed ${s.passed} of ${s.total} lessons` : `اجتاز ${s.passed} من ${s.total} دروس`);
@@ -596,6 +605,8 @@ function certificateFor(achievements, request, catalog, options) {
         completed: s.completed,
         completedDate: s.completedDate,
         statusText,
+        avgNetWpm,
+        maxAccuracy,
         lessons: stagePassedLessons
       };
     });
