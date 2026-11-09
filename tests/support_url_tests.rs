@@ -3,7 +3,27 @@
 
 use std::fs;
 use std::path::Path;
-use typing_tutor::ui::window::open_external_url;
+use typing_tutor::ui::window::{is_local_app_url, open_external_url};
+
+#[test]
+fn test_is_local_app_url_classification() {
+    // Windows WebView2 virtual host mappings for custom protocol "app"
+    assert!(is_local_app_url("http://app.localhost/index.html"));
+    assert!(is_local_app_url("https://app.localhost/index.html"));
+    assert!(is_local_app_url("app://localhost/index.html"));
+    assert!(is_local_app_url("http://localhost:3000/"));
+    assert!(is_local_app_url("http://127.0.0.1:8080/"));
+    assert!(is_local_app_url("data:text/html,<html></html>"));
+
+    // External URLs must NOT be classified as local
+    assert!(!is_local_app_url("https://ko-fi.com/salehosman"));
+    assert!(!is_local_app_url("http://example.com/"));
+
+    // open_external_url rejects local app URLs to prevent launching default browser on startup
+    assert!(open_external_url("http://app.localhost/index.html").is_err());
+    assert!(open_external_url("https://app.localhost/index.html").is_err());
+    assert!(open_external_url("app://localhost/index.html").is_err());
+}
 
 #[test]
 fn test_open_external_url_protocol_validation() {

@@ -32,11 +32,28 @@ pub struct ResolvedAsset {
     pub mime: &'static str,
 }
 
+/// Returns true if the given URL corresponds to local embedded application content
+/// (including custom protocol "app://" and WebView2 Windows virtual host mapping "http://app.localhost/").
+pub fn is_local_app_url(url: &str) -> bool {
+    let lower = url.trim().to_ascii_lowercase();
+    lower.starts_with("app://")
+        || lower.starts_with("http://app.localhost")
+        || lower.starts_with("https://app.localhost")
+        || lower.starts_with("http://localhost")
+        || lower.starts_with("https://localhost")
+        || lower.starts_with("http://127.0.0.1")
+        || lower.starts_with("https://127.0.0.1")
+        || lower.starts_with("data:")
+}
+
 /// Opens an external HTTP or HTTPS URL in the operating system's default browser.
 /// Strictly rejects non-http protocols (e.g. file:, powershell:, cmd:, calc:)
 /// and prevents command injection or protocol smuggling.
 pub fn open_external_url(url: &str) -> Result<(), String> {
     let trimmed = url.trim();
+    if is_local_app_url(trimmed) {
+        return Err("Local app URLs cannot be launched externally".into());
+    }
     if !trimmed.starts_with("https://") && !trimmed.starts_with("http://") {
         return Err("Invalid protocol: only http and https are permitted".into());
     }
@@ -688,13 +705,13 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
         .with_autoplay(true)
         .with_initialization_script(&init_script)
         .with_new_window_req_handler(|url, _features| {
-            if url.starts_with("https://") || url.starts_with("http://") {
+            if !is_local_app_url(&url) && (url.starts_with("https://") || url.starts_with("http://")) {
                 let _ = open_external_url(&url);
             }
             wry::NewWindowResponse::Deny
         })
         .with_navigation_handler(|url| {
-            if url.starts_with("app://") {
+            if is_local_app_url(&url) {
                 true
             } else {
                 if url.starts_with("https://") || url.starts_with("http://") {
