@@ -1,5 +1,23 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-39 Differentiated Completion Feedback & Pedagogical Passing Criteria Transparency (2026-11-09)
+- **Status**: Complete & Passing (on isolated branch `feature/FEAT-38` for user review).
+- **Evidence**:
+  - Differentiated lesson vs test passing criteria across 4 user touchpoints:
+    1. **Trainee Creation Modal (`modal-add-user`)**: Added clear contextual hint under `#input-target-wpm` explaining that target speed is a personal goal tested in official speed tests, while lessons require $\ge 95\%$ accuracy to cement muscle memory without speed pressure.
+    2. **Golden Rule 2 in Intro Guide (`modal-intro-guide`)**: Explicitly documented that accuracy $\ge 95\%$ is the prerequisite for completing lessons and progressing through the curriculum.
+    3. **Summary Modal Status Banner (`modal-summary`)**: Added dynamic `#summary-status-banner` above results grid:
+       - On Pass ($\ge 95\%$): Displays green celebratory banner with checkmark (`summary.status_lesson_passed` or `summary.status_test_passed`), promotes `btn-modal-next` to primary button, focuses it, and assigns `Enter` shortcut.
+       - On Retry ($< 95\%$): Displays distinct high-contrast amber/orange retry banner (`summary.status_lesson_retry`), demotes `btn-modal-next` to outline, promotes `btn-modal-repeat` to primary button, auto-focuses it, and safely redirects `Enter` shortcut to `repeatCurrentLesson()`.
+       - Safe decimal formatting: Displays `94.7%` instead of rounding up to `95%` to prevent trainee confusion on near-pass attempts.
+    4. **Completion Bar Status (`#completed-bar`)**: Updates text dynamically on retry with retry guidance.
+  - Implemented real-time dropdown & resume card invalidation in `saveSessionResult` and `setExerciseCompletedUi`, ensuring dropdown checkmarks, stage counters, percentages, and next lesson indicators refresh immediately without restarting the app.
+  - Authored targeted TDD suite `tests/js/completion_feedback_criteria.test.js` (6/6 passing).
+  - All 247 JavaScript tests pass (`node --test tests/js/*.test.js`).
+  - All 29 Rust backend test suites pass (`cargo test --all-targets`).
+  - AgentShield Security Gate: Grade A (100/100), zero vulnerabilities, zero hardcoded secrets.
+  - Standalone release binary built and updated at `typing-tutor.exe` (5,448,192 bytes).
+
 ## FEAT-38 Floating 2-Row Curriculum Progress Card & Responsive Small-Screen Focus Mode (2026-11-09)
 - **Status**: Complete & Passing (on isolated branch `feature/FEAT-38` for user review).
 - **Evidence**:

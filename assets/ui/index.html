@@ -503,6 +503,7 @@
         <h3 id="modal-summary-title" data-i18n="summary.title">ملخص أداء المتدرب</h3>
       </div>
       <div class="modal-body">
+        <div class="summary-status-banner" id="summary-status-banner" role="status" aria-live="polite" style="display: none;"></div>
         <div class="modal-grid">
           <div class="modal-stat">
             <span class="lbl" data-i18n="stats.time_colon">الوقت الفعلي:</span>
@@ -604,7 +605,8 @@
         </div>
         <div class="form-group">
           <label for="input-target-wpm" data-i18n="users.target_wpm_label">الهدف المرجو (كلمة/دقيقة):</label>
-          <input type="number" id="input-target-wpm" value="30" min="15" max="150">
+          <input type="number" id="input-target-wpm" value="30" min="15" max="150" aria-describedby="hint-target-wpm">
+          <p class="form-hint" id="hint-target-wpm" data-i18n="users.target_wpm_hint">الهدف يُحدد معيار النجاح في اختبارات السرعة الرسمية، بينما تتطلب الدروس اليومية تحقيق دقة لا تقل عن 95% للاجتياز.</p>
         </div>
         <div class="form-error-msg" id="add-user-error" style="display: none;"></div>
       </div>
@@ -1270,7 +1272,7 @@
               <h4 data-i18n="intro_guide.rules_title">3. القواعد الذهبية الثلاث</h4>
               <ul class="intro-rules-list">
                 <li><strong class="rule-num">1</strong> <span data-i18n="intro_guide.rule_no_look">لا تنظر أبداً إلى لوحة المفاتيح؛ اعتمد على شاشة البرنامج ولوحة المفاتيح الإرشادية.</span></li>
-                <li><strong class="rule-num">2</strong> <span data-i18n="intro_guide.rule_accuracy">الدقة أولاً وقبل كل شيء؛ السرعة تأتي تلقائياً مع التدريب والتكرار المستمر.</span></li>
+                <li><strong class="rule-num">2</strong> <span data-i18n="intro_guide.rule_accuracy">الدقة أولاً وقبل كل شيء؛ تتطلب الدروس دقة ≥ 95% للاجتياز، بينما تُبنى سرعة الهدف تدريجياً للاختبارات.</span></li>
                 <li><strong class="rule-num">3</strong> <span data-i18n="intro_guide.rule_rhythm">حافظ على إيقاع نقر هادئ ومنتظم يشبه دقات الساعة دون تسرع أو توقف مفاجئ.</span></li>
               </ul>
             </div>

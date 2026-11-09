@@ -613,6 +613,12 @@ function initProfileStore() {
     }
   }
   renderUserHeader();
+  if (typeof populateLessonsDropdown === 'function') {
+    populateLessonsDropdown(currentLanguage);
+  }
+  if (typeof updateResumeCard === 'function') {
+    updateResumeCard();
+  }
 }
 
 function persistUserPreferences(prefs) {
@@ -2559,6 +2565,7 @@ function loadLesson(num) {
 }
 
 let isExerciseCompleted = false;
+let lastExercisePassed = true;
 
 function setExerciseCompletedUi(completed) {
   isExerciseCompleted = Boolean(completed);
@@ -2574,12 +2581,23 @@ function setExerciseCompletedUi(completed) {
   if (completedBar) {
     completedBar.style.display = isExerciseCompleted ? 'flex' : 'none';
   }
+  const lblCompletedMsg = document.getElementById('lbl-completed-bar-msg');
+  if (lblCompletedMsg) {
+    lblCompletedMsg.textContent = lastExercisePassed
+      ? (t('completed_bar.msg') || '🎉 تم إنهاء التمرين! ماذا تريد أن تفعل الآن؟ (Space للإعادة / Enter للدرس التالي):')
+      : (t('completed_bar.retry_msg') || '⚠️ انتهى التمرين دون اجتياز شرط الدقة (المطلوب ≥ 95%). اضغط Space أو Enter لإعادة التمرين:');
+  }
   const btnHeaderSummary = document.getElementById('btn-header-summary');
   if (btnHeaderSummary) {
     btnHeaderSummary.style.display = isExerciseCompleted ? 'inline-flex' : 'none';
   }
-  if (isExerciseCompleted && typeof updateResumeCard === 'function') {
-    updateResumeCard();
+  if (isExerciseCompleted) {
+    if (typeof populateLessonsDropdown === 'function') {
+      populateLessonsDropdown(currentLanguage);
+    }
+    if (typeof updateResumeCard === 'function') {
+      updateResumeCard();
+    }
   }
 }
 
@@ -3269,6 +3287,12 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
   });
 
   renderUserHeader();
+  if (typeof populateLessonsDropdown === 'function') {
+    populateLessonsDropdown(currentLanguage);
+  }
+  if (typeof updateResumeCard === 'function') {
+    updateResumeCard();
+  }
 }
 
 /* ==========================================================================
@@ -3281,10 +3305,14 @@ function showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy) {
   const timeStr = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   const displayNetWpm = formatWpmDisplay(netWpm);
   const displayGrossWpm = formatWpmDisplay(grossWpm);
-  const displayAccuracy = formatAccuracyDisplay(accuracy);
+
+  // Safe accuracy display prevents rounding e.g. 94.7% to 95% which confuses trainees upon failure
+  const safeAccuracyDisplay = (accuracy < 95.0 && accuracy >= 94.5)
+    ? (Math.floor(accuracy * 10) / 10).toFixed(1)
+    : formatAccuracyDisplay(accuracy);
 
   document.getElementById('summary-time').textContent = timeStr;
-  document.getElementById('summary-acc').textContent = `${displayAccuracy}%`;
+  document.getElementById('summary-acc').textContent = `${safeAccuracyDisplay}%`;
   document.getElementById('summary-net-wpm').textContent = `${displayNetWpm} ${t('stats.wpm_unit')}`;
   document.getElementById('summary-gross-wpm').textContent = `${displayGrossWpm} ${t('stats.wpm_unit')}`;
   document.getElementById('summary-correct').textContent = correctKeystrokes;
@@ -3309,12 +3337,92 @@ function showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy) {
   document.getElementById('summary-tip').textContent = tip;
 
   const btnCert = document.getElementById('btn-modal-certificate');
+  const btnNext = document.getElementById('btn-modal-next');
+  const btnRepeat = document.getElementById('btn-modal-repeat');
+  const statusBanner = document.getElementById('summary-status-banner');
+
   const profile = getActiveProfile();
   const targetWpm = (profile && profile.target_wpm) || 30;
-  const isLessonOrTest = (currentExerciseType === 'lesson' || currentExerciseType === 'test') && (typeof currentLessonId === "number" && currentLessonId >= 0);
+  const isLesson = (currentExerciseType === 'lesson');
+  const isTest = (currentExerciseType === 'test');
+  const isLessonOrTest = (isLesson || isTest) && (typeof currentLessonId === "number" && currentLessonId >= 0);
+
+  let currentGoal = null;
+  if (isLesson) {
+    currentGoal = { accuracy: 95, wpm: null };
+  } else if (isTest) {
+    currentGoal = { accuracy: 95, wpm: targetWpm };
+  }
+
   const passed = (window.CertificateCore && window.CertificateCore.isPassingSession)
-    ? window.CertificateCore.isPassingSession({ net_wpm: netWpm, accuracy: accuracy }, targetWpm)
-    : (netWpm >= targetWpm && accuracy >= 90);
+    ? window.CertificateCore.isPassingSession({ net_wpm: netWpm, accuracy: accuracy }, targetWpm, currentGoal)
+    : (netWpm >= targetWpm && accuracy >= 95);
+
+  lastExercisePassed = Boolean(passed);
+
+  if (statusBanner) {
+    if (!isLessonOrTest) {
+      statusBanner.style.display = 'none';
+      if (btnNext) {
+        btnNext.className = 'btn btn-primary';
+        const badge = btnNext.querySelector('.kbd-badge');
+        if (badge) badge.textContent = 'Enter ↵';
+      }
+      if (btnRepeat) {
+        btnRepeat.className = 'btn btn-secondary';
+        const badge = btnRepeat.querySelector('.kbd-badge');
+        if (badge) badge.textContent = 'Space ␣';
+      }
+    } else {
+      statusBanner.style.display = 'flex';
+      if (passed) {
+        statusBanner.className = 'summary-status-banner status-passed';
+        if (isTest) {
+          statusBanner.innerHTML = t('summary.status_test_passed', { wpm: `<bdi>${displayNetWpm}</bdi>`, acc: `<bdi>${safeAccuracyDisplay}</bdi>` }) ||
+            `🏆 مبروك! اجتزت الاختبار بنجاح: سرعة <bdi>${displayNetWpm} ك/د</bdi> ودقة <bdi>${safeAccuracyDisplay}%</bdi>.`;
+        } else {
+          statusBanner.innerHTML = t('summary.status_lesson_passed', { acc: `<bdi>${safeAccuracyDisplay}</bdi>` }) ||
+            `🎉 أحسنت! حققت دقة <bdi>${safeAccuracyDisplay}%</bdi> (المطلوب <bdi>≥ 95%</bdi>). انتقل للدرس التالي.`;
+        }
+        if (btnNext) {
+          btnNext.className = 'btn btn-primary';
+          const badge = btnNext.querySelector('.kbd-badge');
+          if (badge) badge.textContent = 'Enter ↵';
+          setTimeout(() => btnNext.focus(), 50);
+        }
+        if (btnRepeat) {
+          btnRepeat.className = 'btn btn-secondary';
+          const badge = btnRepeat.querySelector('.kbd-badge');
+          if (badge) badge.textContent = 'Space ␣';
+        }
+      } else {
+        statusBanner.className = 'summary-status-banner status-retry';
+        if (isTest) {
+          if (accuracy >= 95 && netWpm < targetWpm) {
+            statusBanner.innerHTML = t('summary.status_test_speed_retry', { acc: `<bdi>${safeAccuracyDisplay}</bdi>`, wpm: `<bdi>${displayNetWpm}</bdi>`, target: `<bdi>${targetWpm}</bdi>` }) ||
+              `⚡ دقتك ممتازة (<bdi>${safeAccuracyDisplay}%</bdi>)، لكن سرعتك (<bdi>${displayNetWpm} ك/د</bdi>) أقل من الهدف المطلوب (<bdi>${targetWpm} ك/د</bdi>). أعد الاختبار لتحقيق السرعة.`;
+          } else {
+            statusBanner.innerHTML = t('summary.status_test_retry', { target: `<bdi>${targetWpm}</bdi>` }) ||
+              `🎯 لم يتحقق شرط الاختبار (دقة <bdi>≥ 95%</bdi> وسرعة <bdi>≥ ${targetWpm} ك/د</bdi>). كرر التمرين لرفع الأداء.`;
+          }
+        } else {
+          statusBanner.innerHTML = t('summary.status_lesson_retry', { acc: `<bdi>${safeAccuracyDisplay}</bdi>` }) ||
+            `🎯 دقة المحاولة <bdi>${safeAccuracyDisplay}%</bdi>. يلزم تحقيق <bdi>95%</bdi> على الأقل لاجتياز الدرس. أعد المحاولة لتثبيت الحركات.`;
+        }
+        if (btnRepeat) {
+          btnRepeat.className = 'btn btn-primary';
+          const badge = btnRepeat.querySelector('.kbd-badge');
+          if (badge) badge.textContent = 'Space ␣ / Enter ↵';
+          setTimeout(() => btnRepeat.focus(), 50);
+        }
+        if (btnNext) {
+          btnNext.className = 'btn btn-outline';
+          const badge = btnNext.querySelector('.kbd-badge');
+          if (badge) badge.textContent = '';
+        }
+      }
+    }
+  }
 
   summaryCertificateContext = null;
   if (isLessonOrTest && passed && window.CertificateCore) {
@@ -3338,7 +3446,7 @@ function showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy) {
         ? '🏆 Issue Achievement Certificate'
         : '🏆 إصدار شهادة الإنجاز';
     }
-    if (summaryCertificateContext && summaryCertificateContext.defaultRequest) {
+    if (passed && summaryCertificateContext && summaryCertificateContext.defaultRequest) {
       btnCert.style.display = 'inline-flex';
     } else {
       btnCert.style.display = 'none';
@@ -5206,7 +5314,11 @@ function setupKeyboardListener() {
     if (modalSummary && modalSummary.style.display !== 'none') {
       if (e.key === 'Enter') {
         e.preventDefault();
-        goToNextLesson();
+        if (lastExercisePassed) {
+          goToNextLesson();
+        } else {
+          repeatCurrentLesson();
+        }
         return;
       } else if (e.key === ' ' || e.code === 'Space') {
         e.preventDefault();
@@ -5296,7 +5408,11 @@ function setupKeyboardListener() {
     if (isExerciseCompleted) {
       if (e.key === 'Enter') {
         e.preventDefault();
-        goToNextLesson();
+        if (lastExercisePassed) {
+          goToNextLesson();
+        } else {
+          repeatCurrentLesson();
+        }
         return;
       } else if (e.key === ' ' || e.code === 'Space') {
         e.preventDefault();

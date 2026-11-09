@@ -330,6 +330,7 @@
   "users.stats_none": "—",
   "users.switch_trainee_label": "Registered Trainees",
   "users.target_wpm_label": "Target Speed (WPM):",
+  "users.target_wpm_hint": "Target speed defines passing in official tests, whereas daily lessons require achieving at least <bdi>95%</bdi> accuracy to pass.",
   "weak_keys.no_mistakes": "No mistakes recorded yet in {lang} for this trainee! Practice some lessons first and the system will automatically analyze your weak keys.",
   "lesson.ar-beginner-00.title": "Introductory Lesson: Index Anchors (Baa & Taa)",
   "lesson.ar-beginner-00.summary": "Introduction to keyboard layout, proper posture, and index finger anchor keys.",
@@ -602,6 +603,12 @@
   "intro_guide.placement_desc": "Rest fingers gently on the home row. Feel the small tactile bumps on F and J with your index fingers to position hands without looking.",
   "intro_guide.rules_title": "3. The Three Golden Rules",
   "intro_guide.rule_no_look": "Never look down at the physical keyboard; trust your muscle memory and screen guide.",
-  "intro_guide.rule_accuracy": "Accuracy comes first; speed is a natural byproduct of consistent muscle memory.",
-  "intro_guide.rule_rhythm": "Maintain a steady, relaxed keystroke rhythm like a ticking metronome."
+  "intro_guide.rule_accuracy": "Accuracy comes first; lessons require <bdi>≥ 95%</bdi> accuracy to pass, while target speed is mastered for tests.",
+  "intro_guide.rule_rhythm": "Maintain a steady, relaxed keystroke rhythm like a ticking metronome.",
+  "summary.status_lesson_passed": "🎉 Great job! You achieved <bdi>{acc}%</bdi> accuracy (required <bdi>≥ 95%</bdi>). Proceed to next lesson.",
+  "summary.status_lesson_retry": "🎯 Attempt accuracy: <bdi>{acc}%</bdi>. At least <bdi>95%</bdi> is required to pass. Retry to build muscle memory.",
+  "summary.status_test_passed": "🏆 Congratulations! Test passed: speed <bdi>{wpm} WPM</bdi> and accuracy <bdi>{acc}%</bdi>.",
+  "summary.status_test_speed_retry": "⚡ Excellent accuracy (<bdi>{acc}%</bdi>), but speed (<bdi>{wpm} WPM</bdi>) is below target (<bdi>{target} WPM</bdi>). Retry to hit target speed.",
+  "summary.status_test_retry": "🎯 Test criteria not met (<bdi>≥ 95%</bdi> accuracy and <bdi>≥ {target} WPM</bdi>). Retry to boost performance.",
+  "completed_bar.retry_msg": "⚠️ Exercise finished below passing accuracy (≥ 95% required). Press Space or Enter to retry:"
 }

@@ -378,5 +378,13 @@
     "verification": "node --test tests/js/resume_card_2row_focus.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
     "evidence": "All 4 tests in tests/js/resume_card_2row_focus.test.js passed. All 241 tests in tests/js/*.test.js passed. All 29 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Release binary compiled cleanly (5,438,976 bytes)."
+  },
+  {
+    "id": "FEAT-39",
+    "title": "Differentiated Completion Feedback & Pedagogical Passing Criteria Transparency",
+    "description": "Differentiate lesson vs test passing criteria across 4 touchpoints: inform user in modal-add-user, dynamically set resume-card goal badge (>= 95% for lessons; >= 95% and speed >= targetWpm for tests), document Rule 1 in intro guide, and add status banner to summary modal and completion bar highlighting pass vs retry and swapping primary button focus to Repeat when accuracy < 95% (or speed < target in tests).",
+    "verification": "node --test tests/js/completion_feedback_criteria.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "All 6 tests in tests/js/completion_feedback_criteria.test.js passed. All 247 tests in tests/js/*.test.js passed. All 29 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Release binary compiled cleanly (5,448,192 bytes)."
   }
 ]

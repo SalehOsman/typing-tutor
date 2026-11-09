@@ -1662,6 +1662,44 @@ html[dir="ltr"] #btn-modal-next svg {
   font-family: inherit;
 }
 
+/* Summary Status Banner (Pass / Retry Feedback) */
+.summary-status-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  animation: fadeInResume 0.2s ease-out;
+}
+
+.summary-status-banner.status-passed {
+  background: rgba(16, 124, 65, 0.1);
+  border: 1px solid rgba(16, 124, 65, 0.35);
+  color: var(--correct-color, #107c41);
+}
+
+.summary-status-banner.status-retry {
+  background: rgba(216, 59, 1, 0.1);
+  border: 1px solid rgba(216, 59, 1, 0.35);
+  color: var(--error-color, #d83b01);
+}
+
+[data-theme="dark"] .summary-status-banner.status-passed {
+  background: rgba(16, 124, 65, 0.2);
+  border-color: rgba(52, 211, 153, 0.4);
+  color: #34d399;
+}
+
+[data-theme="dark"] .summary-status-banner.status-retry {
+  background: rgba(216, 59, 1, 0.2);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #f87171;
+}
+
 .summary-tip {
   font-size: 13px;
   color: var(--text-secondary);
@@ -1838,6 +1876,13 @@ html[dir="ltr"] #btn-modal-next svg {
   padding: 4px 8px;
   background: rgba(231, 76, 60, 0.1);
   border-radius: 4px;
+}
+
+.form-hint {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  margin-top: 3px;
 }
 
 /* Analytics Dashboard Styles */
