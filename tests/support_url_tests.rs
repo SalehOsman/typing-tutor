@@ -14,6 +14,9 @@ fn test_is_local_app_url_classification() {
     assert!(is_local_app_url("http://localhost:3000/"));
     assert!(is_local_app_url("http://127.0.0.1:8080/"));
     assert!(is_local_app_url("data:text/html,<html></html>"));
+    assert!(is_local_app_url("about:blank"));
+    assert!(is_local_app_url("blob:http://app.localhost/uuid"));
+    assert!(is_local_app_url(""));
 
     // External URLs must NOT be classified as local
     assert!(!is_local_app_url("https://ko-fi.com/salehosman"));

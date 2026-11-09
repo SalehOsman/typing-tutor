@@ -36,7 +36,9 @@ pub struct ResolvedAsset {
 /// (including custom protocol "app://" and WebView2 Windows virtual host mapping "http://app.localhost/").
 pub fn is_local_app_url(url: &str) -> bool {
     let lower = url.trim().to_ascii_lowercase();
-    lower.starts_with("app://")
+    lower.is_empty()
+        || lower.starts_with("app://")
+        || lower.starts_with("app:")
         || lower.starts_with("http://app.localhost")
         || lower.starts_with("https://app.localhost")
         || lower.starts_with("http://localhost")
@@ -44,6 +46,8 @@ pub fn is_local_app_url(url: &str) -> bool {
         || lower.starts_with("http://127.0.0.1")
         || lower.starts_with("https://127.0.0.1")
         || lower.starts_with("data:")
+        || lower.starts_with("about:")
+        || lower.starts_with("blob:")
 }
 
 /// Opens an external HTTP or HTTPS URL in the operating system's default browser.
@@ -713,11 +717,11 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
         .with_navigation_handler(|url| {
             if is_local_app_url(&url) {
                 true
-            } else {
-                if url.starts_with("https://") || url.starts_with("http://") {
-                    let _ = open_external_url(&url);
-                }
+            } else if url.starts_with("https://") || url.starts_with("http://") {
+                let _ = open_external_url(&url);
                 false
+            } else {
+                true
             }
         })
         .with_ipc_handler(move |req: wry::http::Request<String>| {
