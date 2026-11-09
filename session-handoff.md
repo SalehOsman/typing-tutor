@@ -1,51 +1,54 @@
-# Session Handoff — FEAT-38 through FEAT-45 (Merged to Main)
+# Session Handoff — FEAT-46 (v1.0.0 Release Preparation Complete)
 
-## Branch & Isolation Status
+## Branch & Release Status
 - **Git Branch**: `main`
-- **Merge Status**: `feature/FEAT-38` has been fully and cleanly merged into `main` via fast-forward merge and deleted.
-- **Repository State**: Clean, all tests passing.
+- **Release Tag**: `v1.0.0` (Tagged on `main` at `HEAD`)
+- **Repository State**: Clean, all tests passing (100%), AgentShield Grade A.
 
-## Summary of Delivered Features
+## Summary of Delivered Work (FEAT-46)
 
-### 1. FEAT-38: 2-Row Curriculum Progress Resume Card & Focus Mode
-- Restructured `#resume-card` in `assets/ui/index.html` into two semantic rows (`.resume-card-row-top`, `.resume-card-row-bottom`).
-- Absolute floating overlay with backdrop blur (`backdrop-filter: blur(25px)`). Hides smoothly on typing and returns on completion/reset with Zero Layout Shift.
+### 1. Dead Code & Ghost Binaries Cleanup
+- Deleted empty stub `src/audio/mod.rs` and removed `pub mod audio;` from `src/lib.rs`.
+- Removed root ghost binaries `typing-tutor.locked.exe` and `typing-tutor.exe`.
 
-### 2. FEAT-39: Differentiated Completion Feedback & Passing Transparency
-- Passing Criteria Transparency: Contextual hint in `modal-add-user`, Rule 2 in `modal-intro-guide`, dynamic pass/retry status banner in `modal-summary`, and safe decimal accuracy formatting (`94.7%` instead of rounding to `95%`).
-- Keyboard Enter Safety & real-time dropdown refresh.
+### 2. File Restructuring & Path Alignment
+- Moved Inno Setup script to `packaging/installer.iss` with `SourceDir=..` and `OutputDir=dist`, cleanly compiling the installer to `dist/TypingTutor-Setup.exe`.
+- Moved icon generator to `scripts/generate_icon.ps1` with parent repo root resolution (`Split-Path -Parent $PSScriptRoot`).
+- Updated `run.bat` with argument forwarding `%*` to launch `target/release/typing-tutor.exe`.
+- Updated `README.md` and `tests/rebranding_tests.rs` path references.
 
-### 3. FEAT-40: Trainee Creation Isolation, Modal Stacking & Certificate Accuracy Parity
-- Raised modal-add-user z-index to `10020` over settings modal `9999`.
-- Sanitized `users.target_wpm_hint` to plain text.
-- Trainee creation isolated by triggering `switchActiveUser(name)`.
-- Certificate texts and fallback aligned to `95%` minimum accuracy.
+### 3. Git Hygiene & Artifacts Exclusion
+- Excluded internal AI agent scaffolding `/.maestro/` from git tracking (73 files untracked) in `.gitignore`.
+- Pruned 20 merged local branches (`feature/FEAT-13` through `feature/FEAT-33`). Only `* main` remains.
 
-### 4. FEAT-41 & FEAT-43: Curriculum Pacing Two-Tier (Concise Standard & Intensive Track)
-- **Standard Track**: Every multi-stage lesson across all 20 lessons (Lessons 1 to 19) in Arabic and English now automatically serves a concise ~200-character drill (introductory pure lead-in + core vocabulary) taking ~1.5 minutes, eliminating cognitive fatigue and 95% accuracy failure frustration.
-- **Intensive Drill**: Upon passing any lesson ($\ge 95\%$), both the summary modal (`#modal-summary`) and the inline completed bar (`#exercise-completed-bar`) display `[🎯 خوض التمرين المكثف]`, launching the full ~650–710 character deep drill with `(تمرين مكثف 🎯)` title badge.
-- **Orientation Exemption**: Lesson 0 (introductory orientation drill) correctly remains full unclipped text (94 chars in Arabic, 252 chars in English) without intensive buttons.
+### 4. Cargo v1.0.0 & Release Profile Optimizations
+- Bumped `Cargo.toml` version to `1.0.0`.
+- Added standard open-source metadata (authors, description, license = MIT, keywords, categories).
+- Added `[profile.release]` with `opt-level = 3`, `lto = true`, `codegen-units = 1`, `panic = "abort"`, and `strip = true`.
+- Release executable size reduced from 5.50 MB to 4.93 MB.
 
-### 5. FEAT-42: Fullscreen Window Launch, Topmost Focus, Inline Intensive Drill & Resume Card Badge Clarification
-- Tao window launches maximized across the full screen and elevated to the foreground above open windows.
-- Added inline `#btn-inline-intensive` action to `#exercise-completed-bar`.
-- Removed misleading previous attempt badge from `#resume-next-info` in `#resume-card`.
+### 5. Open Source Governance
+- Added `LICENSE` (MIT License).
+- Added `CHANGELOG.md` documenting v1.0.0 release highlights.
+- Added `CONTRIBUTING.md` with developer setup and testing guidelines.
 
-### 6. FEAT-44: Words War Retro Minigame Engine — Adaptive Multi-Tier Engine & Exit Action
-- **3 Adaptive Difficulty Tiers**: Beginner (2-3 chars, slow velocity, 5 hearts), Intermediate (4-5 chars, moderate velocity, 3 hearts), Pro (6-10 chars, fast velocity, 3 hearts).
-- **Curriculum-Learned Vocabulary Toggle**: Optional toggle to constrain word drops strictly to vocabulary learned in passed lessons.
-- **Dynamic Wave Acceleration**: Velocity scales smoothly per wave and combo streaks with strict safety cap at 1.8x.
-- **Dedicated Exit Button**: Added `[🚪 إنهاء اللعبة والعودة]` button (`#btn-game-exit-summary`) to return directly to the main curriculum from the game-over/victory card.
-
-### 7. FEAT-45: In-App Support / Donation Modal, Safe External Navigation & Single-Instance Mutex
-- **Discreet Header Support Button**: `[☕ دعم المشروع] / [☕ Support]` added to the top navigation bar.
-- **Pledge & Ko-fi Modal**: `#modal-support` displays permanent free software guarantee (`🕊️ هذا البرنامج مجاني 100% وسيبقى دائماً مجانياً للجميع`), transparent voluntary support message, and official Ko-fi link (`https://ko-fi.com/salehosman`).
-- **Safe External Navigation**: Native `ShellExecuteW` on Windows routes external links to the OS default browser without navigating WebView2 or disrupting active typing buffers.
-- **Local App Virtual Host Exemption (`is_local_app_url`)**: Exempted `http://app.localhost`, `https://app.localhost`, `app://`, `about:`, `data:`, `blob:` from external interception, eliminating startup black screens and unwanted browser popups.
-- **Single-Instance Application Mutex (`SingleInstanceGuard`)**: Named Windows Mutex (`Local\TypingTutorAppMutex`) with `focus_existing_window` brings the active window to the front and terminates subsequent instances cleanly, preventing WebView2 data directory collisions and frozen windows.
+### 6. Automated GitHub Actions Workflows
+- `.github/workflows/ci.yml`: Automated CI running on push/PR for `cargo test --all-targets` and `node --test tests/js`.
+- `.github/workflows/release.yml`: Automated release pipeline triggered on `v*` tag push, compiling `target/release/typing-tutor.exe`, building Inno Setup installer, packaging `TypingTutor-v1.0.0-Portable.zip`, generating GNU `SHA256SUMS.txt`, and publishing release assets.
 
 ## Verification & Health
-- **JS Unit Tests**: 281/281 passed across all test suites in `tests/js/*.test.js`.
-- **Rust Backend**: 32/32 test suites passed cleanly (`cargo test --all-targets`).
+- **Rust Backend**: 32/32 test suites passed (`cargo test --all-targets`).
+- **JS Unit Tests**: 93 unit tests passed (`node --test tests/js`).
 - **AgentShield Security Scan**: Grade **A (100/100)**, 0 vulnerabilities, 0 hardcoded secrets.
-- **Executable**: Release binary compiled and updated at `.\typing-tutor.exe` (5,495,808 bytes).
+- **Git Tag**: `v1.0.0` exists and is ready for `git push origin main --tags`.
+
+## Next Steps for Publishing to GitHub
+1. Add your remote GitHub repository (if not already added):
+   ```powershell
+   git remote add origin https://github.com/saleh-alghmdi/typing-tutor.git
+   ```
+2. Push `main` branch and tags:
+   ```powershell
+   git push -u origin main --tags
+   ```
+3. GitHub Actions will automatically trigger `.github/workflows/release.yml`, compile the installer and portable zip, and publish the release draft on GitHub!

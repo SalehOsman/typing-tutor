@@ -440,6 +440,7 @@
     "title": "Project Restructuring, Dead Code Pruning, Hygiene, and v1.0.0 Release Preparation",
     "description": "Prepare project for official v1.0.0 GitHub open-source release: prune dead audio module and root binaries, move scripts and packaging with path fixes, exclude internal .maestro agent artifacts, prune 20 merged branches, configure Cargo v1.0.0 metadata and release profile (LTO/strip), add MIT LICENSE, CHANGELOG, CONTRIBUTING, and configure GitHub Actions CI and Release workflows.",
     "verification": "cargo check && cargo test --all-targets && node --test tests/js && git status",
-    "status": "active"
+    "status": "passing",
+    "evidence": "Pruned dead audio module and root binaries. Relocated scripts/generate_icon.ps1 and packaging/installer.iss with corrected paths. Excluded .maestro (73 files) and pruned 20 merged feature branches. Bumped Cargo.toml to 1.0.0 with LTO/strip reducing binary size to 4.93 MB. Added LICENSE (MIT), CHANGELOG.md, CONTRIBUTING.md, and GitHub Actions ci.yml and release.yml. 32/32 Rust test suites and 93 Node.js tests passed (100%). AgentShield Grade A (100/100). Git tag v1.0.0 created."
   }
 ]

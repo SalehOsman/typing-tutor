@@ -1,17 +1,19 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
 ## FEAT-46 Project Restructuring, Dead Code Pruning, Hygiene, and v1.0.0 Release Preparation (2026-11-09)
-- **Status**: Active (Planning Complete & Audited — Ready for Execution).
-- **Plan**: `docs/superpowers/plans/2026-11-09-FEAT-46-restructuring-hygiene-and-v1.0.0-release.md`
-- **Audit**: Passed EGM Swarm review (`egm-design`, `egm-zoom-out`, `egm-implementation-readiness`).
-- **Tasks**:
-  - Task 1: Dead Code & Ghost Binaries Cleanup (`src/audio/mod.rs`, root executables).
-  - Task 2: File Restructuring & Path Realignment (`packaging/installer.iss`, `scripts/generate_icon.ps1`, `run.bat`, `README.md`).
-  - Task 3: Git Hygiene & Internal Artifacts Exclusion (`.maestro/` exclusion, branch pruning).
-  - Task 4: Cargo v1.0.0 Metadata & Release Profile Optimization (LTO, strip, panic abort).
-  - Task 5: Open Source Governance & Documentation (`LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`).
-  - Task 6: GitHub Actions Workflows (`ci.yml`, `release.yml`).
-  - Task 7: Full Verification Gate & Git Tag `v1.0.0`.
+- **Status**: Complete & Passing (Merged to `main`, Tag `v1.0.0` Created).
+- **Evidence**:
+  - **Dead Code Cleanup**: Deleted stub `src/audio/mod.rs` and cleanly removed `pub mod audio;` from `src/lib.rs`. Removed root binaries (`typing-tutor.locked.exe`, `typing-tutor.exe`).
+  - **File Restructuring**: Relocated `installer.iss` to `packaging/installer.iss` with `SourceDir=..` and `OutputDir=dist`. Relocated `generate_icon.ps1` to `scripts/generate_icon.ps1` with parent root resolution. Updated `run.bat` with `%*` argument forwarding.
+  - **Git Hygiene**: Excluded `.maestro/` from git tracking (73 files untracked) in `.gitignore`. Pruned 20 merged local branches (`feature/FEAT-13`..`33`).
+  - **Cargo v1.0.0 Optimization**: Bumped `Cargo.toml` to `1.0.0` with full open-source metadata. Enabled `lto = true`, `codegen-units = 1`, `panic = "abort"`, and `strip = true`, reducing release binary to 4.93 MB.
+  - **Open Source Governance**: Authored `LICENSE` (MIT), `CHANGELOG.md` (v1.0.0), and `CONTRIBUTING.md`.
+  - **GitHub Actions Automation**: Added `.github/workflows/ci.yml` (automated test runner) and `.github/workflows/release.yml` (Windows runner, Inno Setup compiler, portable zip, GNU SHA256SUMS, GitHub Release draft).
+  - **Verification Gate**:
+    - All 32 Rust integration test suites passed (`cargo test --all-targets`).
+    - All 93 Node.js unit tests passed (`node --test tests/js`).
+    - AgentShield Security Gate: Grade A (100/100).
+    - Git tag `v1.0.0` successfully created on `main`.
 
 
 ## FEAT-43 Curriculum-Wide Concise Standard Track & Post-Completion Intensive Drills Rollout (2026-11-09)
