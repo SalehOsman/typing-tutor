@@ -5667,8 +5667,9 @@ function startWordsWarSimulation(tierName) {
   const currLessons = (curriculumCache && curriculumCache[langKey] && curriculumCache[langKey].lessons) || {};
 
   if (window.TypingCore && typeof window.TypingCore.resolveAdaptiveGameWordPool === 'function') {
+    const activeProf = (typeof getActiveProfile === 'function') ? getActiveProfile() : null;
     gameWordPool = window.TypingCore.resolveAdaptiveGameWordPool({
-      history: (profile && Array.isArray(profile.history)) ? profile.history : [],
+      history: (activeProf && Array.isArray(activeProf.history)) ? activeProf.history : [],
       curriculumLessons: currLessons,
       lang: langKey,
       tierName: activeGameTier,
@@ -5785,8 +5786,9 @@ function exitGameMode() {
 function handleGameInput(e) {
   if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault();
-    const typed = this.value.trim();
-    this.value = '';
+    const inputEl = e.target || this || document.getElementById('game-word-input');
+    const typed = (inputEl && typeof inputEl.value === 'string' ? inputEl.value : '').trim();
+    if (inputEl) inputEl.value = '';
     if (!typed) return;
 
     const isEn = (currentLanguage === 'english');
@@ -5911,7 +5913,8 @@ function endWordsWarGame(isVictory = false) {
   const inputBar = document.querySelector('.game-input-bar');
   if (inputBar) inputBar.style.display = 'none';
 
-  const userKey = (activeUsername || 'default') + '_' + activeGameTier;
+  const activeUser = (typeof profileStore !== 'undefined' && profileStore && profileStore.active_user) || 'default';
+  const userKey = activeUser + '_' + activeGameTier;
   let highScore = 0;
   try {
     const saved = localStorage.getItem('words_war_highscore_' + userKey);

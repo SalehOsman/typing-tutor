@@ -114,3 +114,99 @@ test('test_index_html_contains_game_lobby_and_summary_card', () => {
   assert.ok(html.includes('id="game-tier-badge"'), 'index.html HUD must contain #game-tier-badge');
   assert.ok(html.includes('id="game-combo-badge"'), 'index.html HUD must contain #game-combo-badge');
 });
+
+test('words war lifecycle simulation and variable safety', () => {
+  const coreCode = fs.readFileSync('assets/ui/typing-core.js', 'utf8');
+  const appCode = fs.readFileSync('assets/ui/app.js', 'utf8');
+
+  // Verify that bare undeclared "profile" is not used in startWordsWarSimulation
+  const startIdx = appCode.indexOf('function startWordsWarSimulation');
+  const endIdx = appCode.indexOf('function updateGameHud', startIdx);
+  const fnSlice = appCode.slice(startIdx, endIdx);
+
+  assert.strictEqual(
+    fnSlice.includes('history: (profile &&'),
+    false,
+    'startWordsWarSimulation must not reference undeclared profile directly'
+  );
+
+  // Verify that bare undeclared "activeUsername" is not used in endWordsWarGame
+  const endFnIdx = appCode.indexOf('function endWordsWarGame');
+  const endFnEndIdx = appCode.indexOf('function exitGameMode', endFnIdx);
+  const endFnSlice = appCode.slice(endFnIdx, endFnEndIdx);
+
+  assert.strictEqual(
+    endFnSlice.includes('activeUsername'),
+    false,
+    'endWordsWarGame must not reference undeclared activeUsername directly'
+  );
+
+  // Sandbox runtime execution test
+  const vm = require('node:vm');
+  const sandbox = {
+    TypingCore: null,
+    window: {
+      addEventListener() {}
+    },
+    document: {
+      getElementById(id) {
+        return {
+          style: {},
+          classList: { add() {}, remove() {}, contains() { return false; } },
+          appendChild() {},
+          removeChild() {},
+          checked: true,
+          value: '',
+          focus() {},
+          innerHTML: '',
+          clientWidth: 800,
+          clientHeight: 550,
+          textContent: ''
+        };
+      },
+      querySelector() {
+        return { style: {} };
+      },
+      querySelectorAll() {
+        return [];
+      },
+      createElement() {
+        return {
+          style: {},
+          classList: { add() {}, remove() {} },
+          appendChild() {},
+          setAttribute() {}
+        };
+      }
+    },
+    currentLanguage: 'arabic',
+    curriculumCache: { arabic: { lessons: {} }, english: { lessons: {} } },
+    getActiveProfile: () => ({ name: 'المتدرب', history: [] }),
+    profileStore: { active_user: 'المتدرب' },
+    t: (k) => k,
+    getGameTierLabel: () => 'مبتدئ',
+    playKeySound: () => {},
+    playSound: () => {},
+    addEventListener() {},
+    setTimeout: (fn) => fn(),
+    setInterval: () => 123,
+    clearInterval: () => {}
+  };
+  sandbox.window = sandbox;
+
+  vm.createContext(sandbox);
+  vm.runInContext(coreCode, sandbox);
+
+  const wwStart = appCode.indexOf('function isWordsWarActive()');
+  const wwEnd = appCode.indexOf('function setupEventListeners');
+  const wwCode = appCode.slice(wwStart, wwEnd);
+  vm.runInContext(wwCode, sandbox);
+
+  assert.doesNotThrow(() => {
+    sandbox.startWordsWarSimulation('beginner');
+  }, 'startWordsWarSimulation must run without reference errors');
+
+  assert.doesNotThrow(() => {
+    sandbox.endWordsWarGame(false);
+  }, 'endWordsWarGame must run without reference errors');
+});
