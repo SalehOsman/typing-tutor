@@ -203,6 +203,8 @@
   "header.result": "Result",
   "header.result_title": "View result and certificate",
   "header.settings": "Settings & Content Management",
+  "header.support_btn": "Support",
+  "header.support_title": "Support the Project ☕",
   "header.toggle_sound": "Mute / Unmute Sound",
   "header.toggle_theme": "Toggle Dark / Light Theme",
   "header.user_profile": "Manage Trainees & User Profile",
@@ -634,5 +636,10 @@
   "summary.status_test_passed": "🏆 Congratulations! Test passed: speed <bdi>{wpm} WPM</bdi> and accuracy <bdi>{acc}%</bdi>.",
   "summary.status_test_speed_retry": "⚡ Excellent accuracy (<bdi>{acc}%</bdi>), but speed (<bdi>{wpm} WPM</bdi>) is below target (<bdi>{target} WPM</bdi>). Retry to hit target speed.",
   "summary.status_test_retry": "🎯 Test criteria not met (<bdi>≥ 95%</bdi> accuracy and <bdi>≥ {target} WPM</bdi>). Retry to boost performance.",
-  "completed_bar.retry_msg": "⚠️ Exercise finished below passing accuracy (≥ 95% required). Press Space or Enter to retry:"
+  "completed_bar.retry_msg": "⚠️ Exercise finished below passing accuracy (≥ 95% required). Press Space or Enter to retry:",
+  "support.close": "Close (Esc)",
+  "support.description": "This application was crafted with care to help everyone master touch typing in both Arabic and English. If this tool has helped you on your learning journey and you would like to support its ongoing development and improvements, you can offer a symbolic tip via Ko-fi.",
+  "support.kofi_cta": "Buy Me a Coffee on Ko-fi",
+  "support.modal_title": "Support the Project ☕",
+  "support.pledge": "🕊️ This software is 100% free and will always remain free for everyone"
 }

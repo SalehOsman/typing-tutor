@@ -203,6 +203,8 @@
   "header.result": "النتيجة",
   "header.result_title": "عرض نافذة النتيجة والشهادة",
   "header.settings": "الإعدادات وإدارة المحتوى والتدريب",
+  "header.support_btn": "دعم المشروع",
+  "header.support_title": "دعم وتطوير المشروع ☕",
   "header.toggle_sound": "كتم/تشغيل الصوت",
   "header.toggle_theme": "تبديل الوضع الليلي / النهاري",
   "header.user_profile": "إدارة المتدربين والملف الشخصي",
@@ -634,5 +636,10 @@
   "summary.status_test_passed": "🏆 مبروك! اجتزت الاختبار بنجاح: سرعة <bdi>{wpm} ك/د</bdi> ودقة <bdi>{acc}%</bdi>.",
   "summary.status_test_speed_retry": "⚡ دقتك ممتازة (<bdi>{acc}%</bdi>)، لكن سرعتك (<bdi>{wpm} ك/د</bdi>) أقل من الهدف المطلوب (<bdi>{target} ك/د</bdi>). أعد الاختبار لتحقيق السرعة.",
   "summary.status_test_retry": "🎯 لم يتحقق شرط الاختبار (دقة <bdi>≥ 95%</bdi> وسرعة <bdi>≥ {target} ك/د</bdi>). كرر التمرين لرفع الأداء.",
-  "completed_bar.retry_msg": "⚠️ انتهى التمرين دون اجتياز شرط الدقة (المطلوب ≥ 95%). اضغط Space أو Enter لإعادة التمرين:"
+  "completed_bar.retry_msg": "⚠️ انتهى التمرين دون اجتياز شرط الدقة (المطلوب ≥ 95%). اضغط Space أو Enter لإعادة التمرين:",
+  "support.close": "إغلاق (Esc)",
+  "support.description": "تم تطوير هذا التطبيق بحب لخدمة كل من يرغب في إتقان الطباعة السريعة باللغتين العربية والإنجليزية. إذا كان التطبيق قد أفادك في رحلتك وأحببت المساهمة في استمرار تطويره وتحديثه، يمكنك تقديم دعم رمزي عبر منصة Ko-fi.",
+  "support.kofi_cta": "ادعمني بفنجان قهوة على Ko-fi",
+  "support.modal_title": "دعم وتطوير المشروع ☕",
+  "support.pledge": "🕊️ هذا البرنامج مجاني 100% وسيبقى دائماً مجانياً للجميع"
 }

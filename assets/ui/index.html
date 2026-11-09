@@ -160,6 +160,10 @@
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
           </svg>
         </button>
+        <button class="support-nav-btn" id="btn-support-project" title="دعم وتطوير المشروع ☕" data-i18n-title="header.support_title">
+          <span class="support-icon">☕</span>
+          <span class="support-text" data-i18n="header.support_btn">دعم المشروع</span>
+        </button>
         <button class="icon-btn" id="btn-settings" title="الإعدادات وإدارة المحتوى والتدريب" data-i18n-title="header.settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
         </button>
@@ -553,6 +557,7 @@
           <div class="game-summary-actions">
             <button id="btn-game-replay" class="btn btn-primary" data-i18n="game.btn_replay">🔄 إعادة المحاولة</button>
             <button id="btn-game-change-tier" class="btn btn-outline" data-i18n="game.btn_change_tier">🎯 تغيير المستوى</button>
+            <button id="btn-game-exit-summary" class="btn btn-outline" data-i18n="game.btn_exit">🚪 إنهاء اللعبة والعودة</button>
           </div>
         </div>
       </div>
@@ -1348,6 +1353,31 @@
       </div>
       <div class="modal-footer intro-guide-footer">
         <button type="button" class="btn btn-primary btn-lg" id="btn-start-intro-typing" data-i18n="intro_guide.btn_start">فهمت الوضعية، ابدأ التمرين الآن (مسافة Space)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Support & Voluntary Donation Modal (Ko-fi Option A) -->
+  <div class="modal-overlay support-modal" id="modal-support" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="support-modal-title">
+    <div class="modal-card support-card">
+      <div class="modal-header">
+        <h3 id="support-modal-title" data-i18n="support.modal_title">دعم وتطوير المشروع ☕</h3>
+        <button class="modal-close-icon" id="btn-close-support-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body support-body">
+        <div class="support-pledge-box">
+          <span class="support-pledge-badge" data-i18n="support.pledge">🕊️ هذا البرنامج مجاني 100% وسيبقى دائماً مجانياً للجميع</span>
+        </div>
+        <p class="support-desc" data-i18n="support.description">تم تطوير هذا التطبيق بحب لخدمة كل من يرغب في إتقان الطباعة السريعة باللغتين العربية والإنجليزية. إذا كان التطبيق قد أفادك في رحلتك وأحببت المساهمة في استمرار تطويره وتحديثه، يمكنك تقديم دعم رمزي عبر منصة Ko-fi.</p>
+        <div class="support-cta-wrap">
+          <a id="btn-kofi-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-kofi">
+            <span class="kofi-icon">☕</span>
+            <span data-i18n="support.kofi_cta">ادعمني بفنجان قهوة على Ko-fi</span>
+          </a>
+        </div>
+      </div>
+      <div class="modal-footer support-footer">
+        <button class="btn btn-secondary" id="btn-close-support-footer" data-i18n="support.close">إغلاق (Esc)</button>
       </div>
     </div>
   </div>

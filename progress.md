@@ -1043,3 +1043,20 @@
   - `cargo test --all-targets`: 30/30 test suites passing.
   - `npx --yes ecc-agentshield scan --path .`: Grade A (100/100).
   - `typing-tutor.exe`: Release binary compiled and updated (5,479,936 bytes).
+
+
+## Feature FEAT-45: In-App Support and Ko-fi Donation Modal with Safe External Browser Launch
+- **Status**: Completed & Passing
+- **Key Deliverables**:
+  1. Top navigation button: `#btn-support-project` added to `.fluent-nav .nav-controls` with icon `☕` and responsive label `[☕ دعم المشروع] / [☕ Support]` collapsing cleanly on narrow screens.
+  2. Support modal dialog: `#modal-support` displaying permanent free software commitment badge (`🕊️ هذا البرنامج مجاني 100% وسيبقى دائماً مجانياً للجميع`), transparent voluntary contribution explanation, and signature Ko-fi action button `#btn-kofi-link`.
+  3. Safe external navigation in Tao/wry: configured `.with_new_window_req_handler` and `.with_navigation_handler` with native Windows `ShellExecuteW` and cross-platform fallbacks, launching `https://ko-fi.com/salehosman` in the user's default OS browser without navigating the WebView away from the tutor.
+  4. Typing state machine & keystroke isolation: registered `#modal-support` in `setupKeyboardListener` with Tab focus trapping and Escape key dismissal, preventing any keystroke leakage into the active typing buffer.
+  5. Words War victory/summary card: added `[🚪 إنهاء اللعبة والعودة]` button (`#btn-game-exit-summary`) alongside Retry and Change Level buttons, allowing direct exit back to normal lessons.
+- **Verification Evidence**:
+  - `node --test tests/js/support_donation_modal.test.js`: 5/5 passing tests.
+  - `cargo test --test support_url_tests`: 2/2 passing tests.
+  - `node --test tests/js/*.test.js`: 281/281 passing tests.
+  - `cargo test --all-targets`: 31/31 test suites passing.
+  - `npx --yes ecc-agentshield scan --path .`: Grade A (100/100).
+  - `typing-tutor.exe`: Release binary compiled and updated (5,493,248 bytes).

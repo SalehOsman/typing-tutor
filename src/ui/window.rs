@@ -32,6 +32,66 @@ pub struct ResolvedAsset {
     pub mime: &'static str,
 }
 
+/// Opens an external HTTP or HTTPS URL in the operating system's default browser.
+/// Strictly rejects non-http protocols (e.g. file:, powershell:, cmd:, calc:)
+/// and prevents command injection or protocol smuggling.
+pub fn open_external_url(url: &str) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !trimmed.starts_with("https://") && !trimmed.starts_with("http://") {
+        return Err("Invalid protocol: only http and https are permitted".into());
+    }
+    if trimmed.chars().any(|c| c.is_control() || c == '"' || c == '\'') {
+        return Err("URL contains forbidden characters".into());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::ffi::OsStr;
+        use std::os::windows::ffi::OsStrExt;
+
+        #[link(name = "shell32")]
+        unsafe extern "system" {
+            fn ShellExecuteW(
+                hwnd: isize,
+                operation: *const u16,
+                file: *const u16,
+                parameters: *const u16,
+                directory: *const u16,
+                show_cmd: i32,
+            ) -> isize;
+        }
+
+        let op: Vec<u16> = OsStr::new("open").encode_wide().chain(Some(0)).collect();
+        let target: Vec<u16> = OsStr::new(trimmed).encode_wide().chain(Some(0)).collect();
+        let res = unsafe {
+            ShellExecuteW(0, op.as_ptr(), target.as_ptr(), std::ptr::null(), std::ptr::null(), 1)
+        };
+        if res > 32 {
+            Ok(())
+        } else {
+            Err(format!("ShellExecuteW failed with error code: {}", res))
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(trimmed)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Failed to open URL on macOS: {}", e))
+    }
+
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(trimmed)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Failed to open URL on Linux: {}", e))
+    }
+}
+
 pub fn get_mime_type(file_name: &str) -> &'static str {
     let lower = file_name.to_lowercase();
     if lower.ends_with(".html") {
@@ -627,6 +687,22 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
         .with_url("app://localhost/index.html")
         .with_autoplay(true)
         .with_initialization_script(&init_script)
+        .with_new_window_req_handler(|url, _features| {
+            if url.starts_with("https://") || url.starts_with("http://") {
+                let _ = open_external_url(&url);
+            }
+            wry::NewWindowResponse::Deny
+        })
+        .with_navigation_handler(|url| {
+            if url.starts_with("app://") {
+                true
+            } else {
+                if url.starts_with("https://") || url.starts_with("http://") {
+                    let _ = open_external_url(&url);
+                }
+                false
+            }
+        })
         .with_ipc_handler(move |req: wry::http::Request<String>| {
             let msg = req.body();
             match serde_json::from_str::<IpcRequest>(msg) {

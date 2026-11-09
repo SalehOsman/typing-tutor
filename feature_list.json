@@ -426,5 +426,13 @@
     "verification": "node --test tests/js/words_war_adaptive_tiers.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
     "evidence": "All 7 tests in tests/js/words_war_adaptive_tiers.test.js passed. All 275 tests in tests/js/*.test.js passed. All 30 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,479,936 bytes)."
+  },
+  {
+    "id": "FEAT-45",
+    "title": "In-App Support and Ko-fi Donation Modal with Safe External Browser Launch",
+    "description": "Add discreet, elegant [☕ دعم المشروع] button to top navigation bar; clicking opens dedicated support modal with noble free software commitment badge, transparent voluntary donation explanation, and Ko-fi CTA button linking to https://ko-fi.com/salehosman; configure Tao/wry WebView2 external navigation handlers to safely launch external URLs in the default OS browser without navigating the tutor or corrupting typing state.",
+    "verification": "node --test tests/js/support_donation_modal.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "All 5 tests in tests/js/support_donation_modal.test.js passed. All 281 tests in tests/js/*.test.js passed. All 31 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,493,248 bytes)."
   }
 ]

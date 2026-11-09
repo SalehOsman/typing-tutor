@@ -111,6 +111,7 @@ test('test_index_html_contains_game_lobby_and_summary_card', () => {
   assert.ok(html.includes('id="game-summary-highscore"'), 'index.html must contain #game-summary-highscore');
   assert.ok(html.includes('id="btn-game-replay"'), 'index.html must contain #btn-game-replay');
   assert.ok(html.includes('id="btn-game-change-tier"'), 'index.html must contain #btn-game-change-tier');
+  assert.ok(html.includes('id="btn-game-exit-summary"'), 'index.html must contain #btn-game-exit-summary in game-summary-actions');
   assert.ok(html.includes('id="game-tier-badge"'), 'index.html HUD must contain #game-tier-badge');
   assert.ok(html.includes('id="game-combo-badge"'), 'index.html HUD must contain #game-combo-badge');
 });

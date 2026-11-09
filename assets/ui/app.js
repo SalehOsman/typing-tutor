@@ -1325,6 +1325,33 @@ function closeIntroGuideModal() {
   }
 }
 
+let supportModalPreviousActiveElement = null;
+
+function openSupportModal() {
+  closeAllDropdowns();
+  supportModalPreviousActiveElement = document.activeElement;
+  const modal = document.getElementById('modal-support');
+  if (modal) {
+    modal.style.display = 'flex';
+    modal.classList.add('active');
+    const kofiBtn = document.getElementById('btn-kofi-link');
+    if (kofiBtn) kofiBtn.focus();
+  }
+}
+
+function closeSupportModal() {
+  const modal = document.getElementById('modal-support');
+  if (modal) {
+    modal.style.display = 'none';
+    modal.classList.remove('active');
+  }
+  if (supportModalPreviousActiveElement && typeof supportModalPreviousActiveElement.focus === 'function') {
+    try {
+      supportModalPreviousActiveElement.focus();
+    } catch (_) {}
+  }
+}
+
 function switchSettingsTab(tabName) {
   const tabs = ['trainees', 'articles', 'dictations', 'preferences'];
   tabs.forEach(t => {
@@ -5357,6 +5384,40 @@ function setupKeyboardListener() {
       return;
     }
 
+    // 0b. If Support Modal (FEAT-45) is open, intercept Escape, Tab focus trapping, and block keystrokes
+    const modalSupport = document.getElementById('modal-support');
+    if (modalSupport && (modalSupport.classList.contains('active') || modalSupport.style.display !== 'none')) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeSupportModal();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const focusable = [
+          document.getElementById('btn-close-support-modal'),
+          document.getElementById('btn-kofi-link'),
+          document.getElementById('btn-close-support-footer')
+        ].filter(el => el && el.offsetParent !== null);
+        if (focusable.length > 0) {
+          const idx = focusable.indexOf(document.activeElement);
+          if (e.shiftKey) {
+            if (idx <= 0) {
+              e.preventDefault();
+              focusable[focusable.length - 1].focus();
+            }
+          } else {
+            if (idx === -1 || idx >= focusable.length - 1) {
+              e.preventDefault();
+              focusable[0].focus();
+            }
+          }
+        }
+        return;
+      }
+      e.stopPropagation();
+      return;
+    }
+
     // 1. If Words War game mode is active, do not intercept typing so game-word-input functions normally
     if (isWordsWarActive()) {
       if (e.key === 'Escape') {
@@ -6144,6 +6205,27 @@ function setupEventListeners() {
   bindClick('btn-toggle-lang', () => toggleLanguage());
   bindClick('btn-toggle-theme', () => toggleTheme());
   bindClick('btn-settings', () => openSettingsModal('trainees'));
+  bindClick('btn-support-project', () => openSupportModal());
+  bindClick('btn-close-support-modal', () => closeSupportModal());
+  bindClick('btn-close-support-footer', () => closeSupportModal());
+
+  const kofiLink = document.getElementById('btn-kofi-link');
+  if (kofiLink) {
+    kofiLink.href = 'https://ko-fi.com/salehosman';
+    kofiLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (typeof window !== 'undefined') {
+        window.open('https://ko-fi.com/salehosman', '_blank', 'noopener,noreferrer');
+      }
+    });
+  }
+
+  const modalSupport = document.getElementById('modal-support');
+  if (modalSupport) {
+    modalSupport.addEventListener('click', (e) => {
+      if (e.target === modalSupport) closeSupportModal();
+    });
+  }
 
   // Dictation Player
   bindClick('btn-dictation-replay', () => replayDictationAudio());
@@ -6154,6 +6236,7 @@ function setupEventListeners() {
   bindClick('btn-start-game-tier', () => startWordsWarSimulation());
   bindClick('btn-game-replay', () => startWordsWarSimulation());
   bindClick('btn-game-change-tier', () => showGameLobby());
+  bindClick('btn-game-exit-summary', () => exitGameMode());
 
   document.querySelectorAll('.tier-card').forEach(card => {
     card.addEventListener('click', function() {
