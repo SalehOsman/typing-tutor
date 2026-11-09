@@ -10,9 +10,9 @@
 # WebView2 user data created next to the executable
 *.WebView2/
 
-# Maestro held-out runs and runtime state
+# Maestro held-out runs, internal tasks, and agent scaffolding
+/.maestro/
 /_maestro_heldout/
-/.maestro/questions/
 
 # OS / editor
 Thumbs.db
