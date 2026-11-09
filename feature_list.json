@@ -370,5 +370,13 @@
     "verification": "node --test tests/js/i18n_keys.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
     "evidence": "Verified all 237 JS tests passed including test_ar_beginner_test_i18n_keys_and_dropdown_guard; AgentShield security audit Grade A 100/100; cargo test --all-targets 29/29 suites green; release binary built and verified at typing-tutor.exe (5,430,784 bytes)."
+  },
+  {
+    "id": "FEAT-38",
+    "title": "Floating 2-Row Curriculum Progress Card & Responsive Small-Screen Focus Mode",
+    "description": "Restructure resume card into a 2-row layout displaying overall progress tally, last passed session, next recommended lesson with previous score badge, and explicit >= 95% passing criteria. Implement CSS-driven floating focus mode for screens with height <= 800px that smoothly slides out during typing and returns on completion, optimizing vertical paddings so text and keyboard fit without scrolling.",
+    "verification": "node --test tests/js/resume_card_2row_focus.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "All 4 tests in tests/js/resume_card_2row_focus.test.js passed. All 241 tests in tests/js/*.test.js passed. All 29 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Release binary compiled cleanly (5,438,976 bytes)."
   }
 ]

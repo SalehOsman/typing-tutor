@@ -223,17 +223,25 @@
 
       <!-- Progress-Driven Resume Card ("تابع من حيث وصلت") -->
       <div class="resume-card" id="resume-card" style="display: none;">
-        <div class="resume-card-content">
-          <span class="resume-greeting" id="resume-greeting"></span>
-          <span class="resume-divider">•</span>
-          <span class="resume-summary" id="resume-summary"></span>
-          <span class="resume-divider">•</span>
-          <span class="resume-next-info" id="resume-next-info"></span>
+        <div class="resume-card-row resume-card-row-top">
+          <div class="resume-meta-start">
+            <span class="resume-greeting" id="resume-greeting"></span>
+            <span class="resume-badge resume-tally-badge" id="resume-tally-badge"></span>
+          </div>
+          <div class="resume-meta-end">
+            <span class="resume-summary" id="resume-summary"></span>
+          </div>
         </div>
-        <div class="resume-card-actions">
-          <button type="button" class="btn btn-sm btn-primary" id="btn-resume-next" data-i18n="resume.btn_next">تابع ⏎</button>
-          <button type="button" class="btn btn-sm btn-secondary" id="btn-resume-repeat" data-i18n="resume.btn_repeat">أعد السابق</button>
-          <button type="button" class="btn btn-sm btn-outline" id="btn-resume-browse" data-i18n="resume.btn_browse">اختر درساً آخر</button>
+        <div class="resume-card-row resume-card-row-bottom">
+          <div class="resume-next-group">
+            <span class="resume-next-info" id="resume-next-info"></span>
+            <span class="resume-goal-badge" id="resume-goal-badge" data-i18n="resume.goal_statement">📋 شرط الاجتياز المنهجي: دقة ≥ 95%</span>
+          </div>
+          <div class="resume-card-actions">
+            <button type="button" class="btn btn-sm btn-primary" id="btn-resume-next" data-i18n="resume.btn_next">تابع ⏎</button>
+            <button type="button" class="btn btn-sm btn-secondary" id="btn-resume-repeat" data-i18n="resume.btn_repeat">أعد السابق</button>
+            <button type="button" class="btn btn-sm btn-outline" id="btn-resume-browse" data-i18n="resume.btn_browse">اختر درساً آخر</button>
+          </div>
         </div>
       </div>
 

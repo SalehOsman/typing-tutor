@@ -824,6 +824,11 @@ function getCurriculumLessonTitle(id, lang) {
 function hideResumeCard() {
   const card = document.getElementById('resume-card');
   if (card) {
+    const ws = document.getElementById('main-workspace');
+    if (ws && ws.classList.contains('is-typing')) {
+      // In floating responsive focus mode, let CSS opacity/transform handle smooth exit
+      return;
+    }
     card.style.display = 'none';
   }
 }
@@ -831,6 +836,11 @@ function hideResumeCard() {
 function updateResumeCard(username) {
   const card = document.getElementById('resume-card');
   if (!card) return;
+
+  if (typeof currentExerciseType !== 'undefined' && currentExerciseType !== 'lesson') {
+    card.style.display = 'none';
+    return;
+  }
 
   const targetName = (typeof username === 'string' && username.trim().length > 0)
     ? username.trim()
@@ -886,14 +896,41 @@ function updateResumeCard(username) {
     ? CertificateCore.resolveNextRecommendedLesson(progressMap, currentLanguage, catalog)
     : 0;
 
+  const allLessonIds = Object.keys(progressMap);
+  const totalLessonsCount = allLessonIds.length || 20;
+  const passedLessonsCount = allLessonIds.filter(id => progressMap[id] && progressMap[id].status === 'passed').length;
+  const passedPct = Math.round((passedLessonsCount / totalLessonsCount) * 100);
+
+  const tallyEl = document.getElementById('resume-tally-badge');
+  if (tallyEl) {
+    tallyEl.innerHTML = t('resume.tally', { passed: `<bdi>${passedLessonsCount}</bdi>`, total: `<bdi>${totalLessonsCount}</bdi>`, pct: `<bdi>${passedPct}%</bdi>` }) ||
+      (currentLanguage === 'english'
+        ? `<bdi>${passedLessonsCount} of ${totalLessonsCount}</bdi> lessons <bdi>(${passedPct}%)</bdi>`
+        : `<bdi>${passedLessonsCount} من ${totalLessonsCount}</bdi> درساً <bdi>(${passedPct}%)</bdi>`);
+  }
+
+  const goalEl = document.getElementById('resume-goal-badge');
+  if (goalEl) {
+    goalEl.innerHTML = t('resume.goal_statement') ||
+      (currentLanguage === 'english' ? '📋 Passing Requirement: <bdi>Accuracy ≥ 95%</bdi>' : '📋 شرط الاجتياز المنهجي: <bdi>دقة ≥ 95%</bdi>');
+  }
+
   if (summaryEl) {
     if (previousLessonId !== null) {
       const prevTitle = getCurriculumLessonTitle(previousLessonId, currentLanguage);
       const acc = Math.round((previousLessonBest ? previousLessonBest.accuracy : 95) * 10) / 10;
-      summaryEl.textContent = t('resume.last_completed', { lesson: prevTitle, accuracy: acc }) ||
-        (currentLanguage === 'english'
-          ? `Last completed: ${prevTitle} (${acc}% accuracy)`
-          : `آخر ما أنجزته: ${prevTitle} بدقة ${acc}%`);
+      const wpm = previousLessonBest ? Math.round(previousLessonBest.net_wpm) : null;
+      if (wpm !== null) {
+        summaryEl.innerHTML = t('resume.last_completed_with_speed', { lesson: prevTitle, wpm: `<bdi>${wpm} ك/د</bdi>`, accuracy: `<bdi>${acc}%</bdi>` }) ||
+          (currentLanguage === 'english'
+            ? `Last completed: ${prevTitle} (<bdi>${wpm} WPM</bdi> · <bdi>${acc}% accuracy</bdi>) ✓`
+            : `آخر ما أنجزته: ${prevTitle} (بسرعة <bdi>${wpm} ك/د</bdi> · <bdi>دقة ${acc}%</bdi>) ✓`);
+      } else {
+        summaryEl.innerHTML = t('resume.last_completed', { lesson: prevTitle, accuracy: `<bdi>${acc}%</bdi>` }) ||
+          (currentLanguage === 'english'
+            ? `Last completed: ${prevTitle} (<bdi>${acc}%</bdi> accuracy)`
+            : `آخر ما أنجزته: ${prevTitle} بدقة <bdi>${acc}%</bdi>`);
+      }
     } else {
       summaryEl.textContent = t('resume.no_completed') ||
         (currentLanguage === 'english' ? 'Fresh start: Beginner track ready' : 'بداية جديدة: مسار المبتدئين بانتظارك');
@@ -915,9 +952,18 @@ function updateResumeCard(username) {
     }
   } else {
     const nextTitle = getCurriculumLessonTitle(nextLessonId, currentLanguage);
+    const nextProgress = progressMap[nextLessonId];
+    let attemptBadge = '';
+    if (nextProgress && nextProgress.status === 'attempted' && nextProgress.best) {
+      const attemptAcc = Math.round(nextProgress.best.accuracy * 10) / 10;
+      const attemptText = t('resume.previous_attempt', { accuracy: attemptAcc }) ||
+        (currentLanguage === 'english' ? `Previous attempt ${attemptAcc}%` : `محاولة سابقة ${attemptAcc}%`);
+      attemptBadge = ` <span class="resume-attempt-badge" title="${attemptText}">🎯 <bdi>${attemptText}</bdi></span>`;
+    }
     if (nextInfoEl) {
-      nextInfoEl.textContent = t('resume.next_lesson', { lesson: nextTitle }) ||
+      const baseLabel = t('resume.next_lesson', { lesson: nextTitle }) ||
         (currentLanguage === 'english' ? `Next: ${nextTitle}` : `التالي: ${nextTitle}`);
+      nextInfoEl.innerHTML = `<span class="resume-next-title">${baseLabel}</span>${attemptBadge}`;
     }
     if (btnNext) {
       btnNext.textContent = t('resume.btn_next') || (currentLanguage === 'english' ? 'Resume ⏎' : 'تابع ⏎');
@@ -2516,6 +2562,14 @@ let isExerciseCompleted = false;
 
 function setExerciseCompletedUi(completed) {
   isExerciseCompleted = Boolean(completed);
+  const ws = document.getElementById('main-workspace');
+  if (ws) {
+    ws.classList.remove('is-typing');
+  }
+  const card = document.getElementById('resume-card');
+  if (card && currentExerciseType === 'lesson') {
+    card.style.display = 'flex';
+  }
   const completedBar = document.getElementById('exercise-completed-bar');
   if (completedBar) {
     completedBar.style.display = isExerciseCompleted ? 'flex' : 'none';
@@ -2523,6 +2577,9 @@ function setExerciseCompletedUi(completed) {
   const btnHeaderSummary = document.getElementById('btn-header-summary');
   if (btnHeaderSummary) {
     btnHeaderSummary.style.display = isExerciseCompleted ? 'inline-flex' : 'none';
+  }
+  if (isExerciseCompleted && typeof updateResumeCard === 'function') {
+    updateResumeCard();
   }
 }
 
@@ -2533,6 +2590,14 @@ function resetExerciseState() {
   errorKeystrokes = 0;
   pendingError = false;
   startTime = null;
+  const ws = document.getElementById('main-workspace');
+  if (ws) {
+    ws.classList.remove('is-typing');
+  }
+  const card = document.getElementById('resume-card');
+  if (card && currentExerciseType === 'lesson') {
+    card.style.display = 'flex';
+  }
   setExerciseCompletedUi(false);
   if (appKeyEventCollector) {
     appKeyEventCollector.reset();
@@ -2779,6 +2844,10 @@ function updateVisualGuide() {
    ========================================================================== */
 
 function handleKeystroke(charEntered, isBackspace = false) {
+  const ws = document.getElementById('main-workspace');
+  if (ws && !ws.classList.contains('is-typing')) {
+    ws.classList.add('is-typing');
+  }
   if (typeof hideResumeCard === 'function') hideResumeCard();
   syncCurrentChars();
 

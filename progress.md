@@ -1,5 +1,32 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-38 Floating 2-Row Curriculum Progress Card & Responsive Small-Screen Focus Mode (2026-11-09)
+- **Status**: Complete & Passing (on isolated branch `feature/FEAT-38` for user review).
+- **Evidence**:
+  - Restructured `#resume-card` into a 2-row layout:
+    - **Row 1**: Trainee greeting, overall completed lessons tally badge (e.g. `5 من 20 درساً (25%)`), and last passed session summary with speed & accuracy (`الدرس التمهيدي (بسرعة 53 ك/د · دقة 100%) ✓`).
+    - **Row 2**: Next recommended lesson (`التالي: الدرس 5...`), previous attempt badge if attempted (`🎯 محاولة سابقة 94.7%`), explicit passing criteria badge (`📋 شرط الاجتياز المنهجي: دقة ≥ 95%`), and the 3 action buttons (`[تابع ⏎]`, `[أعد السابق]`, `[اختر درساً آخر]`).
+  - Implemented responsive floating focus mode for small screens / high display scaling (`@media (max-height: 820px)` and `@media (max-height: 720px)`):
+    - Absolute floating overlay with backdrop blur (`backdrop-filter: blur(25px); position: absolute; z-index: 20;`).
+    - Takes card out of document flow on compact screens, ensuring **Zero Cumulative Layout Shift (CLS = 0)** when typing starts or stops.
+    - Smoothly transitions out on first keystroke (`.is-typing` added to `#main-workspace` $\rightarrow$ `opacity: 0; transform: translateY(-16px); pointer-events: none;`).
+    - Smoothly re-appears upon exercise completion or reset with updated statistics.
+    - Optimized compact paddings and heights for `.main-workspace`, `.exercise-card`, `.hand-card`, and keyboard keys (`.key` height `34px`) so text and full virtual keyboard fit on screen without vertical scrolling on 768p and 125%/150% scaled displays.
+    - Wrapped ratios, percentages, and mathematical expressions in `<bdi>` tags to guarantee proper BiDi rendering in Arabic RTL.
+  - Authored TDD unit test suite `tests/js/resume_card_2row_focus.test.js` (4/4 passing).
+  - All 241 JavaScript tests pass (`node --test tests/js/*.test.js`).
+  - All 29 Rust backend test suites pass (`cargo test --all-targets`).
+  - AgentShield Security Gate: Grade A (100/100), zero vulnerabilities, zero hardcoded secrets.
+  - Standalone release binary built and updated at `typing-tutor.exe` (5,438,976 bytes).
+
+## FEAT-37 Beginner Test I18n Key & Title Resolution (2026-11-09)
+- **Status**: Complete & Passing (Merged to `main`).
+- **Evidence**:
+  - Fixed localization keys in `assets/ui/i18n/ar.json` and `en.json` by adding `test.ar-beginner-test.title` and `test.ar-beginner-test.summary` ("اختبار المستوى المبتدئ").
+  - Implemented `resolveCurriculumTestTitle(testId, isTrainingEn, uiLang)` and unified test title resolution across dropdowns and header displays.
+  - Authored targeted regression suite `tests/js/curriculum_tests_i18n_resolution.test.js` (4/4 passing).
+  - All tests passing and release binary built.
+
 ## FEAT-35 Curriculum Pedagogy Realignment: Lesson 01 Middle Fingers (ن ي) & Anchor Keys (ب ت) (2026-11-09)
 - **Status**: Complete & Passing.
 - **Evidence**:
