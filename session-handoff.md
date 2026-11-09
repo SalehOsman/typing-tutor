@@ -1,4 +1,4 @@
-# Session Handoff — FEAT-38, FEAT-39, FEAT-40, FEAT-41 & FEAT-42: Progress Card, Feedback, Isolation, Intensive Drills & Fullscreen Window
+# Session Handoff — FEAT-38, FEAT-39, FEAT-40, FEAT-41, FEAT-42 & FEAT-43
 
 ## Branch & Isolation Status
 - **Git Branch**: `feature/FEAT-38` (Independent branch for user trial and feedback, as requested by the user: *"اريد تجربة ذلك على فرع مستقل حتى ان ظهر بشكل غير جيد نلغى هذا الفرع"*).
@@ -25,41 +25,36 @@
 - Summary modal reveals `[🎯 خوض التمرين المكثف]` upon passing ($\ge 95\%$), loading comprehensive 709-character drill.
 
 ### 5. FEAT-42: Fullscreen Window Launch, Topmost Focus, Inline Intensive Drill & Resume Card Badge Clarification
-- **Fullscreen & Topmost Launch (Rust Engine)**:
-  - In `src/ui/window.rs`, configured Tao `WindowBuilder` with `.with_maximized(true)` and `.with_focused(true)` so the app launches maximized across the entire screen.
-  - Elevated window to the foreground on launch above all open windows via `w.set_always_on_top(true); w.set_always_on_top(false); w.set_focus();`.
-- **Inline Intensive Drill Button (`#btn-inline-intensive`)**:
-  - Added `#btn-inline-intensive` (`[🎯 خوض التمرين المكثف]`) to `#exercise-completed-bar` in `assets/ui/index.html`.
-  - In `assets/ui/app.js`:
-    - Updated `updateNavLabels()` for real-time bilingual tooltip and label updates.
-    - Updated `setExerciseCompletedUi()` to show `#btn-inline-intensive` exclusively on passed Lesson 01 in standard mode.
-    - Fixed execution timing in `checkCompletion()` to compute pass status before calling `setExerciseCompletedUi(true)`, preventing stale state.
-    - Bound click handler on `#btn-inline-intensive` to launch `loadLesson(currentLessonId || 1, 'intensive')`.
-    - Protected keyboard accessibility in `setupKeyboardListener`: prevented global Space/Enter hijacking when focused element is a `BUTTON`.
-- **Resume Card Next Lesson Badge Clarification**:
-  - In `updateResumeCard(username)` in `assets/ui/app.js`, removed misleading `resume-attempt-badge` (`🎯 محاولة سابقة X%`) from `#resume-next-info` to eliminate trainee confusion between previous attempts on the next lesson and the score of the lesson just passed.
+- Tao window launches maximized across the full screen and elevated to the foreground above open windows.
+- Added inline `#btn-inline-intensive` action to `#exercise-completed-bar`.
+- Removed misleading previous attempt badge from `#resume-next-info` in `#resume-card`.
+
+### 6. FEAT-43: Curriculum-Wide Concise Standard Track & Post-Completion Intensive Drills Rollout
+- **Standard Track**: Every multi-stage lesson across all 20 lessons (Lessons 1 to 19) in Arabic and English now automatically serves a concise ~200-character drill (introductory pure lead-in + core vocabulary) taking ~1.5 minutes, eliminating cognitive fatigue and 95% accuracy failure frustration.
+- **Intensive Drill**: Upon passing any lesson ($\ge 95\%$), both the summary modal (`#modal-summary`) and the inline completed bar (`#exercise-completed-bar`) display `[🎯 خوض التمرين المكثف]`, launching the full ~650–710 character deep drill with `(تمرين مكثف 🎯)` title badge.
+- **Orientation Exemption**: Lesson 0 (introductory orientation drill) correctly remains full unclipped text (94 chars in Arabic, 252 chars in English) without intensive buttons.
+- **Pure Algorithm & Zero Duplication**: Composition is handled dynamically in `TypingCore.composeLessonText` without modifying or duplicating underlying JSON curriculum files, preserving 100% compliance with Rules 1–9.
 
 ## Verification & Health
 - **JS Unit Tests**:
+  - `node --test tests/js/curriculum_wide_concise_intensive.test.js` (5/5 passing).
   - `node --test tests/js/inline_intensive_and_window_launch.test.js` (6/6 passing).
   - `node --test tests/js/lesson_01_concise_intensive_prototype.test.js` (5/5 passing).
   - `node --test tests/js/trainee_creation_and_cert_parity.test.js` (5/5 passing).
   - `node --test tests/js/completion_feedback_criteria.test.js` (6/6 passing).
   - `node --test tests/js/resume_card_2row_focus.test.js` (4/4 passing).
-  - All 263 tests pass across all test suites in `tests/js/*.test.js`.
+  - All 268 unit tests pass across all test suites in `tests/js/*.test.js`.
 - **Rust Backend**:
-  - `cargo test --test window_launch_tests` (1/1 passing).
-  - All 30 test suites pass in `cargo test --all-targets`.
-- **Security Gate**: `npx --yes ecc-agentshield scan --path .` (Grade A 100/100).
-- **Release Executable**: Built and updated at `typing-tutor.exe` (5,454,336 bytes).
+  - All 30 test suites pass cleanly (`cargo test --all-targets`).
+- **AgentShield Security Scan**:
+  - Grade: **A (100/100)**, 0 vulnerabilities, 0 hardcoded secrets.
+- **Binary**:
+  - Standalone executable updated at `.\typing-tutor.exe` (5,456,384 bytes).
 
-## Instructions for User Review
-1. Launch the updated application: [typing-tutor.exe](file:///f:/arabictyping/typing-tutor.exe).
-   - **Notice**: The application opens **maximized across the full screen** and appears **on top / focused in the foreground** above all open windows.
-2. **Review Resume Card Next Lesson Info**:
-   - Notice the next lesson display (`التالي: الدرس 1...`) is clean and no longer contains the misleading `🎯 محاولة سابقة 94.7%` badge.
-3. **Review Inline Intensive Drill**:
-   - Complete Lesson 01 with $\ge 95\%$ accuracy.
-   - Look at the bottom green completed bar (`#exercise-completed-bar`):
-     - Notice the new button: `[🎯 خوض التمرين المكثف]`.
-     - Click it to immediately launch the comprehensive 709-character intensive drill directly from the inline action bar.
+## Testing Instructions for the User
+1. Launch `typing-tutor.exe`. The application opens maximized across the entire screen in the foreground.
+2. Select any lesson from Lesson 1 to Lesson 19 (e.g. Lesson 1, Lesson 2, Lesson 5, Lesson 10).
+3. Notice that the standard drill text is concise (~200 characters), taking ~1.5 minutes to complete.
+4. Complete the lesson with $\ge 95\%$ accuracy.
+5. In both the summary modal and the bottom completion bar, the gold action `[🎯 خوض التمرين المكثف]` appears.
+6. Clicking it launches the full ~700-character drill with the badge `(تمرين مكثف 🎯)`.

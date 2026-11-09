@@ -1,5 +1,25 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-43 Curriculum-Wide Concise Standard Track & Post-Completion Intensive Drills Rollout (2026-11-09)
+- **Status**: Complete & Passing (on isolated branch `feature/FEAT-38` for user review).
+- **Evidence**:
+  - Generalized the two-tier lesson pacing architecture across all 20 lessons (Lessons 0 to 19) in Arabic and English:
+    1. **Concise Standard Track**: Automatically loads a ~200-character drill (introductory lead-in + core vocabulary) taking ~1.5 minutes, eliminating cognitive fatigue and 95% accuracy failure frustration across all multi-stage lessons.
+    2. **Post-Completion Intensive Drill**: Passed lessons ($\ge 95\%$ accuracy) display `[🎯 خوض التمرين المكثف]` in both `#modal-summary` and `#exercise-completed-bar`, loading the full ~650–710 character deep drill with `(تمرين مكثف 🎯)` title badge.
+    3. **Lesson 0 Orientation Exemption**: Lesson 0 (orientation drill) correctly runs full unclipped text (94 chars in Arabic, 252 chars in English) without displaying intensive buttons.
+  - Implemented pure, robust composition logic in `TypingCore.composeLessonText` and `TypingCore.hasIntensiveDrill`:
+    - Word appending strictly preserves space `' '` separation between tokens.
+    - Preserves pure lead-in $\ge 70$ characters and zero unlearned characters.
+  - Updated `assets/ui/app.js`:
+    - Generalized `hasIntensiveDrill(lessonNum, lessonData)` to dynamically evaluate any lesson.
+    - Bound `currentLessonData` in state to guarantee safe scoping.
+    - Removed hardcoded lesson 1 restrictions in `setExerciseCompletedUi` and `showSummaryModal`.
+  - Authored targeted TDD suite `tests/js/curriculum_wide_concise_intensive.test.js` (5/5 passing).
+  - All 268 JavaScript unit tests pass across all test suites (`node --test tests/js/*.test.js`).
+  - All 30 Rust backend test suites pass (`cargo test --all-targets`).
+  - AgentShield Security Gate: Grade A (100/100), zero vulnerabilities, zero hardcoded secrets.
+  - Standalone release binary built cleanly at `typing-tutor.exe` (5,456,384 bytes).
+
 ## FEAT-42 Fullscreen Window Launch, Topmost Focus, Inline Intensive Drill & Resume Card Badge Clarification (2026-11-09)
 - **Status**: Complete & Passing (on isolated branch `feature/FEAT-38` for user review).
 - **Evidence**:

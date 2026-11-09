@@ -17,6 +17,7 @@ let isSoundEnabled = true;
 let currentLanguage = "arabic";
 let currentLessonId = 1;
 let currentLessonMode = 'standard';
+let currentLessonData = null;
 let currentExerciseType = 'lesson';
 let currentArticleId = null;
 let currentExerciseRunId = 0;
@@ -2504,6 +2505,7 @@ function loadLesson(num, mode = 'standard') {
   const langPath = isAr ? 'arabic' : 'english';
 
   let lessonData = curriculumCache[langPath].lessons[lessonNum] || curriculumCache[langPath].lessons[1];
+  currentLessonData = lessonData;
 
   let text = '';
   let title = '';
@@ -2570,6 +2572,27 @@ function loadLesson(num, mode = 'standard') {
 let isExerciseCompleted = false;
 let lastExercisePassed = true;
 
+function hasIntensiveDrill(lessonNum, lessonData) {
+  const num = (typeof lessonNum === 'number') ? lessonNum : Number(currentLessonId || 0);
+  if (num <= 0) return false;
+  const isAr = (currentLanguage !== 'english');
+  const langPath = isAr ? 'arabic' : 'english';
+  const data = lessonData || currentLessonData || (
+    (curriculumCache && curriculumCache[langPath] && curriculumCache[langPath].lessons)
+      ? curriculumCache[langPath].lessons[num]
+      : null
+  );
+  if (window.TypingCore && typeof window.TypingCore.hasIntensiveDrill === 'function') {
+    return window.TypingCore.hasIntensiveDrill(data, num);
+  }
+  if (!data || !Array.isArray(data.stages)) {
+    return num >= 1;
+  }
+  const stages = data.stages.filter(s => s && s.text && !s.generated);
+  const totalLength = stages.reduce((acc, s) => acc + String(s.text).length, 0);
+  return stages.length > 1 && totalLength > 250;
+}
+
 function setExerciseCompletedUi(completed) {
   isExerciseCompleted = Boolean(completed);
   const ws = document.getElementById('main-workspace');
@@ -2588,7 +2611,7 @@ function setExerciseCompletedUi(completed) {
   if (btnInlineIntensive) {
     const showIntensive = isExerciseCompleted &&
       currentExerciseType === 'lesson' &&
-      Number(currentLessonId) === 1 &&
+      hasIntensiveDrill(currentLessonId, currentLessonData) &&
       Boolean(lastExercisePassed) &&
       currentLessonMode !== 'intensive';
     btnInlineIntensive.style.display = showIntensive ? 'inline-flex' : 'none';
@@ -3484,7 +3507,7 @@ function showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy) {
 
   const btnIntensive = document.getElementById('btn-modal-intensive');
   if (btnIntensive) {
-    if (currentExerciseType === 'lesson' && currentLessonId === 1 && passed && currentLessonMode !== 'intensive') {
+    if (currentExerciseType === 'lesson' && hasIntensiveDrill(currentLessonId, currentLessonData) && passed && currentLessonMode !== 'intensive') {
       btnIntensive.style.display = 'inline-flex';
     } else {
       btnIntensive.style.display = 'none';

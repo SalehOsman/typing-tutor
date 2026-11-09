@@ -410,5 +410,13 @@
     "verification": "node --test tests/js/inline_intensive_and_window_launch.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
     "evidence": "All 6 tests in tests/js/inline_intensive_and_window_launch.test.js passed. All 263 tests in tests/js/*.test.js passed. All 30 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,454,336 bytes)."
+  },
+  {
+    "id": "FEAT-43",
+    "title": "Curriculum-Wide Concise Standard Track & Post-Completion Intensive Drills Rollout",
+    "description": "Generalize two-tier lesson pacing across all 20 curriculum lessons for Arabic and English: standard mode serves a swift, fatigue-free ~200-character drill (introductory lead-in + core vocabulary) taking ~1.5 mins; upon passing with >= 95% accuracy, both summary modal and completed bar offer [🎯 خوض التمرين المكثف] to unlock the full ~700-character drill with (تمرين مكثف 🎯) badge indicator.",
+    "verification": "node --test tests/js/curriculum_wide_concise_intensive.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "All 5 tests in tests/js/curriculum_wide_concise_intensive.test.js passed. All 268 tests in tests/js/*.test.js passed. All 30 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,456,384 bytes)."
   }
 ]

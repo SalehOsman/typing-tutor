@@ -780,22 +780,48 @@ function composeLessonText(lessonData, lessonNum, mode = 'standard') {
   const isIntroOrHomeRow = (unit === 'intro' || unit === 'home-row' || order <= 5);
   const separator = isIntroOrHomeRow ? ' ' : '\n';
 
-  // Prototype: Lesson 01 concise standard drill vs full intensive drill
-  if (order === 1 && (lessonData.id === 'ar-beginner-01' || (!lessonData.id && lessonData.language !== 'english'))) {
-    if (mode === 'intensive') {
-      const fullJoined = stageTexts.join(separator);
-      return fullJoined.replace(/ {2,}/g, ' ').trim();
+  const fullJoined = stageTexts.join(separator);
+
+  // Intensive mode, Lesson 0 orientation, or short lessons (<= 250 characters or single stage)
+  if (mode === 'intensive' || order === 0 || stageTexts.length <= 1 || fullJoined.length <= 250) {
+    return isIntroOrHomeRow ? fullJoined.replace(/ {2,}/g, ' ').trim() : fullJoined.trim();
+  }
+
+  // Standard mode for multi-stage lessons: concise ~200-210 character drill
+  const intro = stageTexts[0];
+  let concise = intro;
+
+  const wordPool = stageTexts[2] || stageTexts[1] || '';
+  if (wordPool) {
+    const words = wordPool.split(/\s+/).filter(Boolean);
+    const appendedWords = [];
+    for (const w of words) {
+      if ((concise.length + appendedWords.join(' ').length + 1) >= 200) {
+        break;
+      }
+      appendedWords.push(w);
     }
-    // Standard mode for comprehensive Lesson 01: concise ~211 character drill (stage 0 introduce + closing vocabulary)
-    if (stageTexts.length >= 4 && (stageTexts[0] || '').length >= 100) {
-      const introStage = stageTexts[0] || '';
-      const conciseText = `${introStage} بيت بنت تين نبت بني تبين يبني`.replace(/ {2,}/g, ' ').trim();
-      return conciseText;
+    if (appendedWords.length > 0) {
+      concise = `${intro}${separator}${appendedWords.join(' ')}`;
     }
   }
 
-  const joined = stageTexts.join(separator);
-  return isIntroOrHomeRow ? joined.replace(/ {2,}/g, ' ').trim() : joined.trim();
+  return isIntroOrHomeRow ? concise.replace(/ {2,}/g, ' ').trim() : concise.trim();
+}
+
+function hasIntensiveDrill(lessonData, lessonNum) {
+  const order = (typeof lessonNum === 'number')
+    ? lessonNum
+    : (lessonData && typeof lessonData.order === 'number' ? lessonData.order : Number(lessonNum || 0));
+  if (order <= 0) return false;
+  if (!lessonData || !Array.isArray(lessonData.stages)) return false;
+  const stageTexts = lessonData.stages
+    .filter(s => s && s.text && !s.generated)
+    .map(s => String(s.text).trim())
+    .filter(Boolean);
+  if (stageTexts.length <= 1) return false;
+  const fullJoined = stageTexts.join(' ');
+  return fullJoined.length > 250;
 }
 
 const TypingCoreApi = {
@@ -823,7 +849,8 @@ const TypingCoreApi = {
   getInitials,
   normalizeExerciseText,
   resolveRepeatTarget,
-  composeLessonText
+  composeLessonText,
+  hasIntensiveDrill
 };
 
 if (typeof module !== 'undefined' && module.exports) {
