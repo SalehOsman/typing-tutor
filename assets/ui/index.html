@@ -485,16 +485,76 @@
     <!-- Words War Game Overlay Container -->
     <div id="game-container" class="game-view game-screen" style="display: none;">
       <div class="game-hud">
+        <div class="hud-item"><span data-i18n="game.tier_label">المستوى:</span> <span id="game-tier-badge" class="badge-tier" data-i18n="game.tier_beginner">مبتدئ</span></div>
         <div class="hud-item"><span data-i18n="game.score_label">النقاط:</span> <span id="game-score">0</span></div>
         <div class="hud-item"><span data-i18n="game.wave_label">الموجة:</span> <span id="game-wave">1</span></div>
-        <div class="hud-item"><span data-i18n="game.lives_label">الأرواح:</span> <span id="game-lives">❤️❤️❤️</span></div>
+        <div class="hud-item"><span data-i18n="game.combo_label">كومبو:</span> <span id="game-combo-badge" class="badge-combo">x1</span></div>
+        <div class="hud-item"><span data-i18n="game.lives_label">الأرواح:</span> <span id="game-lives">❤️❤️❤️❤️❤️</span></div>
         <button class="btn btn-outline btn-sm" id="btn-exit-game" data-i18n="game.btn_exit">إنهاء اللعبة والعودة</button>
       </div>
-      <div id="game-canvas-area" class="game-battleground">
+
+      <!-- Game Lobby (Tier Selection) -->
+      <div id="game-lobby" class="game-lobby-view">
+        <div class="lobby-header">
+          <h3 data-i18n="game.lobby_title">اختر مستوى التحدي في حرب الكلمات</h3>
+          <p class="lobby-subtitle" data-i18n="game.lobby_subtitle">تسقط الكلمات تدريجياً، اطبع الكلمة قبل وصولها للقاع لتدميرها!</p>
+        </div>
+        <div class="tier-selector-grid">
+          <div class="tier-card active" data-tier="beginner" id="tier-card-beginner">
+            <div class="tier-icon">🌱</div>
+            <div class="tier-title" data-i18n="game.tier_beginner">مبتدئ</div>
+            <div class="tier-desc" data-i18n="game.tier_beginner_desc">كلمات قصيرة (2-3 أحرف)، سرعة هادئة و5 قلوب.</div>
+            <div class="tier-badge">5 ❤️</div>
+          </div>
+          <div class="tier-card" data-tier="intermediate" id="tier-card-intermediate">
+            <div class="tier-icon">⚡</div>
+            <div class="tier-title" data-i18n="game.tier_intermediate">متوسط</div>
+            <div class="tier-desc" data-i18n="game.tier_intermediate_desc">كلمات متزنة (4-5 أحرف)، سرعة متصاعدة و3 قلوب.</div>
+            <div class="tier-badge">3 ❤️</div>
+          </div>
+          <div class="tier-card" data-tier="pro" id="tier-card-pro">
+            <div class="tier-icon">🏆</div>
+            <div class="tier-title" data-i18n="game.tier_pro">محترف</div>
+            <div class="tier-desc" data-i18n="game.tier_pro_desc">كلمات طويلة (6-10 أحرف)، تحدي سرعة عالٍ و3 قلوب.</div>
+            <div class="tier-badge">3 ❤️</div>
+          </div>
+        </div>
+        <div class="lobby-options">
+          <label class="curriculum-toggle">
+            <input type="checkbox" id="chk-game-curriculum">
+            <span class="toggle-slider"></span>
+            <span class="toggle-label" data-i18n="game.use_curriculum">استخدام كلمات من دروسي المكتملة فقط</span>
+          </label>
+        </div>
+        <div class="lobby-actions">
+          <button id="btn-start-game-tier" class="btn btn-primary btn-lg" data-i18n="game.btn_start">🚀 بدء المعركة</button>
+        </div>
+      </div>
+
+      <!-- Game Battleground -->
+      <div id="game-canvas-area" class="game-battleground" style="display: none;">
         <!-- Animated Falling Words -->
       </div>
-      <div class="game-input-bar">
+      <div class="game-input-bar" style="display: none;">
         <input type="text" id="game-word-input" placeholder="اكتب الكلمة الساقطة هنا ثم اضغط Space أو Enter..." data-i18n-placeholder="game.input_placeholder" autocomplete="off">
+      </div>
+
+      <!-- In-Game Result Card -->
+      <div id="game-summary-card" class="game-summary-overlay" style="display: none;">
+        <div class="game-summary-modal">
+          <h3 id="game-summary-title" data-i18n="game.summary_title">انتهت اللعبة!</h3>
+          <div class="game-summary-grid">
+            <div class="game-stat-box"><span class="game-stat-label" data-i18n="game.stat_score">النقاط</span><span id="game-summary-score" class="game-stat-val">0</span></div>
+            <div class="game-stat-box"><span class="game-stat-label" data-i18n="game.stat_wave">الموجة</span><span id="game-summary-wave" class="game-stat-val">1</span></div>
+            <div class="game-stat-box"><span class="game-stat-label" data-i18n="game.stat_combo">أعلى كومبو</span><span id="game-summary-combo" class="game-stat-val">0</span></div>
+            <div class="game-stat-box"><span class="game-stat-label" data-i18n="game.stat_tier">المستوى</span><span id="game-summary-tier" class="game-stat-val" data-i18n="game.tier_beginner">مبتدئ</span></div>
+            <div class="game-stat-box"><span class="game-stat-label" data-i18n="game.stat_highscore">الرقم القياسي</span><span id="game-summary-highscore" class="game-stat-val">0</span></div>
+          </div>
+          <div class="game-summary-actions">
+            <button id="btn-game-replay" class="btn btn-primary" data-i18n="game.btn_replay">🔄 إعادة المحاولة</button>
+            <button id="btn-game-change-tier" class="btn btn-outline" data-i18n="game.btn_change_tier">🎯 تغيير المستوى</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>

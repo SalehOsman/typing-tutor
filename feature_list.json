@@ -418,5 +418,13 @@
     "verification": "node --test tests/js/curriculum_wide_concise_intensive.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
     "evidence": "All 5 tests in tests/js/curriculum_wide_concise_intensive.test.js passed. All 268 tests in tests/js/*.test.js passed. All 30 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,456,384 bytes)."
+  },
+  {
+    "id": "FEAT-44",
+    "title": "Words War Adaptive Multi-Tier Engine, Dynamic Acceleration & Curriculum Vocabulary Integration",
+    "description": "Upgrade Words War with 3 tailored difficulty tiers (Beginner, Intermediate, Pro) with distinct word lengths and slow warm-up speeds; dynamic wave acceleration with combo streaks; optional curriculum-learned vocabulary filtering; in-container level selector lobby; and comprehensive game-over/victory card.",
+    "verification": "node --test tests/js/words_war_adaptive_tiers.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "All 7 tests in tests/js/words_war_adaptive_tiers.test.js passed. All 275 tests in tests/js/*.test.js passed. All 30 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,479,936 bytes)."
   }
 ]

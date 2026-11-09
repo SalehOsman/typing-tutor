@@ -824,6 +824,186 @@ function hasIntensiveDrill(lessonData, lessonNum) {
   return fullJoined.length > 250;
 }
 
+/* ==========================================================================
+   Words War Adaptive Game Engine (FEAT-44)
+   ========================================================================== */
+
+const CURATED_GAME_TIER_WORDS = {
+  arabic: {
+    beginner: [
+      "يد", "دم", "فم", "أب", "أم", "أخ", "علم", "قلم", "نور", "أمل",
+      "عدل", "صدق", "صبر", "فكر", "حلم", "زمن", "خير", "عزم", "نصر", "أمن",
+      "بحر", "شمس", "قمر", "نجم", "فجر", "ورد", "ذهب", "عين", "قلب", "وطن"
+    ],
+    intermediate: [
+      "كتاب", "حكمة", "وفاء", "سماء", "حياة", "إبداع", "نجاح", "تفوق", "نشاط", "حاسوب",
+      "لوحة", "طريق", "نهضة", "أمان", "تعليم", "مدرسة", "فضاء", "إتقان", "عزيمة", "طموح",
+      "رسالة", "سلام", "أمانة", "سفينة", "كوكب", "بناء", "تطور", "معرفة", "صناعة", "حضارة"
+    ],
+    pro: [
+      "استمرار", "مسؤولية", "استراتيجية", "تكنولوجيا", "ديمقراطية", "استقرار", "شخصيات", "مستكشفون",
+      "ابتكارات", "احترافية", "المعلومات", "البرمجيات", "إلكتروني", "مستودعات", "المستقبل", "مستقبل",
+      "إمكانات", "استيعاب", "استنتاج", "المجتمعات", "التطورات", "المعاصرة", "الاتصالات"
+    ]
+  },
+  english: {
+    beginner: [
+      "go", "to", "in", "on", "at", "it", "is", "he", "we", "up",
+      "cat", "dog", "sun", "sky", "run", "key", "pen", "red", "car", "day",
+      "top", "box", "air", "art", "map", "bus", "cup", "sea", "eye", "row"
+    ],
+    intermediate: [
+      "code", "data", "byte", "file", "disk", "type", "fast", "gold", "tree", "star",
+      "home", "game", "flow", "mind", "path", "work", "time", "word", "keys", "pace",
+      "grow", "task", "core", "hero", "wave", "light", "speed", "train", "clean", "focus",
+      "sound", "smart", "quick", "power", "music"
+    ],
+    pro: [
+      "keyboard", "practice", "computer", "software", "terminal", "algorithm", "function", "variable",
+      "learning", "accuracy", "language", "absolute", "developer", "hardware", "sequence", "discipline",
+      "framework", "execution", "technology", "knowledge", "structure", "challenge", "progress", "mastery"
+    ]
+  }
+};
+
+const GAME_TIERS = {
+  beginner: {
+    name: 'beginner',
+    minLen: 2,
+    maxLen: 3,
+    baseSpeed: 2.75, // ~10s across 550px at 20fps
+    initialLives: 5,
+    waveThreshold: 4,
+    baseCadence: 3500
+  },
+  intermediate: {
+    name: 'intermediate',
+    minLen: 4,
+    maxLen: 5,
+    baseSpeed: 4.50, // ~6s across 550px at 20fps
+    initialLives: 3,
+    waveThreshold: 5,
+    baseCadence: 2400
+  },
+  pro: {
+    name: 'pro',
+    minLen: 6,
+    maxLen: 10,
+    baseSpeed: 7.20, // ~3.8s across 550px at 20fps
+    initialLives: 3,
+    waveThreshold: 6,
+    baseCadence: 1600
+  }
+};
+
+function extractLessonWords(stages, lang) {
+  if (!Array.isArray(stages)) return [];
+  const words = new Set();
+  const isEn = (lang === 'english' || lang === 'en');
+
+  for (const stage of stages) {
+    if (!stage) continue;
+    const rawText = typeof stage === 'string'
+      ? stage
+      : (stage.text && !stage.generated ? String(stage.text) : '');
+    if (!rawText) continue;
+
+    const cleanedText = rawText
+      .replace(/[\u064B-\u065F\u0670]/g, '')
+      .replace(/ـ/g, '')
+      .replace(/[،؛؟!.,:\"\'\-–—()[\]{}]/g, ' ');
+
+    const tokens = cleanedText.split(/\s+/).filter(Boolean);
+    for (const t of tokens) {
+      const clean = isEn ? t.replace(/[^a-zA-Z]/g, '') : t.replace(/[^\u0621-\u064A]/g, '');
+      if (clean.length >= 2) {
+        words.add(isEn ? clean.toLowerCase() : clean);
+      }
+    }
+  }
+  return Array.from(words);
+}
+
+function resolveAdaptiveGameWordPool(options = {}) {
+  const { history = [], curriculumLessons = {}, lang = 'arabic', tierName = 'beginner', useOnlyLearned = false } = options;
+  const langKey = (lang === 'english' || lang === 'en') ? 'english' : 'arabic';
+  const tierCfg = GAME_TIERS[tierName] || GAME_TIERS.beginner;
+  const curatedFallback = (CURATED_GAME_TIER_WORDS[langKey] && CURATED_GAME_TIER_WORDS[langKey][tierCfg.name])
+    ? [...CURATED_GAME_TIER_WORDS[langKey][tierCfg.name]]
+    : [];
+
+  if (!useOnlyLearned) {
+    return curatedFallback;
+  }
+
+  const passedLessonIds = new Set();
+  if (Array.isArray(history)) {
+    for (const item of history) {
+      if (item && item.accuracy >= 95) {
+        if (item.exercise_type === 'lesson' && typeof item.lesson_id !== 'undefined') {
+          passedLessonIds.add(Number(item.lesson_id));
+        } else if (item.exercise_type && typeof item.exercise_type === 'object' && item.exercise_type.type === 'Lesson') {
+          passedLessonIds.add(Number(item.exercise_type.number || 0));
+        }
+      }
+    }
+  }
+
+  const stagesToExtract = [];
+  if (curriculumLessons && typeof curriculumLessons === 'object') {
+    for (const id of passedLessonIds) {
+      const lesson = curriculumLessons[id] || curriculumLessons[String(id)];
+      if (lesson && Array.isArray(lesson.stages)) {
+        stagesToExtract.push(...lesson.stages);
+      }
+    }
+  }
+
+  const rawExtracted = extractLessonWords(stagesToExtract, langKey);
+  const filtered = rawExtracted.filter(w => w.length >= tierCfg.minLen && w.length <= tierCfg.maxLen);
+
+  if (filtered.length >= 15) {
+    return filtered;
+  }
+
+  const merged = Array.from(new Set([...filtered, ...curatedFallback]));
+  return merged.length >= 15 ? merged : curatedFallback;
+}
+
+function calculateGameWaveParams(tierName, wave) {
+  const tier = GAME_TIERS[tierName] || GAME_TIERS.beginner;
+  const w = Math.max(1, Number(wave || 1));
+  const speedMultiplier = Math.min(1 + (w - 1) * 0.06, 1.80);
+  const speed = Math.round(tier.baseSpeed * speedMultiplier * 100) / 100;
+  const cadence = Math.max(tier.baseCadence - (w - 1) * 150, 900);
+  return {
+    speed,
+    cadence,
+    waveWordsThreshold: tier.waveThreshold
+  };
+}
+
+function evaluateGameWordMatch(typed, activeWords, isEn = false) {
+  if (typeof typed !== 'string' || !Array.isArray(activeWords)) return -1;
+  const normalizedTyped = typed.trim();
+  if (!normalizedTyped) return -1;
+
+  for (let i = 0; i < activeWords.length; i++) {
+    const item = activeWords[i];
+    if (!item || typeof item.text !== 'string') continue;
+    if (isEn) {
+      if (item.text.toLowerCase() === normalizedTyped.toLowerCase()) {
+        return i;
+      }
+    } else {
+      if (item.text === normalizedTyped) {
+        return i;
+      }
+    }
+  }
+  return -1;
+}
+
 const TypingCoreApi = {
   LAM_ALEF_KEYS,
   KEY_LABELS_ENGLISH,
@@ -850,7 +1030,13 @@ const TypingCoreApi = {
   normalizeExerciseText,
   resolveRepeatTarget,
   composeLessonText,
-  hasIntensiveDrill
+  hasIntensiveDrill,
+  CURATED_GAME_TIER_WORDS,
+  GAME_TIERS,
+  extractLessonWords,
+  resolveAdaptiveGameWordPool,
+  calculateGameWaveParams,
+  evaluateGameWordMatch
 };
 
 if (typeof module !== 'undefined' && module.exports) {

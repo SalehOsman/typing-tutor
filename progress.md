@@ -1027,3 +1027,19 @@
   - `cargo test --all-targets`: 29 test suites passing.
   - `npx --yes ecc-agentshield scan --path .`: Grade A (100/100).
   - `typing-tutor.exe`: Release binary compiled and updated (5,430,784 bytes).
+
+
+## Feature FEAT-44: Words War Adaptive Multi-Tier Engine, Dynamic Acceleration & Curriculum Vocabulary Integration
+- **Status**: Completed & Passing
+- **Key Deliverables**:
+  1. 3 Adaptive difficulty tiers (Beginner, Intermediate, Pro) with gentle warm-up fall velocities (2.75, 4.5, 7.2 px/tick) and length ranges (2-4, 4-7, 6-10 chars).
+  2. Curated multi-lingual tier dictionaries in `typing-core.js` covering Arabic and English word pools.
+  3. Dynamic wave progression and combo acceleration with maximum safety cap at 1.8x base speed.
+  4. Optional curriculum-learned vocabulary toggle with automated diacritics/tatweel stripping and Lesson 0 fallback padding (>= 15 words).
+  5. In-container lobby level selector with tier cards, high score persistence, and comprehensive game-over/victory summary card.
+- **Verification Evidence**:
+  - `node --test tests/js/words_war_adaptive_tiers.test.js`: 7/7 passing tests.
+  - `node --test tests/js/*.test.js`: 275/275 passing tests.
+  - `cargo test --all-targets`: 30/30 test suites passing.
+  - `npx --yes ecc-agentshield scan --path .`: Grade A (100/100).
+  - `typing-tutor.exe`: Release binary compiled and updated (5,479,936 bytes).

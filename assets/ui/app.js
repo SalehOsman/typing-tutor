@@ -5577,31 +5577,26 @@ function setupGlobalClickHandlers() {
 }
 
 /* ==========================================================================
-   Words War Game Mode (حرب الكلمات)
+   Words War Game Mode (حرب الكلمات) - FEAT-44 Adaptive Engine
    ========================================================================== */
 
+let activeGameTier = 'beginner';
+let isCurriculumWordsOnly = false;
 let gameInterval = null;
 let gameWords = [];
 let gameScore = 0;
 let gameWave = 1;
-let gameLives = 3;
+let gameLives = 5;
+let gameCombo = 0;
+let gameMaxCombo = 0;
+let gameWaveWordsCleared = 0;
 let lastWordSpawn = 0;
+let gameWordPool = [];
+let cachedCanvasWidth = 800;
+let cachedCanvasHeight = 550;
+let lastSpawnLane = -1;
 
-const ARABIC_GAME_WORDS = [
-  "قلم", "كتاب", "علم", "نور", "عمل", "صبر", "طموح", "هدف", "حكمة", "وفاء",
-  "صدق", "عدل", "سلام", "وطن", "سماء", "بحر", "شمس", "قمر", "نجم", "فجر",
-  "حياة", "أمل", "قوة", "فكر", "إبداع", "نجاح", "تفوق", "نشاط", "حاسوب", "لوحة",
-  "صوت", "طريق", "حلم", "زمن", "خير", "عزم", "رؤية", "نهضة", "نصر", "أمان"
-];
-
-const ENGLISH_GAME_WORDS = [
-  "code", "data", "byte", "file", "disk", "type", "fast", "gold", "tree", "star",
-  "home", "game", "flow", "mind", "path", "read", "work", "time", "hand", "line",
-  "word", "keys", "pace", "grow", "task", "core", "test", "view", "play", "hero",
-  "plan", "safe", "true", "bold", "wave", "peak", "beam", "form", "unit", "sync"
-];
-
-function startGameMode() {
+function showGameLobby() {
   stopDictationAudio();
   const workspace = document.getElementById('main-workspace');
   if (workspace) workspace.style.display = 'none';
@@ -5610,48 +5605,160 @@ function startGameMode() {
   if (statsBar) statsBar.style.display = 'none';
 
   const gameCont = document.getElementById('game-container');
-  if (gameCont) {
-    gameCont.style.display = 'flex';
-  }
+  if (gameCont) gameCont.style.display = 'flex';
 
-  gameScore = 0;
-  gameWave = 1;
-  gameLives = 3;
-  gameWords = [];
-  lastWordSpawn = Date.now();
-
-  document.getElementById('game-score').textContent = '0';
-  document.getElementById('game-wave').textContent = '1';
-  document.getElementById('game-lives').textContent = '❤️❤️❤️';
-
-  const input = document.getElementById('game-word-input');
-  if (input) {
-    input.value = '';
-    const isEn = (currentLanguage === 'english');
-    input.placeholder = isEn 
-      ? 'Type the falling word here and press Space or Enter...' 
-      : 'اكتب الكلمة الساقطة هنا ثم اضغط Space أو Enter...';
-    input.style.direction = isEn ? 'ltr' : 'rtl';
-    setTimeout(() => input.focus(), 150);
-    input.onkeydown = handleGameInput;
-  }
+  const lobby = document.getElementById('game-lobby');
+  if (lobby) lobby.style.display = 'flex';
 
   const canvas = document.getElementById('game-canvas-area');
-  if (canvas) canvas.innerHTML = '';
+  if (canvas) canvas.style.display = 'none';
 
-  if (gameInterval) clearInterval(gameInterval);
-  gameInterval = setInterval(gameLoop, 50);
+  const inputBar = document.querySelector('.game-input-bar');
+  if (inputBar) inputBar.style.display = 'none';
 
-  setTimeout(() => {
-    const c = document.getElementById('game-canvas-area');
-    if (c) spawnGameWord(c, c.clientWidth);
-  }, 150);
+  const summary = document.getElementById('game-summary-card');
+  if (summary) summary.style.display = 'none';
+
+  updateTierCardSelection(activeGameTier);
+  updateGameHud();
+}
+
+function getGameTierLabel(tierName) {
+  if (tierName === 'pro') return t('game.tier_pro') || 'محترف';
+  if (tierName === 'intermediate') return t('game.tier_intermediate') || 'متوسط';
+  return t('game.tier_beginner') || 'مبتدئ';
+}
+
+function updateTierCardSelection(tierName) {
+  activeGameTier = tierName || 'beginner';
+  document.querySelectorAll('.tier-card').forEach(card => {
+    if (card.getAttribute('data-tier') === activeGameTier) {
+      card.classList.add('active');
+    } else {
+      card.classList.remove('active');
+    }
+  });
+
+  const tierBadge = document.getElementById('game-tier-badge');
+  if (tierBadge) {
+    const icon = activeGameTier === 'beginner' ? '🌱 ' : (activeGameTier === 'intermediate' ? '⚡ ' : '🏆 ');
+    tierBadge.textContent = icon + getGameTierLabel(activeGameTier);
+  }
 }
 
 function startWordsWar() {
   closeAllDropdowns();
   setActiveNavTab('nav-tab-game');
-  startGameMode();
+  showGameLobby();
+}
+
+function startGameMode() {
+  showGameLobby();
+}
+
+function startWordsWarSimulation(tierName) {
+  if (tierName) activeGameTier = tierName;
+  const chkCurriculum = document.getElementById('chk-game-curriculum');
+  isCurriculumWordsOnly = Boolean(chkCurriculum && chkCurriculum.checked);
+
+  // Initialize word pool
+  const isEn = (currentLanguage === 'english');
+  const langKey = isEn ? 'english' : 'arabic';
+  const currLessons = (curriculumCache && curriculumCache[langKey] && curriculumCache[langKey].lessons) || {};
+
+  if (window.TypingCore && typeof window.TypingCore.resolveAdaptiveGameWordPool === 'function') {
+    gameWordPool = window.TypingCore.resolveAdaptiveGameWordPool({
+      history: (profile && Array.isArray(profile.history)) ? profile.history : [],
+      curriculumLessons: currLessons,
+      lang: langKey,
+      tierName: activeGameTier,
+      useOnlyLearned: isCurriculumWordsOnly
+    });
+  } else {
+    gameWordPool = isEn
+      ? ["code", "data", "byte", "file", "disk", "type", "fast", "gold", "tree", "star"]
+      : ["قلم", "كتاب", "علم", "نور", "عمل", "صبر", "طموح", "هدف", "حكمة", "وفاء"];
+  }
+
+  const tierCfg = (window.TypingCore && window.TypingCore.GAME_TIERS && window.TypingCore.GAME_TIERS[activeGameTier])
+    ? window.TypingCore.GAME_TIERS[activeGameTier]
+    : { initialLives: (activeGameTier === 'beginner' ? 5 : 3), waveThreshold: 5, baseSpeed: 3.5, baseCadence: 2400 };
+
+  gameScore = 0;
+  gameWave = 1;
+  gameLives = tierCfg.initialLives;
+  gameCombo = 0;
+  gameMaxCombo = 0;
+  gameWaveWordsCleared = 0;
+  gameWords = [];
+  lastWordSpawn = Date.now();
+  lastSpawnLane = -1;
+
+  // View transition
+  const lobby = document.getElementById('game-lobby');
+  if (lobby) lobby.style.display = 'none';
+
+  const summary = document.getElementById('game-summary-card');
+  if (summary) summary.style.display = 'none';
+
+  const canvas = document.getElementById('game-canvas-area');
+  if (canvas) {
+    canvas.innerHTML = '';
+    canvas.style.display = 'block';
+    cachedCanvasWidth = canvas.clientWidth || 800;
+    cachedCanvasHeight = canvas.clientHeight || 550;
+  }
+
+  const inputBar = document.querySelector('.game-input-bar');
+  if (inputBar) inputBar.style.display = 'flex';
+
+  const input = document.getElementById('game-word-input');
+  if (input) {
+    input.value = '';
+    input.placeholder = isEn
+      ? 'Type the falling word here and press Space or Enter...'
+      : 'اكتب الكلمة الساقطة هنا ثم اضغط Space أو Enter...';
+    input.style.direction = isEn ? 'ltr' : 'rtl';
+    setTimeout(() => input.focus(), 100);
+    input.onkeydown = handleGameInput;
+  }
+
+  updateGameHud();
+
+  if (gameInterval) clearInterval(gameInterval);
+  gameInterval = setInterval(gameLoop, 50);
+
+  setTimeout(() => {
+    if (canvas && isWordsWarActive()) spawnGameWord(canvas);
+  }, 200);
+}
+
+function updateGameHud() {
+  const elScore = document.getElementById('game-score');
+  if (elScore) elScore.textContent = gameScore;
+
+  const elWave = document.getElementById('game-wave');
+  if (elWave) elWave.textContent = gameWave;
+
+  const elCombo = document.getElementById('game-combo-badge');
+  if (elCombo) {
+    elCombo.textContent = gameCombo >= 5 ? `x2 🔥 (${gameCombo})` : `x1 (${gameCombo})`;
+    if (gameCombo >= 5) elCombo.classList.add('active');
+    else elCombo.classList.remove('active');
+  }
+
+  const elTier = document.getElementById('game-tier-badge');
+  if (elTier) {
+    const icon = activeGameTier === 'beginner' ? '🌱 ' : (activeGameTier === 'intermediate' ? '⚡ ' : '🏆 ');
+    elTier.textContent = icon + getGameTierLabel(activeGameTier);
+  }
+
+  const elLives = document.getElementById('game-lives');
+  if (elLives) {
+    let hearts = '';
+    for (let i = 0; i < gameLives; i++) hearts += '❤️';
+    elLives.textContent = hearts || (t('game.out_of_lives') || '💀 انتهت المحاولات');
+  }
 }
 
 function exitGameMode() {
@@ -5661,6 +5768,9 @@ function exitGameMode() {
   }
   const gameCont = document.getElementById('game-container');
   if (gameCont) gameCont.style.display = 'none';
+
+  const summary = document.getElementById('game-summary-card');
+  if (summary) summary.style.display = 'none';
 
   const statsBar = document.querySelector('.stats-bar');
   if (statsBar) statsBar.style.display = 'flex';
@@ -5679,14 +5789,13 @@ function handleGameInput(e) {
     this.value = '';
     if (!typed) return;
 
-    // Check if matches any active falling word (case-insensitive for English, exact for Arabic)
     const isEn = (currentLanguage === 'english');
-    const matchIdx = gameWords.findIndex(w => {
-      if (isEn) {
-        return w.text.toLowerCase() === typed.toLowerCase();
-      }
-      return w.text === typed;
-    });
+    let matchIdx = -1;
+    if (window.TypingCore && typeof window.TypingCore.evaluateGameWordMatch === 'function') {
+      matchIdx = window.TypingCore.evaluateGameWordMatch(typed, gameWords, isEn);
+    } else {
+      matchIdx = gameWords.findIndex(w => isEn ? w.text.toLowerCase() === typed.toLowerCase() : w.text === typed);
+    }
 
     if (matchIdx !== -1) {
       const matched = gameWords[matchIdx];
@@ -5694,17 +5803,33 @@ function handleGameInput(e) {
         matched.el.parentNode.removeChild(matched.el);
       }
       gameWords.splice(matchIdx, 1);
-      gameScore += 10 * gameWave;
-      document.getElementById('game-score').textContent = gameScore;
+
+      gameCombo++;
+      if (gameCombo > gameMaxCombo) gameMaxCombo = gameCombo;
+      const comboMultiplier = gameCombo >= 5 ? 2 : 1;
+
+      gameScore += 10 * gameWave * comboMultiplier;
+      gameWaveWordsCleared++;
+      updateGameHud();
       playSound('success');
 
-      // Wave progression every 50 points
-      if (gameScore >= gameWave * 50) {
+      const waveParams = (window.TypingCore && typeof window.TypingCore.calculateGameWaveParams === 'function')
+        ? window.TypingCore.calculateGameWaveParams(activeGameTier, gameWave)
+        : { waveWordsThreshold: 5 };
+
+      if (gameWaveWordsCleared >= waveParams.waveWordsThreshold) {
         gameWave++;
-        document.getElementById('game-wave').textContent = gameWave;
+        gameWaveWordsCleared = 0;
+        updateGameHud();
         playSound('level');
+
+        if (gameWave > 10) {
+          endWordsWarGame(true); // Victory!
+        }
       }
     } else {
+      gameCombo = 0;
+      updateGameHud();
       playSound('error');
     }
   }
@@ -5713,83 +5838,113 @@ function handleGameInput(e) {
 function gameLoop() {
   const now = Date.now();
   const canvas = document.getElementById('game-canvas-area');
-  if (!canvas) return;
+  if (!canvas || canvas.style.display === 'none') return;
 
-  const canvasHeight = canvas.clientHeight;
-  // If the battleground has not yet finished its layout pass, do not proceed with collisions
-  if (!canvasHeight || canvasHeight < 100) return;
+  const waveParams = (window.TypingCore && typeof window.TypingCore.calculateGameWaveParams === 'function')
+    ? window.TypingCore.calculateGameWaveParams(activeGameTier, gameWave)
+    : { speed: 3.5, cadence: 2200 };
 
-  const canvasWidth = canvas.clientWidth || 800;
-
-  // Spawn new word according to wave cadence
-  const spawnCadence = Math.max(2200 - (gameWave * 120), 900);
-  if (now - lastWordSpawn > spawnCadence) {
+  // Spawn new word
+  if (now - lastWordSpawn > waveParams.cadence) {
     lastWordSpawn = now;
-    spawnGameWord(canvas, canvasWidth);
+    spawnGameWord(canvas);
   }
 
-  // Update words positions
-  const speed = 1.0 + (gameWave * 0.25);
+  // Update words positions using hardware-accelerated transforms
   for (let i = gameWords.length - 1; i >= 0; i--) {
     const w = gameWords[i];
-    w.top += speed;
+    w.top += waveParams.speed;
     if (w.el) {
-      w.el.style.top = `${w.top}px`;
+      w.el.style.transform = `translate3d(${w.left}px, ${w.top}px, 0)`;
     }
 
-    // Reached bottom - only evaluate if word actually crosses the bottom of the visible canvas
-    if (w.top >= (canvasHeight - 50)) {
+    // Reached bottom
+    if (w.top >= (cachedCanvasHeight - 50)) {
       if (w.el && w.el.parentNode) {
         w.el.parentNode.removeChild(w.el);
       }
       gameWords.splice(i, 1);
       gameLives--;
+      gameCombo = 0;
+      updateGameHud();
       playSound('error');
-      updateGameLives();
 
       if (gameLives <= 0) {
-        endGame();
+        endWordsWarGame(false);
         return;
       }
     }
   }
 }
 
-function spawnGameWord(canvas, canvasWidth) {
-  const isEn = (currentLanguage === 'english');
-  const dictionary = isEn ? ENGLISH_GAME_WORDS : ARABIC_GAME_WORDS;
-  const wordText = dictionary[Math.floor(Math.random() * dictionary.length)];
+function spawnGameWord(canvas) {
+  if (!gameWordPool || gameWordPool.length === 0) return;
+  const wordText = gameWordPool[Math.floor(Math.random() * gameWordPool.length)];
+
   const el = document.createElement('div');
   el.className = 'falling-word-card';
   el.textContent = wordText;
 
-  const width = canvasWidth || canvas.clientWidth || 800;
-  const maxLeft = Math.max(width - 160, 20);
-  const left = Math.floor(Math.random() * maxLeft) + 10;
-  el.style.left = `${left}px`;
-  el.style.top = `0px`;
+  // 4-lane collision-avoidance distribution
+  const width = cachedCanvasWidth || 800;
+  const usableWidth = Math.max(width - 180, 200);
+  const laneWidth = usableWidth / 4;
+  let lane = Math.floor(Math.random() * 4);
+  if (lane === lastSpawnLane) {
+    lane = (lane + 1) % 4;
+  }
+  lastSpawnLane = lane;
+
+  const left = Math.round(lane * laneWidth + 20);
+  el.style.left = '0px';
+  el.style.top = '0px';
+  el.style.transform = `translate3d(${left}px, 0px, 0)`;
 
   canvas.appendChild(el);
-  gameWords.push({ text: wordText, el, top: 0 });
+  gameWords.push({ text: wordText, el, left, top: 0 });
 }
 
-function updateGameLives() {
-  let hearts = '';
-  for (let i = 0; i < gameLives; i++) hearts += '❤️';
-  document.getElementById('game-lives').textContent = hearts || ((currentUiLanguage === 'en') ? '💀 Out of Lives' : '💀 انتهت المحاولات');
-}
-
-function endGame() {
+function endWordsWarGame(isVictory = false) {
   if (gameInterval) clearInterval(gameInterval);
   gameInterval = null;
-  const isEn = (currentUiLanguage === 'en');
-  const msg = isEn
-    ? `Game Over! Your total score: ${gameScore}`
-    : `انتهت اللعبة! مجموع نقاطك: ${gameScore}`;
-  setTimeout(async () => {
-    await showAppDialog({ type: 'alert', message: msg });
-    exitGameMode();
-  }, 100);
+
+  const inputBar = document.querySelector('.game-input-bar');
+  if (inputBar) inputBar.style.display = 'none';
+
+  const userKey = (activeUsername || 'default') + '_' + activeGameTier;
+  let highScore = 0;
+  try {
+    const saved = localStorage.getItem('words_war_highscore_' + userKey);
+    highScore = saved ? Math.max(Number(saved), gameScore) : gameScore;
+    localStorage.setItem('words_war_highscore_' + userKey, String(highScore));
+  } catch (err) {}
+
+  const titleEl = document.getElementById('game-summary-title');
+  if (titleEl) {
+    titleEl.textContent = isVictory
+      ? (t('game.victory_title') || '🎉 انتصار رائع!')
+      : (t('game.summary_title') || 'انتهت اللعبة!');
+  }
+
+  const scoreEl = document.getElementById('game-summary-score');
+  if (scoreEl) scoreEl.textContent = gameScore;
+
+  const waveEl = document.getElementById('game-summary-wave');
+  if (waveEl) waveEl.textContent = gameWave;
+
+  const comboEl = document.getElementById('game-summary-combo');
+  if (comboEl) comboEl.textContent = gameMaxCombo;
+
+  const tierEl = document.getElementById('game-summary-tier');
+  if (tierEl) tierEl.textContent = getGameTierLabel(activeGameTier);
+
+  const highEl = document.getElementById('game-summary-highscore');
+  if (highEl) highEl.textContent = highScore;
+
+  const summary = document.getElementById('game-summary-card');
+  if (summary) summary.style.display = 'flex';
+
+  playSound(isVictory ? 'level' : 'error');
 }
 
 /* ==========================================================================
@@ -5993,6 +6148,16 @@ function setupEventListeners() {
 
   // Words War Game Mode
   bindClick('btn-exit-game', () => exitGameMode());
+  bindClick('btn-start-game-tier', () => startWordsWarSimulation());
+  bindClick('btn-game-replay', () => startWordsWarSimulation());
+  bindClick('btn-game-change-tier', () => showGameLobby());
+
+  document.querySelectorAll('.tier-card').forEach(card => {
+    card.addEventListener('click', function() {
+      const tier = this.getAttribute('data-tier');
+      if (tier) updateTierCardSelection(tier);
+    });
+  });
 
   // Summary Modal Actions
   bindClick('btn-modal-repeat', () => repeatCurrentLesson());
