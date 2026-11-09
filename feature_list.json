@@ -429,10 +429,10 @@
   },
   {
     "id": "FEAT-45",
-    "title": "In-App Support and Ko-fi Donation Modal with Safe External Browser Launch",
-    "description": "Add discreet, elegant [☕ دعم المشروع] button to top navigation bar; clicking opens dedicated support modal with noble free software commitment badge, transparent voluntary donation explanation, and Ko-fi CTA button linking to https://ko-fi.com/salehosman; configure Tao/wry WebView2 external navigation handlers to safely launch external URLs in the default OS browser without navigating the tutor or corrupting typing state.",
-    "verification": "node --test tests/js/support_donation_modal.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
+    "title": "In-App Support and Ko-fi Donation Modal with Safe External Browser Launch & Single-Instance Mutex",
+    "description": "Add discreet, elegant [☕ دعم المشروع] button to top navigation bar; clicking opens dedicated support modal with noble free software commitment badge, transparent voluntary donation explanation, and Ko-fi CTA button linking to https://ko-fi.com/salehosman; configure Tao/wry WebView2 external navigation handlers to safely launch external URLs in the default OS browser without navigating the tutor or corrupting typing state; exempt local app URLs to prevent startup black screen; and enforce Windows SingleInstanceGuard mutex to prevent dual-launch collisions.",
+    "verification": "node --test tests/js/support_donation_modal.test.js && cargo test --test support_url_tests && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
-    "evidence": "All 5 tests in tests/js/support_donation_modal.test.js passed. All 281 tests in tests/js/*.test.js passed. All 31 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,493,248 bytes)."
+    "evidence": "All 5 tests in tests/js/support_donation_modal.test.js passed. All 4 tests in tests/support_url_tests.rs passed. All 281 tests in tests/js/*.test.js passed. All 32 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,495,808 bytes)."
   }
 ]

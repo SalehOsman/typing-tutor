@@ -1053,10 +1053,12 @@
   3. Safe external navigation in Tao/wry: configured `.with_new_window_req_handler` and `.with_navigation_handler` with native Windows `ShellExecuteW` and cross-platform fallbacks, launching `https://ko-fi.com/salehosman` in the user's default OS browser without navigating the WebView away from the tutor.
   4. Typing state machine & keystroke isolation: registered `#modal-support` in `setupKeyboardListener` with Tab focus trapping and Escape key dismissal, preventing any keystroke leakage into the active typing buffer.
   5. Words War victory/summary card: added `[🚪 إنهاء اللعبة والعودة]` button (`#btn-game-exit-summary`) alongside Retry and Change Level buttons, allowing direct exit back to normal lessons.
+  6. Local app virtual host protection: added `is_local_app_url()` classifying `app://`, `http://app.localhost`, `about:`, `data:`, `blob:`, etc., preventing startup black screen and unwarranted browser popups.
+  7. Single-instance application mutex: implemented `SingleInstanceGuard` on Windows (`Local\TypingTutorAppMutex`) with `focus_existing_window`, preventing dual-launch collisions and frozen WebView2 secondary windows.
 - **Verification Evidence**:
   - `node --test tests/js/support_donation_modal.test.js`: 5/5 passing tests.
-  - `cargo test --test support_url_tests`: 2/2 passing tests.
+  - `cargo test --test support_url_tests`: 4/4 passing tests.
   - `node --test tests/js/*.test.js`: 281/281 passing tests.
-  - `cargo test --all-targets`: 31/31 test suites passing.
+  - `cargo test --all-targets`: 32/32 test suites passing.
   - `npx --yes ecc-agentshield scan --path .`: Grade A (100/100).
-  - `typing-tutor.exe`: Release binary compiled and updated (5,493,248 bytes).
+  - `typing-tutor.exe`: Release binary compiled and updated (5,495,808 bytes).
