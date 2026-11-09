@@ -2035,7 +2035,6 @@ function getCurriculumStages(lang) {
 
 function getCurriculumTests(lang) {
   const isTrainingEn = (lang === 'english');
-  const langKey = isTrainingEn ? 'english' : 'arabic';
   const testId = `${isTrainingEn ? 'en' : 'ar'}-beginner-test`;
   const titleKey = `test.${testId}.title`;
   const val = t(titleKey);
