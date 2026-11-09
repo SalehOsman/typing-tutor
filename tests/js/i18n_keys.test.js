@@ -480,6 +480,38 @@ test('test_weak_keys_no_mistakes_dictionary_parity_and_lang_placeholder', () => 
   assert.ok(en['common.language_english'], 'en.json must contain common.language_english');
 });
 
+test('test_ar_beginner_test_i18n_keys_and_dropdown_guard', () => {
+  const ar = JSON.parse(fs.readFileSync(arJsonPath, 'utf8'));
+  const en = JSON.parse(fs.readFileSync(enJsonPath, 'utf8'));
+
+  assert.strictEqual(
+    ar['test.ar-beginner-test.title'],
+    'اختبار المستوى المبتدئ',
+    'ar.json must contain test.ar-beginner-test.title = "اختبار المستوى المبتدئ"'
+  );
+  assert.ok(
+    ar['test.ar-beginner-test.summary'],
+    'ar.json must contain test.ar-beginner-test.summary'
+  );
+
+  assert.strictEqual(
+    en['test.ar-beginner-test.title'],
+    'Beginner Level Test (Arabic)',
+    'en.json must contain test.ar-beginner-test.title = "Beginner Level Test (Arabic)"'
+  );
+  assert.ok(
+    en['test.ar-beginner-test.summary'],
+    'en.json must contain test.ar-beginner-test.summary'
+  );
+
+  const appJs = fs.readFileSync(path.join(uiDir, 'app.js'), 'utf8');
+  assert.ok(
+    appJs.includes('val !==') || appJs.includes('translated !=='),
+    'app.js getCurriculumTests must guard against returning raw translation keys'
+  );
+});
+
+
 
 
 

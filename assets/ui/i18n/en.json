@@ -461,6 +461,8 @@
   "keyboard.shift_left": "⇧ Shift",
   "keyboard.shift_right": "⇧ Shift",
   "keyboard.space": "Space",
+  "test.ar-beginner-test.title": "Beginner Level Test (Arabic)",
+  "test.ar-beginner-test.summary": "Comprehensive assessment covering basic Arabic letters, numbers, and punctuation.",
   "test.en-beginner-test.title": "Beginner Level Test (English)",
   "test.en-beginner-test.summary": "Comprehensive assessment covering all English letters, numbers, and basic punctuation.",
   "lesson.en-beginner-00.title": "Lesson 0: Introduction — Posture & Home Row",

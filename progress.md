@@ -900,3 +900,18 @@
   - `cargo test --all-targets`: 29/29 passing suites.
   - `npx --yes ecc-agentshield scan --path .`: Grade A (100/100).
   - `typing-tutor.exe`: Release binary compiled and updated (5,430,272 bytes).
+
+
+## Feature FEAT-37: Beginner Level Test I18n Key Correction in Tests Dropdown (test.ar-beginner-test.title)
+- **Status**: Completed & Passing
+- **Key Deliverables**:
+  1. Localized `test.ar-beginner-test.title`: Added `"test.ar-beginner-test.title": "اختبار المستوى المبتدئ"` and summary to `assets/ui/i18n/ar.json`.
+  2. English dictionary parity: Added `"test.ar-beginner-test.title": "Beginner Level Test (Arabic)"` and summary to `assets/ui/i18n/en.json`.
+  3. Defensive resolution in `getCurriculumTests`: Added check `(val && val !== titleKey)` in `assets/ui/app.js` to ensure raw translation keys never leak into the dropdown even if dictionaries fail.
+  4. Unit test assertion in `tests/js/i18n_keys.test.js`: Verified existence, parity, and defensive guarding across 237 tests.
+- **Verification Evidence**:
+  - `node --test tests/js/i18n_keys.test.js`: Passed.
+  - `node --test tests/js/*.test.js`: 237/237 passing tests.
+  - `cargo test --all-targets`: 29 test suites passing.
+  - `npx --yes ecc-agentshield scan --path .`: Grade A (100/100).
+  - `typing-tutor.exe`: Release binary compiled and updated (5,430,784 bytes).

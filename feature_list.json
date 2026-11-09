@@ -362,5 +362,13 @@
     "verification": "node --test tests/js/performance_analytics_cert_polish.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
     "evidence": "Verified all 236 JS tests passed in node --test tests/js/*.test.js; all 29 Rust backend test suites passed in cargo test --all-targets; AgentShield security audit Grade A 100/100; release binary built and verified at typing-tutor.exe (5,430,272 bytes)."
+  },
+  {
+    "id": "FEAT-37",
+    "title": "Beginner Level Test I18n Key Correction in Tests Dropdown (test.ar-beginner-test.title)",
+    "description": "Add missing translation keys test.ar-beginner-test.title and test.ar-beginner-test.summary to ar.json and en.json, and implement defensive fallback check in getCurriculumTests to prevent raw translation keys from leaking into the UI dropdown.",
+    "verification": "node --test tests/js/i18n_keys.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
+    "status": "passing",
+    "evidence": "Verified all 237 JS tests passed including test_ar_beginner_test_i18n_keys_and_dropdown_guard; AgentShield security audit Grade A 100/100; cargo test --all-targets 29/29 suites green; release binary built and verified at typing-tutor.exe (5,430,784 bytes)."
   }
 ]
