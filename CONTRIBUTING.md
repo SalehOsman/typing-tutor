@@ -10,8 +10,8 @@ Thank you for your interest in contributing to Typing Tutor!
 ## Development Setup
 1. Clone the repository:
    ```bash
-   git clone https://github.com/saleh-alghmdi/arabictyping.git
-   cd arabictyping
+   git clone https://github.com/saleh-alghmdi/typing-tutor.git
+   cd typing-tutor
    ```
 2. Run the application in debug mode:
    ```bash

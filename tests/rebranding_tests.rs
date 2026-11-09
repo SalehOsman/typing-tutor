@@ -84,7 +84,7 @@ fn test_rebranding_no_legacy_brand_names() {
     scan_dir_no_legacy(&manifest.join("tests"));
     scan_dir_no_legacy(&manifest.join("assets/ui"));
     check_file_no_legacy(&manifest.join("Cargo.toml"));
-    check_file_no_legacy(&manifest.join("installer.iss"));
+    check_file_no_legacy(&manifest.join("packaging/installer.iss"));
     check_file_no_legacy(&manifest.join("run.bat"));
     check_file_no_legacy(&manifest.join("README.md"));
     assert!(!manifest.join("تشغيل_مدرب_الطباعة.bat").exists());
