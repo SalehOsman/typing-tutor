@@ -170,14 +170,14 @@ fn test_user_preferences_defaults_and_backward_compatibility() {
     assert_eq!(prefs.font_family, "Amiri");
     assert_eq!(prefs.font_size, 28);
     assert_eq!(prefs.sound_theme, "typewriter");
-    assert_eq!(prefs.sound_enabled, false);
+    assert!(!prefs.sound_enabled);
 
     let def = UserPreferences::default();
     assert_eq!(def.training_language, "arabic");
     assert_eq!(def.font_family, "Cairo");
     assert_eq!(def.font_size, 24);
     assert_eq!(def.sound_theme, "mechanical");
-    assert_eq!(def.sound_enabled, true);
+    assert!(def.sound_enabled);
 }
 
 #[test]
@@ -250,4 +250,198 @@ fn test_deserialize_various_exercise_types_gracefully() {
     let unknown_json = r#"{"type": "FutureGameMode", "level": 99}"#;
     let ex3: ExerciseType = serde_json::from_str(unknown_json).unwrap();
     assert_eq!(ex3, ExerciseType::Other);
+}
+
+#[test]
+fn test_lesson_completion_requires_95_unrounded_accuracy() {
+    let mut user = UserProfile::new("سالم", "arabic", "مبتدئ", 30);
+
+    // 84% attempt on lesson 00 must NOT appear in completed_lessons
+    user.add_record(SessionRecord {
+        exercise_type: ExerciseType::Lesson { number: 0 },
+        date_iso: "2026-11-12T10:00:00Z".to_string(),
+        timestamp: None,
+        lesson_id: Some(0),
+        lesson_title: Some("الدرس 0".to_string()),
+        language: Some("arabic".to_string()),
+        duration_secs: 45.0,
+        gross_wpm: 25.0,
+        net_wpm: 20.0,
+        accuracy: 84.0,
+        error_count: 8,
+    });
+    assert!(user.completed_lessons.is_empty(), "84% attempt must not complete lesson 00");
+    assert!(!user.is_lesson_completed("arabic", 0));
+
+    // Unrounded 94.99% must NOT pass
+    user.add_record(SessionRecord {
+        exercise_type: ExerciseType::Lesson { number: 1 },
+        date_iso: "2026-11-12T10:05:00Z".to_string(),
+        timestamp: None,
+        lesson_id: Some(1),
+        lesson_title: Some("الدرس 1".to_string()),
+        language: Some("arabic".to_string()),
+        duration_secs: 50.0,
+        gross_wpm: 30.0,
+        net_wpm: 28.0,
+        accuracy: 94.99,
+        error_count: 3,
+    });
+    assert!(!user.completed_lessons.contains(&1), "94.99% must fail unrounded 95% gate");
+    assert!(!user.is_lesson_completed("arabic", 1));
+
+    // Exact 95.0% MUST pass
+    user.add_record(SessionRecord {
+        exercise_type: ExerciseType::Lesson { number: 1 },
+        date_iso: "2026-11-12T10:10:00Z".to_string(),
+        timestamp: None,
+        lesson_id: Some(1),
+        lesson_title: Some("الدرس 1".to_string()),
+        language: Some("arabic".to_string()),
+        duration_secs: 50.0,
+        gross_wpm: 32.0,
+        net_wpm: 30.0,
+        accuracy: 95.0,
+        error_count: 2,
+    });
+    assert!(user.completed_lessons.contains(&1), "Exact 95.0% must complete lesson 1");
+    assert!(user.is_lesson_completed("arabic", 1));
+}
+
+#[test]
+fn test_lesson_completion_separated_by_training_language() {
+    let mut user = UserProfile::new("سالم", "arabic", "مبتدئ", 30);
+
+    // Pass Arabic lesson 1
+    user.add_record(SessionRecord {
+        exercise_type: ExerciseType::Lesson { number: 1 },
+        date_iso: "2026-11-12T10:00:00Z".to_string(),
+        timestamp: None,
+        lesson_id: Some(1),
+        lesson_title: Some("الدرس 1".to_string()),
+        language: Some("arabic".to_string()),
+        duration_secs: 50.0,
+        gross_wpm: 30.0,
+        net_wpm: 29.0,
+        accuracy: 96.0,
+        error_count: 1,
+    });
+
+    // Pass English lesson 2
+    user.add_record(SessionRecord {
+        exercise_type: ExerciseType::Lesson { number: 2 },
+        date_iso: "2026-11-12T10:05:00Z".to_string(),
+        timestamp: None,
+        lesson_id: Some(2),
+        lesson_title: Some("Lesson 2".to_string()),
+        language: Some("english".to_string()),
+        duration_secs: 50.0,
+        gross_wpm: 35.0,
+        net_wpm: 34.0,
+        accuracy: 97.0,
+        error_count: 1,
+    });
+
+    assert_eq!(user.completed_lessons_for("arabic"), vec![1]);
+    assert_eq!(user.completed_lessons_for("english"), vec![2]);
+    assert!(user.is_lesson_completed("arabic", 1));
+    assert!(!user.is_lesson_completed("english", 1), "Arabic lesson 1 pass must not mark English lesson 1 completed");
+    assert!(user.is_lesson_completed("english", 2));
+    assert!(!user.is_lesson_completed("arabic", 2), "English lesson 2 pass must not mark Arabic lesson 2 completed");
+    assert_eq!(user.completed_lessons, vec![1], "Primary-language completed_lessons must not mix English lesson 2");
+}
+
+#[test]
+fn test_lesson_completion_invalid_nan_or_negative_accuracy_rejected() {
+    let mut user = UserProfile::new("سالم", "arabic", "مبتدئ", 30);
+
+    for bad_acc in [f64::NAN, f64::INFINITY, -10.0, 0.0] {
+        user.add_record(SessionRecord {
+            exercise_type: ExerciseType::Lesson { number: 3 },
+            date_iso: "2026-11-12T10:00:00Z".to_string(),
+            timestamp: None,
+            lesson_id: Some(3),
+            lesson_title: Some("الدرس 3".to_string()),
+            language: Some("arabic".to_string()),
+            duration_secs: 30.0,
+            gross_wpm: 30.0,
+            net_wpm: 30.0,
+            accuracy: bad_acc,
+            error_count: 0,
+        });
+    }
+
+    assert!(!user.is_lesson_completed("arabic", 3));
+    assert!(user.completed_lessons.is_empty());
+}
+
+#[test]
+fn test_stored_profile_with_extra_preference_field_loads_and_keeps_data() {
+    use typing_tutor::model::profile::{LoadStatus, ProfileStore};
+
+    let dir = std::env::temp_dir().join(format!("typing_tutor_extra_pref_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let profiles_path = dir.join("profiles.json");
+
+    let json_with_future_field = r#"{
+        "active_user": "سالم",
+        "profiles": [
+            {
+                "name": "سالم",
+                "language": "arabic",
+                "level": "مبتدئ",
+                "target_wpm": 35,
+                "completed_lessons": [0, 1],
+                "history": [],
+                "preferences": {
+                    "training_language": "english",
+                    "font_family": "Consolas",
+                    "font_size": 26,
+                    "sound_theme": "soft",
+                    "sound_enabled": true,
+                    "future_setting_v2": "keep_loading"
+                }
+            }
+        ]
+    }"#;
+    std::fs::write(&profiles_path, json_with_future_field).unwrap();
+
+    let (store, status) = ProfileStore::load_or_default_with_status(&profiles_path);
+    assert_eq!(status, LoadStatus::LoadedValid, "Extra preference field in profiles.json must not fail or quarantine");
+    assert_eq!(store.active_user, "سالم");
+    let p = store.get_active_profile().unwrap();
+    let prefs = p.preferences.as_ref().unwrap();
+    assert_eq!(prefs.training_language, "english");
+    assert_eq!(prefs.font_family, "Consolas");
+    assert_eq!(prefs.font_size, 26);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_record_user_session_unknown_target_user_returns_error_without_crediting_active() {
+    use typing_tutor::model::profile::ProfileStore;
+
+    let mut store = ProfileStore::new();
+    let record = SessionRecord {
+        exercise_type: ExerciseType::Lesson { number: 1 },
+        date_iso: "2026-11-12T10:00:00Z".to_string(),
+        timestamp: None,
+        lesson_id: Some(1),
+        lesson_title: Some("الدرس 1".to_string()),
+        language: Some("arabic".to_string()),
+        duration_secs: 40.0,
+        gross_wpm: 35.0,
+        net_wpm: 34.0,
+        accuracy: 98.0,
+        error_count: 1,
+    };
+
+    let res = store.try_record_user_session(Some("nonexistent_trainee"), record);
+    assert!(res.is_err(), "Unknown target_user must return an error");
+    assert!(
+        store.get_active_profile().unwrap().history.is_empty(),
+        "Active trainee must not be credited when target_user is unknown"
+    );
 }

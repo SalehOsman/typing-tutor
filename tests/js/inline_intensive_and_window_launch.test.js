@@ -89,12 +89,12 @@ test('test_window_rs_configures_fullscreen_and_topmost_focus', () => {
   const rs = fs.readFileSync(WINDOW_RS, 'utf8');
 
   assert.ok(
-    rs.includes('.with_maximized(true)'),
-    'src/ui/window.rs must configure WindowBuilder with with_maximized(true)'
+    rs.includes('WindowLaunchConfig') && rs.includes('maximized: true') && rs.includes('focused: true'),
+    'src/ui/window.rs must configure WindowLaunchConfig defaults with maximized: true and focused: true'
   );
   assert.ok(
-    rs.includes('.with_focused(true)'),
-    'src/ui/window.rs must configure WindowBuilder with with_focused(true)'
+    rs.includes('.with_maximized(launch_config.maximized)') && rs.includes('.with_focused(launch_config.focused)'),
+    'src/ui/window.rs must apply launch_config maximized and focused to WindowBuilder'
   );
   assert.ok(
     rs.includes('set_always_on_top(true)') && rs.includes('set_always_on_top(false)'),

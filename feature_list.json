@@ -273,7 +273,8 @@
     "description": "Clean startup by eliminating obsolete static text, multi-user startup gate (من سيتدرب الآن؟) with keyboard navigation when multiple profiles exist, per-user preferences persistence in profiles.json, unified single-source beginner pass criteria (accuracy >= 95%) in CertificateCore and lesson tracking, single-pass O(N) progress aggregation for lesson list badges (check, circle, next), and progress-driven resume card with keyboard-first navigation.",
     "verification": "cargo test --test profile_tests && cargo test --test user_ipc_tests && node --test tests/js/*.test.js",
     "status": "passing",
-    "evidence": "All 197 JS tests passed (node --test tests/js/*.test.js). All Rust tests passed across all targets including profile_tests, user_ipc_tests, and ipc_profile_tests. AgentShield Grade A (100/100). Release binary and Inno Setup installer compiled successfully into dist/TypingTutor-Setup.exe (4.62 MB)."
+    "evidence": "All 197 JS tests passed (node --test tests/js/*.test.js). All Rust tests passed across all targets including profile_tests, user_ipc_tests, and ipc_profile_tests. AgentShield Grade A (100/100). Release binary and Inno Setup installer compiled successfully into dist/TypingTutor-Setup.exe (4.62 MB).",
+    "review": "changes-requested"
   },
   {
     "id": "FEAT-26",
@@ -337,7 +338,8 @@
     "description": "Provide an illustrated onboarding modal for Lesson 00 featuring ergonomic sitting posture, home-row finger placement with tactile bumps on index fingers, and three golden typing rules with bilingual i18n support and quick shortcut dismissal. Enrich Lesson 00 curriculum in Arabic (ar-beginner-00) and English (en-beginner-00) with connected 2-letter and 3-letter syllable drills (e.g. بت تب بب تت تبب ببت / fj jf ff jj fjj jff) within [60, 180] bounds and zero unlearned keys.",
     "verification": "node --test tests/js/intro_onboarding_guide.test.js && node --test tests/js/foundation_review_pedagogy.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
-    "evidence": "Authored tests/js/intro_onboarding_guide.test.js (4/4 passed). All 221 JS tests passed across all suites (node --test tests/js/*.test.js). All 29 Rust backend test suites passed (cargo test --all-targets). Zero remote origin CSP invariant verified. AgentShield Grade A (100/100). Standalone release binary built and verified in typing-tutor.exe."
+    "evidence": "Authored tests/js/intro_onboarding_guide.test.js (4/4 passed). All 221 JS tests passed across all suites (node --test tests/js/*.test.js). All 29 Rust backend test suites passed (cargo test --all-targets). Zero remote origin CSP invariant verified. AgentShield Grade A (100/100). Standalone release binary built and verified in typing-tutor.exe.",
+    "review": "changes-requested"
   },
   {
     "id": "FEAT-34",
@@ -345,7 +347,8 @@
     "description": "Fix dark-mode contrast halation and poor visibility in onboarding modal (#modal-intro-guide) and exercise title (.exercise-title) using semantic high-contrast tokens (#f1f5f9 / --text-main) and balanced secondary text; upgrade Card 1 with accurate ergonomic posture geometry (monitor at eye level, horizontal sightline, 90° right-angle elbow, 90° knee, upright supported spine, feet flat); upgrade Card 2 with clean minimalist touchpoint badges across all 11 Arabic 101 home row keys (ش through ط) and space bar, glowing tactile bump indicators on index keys (ب / F and ت / J) with strict zero-remote-origin CSP, responsive light/dark theme styling, and complete removal of clumsy Bézier hand paths.",
     "verification": "node --test tests/js/intro_guide_visual_enhancement.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
-    "evidence": "node --test tests/js/intro_guide_visual_enhancement.test.js (4/4 pass), node --test tests/js/*.test.js (225/225 pass), cargo test --all-targets (29/29 suites pass), AgentShield security scan (100/100 Grade A), release binary built at typing-tutor.exe"
+    "evidence": "node --test tests/js/intro_guide_visual_enhancement.test.js (4/4 pass), node --test tests/js/*.test.js (225/225 pass), cargo test --all-targets (29/29 suites pass), AgentShield security scan (100/100 Grade A), release binary built at typing-tutor.exe",
+    "review": "changes-requested"
   },
   {
     "id": "FEAT-35",
@@ -361,7 +364,8 @@
     "description": "Consolidate trainee menu actions into a unified 'Performance & Analytics' item; replace semi-transparent table header backgrounds with 100% solid/opaque styling to eliminate scroll bleed-through; format session history timestamps to display local date and time (YYYY-MM-DD HH:MM); propagate curriculum lesson goals so beginner lessons are judged truthfully on accuracy (>= 95%); restructure Achievements Certificate to display high-level stage/unit summaries across the 7 curriculum units without individual lesson pills; update print styling to A4 portrait (210mm x 297mm) fitting the certificate on a single page.",
     "verification": "node --test tests/js/performance_analytics_cert_polish.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
-    "evidence": "Verified all 236 JS tests passed in node --test tests/js/*.test.js; all 29 Rust backend test suites passed in cargo test --all-targets; AgentShield security audit Grade A 100/100; release binary built and verified at typing-tutor.exe (5,430,272 bytes)."
+    "evidence": "Verified all 236 JS tests passed in node --test tests/js/*.test.js; all 29 Rust backend test suites passed in cargo test --all-targets; AgentShield security audit Grade A 100/100; release binary built and verified at typing-tutor.exe (5,430,272 bytes).",
+    "review": "changes-requested"
   },
   {
     "id": "FEAT-37",
@@ -393,7 +397,8 @@
     "description": "Fix trainee creation state isolation by calling switchActiveUser on submit to reset lessons dropdown and resume card; raise modal-add-user z-index to 10020 to display cleanly over settings modal; sanitize users.target_wpm_hint to plain text without raw HTML tags; and align certificate texts and fallback to 95% minimum accuracy.",
     "verification": "node --test tests/js/trainee_creation_and_cert_parity.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
-    "evidence": "All 5 tests in tests/js/trainee_creation_and_cert_parity.test.js passed. All 252 tests in tests/js/*.test.js passed. All 29 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,448,192 bytes)."
+    "evidence": "All 5 tests in tests/js/trainee_creation_and_cert_parity.test.js passed. All 252 tests in tests/js/*.test.js passed. All 29 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,448,192 bytes).",
+    "review": "changes-requested"
   },
   {
     "id": "FEAT-41",
@@ -401,7 +406,8 @@
     "description": "Prototype the two-tier lesson pacing model on Lesson 01 (ar-beginner-01): standard mode serves a concise ~210-character drill (introduce + vocabulary) for swift 1.5-min mastery; post-completion modal displays [🎯 خوض التمرين المكثف] upon passing, loading the full 709-character comprehensive drill with badge indicator.",
     "verification": "node --test tests/js/lesson_01_concise_intensive_prototype.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
-    "evidence": "All 5 tests in tests/js/lesson_01_concise_intensive_prototype.test.js passed. All 257 tests in tests/js/*.test.js passed. All 29 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,450,752 bytes)."
+    "evidence": "All 5 tests in tests/js/lesson_01_concise_intensive_prototype.test.js passed. All 257 tests in tests/js/*.test.js passed. All 29 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,450,752 bytes).",
+    "review": "changes-requested"
   },
   {
     "id": "FEAT-42",
@@ -409,7 +415,8 @@
     "description": "Configure Tao window to launch maximized across the full screen and focused above open windows (with_maximized, with_focused, set_always_on_top toggle and set_focus); add inline #btn-inline-intensive action to #exercise-completed-bar on passing Lesson 1; and remove misleading previous attempt badge from resume-card next-lesson display.",
     "verification": "node --test tests/js/inline_intensive_and_window_launch.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
-    "evidence": "All 6 tests in tests/js/inline_intensive_and_window_launch.test.js passed. All 263 tests in tests/js/*.test.js passed. All 30 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,454,336 bytes)."
+    "evidence": "All 6 tests in tests/js/inline_intensive_and_window_launch.test.js passed. All 263 tests in tests/js/*.test.js passed. All 30 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,454,336 bytes).",
+    "review": "changes-requested"
   },
   {
     "id": "FEAT-43",
@@ -417,7 +424,8 @@
     "description": "Generalize two-tier lesson pacing across all 20 curriculum lessons for Arabic and English: standard mode serves a swift, fatigue-free ~200-character drill (introductory lead-in + core vocabulary) taking ~1.5 mins; upon passing with >= 95% accuracy, both summary modal and completed bar offer [🎯 خوض التمرين المكثف] to unlock the full ~700-character drill with (تمرين مكثف 🎯) badge indicator.",
     "verification": "node --test tests/js/curriculum_wide_concise_intensive.test.js && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
-    "evidence": "All 5 tests in tests/js/curriculum_wide_concise_intensive.test.js passed. All 268 tests in tests/js/*.test.js passed. All 30 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,456,384 bytes)."
+    "evidence": "All 5 tests in tests/js/curriculum_wide_concise_intensive.test.js passed. All 268 tests in tests/js/*.test.js passed. All 30 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,456,384 bytes).",
+    "review": "changes-requested"
   },
   {
     "id": "FEAT-44",
@@ -433,7 +441,8 @@
     "description": "Add discreet, elegant [☕ دعم المشروع] button to top navigation bar; clicking opens dedicated support modal with noble free software commitment badge, transparent voluntary donation explanation, and Ko-fi CTA button linking to https://ko-fi.com/salehosman; configure Tao/wry WebView2 external navigation handlers to safely launch external URLs in the default OS browser without navigating the tutor or corrupting typing state; exempt local app URLs to prevent startup black screen; and enforce Windows SingleInstanceGuard mutex to prevent dual-launch collisions.",
     "verification": "node --test tests/js/support_donation_modal.test.js && cargo test --test support_url_tests && node --test tests/js/*.test.js && cargo test --all-targets",
     "status": "passing",
-    "evidence": "All 5 tests in tests/js/support_donation_modal.test.js passed. All 4 tests in tests/support_url_tests.rs passed. All 281 tests in tests/js/*.test.js passed. All 32 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,495,808 bytes)."
+    "evidence": "All 5 tests in tests/js/support_donation_modal.test.js passed. All 4 tests in tests/support_url_tests.rs passed. All 281 tests in tests/js/*.test.js passed. All 32 test suites in cargo test --all-targets passed. AgentShield Grade A (100/100). Standalone release binary built cleanly at typing-tutor.exe (5,495,808 bytes).",
+    "review": "changes-requested"
   },
   {
     "id": "FEAT-46",
@@ -441,6 +450,15 @@
     "description": "Prepare project for official v1.0.0 GitHub open-source release: prune dead audio module and root binaries, move scripts and packaging with path fixes, exclude internal .maestro agent artifacts, prune 20 merged branches, configure Cargo v1.0.0 metadata and release profile (LTO/strip), add MIT LICENSE, CHANGELOG, CONTRIBUTING, and configure GitHub Actions CI and Release workflows.",
     "verification": "cargo check && cargo test --all-targets && node --test tests/js && git status",
     "status": "passing",
-    "evidence": "Pruned dead audio module and root binaries. Relocated scripts/generate_icon.ps1 and packaging/installer.iss with corrected paths. Excluded .maestro (73 files) and pruned 20 merged feature branches. Bumped Cargo.toml to 1.0.0 with LTO/strip reducing binary size to 4.93 MB. Added LICENSE (MIT), CHANGELOG.md, CONTRIBUTING.md, and GitHub Actions ci.yml and release.yml. 32/32 Rust test suites and 93 Node.js tests passed (100%). AgentShield Grade A (100/100). Git tag v1.0.0 created."
+    "evidence": "Pruned dead audio module and root binaries. Relocated scripts/generate_icon.ps1 and packaging/installer.iss with corrected paths. Excluded .maestro (73 files) and pruned 20 merged feature branches. Bumped Cargo.toml to 1.0.0 with LTO/strip reducing binary size to 4.93 MB. Added LICENSE (MIT), CHANGELOG.md, CONTRIBUTING.md, and GitHub Actions ci.yml and release.yml. 32/32 Rust test suites and 93 Node.js tests passed (100%). AgentShield Grade A (100/100). Git tag v1.0.0 created.",
+    "review": "changes-requested"
+  },
+  {
+    "id": "FEAT-47",
+    "title": "Review fixes A: start screen, pass rule, certificates, i18n, URL safety, behavioural tests",
+    "description": "Start screen shown at every launch with card preselected; lesson completion requires unrounded accuracy >= 95% separated by training language; truthful achievement certificate rows from single real session; startup preferences applied before first lesson; resume tally single percent in both languages; onboarding guide blocks typing keystrokes; trainee initials escaped; full i18n independence with UI-language driven interface texts; default trainee localized display name; strict URL navigation and external support URL allowlists; UpdatePreferences validation with deny_unknown_fields on IPC; unknown target_user returns error; single-instance mutex in browser mode with user notification; pure behavioural test replacement for source-string tests; clippy clean; and full curriculum bundle parity covering tests and index units.",
+    "verification": "cargo build --release && cargo test --all-targets && node --test tests/js/*.test.js && cargo clippy --all-targets",
+    "status": "passing",
+    "evidence": "cargo build --release: passed. cargo test --all-targets: 172 passed across 32 test suites (0 failed). node --test tests/js/*.test.js: 282 passed across 21 test suites (0 failed). cargo clippy --all-targets: 0 errors, 0 new warnings. Real WebView2 CDP manual verification: verified start screen preselection, Enter confirmation, single percent resume tally, 84% lesson 0 attempt rejected, onboarding guide key blocking, and English training startup."
   }
 ]

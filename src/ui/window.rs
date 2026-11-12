@@ -32,37 +32,133 @@ pub struct ResolvedAsset {
     pub mime: &'static str,
 }
 
-/// Returns true if the given URL corresponds to local embedded application content
-/// (including custom protocol "app://" and WebView2 Windows virtual host mapping "http://app.localhost/").
-pub fn is_local_app_url(url: &str) -> bool {
-    let lower = url.trim().to_ascii_lowercase();
-    lower.is_empty()
-        || lower.starts_with("app://")
-        || lower.starts_with("app:")
-        || lower.starts_with("http://app.localhost")
-        || lower.starts_with("https://app.localhost")
-        || lower.starts_with("http://localhost")
-        || lower.starts_with("https://localhost")
-        || lower.starts_with("http://127.0.0.1")
-        || lower.starts_with("https://127.0.0.1")
-        || lower.starts_with("data:")
-        || lower.starts_with("about:")
-        || lower.starts_with("blob:")
+#[derive(Debug, Clone, PartialEq)]
+pub struct WindowLaunchConfig {
+    pub title: &'static str,
+    pub maximized: bool,
+    pub focused: bool,
+    pub elevate_on_launch: bool,
+    pub logical_width: f64,
+    pub logical_height: f64,
 }
 
-/// Opens an external HTTP or HTTPS URL in the operating system's default browser.
-/// Strictly rejects non-http protocols (e.g. file:, powershell:, cmd:, calc:)
-/// and prevents command injection or protocol smuggling.
+impl Default for WindowLaunchConfig {
+    fn default() -> Self {
+        Self {
+            title: "Typing Tutor",
+            maximized: true,
+            focused: true,
+            elevate_on_launch: true,
+            logical_width: 1240.0,
+            logical_height: 840.0,
+        }
+    }
+}
+
+struct ParsedUrl<'a> {
+    scheme: String,
+    host: String,
+    port: Option<u16>,
+    tail: &'a str,
+}
+
+fn parse_strict_url(raw: &str) -> Option<ParsedUrl<'_>> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed
+            .chars()
+            .any(|c| c.is_control() || c.is_whitespace() || c == '\\' || c == '"' || c == '\'')
+    {
+        return None;
+    }
+
+    let (raw_scheme, rest) = trimmed.split_once("://")?;
+    if raw_scheme.is_empty()
+        || !raw_scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+    {
+        return None;
+    }
+    let scheme = raw_scheme.to_ascii_lowercase();
+
+    let auth_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = &rest[..auth_end];
+    let tail = &rest[auth_end..];
+
+    // Reject empty authority or any userinfo (@) to block userinfo-smuggling look-alikes
+    if authority.is_empty() || authority.contains('@') {
+        return None;
+    }
+
+    let (raw_host, port) = match authority.split_once(':') {
+        Some((h, p_str)) => {
+            if h.is_empty() || p_str.is_empty() || p_str.contains(':') {
+                return None;
+            }
+            let p = p_str.parse::<u16>().ok()?;
+            (h, Some(p))
+        }
+        None => (authority, None),
+    };
+
+    if raw_host.is_empty() {
+        return None;
+    }
+
+    Some(ParsedUrl {
+        scheme,
+        host: raw_host.to_ascii_lowercase(),
+        port,
+        tail,
+    })
+}
+
+/// Returns true only when `url` is `about:blank` or matches one of the exact local app origins:
+/// `app://localhost`, `http(s)://app.localhost`, or `http://127.0.0.1:<fallback_port>`.
+pub fn is_allowed_app_navigation(url: &str, fallback_port: Option<u16>) -> bool {
+    let trimmed = url.trim();
+    if trimmed.is_empty() || trimmed.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return false;
+    }
+    if trimmed.eq_ignore_ascii_case("about:blank") {
+        return true;
+    }
+    let Some(parsed) = parse_strict_url(trimmed) else {
+        return false;
+    };
+    match (parsed.scheme.as_str(), parsed.host.as_str(), parsed.port) {
+        ("app", "localhost", None) => true,
+        ("http" | "https", "app.localhost", None) => true,
+        ("http", "127.0.0.1", Some(port)) => fallback_port == Some(port),
+        _ => false,
+    }
+}
+
+/// Compatibility helper checking local app navigation without a fallback server port.
+pub fn is_local_app_url(url: &str) -> bool {
+    is_allowed_app_navigation(url, None)
+}
+
+/// Returns true only for the allow-listed external support URL(s).
+pub fn is_allowed_external_url(url: &str) -> bool {
+    let Some(parsed) = parse_strict_url(url) else {
+        return false;
+    };
+    parsed.scheme == "https"
+        && parsed.host == "ko-fi.com"
+        && parsed.port.is_none()
+        && (parsed.tail == "/salehosman" || parsed.tail == "/salehosman/")
+}
+
+/// Opens an allow-listed external HTTPS URL in the operating system's default browser.
 pub fn open_external_url(url: &str) -> Result<(), String> {
     let trimmed = url.trim();
     if is_local_app_url(trimmed) {
         return Err("Local app URLs cannot be launched externally".into());
     }
-    if !trimmed.starts_with("https://") && !trimmed.starts_with("http://") {
-        return Err("Invalid protocol: only http and https are permitted".into());
-    }
-    if trimmed.chars().any(|c| c.is_control() || c == '"' || c == '\'') {
-        return Err("URL contains forbidden characters".into());
+    if !is_allowed_external_url(trimmed) {
+        return Err("URL is not in the external support allow-list".into());
     }
 
     #[cfg(target_os = "windows")]
@@ -166,8 +262,28 @@ impl Drop for SingleInstanceGuard {
     }
 }
 
+pub fn should_acquire_single_instance(_force_browser_mode: bool) -> bool {
+    true
+}
+
+pub fn already_running_message(is_en: bool) -> String {
+    let file = if is_en { "i18n/en.json" } else { "i18n/ar.json" };
+    if let Some(asset) = EmbeddedAssets::get(file)
+        && let Ok(dict) = serde_json::from_slice::<serde_json::Value>(&asset.data)
+        && let Some(msg) = dict.get("app.already_running").and_then(|v| v.as_str())
+        && !msg.trim().is_empty()
+    {
+        return msg.to_string();
+    }
+    if is_en {
+        "Typing Tutor is already running.".to_string()
+    } else {
+        "برنامج مدرب الطباعة يعمل بالفعل.".to_string()
+    }
+}
+
 #[cfg(target_os = "windows")]
-pub fn focus_existing_window(title: &str) {
+pub fn focus_existing_window(title: &str) -> bool {
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
 
@@ -186,6 +302,52 @@ pub fn focus_existing_window(title: &str) {
             ShowWindow(hwnd, SW_RESTORE);
             SetForegroundWindow(hwnd);
         }
+        true
+    } else {
+        false
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn notify_already_running() {
+    let msg = already_running_message(true);
+    eprintln!("{}", msg);
+
+    if cfg!(test)
+        || env::var_os("CI").is_some()
+        || env::var_os("TYPING_TUTOR_NO_DIALOG").is_some()
+    {
+        return;
+    }
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetStdHandle(nStdHandle: u32) -> isize;
+        fn GetFileType(hFile: isize) -> u32;
+    }
+    const STD_INPUT_HANDLE: u32 = (-10i32) as u32;
+    const FILE_TYPE_PIPE: u32 = 0x0003;
+    const FILE_TYPE_DISK: u32 = 0x0001;
+    let stdin_handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
+    let stdin_type = if stdin_handle != 0 && stdin_handle != -1 {
+        unsafe { GetFileType(stdin_handle) }
+    } else {
+        0
+    };
+    if stdin_type == FILE_TYPE_PIPE || stdin_type == FILE_TYPE_DISK {
+        return;
+    }
+
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn MessageBoxW(hWnd: isize, lpText: *const u16, lpCaption: *const u16, uType: u32) -> i32;
+    }
+    let wide_text: Vec<u16> = OsStr::new(&msg).encode_wide().chain(Some(0)).collect();
+    let wide_title: Vec<u16> = OsStr::new("Typing Tutor").encode_wide().chain(Some(0)).collect();
+    unsafe {
+        MessageBoxW(0, wide_text.as_ptr(), wide_title.as_ptr(), 0x00000040);
     }
 }
 
@@ -613,13 +775,16 @@ fn get_appdata_paths() -> (PathBuf, PathBuf, PathBuf, bool) {
 
 pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
     let force_browser_mode = env::args().any(|arg| arg == "--browser" || arg == "--web");
+    let launch_config = WindowLaunchConfig::default();
 
     #[cfg(target_os = "windows")]
-    let _single_instance = if !force_browser_mode {
+    let _single_instance = if should_acquire_single_instance(force_browser_mode) {
         match SingleInstanceGuard::try_acquire("Local\\TypingTutorAppMutex") {
             Some(guard) => Some(guard),
             None => {
-                focus_existing_window("Typing Tutor");
+                if !focus_existing_window(launch_config.title) {
+                    notify_already_running();
+                }
                 return Ok(());
             }
         }
@@ -717,19 +882,24 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let mut window_builder = WindowBuilder::new()
-        .with_title("Typing Tutor")
-        .with_maximized(true)
-        .with_focused(true)
-        .with_inner_size(tao::dpi::LogicalSize::new(1240.0, 840.0));
+        .with_title(launch_config.title)
+        .with_maximized(launch_config.maximized)
+        .with_focused(launch_config.focused)
+        .with_inner_size(tao::dpi::LogicalSize::new(
+            launch_config.logical_width,
+            launch_config.logical_height,
+        ));
     if let Some(icon) = window_icon {
         window_builder = window_builder.with_window_icon(Some(icon));
     }
 
     let window = match window_builder.build(&event_loop) {
         Ok(w) => {
-            w.set_always_on_top(true);
-            w.set_always_on_top(false);
-            w.set_focus();
+            if launch_config.elevate_on_launch {
+                w.set_always_on_top(true);
+                w.set_always_on_top(false);
+                w.set_focus();
+            }
             w
         }
         Err(e) => {
@@ -799,19 +969,19 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
         .with_autoplay(true)
         .with_initialization_script(&init_script)
         .with_new_window_req_handler(|url, _features| {
-            if !is_local_app_url(&url) && (url.starts_with("https://") || url.starts_with("http://")) {
+            if !is_allowed_app_navigation(&url, None) && is_allowed_external_url(&url) {
                 let _ = open_external_url(&url);
             }
             wry::NewWindowResponse::Deny
         })
         .with_navigation_handler(|url| {
-            if is_local_app_url(&url) {
+            if is_allowed_app_navigation(&url, None) {
                 true
-            } else if url.starts_with("https://") || url.starts_with("http://") {
-                let _ = open_external_url(&url);
-                false
             } else {
-                true
+                if is_allowed_external_url(&url) {
+                    let _ = open_external_url(&url);
+                }
+                false
             }
         })
         .with_ipc_handler(move |req: wry::http::Request<String>| {
@@ -822,6 +992,7 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
                         let res = handle_ipc_message(&mut store, ipc_req);
                         if let IpcResponse::Error(err) = res {
                             eprintln!("Error handling IPC message: {}", err);
+                            return;
                         }
                         if allow_save {
                             worker_for_ipc.enqueue_save(store.clone());

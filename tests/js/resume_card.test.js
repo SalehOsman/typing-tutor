@@ -1,46 +1,141 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const vm = require('node:vm');
+const { loadIndexHtmlScriptsInSingleContext } = require('./helpers/dom_vm_harness.js');
 
-const INDEX_HTML_PATH = path.resolve(__dirname, '../../assets/ui/index.html');
-const APP_JS_PATH = path.resolve(__dirname, '../../assets/ui/app.js');
+test('test_resume_card_tally_single_percent_and_default_trainee_name_in_both_ui_languages', () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext({
+    initialUiLanguage: 'en',
+    autoDismissStartupModals: true,
+    initialProfileStore: {
+      active_user: 'المتدرب',
+      profiles: [
+        { name: 'المتدرب', language: 'arabic', level: 'مبتدئ', target_wpm: 30, history: [], is_default: true }
+      ]
+    }
+  });
 
-test('index.html contains #resume-card with greeting, summary, and action buttons', () => {
-  const html = fs.readFileSync(INDEX_HTML_PATH, 'utf8');
+  const tallyEl = sandbox.document.getElementById('resume-tally-badge');
+  const greetingEl = sandbox.document.getElementById('resume-greeting');
+  const headerNameEl = sandbox.document.getElementById('user-display-name');
 
-  assert.ok(html.includes('id="resume-card"'), '#resume-card must exist in index.html');
-  assert.ok(html.includes('id="resume-greeting"'), '#resume-greeting must exist');
-  assert.ok(html.includes('id="resume-summary"'), '#resume-summary must exist');
-  assert.ok(html.includes('id="resume-next-info"'), '#resume-next-info must exist');
-  assert.ok(html.includes('id="btn-resume-next"'), '#btn-resume-next must exist');
-  assert.ok(html.includes('id="btn-resume-repeat"'), '#btn-resume-repeat must exist');
-  assert.ok(html.includes('id="btn-resume-browse"'), '#btn-resume-browse must exist');
+  assert.equal(tallyEl.textContent.trim(), '0 of 20 lessons (0%)', 'English tally must have exactly one % sign');
+  assert.ok(!tallyEl.textContent.includes('%%'), 'English tally must not contain %%');
+  assert.equal(headerNameEl.textContent, 'Trainee', 'Header default name in EN UI must be Trainee');
+  assert.ok(greetingEl.textContent.includes('Trainee'), `Welcome greeting (${greetingEl.textContent}) must agree with header ("Trainee")`);
+
+  vm.runInContext("setUiLanguage('ar', false)", context);
+  assert.equal(tallyEl.textContent.trim(), '0 من 20 درساً (0%)', 'Arabic tally must have exactly one % sign');
+  assert.ok(!tallyEl.textContent.includes('%%'), 'Arabic tally must not contain %%');
+  assert.equal(headerNameEl.textContent, 'المتدرب', 'Header default name in AR UI must be المتدرب');
+  assert.ok(greetingEl.textContent.includes('المتدرب'), `Welcome greeting (${greetingEl.textContent}) must agree with header ("المتدرب")`);
 });
 
-test('app.js defines updateResumeCard, hideResumeCard, and derives previousLessonId correctly', () => {
-  const appJs = fs.readFileSync(APP_JS_PATH, 'utf8');
+test('test_resume_card_and_lesson_menu_separate_arabic_and_english_completion', () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext({
+    initialUiLanguage: 'en',
+    autoDismissStartupModals: true,
+    initialProfileStore: {
+      active_user: 'Ali',
+      profiles: [
+        {
+          name: 'Ali',
+          language: 'arabic',
+          level: 'beginner',
+          target_wpm: 30,
+          completed_lessons: [1],
+          history: [
+            {
+              exercise_type: { type: 'Lesson', number: 1 },
+              language: 'arabic',
+              net_wpm: 32,
+              accuracy: 97.5,
+              date_iso: '2026-11-12T10:00:00Z'
+            }
+          ],
+          preferences: {
+            training_language: 'english',
+            font_family: 'Segoe UI Variable',
+            font_size: 24,
+            sound_theme: 'mechanical',
+            sound_enabled: true
+          },
+          is_default: false
+        }
+      ]
+    }
+  });
 
-  assert.ok(
-    appJs.includes('function updateResumeCard(') || appJs.includes('updateResumeCard ='),
-    'app.js must define updateResumeCard'
-  );
-  assert.ok(
-    appJs.includes('function hideResumeCard(') || appJs.includes('hideResumeCard ='),
-    'app.js must define hideResumeCard'
-  );
-  assert.ok(
-    appJs.includes('btn-resume-next') && appJs.includes('btn-resume-repeat'),
-    'app.js must wire action buttons for resume card'
-  );
+  // Currently training in English -> Arabic lesson 1 pass must NOT count toward English lesson menu, unit counter, or tally!
+  const dropdownLessons = sandbox.document.getElementById('dropdown-lessons');
+  const enLesson1 = dropdownLessons.querySelector('.nav-dropdown-item[data-id="1"]');
+  assert.ok(enLesson1, 'Lesson 1 row must exist in dropdown');
+  assert.equal(enLesson1.querySelectorAll('.badge-passed').length, 0, 'English Lesson 1 must NOT show passed badge when only Arabic Lesson 1 passed');
+  assert.ok(dropdownLessons.innerHTML.includes('0/5'), 'Home-row stage counter must stay 0/5 for English');
+
+  const tallyEl = sandbox.document.getElementById('resume-tally-badge');
+  assert.equal(tallyEl.textContent.trim(), '0 of 20 lessons (0%)', 'English resume tally must stay 0 of 20 lessons (0%)');
+
+  // Switch training language to Arabic -> Arabic Lesson 1 IS passed
+  vm.runInContext('toggleLanguage()', context);
+  assert.equal(vm.runInContext('currentLanguage', context), 'arabic');
+  vm.runInContext('updateResumeCard()', context);
+
+  const arLesson1 = dropdownLessons.querySelector('.nav-dropdown-item[data-id="1"]');
+  assert.equal(arLesson1.querySelectorAll('.badge-passed').length, 1, 'Arabic Lesson 1 must show passed badge');
+  assert.equal(tallyEl.textContent.trim(), '1 of 20 lessons (5%)');
 });
 
-test('app.js hides resume card on first typed keystroke (cursor > 0)', () => {
-  const appJs = fs.readFileSync(APP_JS_PATH, 'utf8');
+test('test_resume_card_next_repeat_buttons_and_typing_hides_card', () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext({
+    initialUiLanguage: 'en',
+    autoDismissStartupModals: true,
+    initialProfileStore: {
+      active_user: 'Ali',
+      profiles: [
+        {
+          name: 'Ali',
+          language: 'arabic',
+          level: 'beginner',
+          target_wpm: 30,
+          history: [
+            {
+              exercise_type: { type: 'Lesson', number: 0 },
+              language: 'arabic',
+              net_wpm: 25,
+              accuracy: 98,
+              date_iso: '2026-11-12T10:00:00Z'
+            }
+          ],
+          is_default: false
+        }
+      ]
+    }
+  });
 
-  // Verify keystroke handler hides resume card
-  assert.ok(
-    appJs.includes('hideResumeCard') && appJs.includes('handleKeystroke'),
-    'app.js must trigger hideResumeCard when typing starts'
-  );
+  const card = sandbox.document.getElementById('resume-card');
+  const btnNext = sandbox.document.getElementById('btn-resume-next');
+  const btnRepeat = sandbox.document.getElementById('btn-resume-repeat');
+  assert.equal(card.style.display, 'flex');
+  assert.equal(btnRepeat.disabled, false);
+
+  // Clicking repeat loads previous passed lesson (0) and hides card
+  btnRepeat.click();
+  assert.equal(vm.runInContext('currentLessonId', context), 0);
+  assert.equal(card.style.display, 'none');
+
+  // Re-show resume card and click Next -> loads lesson 1 and hides card
+  vm.runInContext('updateResumeCard()', context);
+  assert.equal(card.style.display, 'flex');
+  btnNext.click();
+  assert.equal(vm.runInContext('currentLessonId', context), 1);
+  assert.equal(card.style.display, 'none');
+
+  // Re-show resume card and type first char -> enters is-typing focus mode
+  vm.runInContext('updateResumeCard()', context);
+  assert.equal(card.style.display, 'flex');
+  const ws = sandbox.document.getElementById('main-workspace');
+  const firstChar = vm.runInContext('currentChars[0]', context);
+  vm.runInContext(`handleKeystroke(${JSON.stringify(firstChar)}, false)`, context);
+  assert.equal(ws.classList.contains('is-typing'), true, 'Typing first keystroke must activate focus mode (.is-typing)');
 });

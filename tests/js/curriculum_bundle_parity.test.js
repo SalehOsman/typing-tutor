@@ -42,3 +42,43 @@ test('test_curriculum_static_bundle_parity_with_disk_lessons_0_to_19', () => {
     }
   }
 });
+
+test('test_curriculum_static_bundle_parity_with_level_tests_and_index_units', () => {
+  const appJsPath = path.resolve(__dirname, '../../assets/ui/app.js');
+  const curriculumDir = path.resolve(__dirname, '../../assets/curriculum');
+  const appSource = fs.readFileSync(appJsPath, 'utf8');
+
+  const dataMatch = appSource.match(/const CURRICULUM_DATA_STATIC = ({[\s\S]*?});\r?\n/);
+  assert.ok(dataMatch, 'CURRICULUM_DATA_STATIC declaration found in app.js');
+  const staticBundle = JSON.parse(dataMatch[1]);
+
+  const indexMatch = appSource.match(/const CURRICULUM_INDEX_STATIC = ({[\s\S]*?});\r?\n/);
+  assert.ok(indexMatch, 'CURRICULUM_INDEX_STATIC declaration found in app.js');
+  const staticIndex = Function(`"use strict"; return (${indexMatch[1]});`)();
+
+  assert.ok(staticBundle.tests, 'staticBundle.tests present');
+  for (const lang of ['arabic', 'english']) {
+    const diskTestPath = path.join(curriculumDir, lang, 'beginner-test.json');
+    assert.ok(fs.existsSync(diskTestPath), `Disk level test exists: ${diskTestPath}`);
+    const diskTest = JSON.parse(fs.readFileSync(diskTestPath, 'utf8'));
+    assert.deepEqual(
+      staticBundle.tests[lang],
+      diskTest,
+      `Parity mismatch for ${lang} level test between CURRICULUM_DATA_STATIC.tests and ${diskTestPath}`
+    );
+
+    const diskIndexPath = path.join(curriculumDir, lang, 'index.json');
+    assert.ok(fs.existsSync(diskIndexPath), `Disk index.json exists: ${diskIndexPath}`);
+    const diskIndex = JSON.parse(fs.readFileSync(diskIndexPath, 'utf8'));
+    const beginnerLevel = (diskIndex.levels || []).find(lvl => lvl.id === 'beginner');
+    assert.ok(beginnerLevel, `beginner level present in ${diskIndexPath}`);
+
+    assert.equal(staticIndex[lang].language, diskIndex.language);
+    assert.equal(staticIndex[lang].test, beginnerLevel.test);
+    assert.deepEqual(
+      staticIndex[lang].units,
+      beginnerLevel.units,
+      `Parity mismatch for ${lang} units between CURRICULUM_INDEX_STATIC and ${diskIndexPath}`
+    );
+  }
+});

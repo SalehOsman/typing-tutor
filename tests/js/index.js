@@ -1,3 +1,11 @@
-require('./dictation_core.test.js');
-require('./typing_core.test.js');
-require('./certificate_core.test.js');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const files = fs
+  .readdirSync(__dirname)
+  .filter(name => name.endsWith('.test.js'))
+  .sort();
+
+for (const file of files) {
+  require(path.join(__dirname, file));
+}

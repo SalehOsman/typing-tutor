@@ -98,7 +98,7 @@ fn test_user_ipc_requests() {
     let prefs = p.preferences.as_ref().unwrap();
     assert_eq!(prefs.font_family, "Amiri");
     assert_eq!(prefs.font_size, 26);
-    assert_eq!(prefs.sound_enabled, false);
+    assert!(!prefs.sound_enabled);
 
     // 6. SaveSessionResult with explicit target_user
     let save_scoped_req = IpcRequest::SaveSessionResult {
@@ -210,5 +210,194 @@ fn test_background_persistence_worker_logs_and_reports_save_failure() {
 
     drop(worker);
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_update_preferences_valid_and_font_size_clamping() {
+    let mut store = ProfileStore::new();
+
+    // Out-of-range font_size (low -> 16, high -> 42) must clamp
+    let low_req: IpcRequest = serde_json::from_str(
+        r#"{
+            "action": "UpdatePreferences",
+            "payload": {
+                "username": "المتدرب",
+                "preferences": {
+                    "training_language": "English",
+                    "font_family": "Segoe UI Variable",
+                    "font_size": 4,
+                    "sound_theme": "TYPEWRITER",
+                    "sound_enabled": true
+                }
+            }
+        }"#,
+    )
+    .expect("valid request with normalizable casing must parse");
+
+    let res = handle_ipc_message(&mut store, low_req);
+    assert!(matches!(res, IpcResponse::Ok(_)));
+    let prefs = store.get_active_profile().unwrap().preferences.as_ref().unwrap();
+    assert_eq!(prefs.training_language, "english");
+    assert_eq!(prefs.font_family, "Segoe UI Variable");
+    assert_eq!(prefs.font_size, 16);
+    assert_eq!(prefs.sound_theme, "typewriter");
+
+    let high_req: IpcRequest = serde_json::from_str(
+        r#"{
+            "action": "UpdatePreferences",
+            "payload": {
+                "username": "المتدرب",
+                "preferences": {
+                    "training_language": "arabic",
+                    "font_family": "Cairo",
+                    "font_size": 999,
+                    "sound_theme": "soft",
+                    "sound_enabled": true
+                }
+            }
+        }"#,
+    )
+    .unwrap();
+    let res2 = handle_ipc_message(&mut store, high_req);
+    assert!(matches!(res2, IpcResponse::Ok(_)));
+    let prefs2 = store.get_active_profile().unwrap().preferences.as_ref().unwrap();
+    assert_eq!(prefs2.font_size, 42);
+}
+
+#[test]
+fn test_update_preferences_rejects_bad_language_theme_long_strings_and_unknown_fields() {
+    use typing_tutor::model::profile::UserPreferences;
+
+    let mut store = ProfileStore::new();
+    let baseline = UserPreferences {
+        training_language: "arabic".to_string(),
+        font_family: "Cairo".to_string(),
+        font_size: 24,
+        sound_theme: "mechanical".to_string(),
+        sound_enabled: true,
+    };
+    store.get_active_profile_mut().unwrap().preferences = Some(baseline.clone());
+
+    // 1. Unknown field on UpdatePreferences payload -> rejected at deserialization
+    let unknown_payload_field = r#"{
+        "action": "UpdatePreferences",
+        "payload": {
+            "username": "المتدرب",
+            "extra": 123,
+            "preferences": {
+                "training_language": "english",
+                "font_family": "Cairo",
+                "font_size": 24,
+                "sound_theme": "soft",
+                "sound_enabled": true
+            }
+        }
+    }"#;
+    assert!(
+        serde_json::from_str::<IpcRequest>(unknown_payload_field).is_err(),
+        "Unknown field on UpdatePreferences payload must be rejected"
+    );
+
+    // 2. Unknown field inside preferences -> rejected at deserialization
+    let unknown_pref_field = r#"{
+        "action": "UpdatePreferences",
+        "payload": {
+            "username": "المتدرب",
+            "preferences": {
+                "training_language": "english",
+                "font_family": "Cairo",
+                "font_size": 24,
+                "sound_theme": "soft",
+                "sound_enabled": true,
+                "injected": true
+            }
+        }
+    }"#;
+    assert!(
+        serde_json::from_str::<IpcRequest>(unknown_pref_field).is_err(),
+        "Unknown field inside UpdatePreferences preferences must be rejected"
+    );
+
+    // 3. Disallowed language, sound_theme, unsafe/overlong font_family, overlong username -> error, nothing saved
+    let bad_requests = vec![
+        IpcRequest::UpdatePreferences {
+            username: "المتدرب".to_string(),
+            preferences: UserPreferences {
+                training_language: "french".to_string(),
+                ..baseline.clone()
+            },
+        },
+        IpcRequest::UpdatePreferences {
+            username: "المتدرب".to_string(),
+            preferences: UserPreferences {
+                sound_theme: "airhorn".to_string(),
+                ..baseline.clone()
+            },
+        },
+        IpcRequest::UpdatePreferences {
+            username: "المتدرب".to_string(),
+            preferences: UserPreferences {
+                font_family: "Cairo; background: url(evil)".to_string(),
+                ..baseline.clone()
+            },
+        },
+        IpcRequest::UpdatePreferences {
+            username: "المتدرب".to_string(),
+            preferences: UserPreferences {
+                font_family: "A".repeat(65),
+                ..baseline.clone()
+            },
+        },
+        IpcRequest::UpdatePreferences {
+            username: "المتدرب".to_string(),
+            preferences: UserPreferences {
+                font_family: "   ".to_string(),
+                ..baseline.clone()
+            },
+        },
+        IpcRequest::UpdatePreferences {
+            username: "x".repeat(65),
+            preferences: UserPreferences {
+                training_language: "english".to_string(),
+                ..baseline.clone()
+            },
+        },
+    ];
+
+    for bad in bad_requests {
+        let res = handle_ipc_message(&mut store, bad);
+        assert!(matches!(res, IpcResponse::Error(_)), "Bad preference input must return IpcResponse::Error");
+        assert_eq!(
+            store.get_active_profile().unwrap().preferences.as_ref().unwrap(),
+            &baseline,
+            "Rejected preference update must not alter saved preferences"
+        );
+    }
+}
+
+#[test]
+fn test_ipc_save_session_result_unknown_target_user_returns_error() {
+    let mut store = ProfileStore::new();
+    let req = IpcRequest::SaveSessionResult {
+        target_user: Some("ghost_user".to_string()),
+        exercise_type: None,
+        lesson_id: Some(1),
+        lesson_title: Some("Lesson 1".to_string()),
+        language: Some("english".to_string()),
+        date_iso: Some("2026-11-12T12:00:00Z".to_string()),
+        wpm: 40.0,
+        net_wpm: 38.0,
+        accuracy: 98.0,
+        errors: 1,
+        duration_seconds: 30.0,
+        is_test: false,
+    };
+
+    let res = handle_ipc_message(&mut store, req);
+    assert!(matches!(res, IpcResponse::Error(_)), "Unknown target_user must return IpcResponse::Error");
+    assert!(
+        store.get_active_profile().unwrap().history.is_empty(),
+        "Unknown target_user session must not be credited to active user"
+    );
 }
 

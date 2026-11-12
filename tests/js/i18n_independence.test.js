@@ -831,3 +831,64 @@ test('test_trainee_card_error_path_handles_null_or_empty_profile_name', () => {
   assert.ok(html2.includes('>?<'));
 });
 
+test('test_ui_language_controls_dropdown_tooltips_game_placeholder_test_titles_and_fallbacks', () => {
+  const { loadIndexHtmlScriptsInSingleContext } = require('./helpers/dom_vm_harness.js');
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext({
+    initialUiLanguage: 'en',
+    autoDismissStartupModals: true,
+    initialProfileStore: {
+      active_user: 'Omar',
+      profiles: [
+        {
+          name: 'Omar',
+          language: 'arabic',
+          level: 'beginner',
+          target_wpm: 30,
+          history: [
+            { exercise_type: { type: 'Lesson', number: 0 }, language: 'arabic', net_wpm: 25, accuracy: 97, date_iso: '2026-11-10T10:00:00Z' },
+            { exercise_type: { type: 'Lesson', number: 1 }, language: 'arabic', net_wpm: 20, accuracy: 88, date_iso: '2026-11-11T10:00:00Z' }
+          ],
+          is_default: false
+        }
+      ]
+    }
+  });
+
+  // Training language is Arabic, UI language is English
+  assert.equal(vm.runInContext('currentLanguage', context), 'arabic');
+  assert.equal(vm.runInContext('currentUiLanguage', context), 'en');
+
+  // 1. Lesson dropdown tooltips & unit/badge text must be English (UI language)
+  const lessonsHtml = sandbox.document.getElementById('dropdown-lessons').innerHTML;
+  assert.ok(!/[\u0600-\u06FF]/.test(lessonsHtml), `English UI lessons dropdown must not leak Arabic text:\n${lessonsHtml}`);
+
+  // 2. Fallback lesson title must follow UI language
+  const fallbackLessonTitle = vm.runInContext("getCurriculumLessonTitle(99, 'arabic')", context);
+  assert.equal(fallbackLessonTitle, 'Lesson 99');
+
+  // 3. Intermediate/Advanced test titles must follow UI language
+  const testsEnUi = vm.runInContext("getCurriculumTests('arabic')", context);
+  assert.ok(!/[\u0600-\u06FF]/.test(testsEnUi.map(x => x.title).join(' ')), 'Test titles in EN UI must be English');
+
+  // 4. Words War placeholder must follow UI language even when training language is Arabic
+  vm.runInContext("startWordsWarSimulation('beginner')", context);
+  const gameInput = sandbox.document.getElementById('game-word-input');
+  assert.equal(gameInput.placeholder, enJson['game.input_placeholder']);
+  assert.equal(gameInput.style.direction, 'rtl', 'Typing direction still follows Arabic training language');
+  vm.runInContext('exitGameMode()', context);
+
+  // Switch UI language to Arabic while keeping training language English
+  vm.runInContext("toggleLanguage()", context); // training -> english
+  vm.runInContext("setUiLanguage('ar', false)", context);
+  assert.equal(vm.runInContext('currentLanguage', context), 'english');
+  assert.equal(vm.runInContext('currentUiLanguage', context), 'ar');
+
+  const testsArUi = vm.runInContext("getCurriculumTests('english')", context);
+  assert.ok(/[\u0600-\u06FF]/.test(testsArUi.map(x => x.title).join(' ')), 'Test titles in AR UI must be Arabic');
+
+  vm.runInContext("startWordsWarSimulation('beginner')", context);
+  assert.equal(gameInput.placeholder, arJson['game.input_placeholder']);
+  assert.equal(gameInput.style.direction, 'ltr', 'Typing direction still follows English training language');
+  vm.runInContext('exitGameMode()', context);
+});
+

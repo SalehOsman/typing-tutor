@@ -243,7 +243,6 @@ function setUiLanguage(lang, persist = true) {
     if (typeof populateLessonsDropdown === 'function') populateLessonsDropdown(currentLanguage);
     if (typeof populateTestsDropdown === 'function') populateTestsDropdown(currentLanguage);
     if (typeof populateArticlesDropdown === 'function') populateArticlesDropdown(currentLanguage);
-  persistUserPreferences({ training_language: currentLanguage });
     if (typeof populateDictationDropdown === 'function') populateDictationDropdown(currentLanguage);
     if (typeof renderSampleDictationsList === 'function') renderSampleDictationsList();
     if (typeof updateTrainingLangToggleTooltip === 'function') updateTrainingLangToggleTooltip();
@@ -340,16 +339,12 @@ function updateExerciseHeader() {
         break;
       }
     }
-    titleEl.textContent = catalogTitle || (currentUiLanguage === 'ar'
-      ? `الدرس ${num}: تمرين تفاعلي مكثف`
-      : `Lesson ${num}: Interactive Speed Drill`);
+    titleEl.textContent = catalogTitle || t('lesson.fallback_interactive_title', { id: num });
   } else if (currentExerciseType === 'test') {
     const num = currentTestId || 1;
     const tests = getCurriculumTests(currentLanguage);
-    const found = tests.find(t => t.id === num);
-    titleEl.textContent = (found && found.title) ? found.title : (currentUiLanguage === 'ar'
-      ? `اختبار ${num}: اختبار سرعة ودقة الطباعة`
-      : `Test ${num}: Speed & Accuracy Test`);
+    const found = tests.find(item => item.id === num);
+    titleEl.textContent = (found && found.title) ? found.title : t('test.fallback_title', { id: num });
   }
 }
 
@@ -380,9 +375,8 @@ function showSaveErrorBanner(message) {
     ].join(';');
     document.body.appendChild(banner);
   }
-  const isEn = (currentUiLanguage === 'en');
-  const prefix = isEn ? '⚠️ Could not save profile data: ' : '⚠️ تعذر حفظ بيانات المتدرب: ';
-  banner.textContent = prefix + (message || (isEn ? 'Disk write failed.' : 'فشل الحفظ على القرص.'));
+  const prefix = t('save_error.prefix');
+  banner.textContent = prefix + (message || t('save_error.default_msg'));
   banner.style.display = 'block';
   if (saveErrorBannerTimer) clearTimeout(saveErrorBannerTimer);
   saveErrorBannerTimer = setTimeout(() => {
@@ -570,10 +564,51 @@ let profileStore = {
       total_practice_time_secs: 0,
       best_net_wpm: 0.0,
       avg_accuracy: 100.0,
-      history: []
+      history: [],
+      is_default: true
     }
   ]
 };
+
+function resolveTraineeDisplayName(profileOrName) {
+  if (!profileOrName) {
+    return (typeof t === 'function') ? t('users.default_name') : 'المتدرب';
+  }
+  if (typeof profileOrName === 'object') {
+    const rawName = profileOrName.name || profileOrName.display_name || '';
+    if (profileOrName.is_default === true) {
+      return (typeof t === 'function') ? t('users.default_name') : rawName;
+    }
+    if (profileOrName.is_default === false) {
+      return rawName;
+    }
+    if (rawName === 'المتدرب' || rawName === 'Trainee') {
+      return (typeof t === 'function') ? t('users.default_name') : rawName;
+    }
+    return rawName;
+  }
+  const name = String(profileOrName);
+  const prof = (profileStore && Array.isArray(profileStore.profiles))
+    ? profileStore.profiles.find(p => p.name === name)
+    : null;
+  if (prof) return resolveTraineeDisplayName(prof);
+  if (name === 'المتدرب' || name === 'Trainee') {
+    return (typeof t === 'function') ? t('users.default_name') : name;
+  }
+  return name;
+}
+
+function escapeUiHtml(str) {
+  if (typeof window !== 'undefined' && window.DictationCore && typeof window.DictationCore.escapeHtml === 'function') {
+    return window.DictationCore.escapeHtml(String(str ?? ''));
+  }
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 let browserHeartbeatTimer = null;
 let browserPagehideBound = false;
@@ -589,6 +624,15 @@ function initProfileStore() {
       .then(data => {
         if (data && Array.isArray(data.profiles)) {
           profileStore = data;
+          const active = getActiveProfile();
+          if (active) applyActiveUserPreferences(active);
+          let initialId = 0;
+          if (active && Array.isArray(active.history) && active.history.length > 0 && window.CertificateCore) {
+            const pMap = window.CertificateCore.buildLessonProgressMap(active.history, currentLanguage, buildCatalog(currentLanguage));
+            const nextRec = window.CertificateCore.resolveNextRecommendedLesson(pMap, currentLanguage, buildCatalog(currentLanguage));
+            initialId = (typeof nextRec === 'number') ? nextRec : 0;
+          }
+          loadLesson(initialId);
           renderUserHeader();
           renderTraineesManagementList();
           checkAndShowProfileSelector();
@@ -675,10 +719,10 @@ function sendIpc(reqObj) {
 
 function getActiveProfile() {
   if (!profileStore || !profileStore.profiles) {
-    return { name: "المتدرب", level: "مبتدئ", target_wpm: 30, history: [] };
+    return { name: "المتدرب", level: "مبتدئ", target_wpm: 30, history: [], is_default: true };
   }
   const found = profileStore.profiles.find(p => p.name === profileStore.active_user);
-  return found || profileStore.profiles[0] || { name: "المتدرب", level: "مبتدئ", target_wpm: 30, history: [] };
+  return found || profileStore.profiles[0] || { name: "المتدرب", level: "مبتدئ", target_wpm: 30, history: [], is_default: true };
 }
 
 function renderUserHeader() {
@@ -687,9 +731,7 @@ function renderUserHeader() {
   const levelEl = document.getElementById('user-display-level');
   const avatarEl = document.getElementById('user-avatar-initials');
 
-  const displayName = (profile.name === 'المتدرب' || profile.name === 'Trainee')
-    ? ((typeof t === 'function') ? t('users.default_name') : profile.name)
-    : profile.name;
+  const displayName = resolveTraineeDisplayName(profile);
 
   if (nameEl) nameEl.textContent = displayName;
   if (levelEl) levelEl.textContent = formatLevel(profile.level);
@@ -714,9 +756,7 @@ function populateUsersDropdown() {
   const headerLevel = document.getElementById('trainee-header-level');
   const headerStats = document.getElementById('trainee-header-stats');
 
-  const activeDisplayName = (activeProfile.name === 'المتدرب' || activeProfile.name === 'Trainee')
-    ? ((typeof t === 'function') ? t('users.default_name') : activeProfile.name)
-    : activeProfile.name;
+  const activeDisplayName = resolveTraineeDisplayName(activeProfile);
 
   const activeInitials = (window.TypingCore && typeof window.TypingCore.getInitials === 'function')
     ? window.TypingCore.getInitials(activeDisplayName)
@@ -725,7 +765,7 @@ function populateUsersDropdown() {
   if (headerAvatar) headerAvatar.textContent = activeInitials;
   if (headerName) {
     headerName.textContent = activeDisplayName;
-    headerName.title = activeProfile.name;
+    headerName.title = activeDisplayName;
   }
   if (headerLevel) headerLevel.textContent = formatLevel(activeProfile.level);
   if (headerStats) {
@@ -750,9 +790,7 @@ function populateUsersDropdown() {
     row.setAttribute('tabindex', '0');
     row.setAttribute('data-user-name', p.name);
 
-    const displayName = (p.name === 'المتدرب' || p.name === 'Trainee')
-      ? ((typeof t === 'function') ? t('users.default_name') : p.name)
-      : p.name;
+    const displayName = resolveTraineeDisplayName(p);
 
     const rowInitials = (window.TypingCore && typeof window.TypingCore.getInitials === 'function')
       ? window.TypingCore.getInitials(displayName)
@@ -763,14 +801,16 @@ function populateUsersDropdown() {
       ? `${Math.round(p.best_net_wpm)} ${t('stats.wpm_unit')}`
       : (t('users.stats_none') || '—');
 
-    const escName = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(displayName) : displayName;
-    const escLevel = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(formatLevel(p.level)) : formatLevel(p.level);
+    const escInitials = escapeUiHtml(rowInitials);
+    const escName = escapeUiHtml(displayName);
+    const escLevel = escapeUiHtml(formatLevel(p.level));
+    const escSpeed = escapeUiHtml(speedDisplay);
 
     row.innerHTML = `
-      <div class="trainee-row-avatar">${rowInitials}</div>
+      <div class="trainee-row-avatar">${escInitials}</div>
       <span class="trainee-row-name" title="${escName}">${escName}</span>
       <span class="user-level-tag">${escLevel}</span>
-      <span class="trainee-row-speed">${speedDisplay}</span>
+      <span class="trainee-row-speed">${escSpeed}</span>
       <span class="trainee-check">${isAct ? '✓' : ''}</span>
     `;
 
@@ -787,19 +827,27 @@ function populateUsersDropdown() {
 let selectedProfileIndex = 0;
 
 function applyActiveUserPreferences(profile) {
-  if (!profile || !profile.preferences) return;
-  const prefs = profile.preferences;
+  if (!profile) return;
+  const prefs = profile.preferences || {};
 
-  if (prefs.training_language && prefs.training_language !== currentLanguage) {
-    currentLanguage = prefs.training_language;
+  const targetLang = (prefs.training_language === 'english' || prefs.training_language === 'arabic')
+    ? prefs.training_language
+    : ((profile.language === 'english' || profile.language === 'arabic') ? profile.language : 'arabic');
+
+  if (targetLang && targetLang !== currentLanguage) {
+    currentLanguage = targetLang;
     updateKeyboardForLanguage(currentLanguage);
     updateNavLabels();
     populateLessonsDropdown(currentLanguage);
     populateTestsDropdown(currentLanguage);
     populateArticlesDropdown(currentLanguage);
+    populateDictationDropdown(currentLanguage);
+    updateTrainingLangToggleTooltip();
+    if (typeof updateExerciseFontPicker === 'function') updateExerciseFontPicker();
   }
 
   if (prefs.font_family) {
+    saveExerciseFont(targetLang, prefs.font_family);
     changeFont(prefs.font_family, false);
   }
 
@@ -826,7 +874,7 @@ function getCurriculumLessonTitle(id, lang) {
     const found = (s.lessons || []).find(l => l.id === id);
     if (found && found.title) return found.title;
   }
-  return (effectiveLang === 'english') ? `Lesson ${id}` : `الدرس ${id}`;
+  return t('lesson.fallback_title', { id });
 }
 
 function hideResumeCard() {
@@ -865,8 +913,8 @@ function updateResumeCard(username) {
   const btnRepeat = document.getElementById('btn-resume-repeat');
   const btnBrowse = document.getElementById('btn-resume-browse');
 
-  const displayName = (profile && (profile.name || profile.display_name)) || targetName || (currentLanguage === 'english' ? 'Trainee' : 'المتدرب');
-  const greetingText = t('resume.greeting', { name: displayName }) || (currentLanguage === 'english' ? `Welcome ${displayName} 👋` : `أهلاً ${displayName} 👋`);
+  const displayName = resolveTraineeDisplayName(profile || targetName);
+  const greetingText = t('resume.greeting', { name: displayName });
   if (greetingEl) greetingEl.textContent = greetingText;
 
   const catalog = buildCatalog(currentLanguage);
@@ -884,7 +932,12 @@ function updateResumeCard(username) {
     if (rec && rec.exercise_type && rec.exercise_type.type === 'Lesson') {
       const num = rec.exercise_type.number;
       if (typeof num === 'number' && num >= 0) {
-        if (!rec.language || rec.language === currentLanguage) {
+        const recLang = (typeof rec.language === 'string' && rec.language.trim().length > 0)
+          ? rec.language.trim().toLowerCase()
+          : (typeof rec.lesson_title === 'string' && /[\u0600-\u06FF]/.test(rec.lesson_title)
+              ? 'arabic'
+              : (typeof rec.lesson_title === 'string' && /[A-Za-z]/.test(rec.lesson_title) ? 'english' : null));
+        if (recLang === currentLanguage) {
           const goal = { accuracy: 95, wpm: null };
           if (typeof CertificateCore !== 'undefined' && CertificateCore.isPassingSession(rec, 30, goal)) {
             previousLessonId = num;
@@ -911,16 +964,16 @@ function updateResumeCard(username) {
 
   const tallyEl = document.getElementById('resume-tally-badge');
   if (tallyEl) {
-    tallyEl.innerHTML = t('resume.tally', { passed: `<bdi>${passedLessonsCount}</bdi>`, total: `<bdi>${totalLessonsCount}</bdi>`, pct: `<bdi>${passedPct}%</bdi>` }) ||
-      (currentLanguage === 'english'
-        ? `<bdi>${passedLessonsCount} of ${totalLessonsCount}</bdi> lessons <bdi>(${passedPct}%)</bdi>`
-        : `<bdi>${passedLessonsCount} من ${totalLessonsCount}</bdi> درساً <bdi>(${passedPct}%)</bdi>`);
+    tallyEl.innerHTML = t('resume.tally', {
+      passed: `<bdi>${passedLessonsCount}</bdi>`,
+      total: `<bdi>${totalLessonsCount}</bdi>`,
+      pct: `<bdi>${passedPct}</bdi>`
+    });
   }
 
   const goalEl = document.getElementById('resume-goal-badge');
   if (goalEl) {
-    goalEl.innerHTML = t('resume.goal_statement') ||
-      (currentLanguage === 'english' ? '📋 Passing Requirement: <bdi>Accuracy ≥ 95%</bdi>' : '📋 شرط الاجتياز المنهجي: <bdi>دقة ≥ 95%</bdi>');
+    goalEl.innerHTML = t('resume.goal_statement');
   }
 
   if (summaryEl) {
@@ -929,30 +982,29 @@ function updateResumeCard(username) {
       const acc = Math.round((previousLessonBest ? previousLessonBest.accuracy : 95) * 10) / 10;
       const wpm = previousLessonBest ? Math.round(previousLessonBest.net_wpm) : null;
       if (wpm !== null) {
-        summaryEl.innerHTML = t('resume.last_completed_with_speed', { lesson: prevTitle, wpm: `<bdi>${wpm} ك/د</bdi>`, accuracy: `<bdi>${acc}%</bdi>` }) ||
-          (currentLanguage === 'english'
-            ? `Last completed: ${prevTitle} (<bdi>${wpm} WPM</bdi> · <bdi>${acc}% accuracy</bdi>) ✓`
-            : `آخر ما أنجزته: ${prevTitle} (بسرعة <bdi>${wpm} ك/د</bdi> · <bdi>دقة ${acc}%</bdi>) ✓`);
+        summaryEl.innerHTML = t('resume.last_completed_with_speed', {
+          lesson: escapeUiHtml(prevTitle),
+          wpm: `<bdi>${wpm}</bdi>`,
+          accuracy: `<bdi>${acc}</bdi>`
+        });
       } else {
-        summaryEl.innerHTML = t('resume.last_completed', { lesson: prevTitle, accuracy: `<bdi>${acc}%</bdi>` }) ||
-          (currentLanguage === 'english'
-            ? `Last completed: ${prevTitle} (<bdi>${acc}%</bdi> accuracy)`
-            : `آخر ما أنجزته: ${prevTitle} بدقة <bdi>${acc}%</bdi>`);
+        summaryEl.innerHTML = t('resume.last_completed', {
+          lesson: escapeUiHtml(prevTitle),
+          accuracy: `<bdi>${acc}</bdi>`
+        });
       }
     } else {
-      summaryEl.textContent = t('resume.no_completed') ||
-        (currentLanguage === 'english' ? 'Fresh start: Beginner track ready' : 'بداية جديدة: مسار المبتدئين بانتظارك');
+      summaryEl.textContent = t('resume.no_completed');
     }
   }
 
   if (nextLessonId === null) {
-    const allCompletedMsg = t('resume.all_completed') ||
-      (currentLanguage === 'english' ? 'All lessons completed! Try speed tests 🏆' : 'أتممت كافة الدروس بنجاح! جرب اختبارات السرعة 🏆');
+    const allCompletedMsg = t('resume.all_completed');
     if (nextInfoEl) {
       nextInfoEl.textContent = allCompletedMsg;
     }
     if (btnNext) {
-      btnNext.textContent = t('resume.btn_test') || (currentLanguage === 'english' ? 'Speed Test ⏎' : 'اختبار السرعة ⏎');
+      btnNext.textContent = t('resume.btn_test');
       btnNext.onclick = () => {
         loadTest(1);
         hideResumeCard();
@@ -961,12 +1013,11 @@ function updateResumeCard(username) {
   } else {
     const nextTitle = getCurriculumLessonTitle(nextLessonId, currentLanguage);
     if (nextInfoEl) {
-      const baseLabel = t('resume.next_lesson', { lesson: nextTitle }) ||
-        (currentLanguage === 'english' ? `Next: ${nextTitle}` : `التالي: ${nextTitle}`);
+      const baseLabel = t('resume.next_lesson', { lesson: escapeUiHtml(nextTitle) });
       nextInfoEl.innerHTML = `<span class="resume-next-title">${baseLabel}</span>`;
     }
     if (btnNext) {
-      btnNext.textContent = t('resume.btn_next') || (currentLanguage === 'english' ? 'Resume ⏎' : 'تابع ⏎');
+      btnNext.textContent = t('resume.btn_next');
       btnNext.onclick = () => {
         loadLesson(nextLessonId);
         hideResumeCard();
@@ -1007,7 +1058,7 @@ if (typeof window !== 'undefined') {
 function checkAndShowProfileSelector() {
   const modal = document.getElementById('modal-profile-selector');
   if (!modal) return;
-  if (!profileStore || !Array.isArray(profileStore.profiles) || profileStore.profiles.length <= 1) {
+  if (!profileStore || !Array.isArray(profileStore.profiles) || profileStore.profiles.length === 0) {
     modal.style.display = 'none';
     const active = getActiveProfile();
     if (active) applyActiveUserPreferences(active);
@@ -1029,29 +1080,33 @@ function checkAndShowProfileSelector() {
     card.dataset.index = String(idx);
     card.dataset.name = p.name;
 
-    const initials = (window.TypingCore && TypingCore.getInitials) ? TypingCore.getInitials(p.name) : (p.name ? p.name.slice(0, 2) : '??');
-    const escName = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(p.name) : p.name;
-    const escLevel = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(formatLevel(p.level)) : formatLevel(p.level);
+    const displayName = resolveTraineeDisplayName(p);
+    const initials = (window.TypingCore && TypingCore.getInitials)
+      ? TypingCore.getInitials(displayName)
+      : (displayName ? displayName.slice(0, 2) : '??');
+    const escInitials = escapeUiHtml(initials);
+    const escName = escapeUiHtml(displayName);
+    const escLevel = escapeUiHtml(formatLevel(p.level));
 
     const userTrainingLang = (p.preferences && p.preferences.training_language) || p.language || 'arabic';
-    const isEn = (currentUiLanguage === 'en' || currentUiLanguage === 'english');
-    let summaryText = t('profile_selector.not_started') || (isEn ? 'Not started yet' : 'لم يبدأ بعد');
+    let summaryText = t('profile_selector.not_started');
     if (p.history && p.history.length > 0 && window.CertificateCore) {
       const pMap = window.CertificateCore.buildLessonProgressMap(p.history, userTrainingLang);
       const nextRec = window.CertificateCore.resolveNextRecommendedLesson(pMap, userTrainingLang);
       if (typeof nextRec === 'number') {
         const nextTitle = getCurriculumLessonTitle(nextRec, userTrainingLang);
-        summaryText = t('profile_selector.next_lesson', { lesson: nextTitle }) || (isEn ? `Next: ${nextTitle}` : `التالي: ${nextTitle}`);
+        summaryText = t('profile_selector.next_lesson', { lesson: nextTitle });
       } else {
-        summaryText = t('profile_selector.all_completed') || (isEn ? 'All lessons completed ✓' : 'أتم كافة الدروس ✓');
+        summaryText = t('profile_selector.all_completed');
       }
     }
+    const escSummary = escapeUiHtml(summaryText);
 
     card.innerHTML = `
-      <div class="profile-selector-avatar">${initials}</div>
+      <div class="profile-selector-avatar">${escInitials}</div>
       <div class="profile-selector-name">${escName}</div>
       <div class="profile-selector-badge">${escLevel}</div>
-      <div class="profile-selector-sub">${summaryText}</div>
+      <div class="profile-selector-sub">${escSummary}</div>
     `;
 
     card.addEventListener('click', () => {
@@ -1086,10 +1141,10 @@ function confirmProfileSelection() {
   if (!modal) return;
   const cards = document.querySelectorAll('.profile-selector-item');
   const targetCard = cards[selectedProfileIndex];
+  modal.style.display = 'none';
   if (targetCard && targetCard.dataset.name) {
     switchActiveUser(targetCard.dataset.name);
   }
-  modal.style.display = 'none';
   if (typeof updateResumeCard === 'function') updateResumeCard(targetCard ? targetCard.dataset.name : null);
 }
 
@@ -1229,15 +1284,11 @@ function closeAppDialog(result = false) {
 
 async function confirmDeleteTrainee(name) {
   if (profileStore.profiles.length <= 1) {
-    const msg = (typeof t === 'function' && t('trainees.cannot_delete_only'))
-      ? t('trainees.cannot_delete_only')
-      : "لا يمكن حذف المتدرب الأخير في النظام. يجب أن يبقى متدرب واحد على الأقل.";
+    const msg = t('trainees.cannot_delete_only');
     await showAppDialog({ type: 'alert', message: msg });
     return;
   }
-  const confirmMsg = (currentUiLanguage === 'en')
-    ? `Are you sure you want to permanently delete trainee "${name}" and all their records?`
-    : `هل أنت متأكد من حذف المتدرب "${name}" وكافة سجلاته وإحصائياته نهائياً؟`;
+  const confirmMsg = t('users.confirm_delete_full', { name: resolveTraineeDisplayName(name) });
   const confirmed = await showAppDialog({ type: 'confirm', message: confirmMsg });
   if (!confirmed) return;
   profileStore.profiles = profileStore.profiles.filter(p => p.name !== name);
@@ -1302,6 +1353,7 @@ function closeSettingsModal() {
 }
 
 let sessionIntroGuideSeen = false;
+let introGuideAutoTimer = null;
 
 function openIntroGuideModal() {
   closeAllDropdowns();
@@ -1315,6 +1367,10 @@ function openIntroGuideModal() {
 }
 
 function closeIntroGuideModal() {
+  if (introGuideAutoTimer) {
+    clearTimeout(introGuideAutoTimer);
+    introGuideAutoTimer = null;
+  }
   const modal = document.getElementById('modal-intro-guide');
   if (modal) {
     modal.style.display = 'none';
@@ -1402,9 +1458,7 @@ function submitAddNewUser() {
 
   if (!name) {
     if (errorMsg) {
-      errorMsg.textContent = (currentUiLanguage === 'en')
-        ? 'Please enter a trainee name first.'
-        : 'يرجى كتابة اسم المتدرب أولاً.';
+      errorMsg.textContent = t('users.error_empty_name');
       errorMsg.style.display = 'block';
     }
     return;
@@ -1412,9 +1466,7 @@ function submitAddNewUser() {
 
   if (profileStore.profiles.some(p => p.name.toLowerCase() === name.toLowerCase())) {
     if (errorMsg) {
-      errorMsg.textContent = (currentUiLanguage === 'en')
-        ? 'This trainee name is already registered, please choose another name.'
-        : 'اسم المتدرب مسجل مسبقاً، يرجى اختيار اسم آخر.';
+      errorMsg.textContent = t('users.error_duplicate_name');
       errorMsg.style.display = 'block';
     }
     return;
@@ -1427,7 +1479,8 @@ function submitAddNewUser() {
     total_practice_time_secs: 0,
     best_net_wpm: 0.0,
     avg_accuracy: 100.0,
-    history: []
+    history: [],
+    is_default: false
   };
 
   profileStore.profiles.push(newProfile);
@@ -1454,13 +1507,12 @@ function openAnalyticsModal() {
   closeAllDropdowns();
   const profile = getActiveProfile();
 
-  const displayName = (profile.name === 'المتدرب' || profile.name === 'Trainee')
-    ? ((typeof t === 'function') ? t('users.default_name') : profile.name)
-    : profile.name;
+  const displayName = resolveTraineeDisplayName(profile);
   document.getElementById('analytics-student-name').textContent = displayName;
-  const targetLabel = (currentUiLanguage === 'en')
-    ? `Target: ${formatWpmDisplay(profile.target_wpm || 30)} ${t('stats.wpm_unit')}`
-    : `الهدف: ${formatWpmDisplay(profile.target_wpm || 30)} ${t('stats.wpm_unit')}`;
+  const targetLabel = t('analytics.target_badge', {
+    target: formatWpmDisplay(profile.target_wpm || 30),
+    unit: t('stats.wpm_unit')
+  });
   document.getElementById('analytics-target-badge').textContent = targetLabel;
 
   // Aggregate stats
@@ -1479,8 +1531,7 @@ function openAnalyticsModal() {
   document.getElementById('stat-best-wpm').textContent = `${bestWpm} ${t('stats.wpm_unit')}`;
   document.getElementById('stat-avg-wpm').textContent = `${avgWpm} ${t('stats.wpm_unit')}`;
   document.getElementById('stat-avg-accuracy').textContent = `${avgAcc}%`;
-  const minsUnit = (currentUiLanguage === 'en') ? 'min' : 'دقيقة';
-  document.getElementById('stat-total-time').textContent = `${totalMins} ${minsUnit}`;
+  document.getElementById('stat-total-time').textContent = `${totalMins} ${t('analytics.mins_unit')}`;
 
   renderAnalyticsChart(profile);
   renderSessionsTable(profile);
@@ -1659,7 +1710,7 @@ function renderSessionsTable(profile) {
       }
     }
     if (!displayTitle) {
-      displayTitle = (currentUiLanguage === 'en') ? 'General Practice' : 'تمرين عام';
+      displayTitle = t('analytics.general_practice');
     }
     const escDate = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(dateStr) : dateStr;
     const escTitle = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(displayTitle) : displayTitle;
@@ -2110,33 +2161,26 @@ function getCurriculumStages(lang) {
   });
 }
 
-function resolveCurriculumTestTitle(testId, isTrainingEn, uiLang) {
-  const isUiEn = (uiLang === 'en');
+function resolveCurriculumTestTitle(testId, _isTrainingEn, _uiLang) {
   const key = `test.${testId}.title`;
   const translated = (typeof t === 'function') ? t(key) : '';
   if (translated && translated !== key && !translated.startsWith('test.')) {
     return translated;
   }
-  if (testId === 'ar-beginner-test') {
-    return isUiEn ? "Beginner Level Test (Arabic)" : "اختبار المستوى المبتدئ";
-  }
-  if (testId === 'en-beginner-test') {
-    return isUiEn ? "Beginner Level Test (English)" : "اختبار المستوى المبتدئ (إنجليزي)";
-  }
-  return isUiEn ? "Speed Test" : "اختبار السرعة";
+  return t('test.speed_test_fallback');
 }
 
 function getCurriculumTests(lang) {
   const isTrainingEn = (lang === 'english');
-  const testId = `${isTrainingEn ? 'en' : 'ar'}-beginner-test`;
-  const isUiEn = (typeof currentUiLanguage !== 'undefined' && currentUiLanguage === 'en');
+  const langPrefix = isTrainingEn ? 'en' : 'ar';
+  const testId = `${langPrefix}-beginner-test`;
   const beginnerTitle = resolveCurriculumTestTitle(testId, isTrainingEn, currentUiLanguage);
-  const interTitle = isUiEn ? "Intermediate Speed Drill" : "اختبار السرعة المتوسط";
-  const advTitle = isUiEn ? "Advanced Fluency Assessment" : "اختبار الطلاقة المتقدم";
+  const interTestId = `${langPrefix}-intermed-test`;
+  const advTestId = `${langPrefix}-advanced-test`;
   return [
     { id: 1, testKey: testId, title: beginnerTitle },
-    { id: 2, testKey: `${isTrainingEn ? 'en' : 'ar'}-intermed-test`, title: interTitle },
-    { id: 3, testKey: `${isTrainingEn ? 'en' : 'ar'}-advanced-test`, title: advTitle }
+    { id: 2, testKey: interTestId, title: resolveCurriculumTestTitle(interTestId, isTrainingEn, currentUiLanguage) },
+    { id: 3, testKey: advTestId, title: resolveCurriculumTestTitle(advTestId, isTrainingEn, currentUiLanguage) }
   ];
 }
 
@@ -2153,8 +2197,7 @@ function populateLessonsDropdown(lang) {
   const dropdown = document.getElementById('dropdown-lessons');
   if (!dropdown) return;
   const stages = getCurriculumStages(lang);
-  const isTrainingEn = (lang === 'english');
-  const wpmUnit = isTrainingEn ? 'WPM' : (t('stats.default_wpm') || 'ك/د');
+  const wpmUnit = t('stats.wpm_unit');
   const catalog = buildCatalog(lang);
   const profile = getActiveProfile();
   const history = (profile && Array.isArray(profile.history)) ? profile.history : [];
@@ -2168,14 +2211,14 @@ function populateLessonsDropdown(lang) {
   let html = `
     <div class="dropdown-search-box">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="dropdown-search-icon"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-      <input type="text" class="dropdown-search-input" placeholder="${t('dropdown.search_lessons')}">
+      <input type="text" class="dropdown-search-input" placeholder="${escapeUiHtml(t('dropdown.search_lessons'))}">
     </div>
   `;
 
   stages.forEach(stg => {
     const passedInStage = (stg.lessons || []).filter(l => progressMap[l.id] && progressMap[l.id].status === 'passed').length;
     const totalInStage = (stg.lessons || []).length;
-    html += `<div class="stage-header">${stg.title} <span class="stage-counter">${passedInStage}/${totalInStage}</span></div>`;
+    html += `<div class="stage-header">${escapeUiHtml(stg.title)} <span class="stage-counter">${passedInStage}/${totalInStage}</span></div>`;
     stg.lessons.forEach(l => {
       const numFormatted = l.id < 10 ? `0${l.id}` : `${l.id}`;
       const isActive = currentLessonId === l.id;
@@ -2187,27 +2230,34 @@ function populateLessonsDropdown(lang) {
         const roundedWpm = Math.round(p.best.net_wpm);
         const roundedAcc = Math.round(p.best.accuracy * 10) / 10;
         const d = (typeof formatCertDateDisplay === 'function' && p.firstPassDate) ? formatCertDateDisplay(p.firstPassDate) : (p.firstPassDate || '');
-        tooltip = isTrainingEn
-          ? `Passed: ${roundedWpm} ${wpmUnit} · ${roundedAcc}% accuracy (${p.attempts} attempts, first: ${d})`
-          : `مكتمل: ${roundedWpm} ${wpmUnit} · دقة ${roundedAcc}% (${p.attempts} محاولات، أول نجاح: ${d})`;
-        badgeHtml = `<span class="lesson-status-badge badge-passed" title="${tooltip}">✓ ${roundedWpm} ${wpmUnit} · ${roundedAcc}%</span>`;
+        tooltip = t('dropdown.lesson_passed_tooltip', {
+          wpm: roundedWpm,
+          unit: wpmUnit,
+          accuracy: roundedAcc,
+          attempts: p.attempts,
+          date: d
+        });
+        badgeHtml = `<span class="lesson-status-badge badge-passed" title="${escapeUiHtml(tooltip)}">✓ ${roundedWpm} ${escapeUiHtml(wpmUnit)} · ${roundedAcc}%</span>`;
       } else if (l.id === nextRecommendedId) {
-        tooltip = isTrainingEn ? 'Recommended next lesson' : 'الدرس التالي المقترح';
-        badgeHtml = `<span class="lesson-status-badge badge-next" title="${tooltip}">${t('dropdown.next_badge') || 'التالي'}</span>`;
+        tooltip = t('dropdown.lesson_next_tooltip');
+        badgeHtml = `<span class="lesson-status-badge badge-next" title="${escapeUiHtml(tooltip)}">${escapeUiHtml(t('dropdown.next_badge'))}</span>`;
       } else if (p.status === 'attempted' && p.best) {
         const roundedWpm = Math.round(p.best.net_wpm);
         const roundedAcc = Math.round(p.best.accuracy * 10) / 10;
-        tooltip = isTrainingEn
-          ? `Attempted (${p.attempts} attempts) — Best: ${roundedWpm} ${wpmUnit} · ${roundedAcc}%`
-          : `محاولة (${p.attempts} محاولات) — أفضل محاولة: ${roundedWpm} ${wpmUnit} · ${roundedAcc}%`;
-        badgeHtml = `<span class="lesson-status-badge badge-attempted" title="${tooltip}">○ ${roundedWpm} ${wpmUnit}</span>`;
+        tooltip = t('dropdown.lesson_attempted_tooltip', {
+          attempts: p.attempts,
+          wpm: roundedWpm,
+          unit: wpmUnit,
+          accuracy: roundedAcc
+        });
+        badgeHtml = `<span class="lesson-status-badge badge-attempted" title="${escapeUiHtml(tooltip)}">○ ${roundedWpm} ${escapeUiHtml(wpmUnit)}</span>`;
       }
 
       html += `
-        <div class="nav-dropdown-item ${isActive ? 'active' : ''}" data-id="${l.id}" title="${tooltip}">
+        <div class="nav-dropdown-item ${isActive ? 'active' : ''}" data-id="${l.id}" title="${escapeUiHtml(tooltip)}">
           <div style="display:flex; align-items:center; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0;">
             <span class="lesson-badge">${numFormatted}</span>
-            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${l.title}</span>
+            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeUiHtml(l.title)}</span>
           </div>
           ${badgeHtml}
           <svg class="item-check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
@@ -2389,6 +2439,7 @@ function updateTrainingLangToggleTooltip() {
 
 function toggleLanguage() {
   currentLanguage = (currentLanguage === "arabic") ? "english" : "arabic";
+  persistUserPreferences({ training_language: currentLanguage });
   updateKeyboardForLanguage(currentLanguage);
   updateNavLabels();
   populateLessonsDropdown(currentLanguage);
@@ -2560,18 +2611,12 @@ function loadLesson(num, mode = 'standard') {
     }
   }
   if (!title) {
-    title = isAr ? `الدرس ${num}: تمرين تفاعلي مكثف` : `Lesson ${num}: Interactive Speed Drill`;
+    title = t('lesson.fallback_interactive_title', { id: num });
   }
 
   if (currentLessonMode === 'intensive') {
-    const intensiveBadge = t('lesson.badge_intensive') || (isAr ? 'تمرين مكثف 🎯' : 'Intensive Drill 🎯');
+    const intensiveBadge = t('lesson.badge_intensive');
     title = `${title} (${intensiveBadge})`;
-  }
-
-  if (!text) {
-    text = isAr
-      ? 'ب ب ت ت ن ن ي ي بت نب ين تي بن تب ينت بني تين يبت نبني تبني بيتي بنتي'
-      : 'f j f j ff jj f f j j fj jf ff jj fj jf f j f j ff jj f f j j fj jf';
   }
 
   startExercise({
@@ -2587,8 +2632,14 @@ function loadLesson(num, mode = 'standard') {
   if (btnIntroGuide) {
     if (lessonNum === 0) {
       btnIntroGuide.style.display = 'inline-flex';
-      if (!sessionIntroGuideSeen) {
-        setTimeout(openIntroGuideModal, 50);
+      const selectorModal = document.getElementById('modal-profile-selector');
+      const selectorOpen = selectorModal && selectorModal.style.display !== 'none';
+      if (!sessionIntroGuideSeen && !selectorOpen) {
+        if (introGuideAutoTimer) clearTimeout(introGuideAutoTimer);
+        introGuideAutoTimer = setTimeout(() => {
+          introGuideAutoTimer = null;
+          openIntroGuideModal();
+        }, 50);
       }
     } else {
       btnIntroGuide.style.display = 'none';
@@ -2664,6 +2715,10 @@ function setExerciseCompletedUi(completed) {
 }
 
 function resetExerciseState() {
+  if (introGuideAutoTimer) {
+    clearTimeout(introGuideAutoTimer);
+    introGuideAutoTimer = null;
+  }
   cursor = 0;
   totalKeystrokes = 0;
   correctKeystrokes = 0;
@@ -3398,18 +3453,14 @@ function showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy) {
   document.getElementById('summary-errors').textContent = errorKeystrokes;
   document.getElementById('summary-total').textContent = totalKeystrokes;
 
-  let rating = (typeof t === 'function' && t('stats.rating_excellent')) ? t('stats.rating_excellent') : 'ممتاز 🌟';
-  let tip = (typeof t === 'function' && t('summary.tip_default')) ? t('summary.tip_default') : 'أداء رائع ومتميز! استمر على هذا المستوى لترسيخ عادات الطباعة الصحيحة.';
+  let rating = t('stats.rating_excellent');
+  let tip = t('summary.tip_default');
   if (accuracy < 90) {
-    rating = (typeof t === 'function' && t('stats.rating_needs_practice')) ? t('stats.rating_needs_practice') : 'يحتاج تركيز 🎯';
-    tip = (currentUiLanguage === 'en')
-      ? 'Focusing on minimizing errors is more important than speed. Try not to look down at the keyboard.'
-      : 'التركيز على تقليل الأخطاء أهم من السرعة. حاول ألا تنظر إلى لوحة المفاتيح أثناء التمرين.';
+    rating = t('stats.rating_needs_practice');
+    tip = t('summary.tip_accuracy');
   } else if (netWpm < 25) {
-    rating = (typeof t === 'function' && t('stats.rating_good')) ? t('stats.rating_good') : 'جيد ومبشر 👍';
-    tip = (currentUiLanguage === 'en')
-      ? 'Very good start! Repeat the exercise to increase finger flow and rhythm on the keys.'
-      : 'بداية جيدة جداً! كرر التمرين لزيادة سرعة انسياب أصابعك على المفاتيح.';
+    rating = t('stats.rating_good');
+    tip = t('summary.tip_flow');
   }
 
   document.getElementById('summary-rating').textContent = rating;
@@ -3521,9 +3572,7 @@ function showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy) {
   if (btnCert) {
     const spanEl = btnCert.querySelector('span');
     if (spanEl) {
-      spanEl.textContent = (currentUiLanguage === 'en')
-        ? '🏆 Issue Achievement Certificate'
-        : '🏆 إصدار شهادة الإنجاز';
+      spanEl.textContent = t('summary.btn_certificate');
     }
     if (passed && summaryCertificateContext && summaryCertificateContext.defaultRequest) {
       btnCert.style.display = 'inline-flex';
@@ -3643,13 +3692,13 @@ function escapeCertHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-function getSwitcherLabel(req, isEn) {
+function getSwitcherLabel(req) {
   if (!req) return '';
-  if (req.kind === 'course') return isEn ? 'Course Certificate' : 'شهادة إتمام الدورة';
-  if (req.kind === 'stage') return isEn ? `Stage ${req.id + 1} Certificate` : `شهادة المرحلة ${req.id + 1}`;
-  if (req.kind === 'lesson') return isEn ? `Lesson ${req.id} Certificate` : `شهادة الدرس ${req.id}`;
-  if (req.kind === 'test') return isEn ? `Speed Test ${req.id} Certificate` : `شهادة الاختبار ${req.id}`;
-  return isEn ? 'Achievements Certificate' : 'شهادة الإنجازات';
+  if (req.kind === 'course') return t('cert.switcher_course');
+  if (req.kind === 'stage') return t('cert.switcher_stage', { num: req.id + 1 });
+  if (req.kind === 'lesson') return t('cert.switcher_lesson', { id: req.id });
+  if (req.kind === 'test') return t('cert.switcher_test', { id: req.id });
+  return t('cert.switcher_achievements');
 }
 
 function openCertificateModal(request, switcherOptions) {
@@ -3687,42 +3736,28 @@ function openCertificateModal(request, switcherOptions) {
   if (titleEl) titleEl.textContent = cert.title;
 
   const subtitleEl = document.getElementById('cert-subtitle');
-  const targetLabel = cert.targetText || (isEn ? `Target: ${targetWpm} WPM` : `الهدف: ${targetWpm} ك/د`);
+  const targetLabel = t('cert.target', { target: targetWpm });
   if (subtitleEl) {
     if (cert.kind === 'course') {
-      subtitleEl.textContent = isEn
-        ? `Verified Completion of All 4 Touch Typing Stages (${targetLabel})`
-        : `إتمام المراحل التدريبية الأربع (${targetLabel})`;
+      subtitleEl.textContent = t('cert.subtitle_course', { target: targetLabel });
     } else if (cert.kind === 'stage') {
-      subtitleEl.textContent = isEn
-        ? `Verified Stage Completion Record (${targetLabel})`
-        : `سجل إتمام المرحلة التدريبية بنجاح (${targetLabel})`;
+      subtitleEl.textContent = t('cert.subtitle_stage', { target: targetLabel });
     } else if (cert.kind === 'test') {
-      subtitleEl.textContent = isEn
-        ? `Verified Speed & Accuracy Test Record (${targetLabel})`
-        : `سجل اجتياز اختبار السرعة والدقة (${targetLabel})`;
+      subtitleEl.textContent = t('cert.subtitle_test', { target: targetLabel });
     } else if (cert.kind === 'achievements') {
-      subtitleEl.textContent = isEn
-        ? `Verified Trainee Progress & Achievements Summary (${targetLabel})`
-        : `ملخص الإنجازات التدريبية الموثقة من سجل المتدرب (${targetLabel})`;
+      subtitleEl.textContent = t('cert.subtitle_achievements', { target: targetLabel });
     } else {
-      subtitleEl.textContent = isEn
-        ? `Verified Lesson Pass Record (${targetLabel})`
-        : `سجل اجتياز الدرس التدريبي (${targetLabel})`;
+      subtitleEl.textContent = t('cert.subtitle_lesson', { target: targetLabel });
     }
   }
 
   const attestEl = document.getElementById('cert-attest');
   if (attestEl) {
-    attestEl.textContent = isEn
-      ? 'Typing Tutor certifies from recorded session data that:'
-      : 'يشهد برنامج مدرب الطباعة بناءً على سجل الجلسات الفعلي بأن المتدرب:';
+    attestEl.textContent = t('cert.attest');
   }
 
   const nameEl = document.getElementById('cert-trainee-name');
-  const certTraineeDisplayName = (profile && (profile.name === 'المتدرب' || profile.name === 'Trainee'))
-    ? ((typeof t === 'function') ? t('users.default_name') : profile.name)
-    : ((profile && profile.name) || '');
+  const certTraineeDisplayName = resolveTraineeDisplayName(profile);
   if (nameEl) nameEl.textContent = certTraineeDisplayName;
 
   const praiseEl = document.getElementById('cert-praise');
@@ -3735,22 +3770,22 @@ function openCertificateModal(request, switcherOptions) {
   const lblWpm = document.getElementById('lbl-cert-net-wpm');
   const lblAcc = document.getElementById('lbl-cert-accuracy');
   const lblDate = document.getElementById('lbl-cert-date');
-  if (lblWpm) lblWpm.textContent = isEn ? 'Best Passing Speed' : 'السرعة الصافية المحققة';
-  if (lblAcc) lblAcc.textContent = isEn ? 'Passing Accuracy' : 'نسبة الدقة المحققة';
-  if (lblDate) lblDate.textContent = isEn ? 'Best Session Date' : 'تاريخ الجلسة الأفضل';
+  if (lblWpm) lblWpm.textContent = t('cert.lbl_best_speed');
+  if (lblAcc) lblAcc.textContent = t('cert.lbl_passing_accuracy');
+  if (lblDate) lblDate.textContent = t('cert.lbl_best_date');
 
   const lblDept = document.getElementById('lbl-cert-dept');
   const lblSeal = document.getElementById('lbl-cert-seal');
   const lblSerial = document.getElementById('lbl-cert-serial');
   const lblPrintBtn = document.getElementById('lbl-btn-print-cert');
   const btnCloseCert = document.getElementById('btn-close-certificate');
-  if (lblDept) lblDept.textContent = isEn ? 'Verified Session Record' : 'سجل الأداء الفعلي الموثق';
-  if (lblSeal) lblSeal.textContent = isEn ? 'Verified' : 'موثق';
-  if (lblSerial) lblSerial.textContent = isEn ? 'Certificate Serial' : 'رقم التوثيق';
-  if (lblPrintBtn) lblPrintBtn.textContent = isEn ? 'Print Certificate or Save as PDF (Ctrl+P)' : 'طباعة الشهادة أو حفظ كـ PDF (Ctrl+P)';
-  if (btnCloseCert) btnCloseCert.textContent = isEn ? 'Close (Esc)' : 'إغلاق (Esc)';
+  if (lblDept) lblDept.textContent = t('cert.dept');
+  if (lblSeal) lblSeal.textContent = t('cert.seal');
+  if (lblSerial) lblSerial.textContent = t('cert.serial');
+  if (lblPrintBtn) lblPrintBtn.textContent = t('cert.btn_print');
+  if (btnCloseCert) btnCloseCert.textContent = t('common.close_esc');
 
-  const wpmUnit = isEn ? 'WPM' : 'ك/د';
+  const wpmUnit = t('stats.wpm_unit');
 
   if (cert.kind === 'lesson' || cert.kind === 'test') {
     const r = cert.rows[0];
@@ -3759,16 +3794,29 @@ function openCertificateModal(request, switcherOptions) {
     const firstDateDisp = formatCertDateDisplay(r.firstPassDate);
     if (praiseEl) {
       const firstNote = firstDateDisp && firstDateDisp !== bestDateDisp
-        ? (isEn ? ` (first passed on ${firstDateDisp})` : ` (تاريخ أول اجتياز: ${firstDateDisp})`)
+        ? t('cert.first_pass_note', { date: firstDateDisp })
         : '';
       if (cert.kind === 'lesson') {
-        praiseEl.textContent = isEn
-          ? `Passed ${r.title} (${r.stageTitle}) achieving ${Math.round(best.net_wpm)} ${wpmUnit} (${targetLabel}) and ${Math.round(best.accuracy * 10) / 10}% accuracy on ${bestDateDisp}${firstNote}.`
-          : `اجتاز ${r.title} (${r.stageTitle}) بسرعة صافية ${Math.round(best.net_wpm)} ${wpmUnit} (${targetLabel}) ودقة ${Math.round(best.accuracy * 10) / 10}% بتاريخ ${bestDateDisp}${firstNote}.`;
+        praiseEl.textContent = t('cert.praise_lesson', {
+          title: r.title,
+          stage: r.stageTitle,
+          wpm: Math.round(best.net_wpm),
+          unit: wpmUnit,
+          target: targetLabel,
+          accuracy: Math.round(best.accuracy * 10) / 10,
+          date: bestDateDisp,
+          firstNote
+        });
       } else {
-        praiseEl.textContent = isEn
-          ? `Passed ${r.title} achieving ${Math.round(best.net_wpm)} ${wpmUnit} (${targetLabel}) and ${Math.round(best.accuracy * 10) / 10}% accuracy on ${bestDateDisp}${firstNote}.`
-          : `اجتاز ${r.title} بسرعة صافية ${Math.round(best.net_wpm)} ${wpmUnit} (${targetLabel}) ودقة ${Math.round(best.accuracy * 10) / 10}% بتاريخ ${bestDateDisp}${firstNote}.`;
+        praiseEl.textContent = t('cert.praise_test', {
+          title: r.title,
+          wpm: Math.round(best.net_wpm),
+          unit: wpmUnit,
+          target: targetLabel,
+          accuracy: Math.round(best.accuracy * 10) / 10,
+          date: bestDateDisp,
+          firstNote
+        });
       }
     }
     if (metricsBand) metricsBand.style.display = 'grid';
@@ -3779,9 +3827,11 @@ function openCertificateModal(request, switcherOptions) {
   } else if (cert.kind === 'stage') {
     const compDate = formatCertDateDisplay(cert.completedDate);
     if (praiseEl) {
-      praiseEl.textContent = isEn
-        ? `Passed all ${cert.rows.length} lessons of this stage (${targetLabel}, minimum accuracy: 95%), completed on ${compDate}:`
-        : `أتم جميع دروس هذه المرحلة (${cert.rows.length} دروس — ${targetLabel}، ودقة لا تقل عن 95%) بتاريخ ${compDate}:`;
+      praiseEl.textContent = t('cert.praise_stage', {
+        count: cert.rows.length,
+        target: targetLabel,
+        date: compDate
+      });
     }
     if (metricsBand) metricsBand.style.display = 'none';
     if (wpmEl) wpmEl.textContent = '';
@@ -3789,10 +3839,10 @@ function openCertificateModal(request, switcherOptions) {
     if (dateEl) dateEl.textContent = compDate;
 
     if (rowsContainer) {
-      const thLesson = isEn ? 'Lesson' : 'الدرس';
-      const thWpm = isEn ? 'Best Session Speed' : 'سرعة الجلسة الأفضل';
-      const thAcc = isEn ? 'Session Accuracy' : 'دقة الجلسة';
-      const thDate = isEn ? 'Session Date (First Pass)' : 'تاريخ الجلسة (أول اجتياز)';
+      const thLesson = t('cert.th_lesson');
+      const thWpm = t('cert.th_best_session_speed');
+      const thAcc = t('cert.th_session_accuracy');
+      const thDate = t('cert.th_session_date_first');
       const rowsHtml = cert.rows.map(r => {
         const best = r.best || { net_wpm: 0, accuracy: 0, date_iso: r.firstPassDate };
         const bestDate = formatCertDateDisplay(best.date_iso);
@@ -3801,7 +3851,7 @@ function openCertificateModal(request, switcherOptions) {
         return `
         <tr>
           <td>${escapeCertHtml(r.title)}</td>
-          <td>${Math.round(best.net_wpm)} ${wpmUnit}</td>
+          <td>${Math.round(best.net_wpm)} ${escapeCertHtml(wpmUnit)}</td>
           <td>${Math.round(best.accuracy * 10) / 10}%</td>
           <td>${escapeCertHtml(dateCell)}</td>
         </tr>
@@ -3811,10 +3861,10 @@ function openCertificateModal(request, switcherOptions) {
         <table class="cert-table">
           <thead>
             <tr>
-              <th>${thLesson}</th>
-              <th>${thWpm}</th>
-              <th>${thAcc}</th>
-              <th>${thDate}</th>
+              <th>${escapeCertHtml(thLesson)}</th>
+              <th>${escapeCertHtml(thWpm)}</th>
+              <th>${escapeCertHtml(thAcc)}</th>
+              <th>${escapeCertHtml(thDate)}</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -3824,9 +3874,7 @@ function openCertificateModal(request, switcherOptions) {
   } else if (cert.kind === 'course') {
     const compDate = formatCertDateDisplay(cert.completedDate);
     if (praiseEl) {
-      praiseEl.textContent = isEn
-        ? `Completed all four stages of the Touch Typing curriculum (${targetLabel}, minimum accuracy: 95%) on ${compDate}:`
-        : `أتم بنجاح جميع المراحل الأربع لدورة الطباعة باللمس (${targetLabel}، ودقة لا تقل عن 95%) بتاريخ ${compDate}:`;
+      praiseEl.textContent = t('cert.praise_course', { target: targetLabel, date: compDate });
     }
     if (metricsBand) metricsBand.style.display = 'none';
     if (wpmEl) wpmEl.textContent = '';
@@ -3834,9 +3882,9 @@ function openCertificateModal(request, switcherOptions) {
     if (dateEl) dateEl.textContent = compDate;
 
     if (rowsContainer) {
-      const thStage = isEn ? 'Stage' : 'المرحلة';
-      const thLessons = isEn ? 'Lessons Passed' : 'الدروس المجتازة';
-      const thDate = isEn ? 'Completion Date' : 'تاريخ الإتمام';
+      const thStage = t('cert.th_stage');
+      const thLessons = t('cert.th_lessons_passed');
+      const thDate = t('cert.th_completion_date');
       const rowsHtml = cert.rows.map(r => `
         <tr>
           <td>✔ ${escapeCertHtml(r.title)}</td>
@@ -3848,9 +3896,9 @@ function openCertificateModal(request, switcherOptions) {
         <table class="cert-table">
           <thead>
             <tr>
-              <th>${thStage}</th>
-              <th>${thLessons}</th>
-              <th>${thDate}</th>
+              <th>${escapeCertHtml(thStage)}</th>
+              <th>${escapeCertHtml(thLessons)}</th>
+              <th>${escapeCertHtml(thDate)}</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -3861,9 +3909,11 @@ function openCertificateModal(request, switcherOptions) {
     const startDisp = formatCertDateDisplay(cert.firstSessionDate);
     const endDisp = formatCertDateDisplay(cert.lastSessionDate);
     if (praiseEl) {
-      praiseEl.textContent = isEn
-        ? `Training Period: ${startDisp} → ${endDisp} | ${targetLabel} (Min Accuracy: 95%)`
-        : `فترة التدريب: ${startDisp} ← ${endDisp} | ${targetLabel} (الحد الأدنى للدقة: 95%)`;
+      praiseEl.textContent = t('cert.praise_achievements', {
+        start: startDisp,
+        end: endDisp,
+        target: targetLabel
+      });
     }
     if (metricsBand) metricsBand.style.display = 'none';
     if (wpmEl) wpmEl.textContent = '';
@@ -3871,58 +3921,62 @@ function openCertificateModal(request, switcherOptions) {
     if (dateEl) dateEl.textContent = endDisp;
 
     if (rowsContainer) {
-      const thStage = isEn ? 'Curriculum Stage / Unit' : 'المرحلة التعليمية';
-      const thLessons = isEn ? 'Passed' : 'الدروس المجتازة';
-      const thStatus = isEn ? 'Status' : 'الحالة';
-      const thSpeed = isEn ? 'Avg Speed' : 'متوسط السرعة';
-      const thAcc = isEn ? 'Best Accuracy' : 'أعلى دقة';
+      const thStage = t('cert.th_stage_unit');
+      const thLessons = t('cert.th_passed');
+      const thStatus = t('cert.th_status');
+      const thSpeed = t('cert.th_best_session_speed');
+      const thAcc = t('cert.th_session_accuracy');
+      const thSessDate = t('cert.th_session_date');
 
       const stagesRows = (cert.stages || []).map(s => {
         const badgeClass = s.completed ? 'cert-status-badge is-completed' : 'cert-status-badge is-progress';
         const badgeText = s.completed
-          ? (isEn ? `✔ Completed (${formatCertDateDisplay(s.completedDate)})` : `✔ مكتملة (${formatCertDateDisplay(s.completedDate)})`)
-          : s.statusText;
-        const speedText = s.avgNetWpm ? `${s.avgNetWpm} ${wpmUnit}` : '—';
-        const accText = s.maxAccuracy ? `${s.maxAccuracy}%` : '—';
+          ? t('cert.completed_on', { date: formatCertDateDisplay(s.completedDate) })
+          : t('cert.passed_of_lessons', { passed: s.passed, total: s.total });
+        const best = s.best || null;
+        const speedText = best ? `${Math.round(best.net_wpm)} ${wpmUnit}` : '—';
+        const accText = best ? `${Math.round(best.accuracy * 10) / 10}%` : '—';
+        const sessDateText = best && best.date_iso ? formatCertDateDisplay(best.date_iso) : '—';
 
         return `
           <tr>
             <td style="font-weight:700;">${escapeCertHtml(s.title)}</td>
             <td style="text-align:center;">${s.passed} / ${s.total}</td>
             <td style="text-align:center;"><span class="${badgeClass}">${escapeCertHtml(badgeText)}</span></td>
-            <td style="text-align:center; font-weight:600;">${speedText}</td>
-            <td style="text-align:center; font-weight:600;">${accText}</td>
+            <td style="text-align:center; font-weight:600;">${escapeCertHtml(speedText)}</td>
+            <td style="text-align:center; font-weight:600;">${escapeCertHtml(accText)}</td>
+            <td style="text-align:center;">${escapeCertHtml(sessDateText)}</td>
           </tr>
         `;
       }).join('');
 
       let testsSection = '';
       if (cert.tests && cert.tests.length > 0) {
-        const thTest = isEn ? 'Speed Test' : 'اختبار السرعة';
-        const thTestSpeed = isEn ? 'Speed' : 'السرعة';
-        const thTestAcc = isEn ? 'Accuracy' : 'الدقة';
-        const thTestDate = isEn ? 'Date' : 'التاريخ';
-        const testRows = cert.tests.map(t => {
-          const best = t.best || { net_wpm: 0, accuracy: 0, date_iso: t.firstPassDate };
-          const d = formatCertDateDisplay(best.date_iso || t.firstPassDate);
+        const thTest = t('cert.th_test');
+        const thTestSpeed = t('cert.th_speed');
+        const thTestAcc = t('cert.th_accuracy');
+        const thTestDate = t('cert.th_date');
+        const testRows = cert.tests.map(tst => {
+          const best = tst.best || { net_wpm: 0, accuracy: 0, date_iso: tst.firstPassDate };
+          const d = formatCertDateDisplay(best.date_iso || tst.firstPassDate);
           return `
             <tr>
-              <td style="font-weight:700;">✔ ${escapeCertHtml(t.title)}</td>
-              <td style="text-align:center; font-weight:600;">${Math.round(best.net_wpm)} ${wpmUnit}</td>
+              <td style="font-weight:700;">✔ ${escapeCertHtml(tst.title)}</td>
+              <td style="text-align:center; font-weight:600;">${Math.round(best.net_wpm)} ${escapeCertHtml(wpmUnit)}</td>
               <td style="text-align:center; font-weight:600;">${Math.round(best.accuracy * 10) / 10}%</td>
               <td style="text-align:center;">${escapeCertHtml(d)}</td>
             </tr>
           `;
         }).join('');
         testsSection = `
-          <h4 style="margin: 12px 0 6px; font-size: 13px; color: var(--primary-color);">${isEn ? 'Passed Speed Tests' : 'اختبارات السرعة المجتازة'}</h4>
+          <h4 style="margin: 12px 0 6px; font-size: 13px; color: var(--primary-color);">${escapeCertHtml(t('cert.passed_tests_heading'))}</h4>
           <table class="cert-table cert-ach-tests-table">
             <thead>
               <tr>
-                <th>${thTest}</th>
-                <th>${thTestSpeed}</th>
-                <th>${thTestAcc}</th>
-                <th>${thTestDate}</th>
+                <th>${escapeCertHtml(thTest)}</th>
+                <th>${escapeCertHtml(thTestSpeed)}</th>
+                <th>${escapeCertHtml(thTestAcc)}</th>
+                <th>${escapeCertHtml(thTestDate)}</th>
               </tr>
             </thead>
             <tbody>${testRows}</tbody>
@@ -3934,11 +3988,12 @@ function openCertificateModal(request, switcherOptions) {
         <table class="cert-table cert-ach-stages-table">
           <thead>
             <tr>
-              <th>${thStage}</th>
-              <th>${thLessons}</th>
-              <th>${thStatus}</th>
-              <th>${thSpeed}</th>
-              <th>${thAcc}</th>
+              <th>${escapeCertHtml(thStage)}</th>
+              <th>${escapeCertHtml(thLessons)}</th>
+              <th>${escapeCertHtml(thStatus)}</th>
+              <th>${escapeCertHtml(thSpeed)}</th>
+              <th>${escapeCertHtml(thAcc)}</th>
+              <th>${escapeCertHtml(thSessDate)}</th>
             </tr>
           </thead>
           <tbody>${stagesRows}</tbody>
@@ -4837,12 +4892,12 @@ function loadArticle(cat, idx) {
   const targetCat = cat || Object.keys(articlesSource)[0];
   const catObj = articlesSource[targetCat] || articlesSource[Object.keys(articlesSource)[0]];
   const targetIdx = idx || Object.keys(catObj)[0];
-  const art = catObj[targetIdx] || catObj[Object.keys(catObj)[0]] || { 
-    title: isEn ? "General Article" : "مقال عام", 
-    category: isEn ? "Culture" : "ثقافة", 
-    text: isEn ? "Knowledge is the true foundation of human civilization and progress." : "العلم أساس التقدم والحضارة وبناء المجتمعات القوية." 
+  const art = catObj[targetIdx] || catObj[Object.keys(catObj)[0]] || {
+    title: t('article.general_title'),
+    category: t('article.general_category'),
+    text: isEn ? "Knowledge is the true foundation of human civilization and progress." : "العلم أساس التقدم والحضارة وبناء المجتمعات القوية."
   };
-  const title = isEn ? `Article (${art.category}): ${art.title}` : `مقال (${art.category}): ${art.title}`;
+  const title = t('article.title_prefix', { category: art.category, title: art.title });
 
   startExercise({
     type: 'article',
@@ -5285,7 +5340,9 @@ function changeFont(fontName, persist = true) {
   if (mainSelect && mainSelect.value !== fontName) mainSelect.value = fontName;
   if (prefSelect && prefSelect.value !== fontName) prefSelect.value = fontName;
   applyExerciseFont(fontName);
-  persistUserPreferences({ font_family: fontName });
+  if (persist) {
+    persistUserPreferences({ font_family: fontName });
+  }
 }
 
 function adjustFontSize(delta) {
@@ -5337,18 +5394,39 @@ function isEditableElement(target) {
   return false;
 }
 
+function isModalVisible(id) {
+  const el = document.getElementById(id);
+  return Boolean(el && (el.classList.contains('active') || el.style.display !== 'none'));
+}
+
+function isAnyModalBlockingTyping() {
+  const modalIds = [
+    'modal-intro-guide',
+    'modal-app-dialog',
+    'modal-support',
+    'modal-summary',
+    'modal-profile-selector',
+    'modal-add-user',
+    'modal-analytics',
+    'modal-settings',
+    'modal-certificate'
+  ];
+  return modalIds.some(isModalVisible);
+}
+
 function setupKeyboardListener() {
   const collector = getAppKeyEventCollector();
 
   window.addEventListener('keydown', (e) => {
-    // Check if Intro Guide modal is open
-    const modalIntroGuide = document.getElementById('modal-intro-guide');
-    if (modalIntroGuide && (modalIntroGuide.classList.contains('active') || modalIntroGuide.style.display === 'flex')) {
+    // Check if Intro Guide modal is open: block EVERY key from reaching the exercise
+    if (isModalVisible('modal-intro-guide')) {
+      e.preventDefault();
       if (e.key === ' ' || e.key === 'Spacebar' || e.key === 'Enter' || e.key === 'Escape') {
-        e.preventDefault();
         closeIntroGuideModal();
-        return;
+      } else if (typeof e.stopPropagation === 'function') {
+        e.stopPropagation();
       }
+      return;
     }
 
     // 0. If in-app dialog is open, intercept Escape, Enter, and Tab focus trapping
@@ -5453,9 +5531,18 @@ function setupKeyboardListener() {
       }
     }
 
-    // 4. If any other modal is open, allow normal modal typing / Escape
-    const modalProfileSelector = document.getElementById('modal-profile-selector');
-    if (modalProfileSelector && modalProfileSelector.style.display !== 'none') {
+    // 4. If profile selector or any other modal is open, allow modal nav / Escape and block exercise typing
+    if (isModalVisible('modal-profile-selector')) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        confirmProfileSelection();
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        selectProfileByIndex(selectedProfileIndex + 1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        selectProfileByIndex(selectedProfileIndex - 1);
+      }
       return;
     }
     const modalAdd = document.getElementById('modal-add-user');
@@ -5578,11 +5665,7 @@ function setupKeyboardListener() {
   });
 
   window.addEventListener('keypress', (e) => {
-    if (isWordsWarActive() || isEditableElement(e.target)) {
-      return;
-    }
-    const modalAppDialog = document.getElementById('modal-app-dialog');
-    if (modalAppDialog && (modalAppDialog.classList.contains('active') || modalAppDialog.style.display !== 'none')) {
+    if (isWordsWarActive() || isEditableElement(e.target) || isAnyModalBlockingTyping()) {
       return;
     }
     if (!collector) return;
@@ -5597,11 +5680,7 @@ function setupKeyboardListener() {
   });
 
   window.addEventListener('keyup', (e) => {
-    if (isWordsWarActive() || isEditableElement(e.target)) {
-      return;
-    }
-    const modalAppDialog = document.getElementById('modal-app-dialog');
-    if (modalAppDialog && (modalAppDialog.classList.contains('active') || modalAppDialog.style.display !== 'none')) {
+    if (isWordsWarActive() || isEditableElement(e.target) || isAnyModalBlockingTyping()) {
       return;
     }
     if (!collector) return;
@@ -5727,20 +5806,16 @@ function startWordsWarSimulation(tierName) {
   const langKey = isEn ? 'english' : 'arabic';
   const currLessons = (curriculumCache && curriculumCache[langKey] && curriculumCache[langKey].lessons) || {};
 
-  if (window.TypingCore && typeof window.TypingCore.resolveAdaptiveGameWordPool === 'function') {
-    const activeProf = (typeof getActiveProfile === 'function') ? getActiveProfile() : null;
-    gameWordPool = window.TypingCore.resolveAdaptiveGameWordPool({
-      history: (activeProf && Array.isArray(activeProf.history)) ? activeProf.history : [],
-      curriculumLessons: currLessons,
-      lang: langKey,
-      tierName: activeGameTier,
-      useOnlyLearned: isCurriculumWordsOnly
-    });
-  } else {
-    gameWordPool = isEn
-      ? ["code", "data", "byte", "file", "disk", "type", "fast", "gold", "tree", "star"]
-      : ["قلم", "كتاب", "علم", "نور", "عمل", "صبر", "طموح", "هدف", "حكمة", "وفاء"];
-  }
+  const activeProf = (typeof getActiveProfile === 'function') ? getActiveProfile() : null;
+  gameWordPool = (window.TypingCore && typeof window.TypingCore.resolveAdaptiveGameWordPool === 'function')
+    ? window.TypingCore.resolveAdaptiveGameWordPool({
+        history: (activeProf && Array.isArray(activeProf.history)) ? activeProf.history : [],
+        curriculumLessons: currLessons,
+        lang: langKey,
+        tierName: activeGameTier,
+        useOnlyLearned: isCurriculumWordsOnly
+      })
+    : [];
 
   const tierCfg = (window.TypingCore && window.TypingCore.GAME_TIERS && window.TypingCore.GAME_TIERS[activeGameTier])
     ? window.TypingCore.GAME_TIERS[activeGameTier]
@@ -5777,9 +5852,7 @@ function startWordsWarSimulation(tierName) {
   const input = document.getElementById('game-word-input');
   if (input) {
     input.value = '';
-    input.placeholder = isEn
-      ? 'Type the falling word here and press Space or Enter...'
-      : 'اكتب الكلمة الساقطة هنا ثم اضغط Space أو Enter...';
+    input.placeholder = t('game.input_placeholder');
     input.style.direction = isEn ? 'ltr' : 'rtl';
     setTimeout(() => input.focus(), 100);
     input.onkeydown = handleGameInput;
@@ -6028,10 +6101,14 @@ window.addEventListener('DOMContentLoaded', () => {
     refreshDictationsList();
   });
   const profile = getActiveProfile();
+  if (profile) {
+    applyActiveUserPreferences(profile);
+  }
   let initialLessonId = 0;
   if (profile && Array.isArray(profile.history) && profile.history.length > 0 && window.CertificateCore) {
-    const progressMap = window.CertificateCore.buildLessonProgressMap(profile.history, currentLanguage);
-    const nextRec = window.CertificateCore.resolveNextRecommendedLesson(progressMap, currentLanguage);
+    const catalog = buildCatalog(currentLanguage);
+    const progressMap = window.CertificateCore.buildLessonProgressMap(profile.history, currentLanguage, catalog);
+    const nextRec = window.CertificateCore.resolveNextRecommendedLesson(progressMap, currentLanguage, catalog);
     initialLessonId = (typeof nextRec === 'number') ? nextRec : 0;
   }
   loadLesson(initialLessonId);

@@ -1078,3 +1078,52 @@
   - `cargo test --all-targets`: 32/32 test suites passing.
   - `npx --yes ecc-agentshield scan --path .`: Grade A (100/100).
   - `typing-tutor.exe`: Release binary compiled and updated (5,495,808 bytes).
+
+## 2026-11-12 - FEAT-47: Review Fixes A: Start Screen, Pass Rule, Certificates, i18n, URL Safety, Behavioural Tests (Tasks 020 & 021)
+- **Status**: Completed & Passing
+- **Completed FEAT-47 Implementation**:
+  - **A1: Start Screen Profile Selector Always Shown at Launch**:
+    - Updated `checkAndShowProfileSelector()` in `assets/ui/app.js` to trigger when `profiles.length >= 1`.
+    - Single trainee card is preselected by default; Enter confirms selection into `#resume-card`; `+ New Trainee` opens creation modal.
+  - **A2: Unrounded Accuracy >= 95% Pass Rule & Per-Language Tracking**:
+    - In `src/model/profile.rs`, updated `UserProfile::add_record` so a lesson counts as passed only when `accuracy.is_finite() && accuracy >= 95.0` (84% or 94.99% attempt never appears in `completed_lessons`).
+    - Added `completed_lessons_by_language: BTreeMap<String, Vec<u32>>` and `completed_lessons_for(language)` / `is_lesson_completed`.
+  - **A3: Truthful Achievements Certificate Rows**:
+    - In `assets/ui/certificate-core.js` and `assets/ui/app.js`, achievement certificate stage rows expose and render the single best passing session (`best: { net_wpm, accuracy, date_iso }`) instead of mixing average WPM with max accuracy.
+  - **A4: Startup Trainee Preferences Applied Before First Lesson Load**:
+    - In `assets/ui/app.js`, `applyActiveUserPreferences(active)` is invoked before initial lesson ID resolution and first `loadLesson()`. English-training profiles immediately load English text in LTR direction.
+  - **A5: Single Percent Sign in Resume Tally**:
+    - Fixed resume tally badge interpolation to display `"0 of 20 lessons (0%)"` / `"0 من 20 درساً (0%)"` with exactly one `%` sign.
+  - **A6: Onboarding Guide Blocks Typing Keystrokes**:
+    - Added `isAnyModalBlockingTyping()` and wired `#modal-intro-guide` to block all exercise keystrokes while open (timer stays 00:00, zero errors counted).
+  - **A7: Trainee Initials and Names Escaped**:
+    - Used `escapeUiHtml` and `textContent` across selector cards, dropdown items, and header avatars to prevent XSS.
+  - **A8: Comprehensive i18n Independence**:
+    - Extracted all remaining hardcoded interface texts into `ar.json` and `en.json` driven strictly by UI language (`currentUiLanguage`), including onboarding SVG finger labels, Space keycap, lesson menu tooltips, fallback titles, Words War placeholder, and certificate headers. Letters on keycaps continue following training language.
+  - **A9: Default Trainee Display Name Localization**:
+    - Implemented `resolveTraineeDisplayName()`: localized default trainee name follows UI language (`"Trainee"` in EN, `"المتدرب"` in AR), while user-typed custom names are rendered verbatim.
+  - **A10: Strict URL Navigation & Origin Validation**:
+    - In `src/ui/window.rs`, implemented `is_allowed_app_navigation()` strictly allowing exact app origins (`app://localhost`, `http(s)://app.localhost`, fallback loopback `http://127.0.0.1:<port>`) and `about:blank`, denying `data:`, `blob:`, `file:`, look-alike hosts, and userinfo smuggling.
+  - **A11: External Support URL Allow-list**:
+    - In `src/ui/window.rs`, `is_allowed_external_url()` restricts external browser launches strictly to `https://ko-fi.com/salehosman`.
+  - **A12: UpdatePreferences Validation & deny_unknown_fields**:
+    - In `src/ui/ipc.rs`, `UpdatePreferences` enforces `#[serde(deny_unknown_fields)]` on IPC request payload; validates and normalizes `training_language` and `sound_theme`, clamps `font_size` to 16..=42, and validates `font_family`. Stored profile structs preserve future-field tolerance without `deny_unknown_fields`.
+  - **A13: Unknown target_user Returns Error**:
+    - In `src/model/profile.rs` and `src/ui/ipc.rs`, `try_record_user_session` returns `Err` when `target_user` is unknown, preventing misattribution to active trainee.
+  - **A14: Dual-Mode Single-Instance Mutex & Non-Blocking Notification**:
+    - `should_acquire_single_instance()` returns true in both desktop and browser modes; displays localized message without blocking test runners or CI.
+  - **A15: Behavioural Test Suite Replacement**:
+    - Built `tests/js/helpers/dom_vm_harness.js` and replaced source-string tests with real DOM/VM behavioural tests. Configured `node --test tests/js` and `.github/workflows/ci.yml` to run all `tests/js/*.test.js`.
+  - **A16: Clippy Clean**:
+    - Fixed all new clippy warnings (`src/model/profile.rs`, `tests/profile_tests.rs`, `tests/user_ipc_tests.rs`).
+  - **A17: Curriculum Bundle Parity Coverage**:
+    - Extended `tests/js/curriculum_bundle_parity.test.js` to assert deep parity against level tests and `index.json` unit indexes.
+  - **A18: Dead Fallback Code Removal**:
+    - Removed unreachable fallback exercise and game word pool blocks in `assets/ui/app.js`.
+- **Verification Evidence**:
+  - `cargo build --release`: Passed (`Finished release profile [optimized]`).
+  - `cargo test --all-targets`: Passed (172/172 tests passed across 32 test suites, 0 failed).
+  - `node --test tests/js`: Passed (282/282 tests passed, 0 failed).
+  - `node --test tests/js/*.test.js`: Passed (282/282 tests passed across 21 test suites, 0 failed).
+  - `cargo clippy --all-targets`: 0 errors, 0 new warnings.
+  - Real WebView2 CDP manual verification: 5/5 checks passed on release binary with isolated temp profile.

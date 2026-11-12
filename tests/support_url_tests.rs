@@ -1,47 +1,95 @@
 //! tests/support_url_tests.rs
-//! Verifies external URL validation and navigation handlers for FEAT-45.
+//! Verifies strict URL parsing, navigation/external allow-lists, and single-instance checks.
 
 use std::fs;
 use std::path::Path;
-use typing_tutor::ui::window::{is_local_app_url, open_external_url};
+use typing_tutor::ui::window::{
+    already_running_message, is_allowed_app_navigation, is_allowed_external_url,
+    is_local_app_url, open_external_url, should_acquire_single_instance,
+};
 
 #[test]
-fn test_is_local_app_url_classification() {
-    // Windows WebView2 virtual host mappings for custom protocol "app"
+fn test_allowed_app_navigation_accepts_exact_app_origins_and_about_blank() {
+    assert!(is_allowed_app_navigation("app://localhost/index.html", None));
+    assert!(is_allowed_app_navigation("http://app.localhost/index.html", None));
+    assert!(is_allowed_app_navigation("https://app.localhost/index.html", None));
+    assert!(is_allowed_app_navigation("about:blank", None));
+    assert!(is_allowed_app_navigation("http://127.0.0.1:43210/index.html", Some(43210)));
+
+    // Compatibility alias with no fallback port
+    assert!(is_local_app_url("app://localhost/index.html"));
     assert!(is_local_app_url("http://app.localhost/index.html"));
     assert!(is_local_app_url("https://app.localhost/index.html"));
-    assert!(is_local_app_url("app://localhost/index.html"));
-    assert!(is_local_app_url("http://localhost:3000/"));
-    assert!(is_local_app_url("http://127.0.0.1:8080/"));
-    assert!(is_local_app_url("data:text/html,<html></html>"));
     assert!(is_local_app_url("about:blank"));
-    assert!(is_local_app_url("blob:http://app.localhost/uuid"));
-    assert!(is_local_app_url(""));
+}
 
-    // External URLs must NOT be classified as local
+#[test]
+fn test_allowed_app_navigation_rejects_schemes_userinfo_and_lookalike_hosts() {
+    // Disallowed schemes
+    assert!(!is_allowed_app_navigation("data:text/html,<script>alert(1)</script>", None));
+    assert!(!is_allowed_app_navigation("blob:http://app.localhost/uuid", None));
+    assert!(!is_allowed_app_navigation("file:///c:/windows/system32", None));
+    assert!(!is_allowed_app_navigation("javascript:alert(1)", None));
+    assert!(!is_allowed_app_navigation("custom://app/index.html", None));
+    assert!(!is_allowed_app_navigation("", None));
+
+    // Look-alike hosts and userinfo smuggling
+    assert!(!is_allowed_app_navigation("http://localhost.evil.com/", None));
+    assert!(!is_allowed_app_navigation("http://localhost@evil.com/", None));
+    assert!(!is_allowed_app_navigation("http://app.localhost@evil.com/index.html", None));
+    assert!(!is_allowed_app_navigation("http://app.localhost.evil.com/index.html", None));
+    assert!(!is_allowed_app_navigation("http://127.0.0.1.nip.io/", None));
+    assert!(!is_allowed_app_navigation("app://evil.com/index.html", None));
+    assert!(!is_allowed_app_navigation("app:localhost", None));
+
+    // Port mismatch or absent fallback port for 127.0.0.1
+    assert!(!is_allowed_app_navigation("http://127.0.0.1:8080/", None));
+    assert!(!is_allowed_app_navigation("http://127.0.0.1:8080/", Some(43210)));
+    assert!(!is_allowed_app_navigation("https://127.0.0.1:43210/", Some(43210)));
+    assert!(!is_allowed_app_navigation("http://localhost:3000/", None));
+
+    // External URLs are not local app URLs
     assert!(!is_local_app_url("https://ko-fi.com/salehosman"));
     assert!(!is_local_app_url("http://example.com/"));
-
-    // open_external_url rejects local app URLs to prevent launching default browser on startup
     assert!(open_external_url("http://app.localhost/index.html").is_err());
     assert!(open_external_url("https://app.localhost/index.html").is_err());
     assert!(open_external_url("app://localhost/index.html").is_err());
 }
 
 #[test]
-fn test_open_external_url_protocol_validation() {
-    // Protocol validation rejects arbitrary non-http protocols
+fn test_external_url_allowlist_permits_only_exact_support_url() {
+    assert!(is_allowed_external_url("https://ko-fi.com/salehosman"));
+    assert!(is_allowed_external_url("https://ko-fi.com/salehosman/"));
+
+    // Non-allowlisted hosts, paths, schemes, userinfo, and injection attempts
+    assert!(!is_allowed_external_url("https://example.com/"));
+    assert!(!is_allowed_external_url("https://ko-fi.com/otheruser"));
+    assert!(!is_allowed_external_url("http://ko-fi.com/salehosman"));
+    assert!(!is_allowed_external_url("https://ko-fi.com.evil.com/salehosman"));
+    assert!(!is_allowed_external_url("https://user@ko-fi.com/salehosman"));
+
+    assert!(open_external_url("https://example.com/").is_err());
+    assert!(open_external_url("https://ko-fi.com/other").is_err());
     assert!(open_external_url("file:///c:/windows/system32").is_err());
     assert!(open_external_url("powershell:calc").is_err());
     assert!(open_external_url("cmd:dir").is_err());
     assert!(open_external_url("javascript:alert(1)").is_err());
     assert!(open_external_url("").is_err());
     assert!(open_external_url("   ").is_err());
+    assert!(open_external_url("https://ko-fi.com/salehosman\"quote").is_err());
+    assert!(open_external_url("https://ko-fi.com/salehosman'quote").is_err());
+    assert!(open_external_url("https://ko-fi.com/salehosman\nnewline").is_err());
+}
 
-    // Rejects forbidden shell/quote characters
-    assert!(open_external_url("https://ko-fi.com/test\"quote").is_err());
-    assert!(open_external_url("https://ko-fi.com/test'quote").is_err());
-    assert!(open_external_url("https://ko-fi.com/test\nnewline").is_err());
+#[test]
+fn test_single_instance_required_in_browser_mode_and_fallback_message_when_no_window() {
+    assert!(should_acquire_single_instance(false));
+    assert!(should_acquire_single_instance(true));
+
+    let msg_en = already_running_message(true);
+    let msg_ar = already_running_message(false);
+    assert!(!msg_en.trim().is_empty());
+    assert!(!msg_ar.trim().is_empty());
 }
 
 #[test]

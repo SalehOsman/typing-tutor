@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -198,6 +199,38 @@ impl Default for UserPreferences {
     }
 }
 
+impl UserPreferences {
+    pub fn validate_and_normalize(mut self) -> Result<Self, String> {
+        let lang = self.training_language.trim().to_ascii_lowercase();
+        if lang != "arabic" && lang != "english" {
+            return Err(format!("Unsupported training_language: {}", self.training_language));
+        }
+        self.training_language = lang;
+
+        let theme = self.sound_theme.trim().to_ascii_lowercase();
+        if !matches!(theme.as_str(), "mechanical" | "typewriter" | "soft" | "mute") {
+            return Err(format!("Unsupported sound_theme: {}", self.sound_theme));
+        }
+        self.sound_theme = theme;
+
+        let font = self.font_family.trim();
+        let font_len = font.chars().count();
+        if font_len == 0 || font_len > 64 {
+            return Err("font_family must be between 1 and 64 characters".to_string());
+        }
+        if font
+            .chars()
+            .any(|c| c.is_control() || matches!(c, ';' | '{' | '}' | '<' | '>' | '"' | '\''))
+        {
+            return Err("font_family contains forbidden characters".to_string());
+        }
+        self.font_family = font.to_string();
+
+        self.font_size = self.font_size.clamp(16, 42);
+        Ok(self)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UserProfile {
     pub name: String,
@@ -205,9 +238,13 @@ pub struct UserProfile {
     pub level: String,
     pub target_wpm: u32,
     pub completed_lessons: Vec<u32>,
+    #[serde(default)]
+    pub completed_lessons_by_language: BTreeMap<String, Vec<u32>>,
     pub history: Vec<SessionRecord>,
     #[serde(default)]
     pub preferences: Option<UserPreferences>,
+    #[serde(default)]
+    pub is_default: bool,
 }
 
 impl UserProfile {
@@ -218,20 +255,80 @@ impl UserProfile {
             level: level.to_string(),
             target_wpm,
             completed_lessons: Vec::new(),
+            completed_lessons_by_language: BTreeMap::new(),
             history: Vec::new(),
             preferences: None,
+            is_default: false,
+        }
+    }
+
+    fn normalized_primary_language(&self) -> String {
+        let p = self.language.trim().to_ascii_lowercase();
+        if p.is_empty() {
+            "arabic".to_string()
+        } else {
+            p
         }
     }
 
     pub fn add_record(&mut self, record: SessionRecord) {
         if let ExerciseType::Lesson { number } = record.exercise_type {
             let is_real_lesson = number > 0 || record.lesson_id == Some(0);
-            if is_real_lesson && !self.completed_lessons.contains(&number) {
-                self.completed_lessons.push(number);
-                self.completed_lessons.sort_unstable();
+            let passed = record.accuracy.is_finite() && record.accuracy >= 95.0;
+            if is_real_lesson && passed {
+                let primary_lang = self.normalized_primary_language();
+                let lang_key = record
+                    .language
+                    .as_deref()
+                    .map(|s| s.trim().to_ascii_lowercase())
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| primary_lang.clone());
+
+                let lang_list = self.completed_lessons_by_language.entry(lang_key.clone()).or_default();
+                if !lang_list.contains(&number) {
+                    lang_list.push(number);
+                    lang_list.sort_unstable();
+                }
+
+                if lang_key == primary_lang && !self.completed_lessons.contains(&number) {
+                    self.completed_lessons.push(number);
+                    self.completed_lessons.sort_unstable();
+                }
             }
         }
         self.history.push(record);
+    }
+
+    pub fn completed_lessons_for(&self, language: &str) -> Vec<u32> {
+        let norm_lang = language.trim().to_ascii_lowercase();
+        if let Some(list) = self.completed_lessons_by_language.get(&norm_lang) {
+            return list.clone();
+        }
+        let primary_lang = self.normalized_primary_language();
+        let mut derived = Vec::new();
+        for rec in &self.history {
+            if let ExerciseType::Lesson { number } = rec.exercise_type {
+                let is_real_lesson = number > 0 || rec.lesson_id == Some(0);
+                let passed = rec.accuracy.is_finite() && rec.accuracy >= 95.0;
+                if is_real_lesson && passed {
+                    let rec_lang = rec
+                        .language
+                        .as_deref()
+                        .map(|s| s.trim().to_ascii_lowercase())
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or_else(|| primary_lang.clone());
+                    if rec_lang == norm_lang && !derived.contains(&number) {
+                        derived.push(number);
+                    }
+                }
+            }
+        }
+        derived.sort_unstable();
+        derived
+    }
+
+    pub fn is_lesson_completed(&self, language: &str, number: u32) -> bool {
+        self.completed_lessons_for(language).contains(&number)
     }
 
     pub fn calculate_overall_stats(&self) -> OverallStats {
@@ -298,7 +395,8 @@ pub struct ProfileStore {
 
 impl ProfileStore {
     pub fn new() -> Self {
-        let default_profile = UserProfile::new("المتدرب", "arabic", "مبتدئ", 30);
+        let mut default_profile = UserProfile::new("المتدرب", "arabic", "مبتدئ", 30);
+        default_profile.is_default = true;
         Self {
             active_user: default_profile.name.clone(),
             profiles: vec![default_profile],
@@ -579,7 +677,11 @@ impl ProfileStore {
         Ok(())
     }
 
-    pub fn record_user_session(&mut self, target_user: Option<&str>, mut record: SessionRecord) {
+    pub fn try_record_user_session(
+        &mut self,
+        target_user: Option<&str>,
+        mut record: SessionRecord,
+    ) -> Result<(), String> {
         // Metric sanitization (RFC 8259 compliance)
         if !record.gross_wpm.is_finite() || record.gross_wpm < 0.0 {
             record.gross_wpm = 0.0;
@@ -599,13 +701,21 @@ impl ProfileStore {
         if let Some(t_user) = target_user {
             if let Some(profile) = self.profiles.iter_mut().find(|p| p.name == t_user) {
                 profile.add_record(record);
-                return;
+                return Ok(());
             }
+            return Err(format!("Unknown target_user '{}'", t_user));
         }
 
         if let Some(active) = self.get_active_profile_mut() {
             active.add_record(record);
+            Ok(())
+        } else {
+            Err("No active profile found".to_string())
         }
+    }
+
+    pub fn record_user_session(&mut self, target_user: Option<&str>, record: SessionRecord) {
+        let _ = self.try_record_user_session(target_user, record);
     }
 
     pub fn record_active_session(&mut self, record: SessionRecord) {

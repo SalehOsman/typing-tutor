@@ -584,14 +584,12 @@ function certificateFor(achievements, request, catalog, options) {
         })
         .filter(Boolean);
 
-      let sumWpm = 0;
-      let maxAcc = 0;
+      let bestSession = null;
       stagePassedLessons.forEach(l => {
-        sumWpm += (l.netWpm || 0);
-        if (l.accuracy > maxAcc) maxAcc = l.accuracy;
+        if (l && l.best) {
+          bestSession = pickBestSession(bestSession, l.best);
+        }
       });
-      const avgNetWpm = stagePassedLessons.length > 0 ? Math.round(sumWpm / stagePassedLessons.length) : null;
-      const maxAccuracy = stagePassedLessons.length > 0 ? Math.round(maxAcc * 10) / 10 : null;
 
       const statusText = s.completed
         ? (isEn ? `✔ Completed (${s.completedDate})` : `✔ مكتملة (${s.completedDate})`)
@@ -605,8 +603,7 @@ function certificateFor(achievements, request, catalog, options) {
         completed: s.completed,
         completedDate: s.completedDate,
         statusText,
-        avgNetWpm,
-        maxAccuracy,
+        best: bestSession,
         lessons: stagePassedLessons
       };
     });
@@ -778,8 +775,13 @@ function buildLessonProgressMap(history, language = 'arabic', catalog = null) {
     const num = ex.number;
     if (typeof num !== 'number' || num < 0 || !lessonMetaMap.has(num)) continue;
 
-    // Filter by training language if present on record
-    if (record.language && record.language !== effectiveLanguage) {
+    // Filter by training language (records without language fall back to lesson_title script)
+    const recLang = (typeof record.language === 'string' && record.language.trim().length > 0)
+      ? record.language.trim().toLowerCase()
+      : (typeof record.lesson_title === 'string' && /[\u0600-\u06FF]/.test(record.lesson_title)
+          ? 'arabic'
+          : (typeof record.lesson_title === 'string' && /[A-Za-z]/.test(record.lesson_title) ? 'english' : null));
+    if (recLang !== effectiveLanguage) {
       continue;
     }
 

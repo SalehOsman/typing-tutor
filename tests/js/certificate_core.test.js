@@ -617,3 +617,107 @@ test('test_default_target_wpm_is_30_and_unrounded_89_point_5_or_29_point_5_wpm_f
   const cert = certificateFor(ach, { kind: 'lesson', id: 1 }, SAMPLE_ARABIC_CATALOG);
   assert.equal(cert.targetText, 'الهدف: 30 ك/د');
 });
+
+// 16. A3: Achievements certificate stage rows must come from ONE real session in history
+test('test_achievements_certificate_stage_rows_match_one_real_history_session', () => {
+  const history = [
+    // Stage 0, Lesson 1: fast session (55 WPM, 95.5%) vs super accurate slower session (38 WPM, 99.8%)
+    {
+      exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
+      net_wpm: 55,
+      accuracy: 95.5,
+      date_iso: '2026-11-01T10:00:00Z'
+    },
+    {
+      exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
+      net_wpm: 38,
+      accuracy: 99.8,
+      date_iso: '2026-11-02T10:00:00Z'
+    },
+    // Stage 0, Lesson 2: 41 WPM, 97.0%
+    {
+      exercise_type: { type: 'Lesson', number: 2 },
+      language: 'arabic',
+      net_wpm: 41,
+      accuracy: 97.0,
+      date_iso: '2026-11-03T10:00:00Z'
+    }
+  ];
+
+  const ach = computeAchievements(history, 30, SAMPLE_ARABIC_CATALOG, 'arabic');
+  const cert = certificateFor(ach, { kind: 'achievements' }, SAMPLE_ARABIC_CATALOG, { uiLanguage: 'en' });
+  assert.ok(cert, 'Achievements certificate must be generated');
+  assert.ok(Array.isArray(cert.stages) && cert.stages.length >= 2);
+
+  // Stage 0 has a real best session (55 WPM, 95.5%, 2026-11-01) — never mixed avg (48) + max (99.8)!
+  const stage0 = cert.stages[0];
+  assert.equal(stage0.avgNetWpm, undefined, 'Mixed avgNetWpm must be removed');
+  assert.equal(stage0.maxAccuracy, undefined, 'Mixed maxAccuracy must be removed');
+  assert.ok(stage0.best, 'Completed/progressed stage must expose single real best session');
+
+  const matchingRealSession = history.find(
+    h =>
+      h.net_wpm === stage0.best.net_wpm &&
+      h.accuracy === stage0.best.accuracy &&
+      h.date_iso === stage0.best.date_iso
+  );
+  assert.ok(
+    matchingRealSession,
+    `Stage row (${stage0.best.net_wpm}, ${stage0.best.accuracy}, ${stage0.best.date_iso}) must match one real session in history`
+  );
+
+  // Unstarted stage 1 must have best: null
+  assert.equal(cert.stages[1].best, null, 'Stage with no passed lessons must have best === null');
+});
+
+test('test_open_certificate_modal_achievements_renders_real_session_values_and_ui_language_headers', () => {
+  const vm = require('node:vm');
+  const { loadIndexHtmlScriptsInSingleContext } = require('./helpers/dom_vm_harness.js');
+
+  const history = [
+    {
+      exercise_type: { type: 'Lesson', number: 0 },
+      language: 'arabic',
+      net_wpm: 35,
+      accuracy: 96.2,
+      date_iso: '2026-11-05T10:00:00Z'
+    },
+    {
+      exercise_type: { type: 'Lesson', number: 1 },
+      language: 'arabic',
+      net_wpm: 52,
+      accuracy: 95.1,
+      date_iso: '2026-11-06T11:00:00Z'
+    },
+    {
+      exercise_type: { type: 'Lesson', number: 2 },
+      language: 'arabic',
+      net_wpm: 40,
+      accuracy: 99.4,
+      date_iso: '2026-11-07T12:00:00Z'
+    }
+  ];
+
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext({
+    initialUiLanguage: 'en',
+    autoDismissStartupModals: true,
+    initialProfileStore: {
+      active_user: 'Nora',
+      profiles: [
+        { name: 'Nora', language: 'arabic', level: 'beginner', target_wpm: 30, history, is_default: false }
+      ]
+    }
+  });
+
+  vm.runInContext("openCertificateModal({ kind: 'achievements' })", context);
+  const rowsHtml = sandbox.document.getElementById('cert-rows-container').innerHTML;
+
+  // Home row stage best session is (52 WPM, 95.1%, 2026-11-06), NOT mixed (46 WPM, 99.4%)
+  assert.ok(rowsHtml.includes('52 WPM'), `Achievements table must show real best session speed 52 WPM, got:\n${rowsHtml}`);
+  assert.ok(rowsHtml.includes('95.1%'), 'Achievements table must show the same real session accuracy 95.1%');
+  assert.ok(rowsHtml.includes('2026-11-06'), 'Achievements table must show that real session date 2026-11-06');
+  assert.ok(!rowsHtml.includes('99.4%'), 'Achievements table must not pull accuracy 99.4% from a different session');
+  assert.ok(!/[\u0600-\u06FF]/.test(rowsHtml.replace(/Nora/g, '')), 'English UI achievements table headers/labels must not leak Arabic');
+});

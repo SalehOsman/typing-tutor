@@ -255,7 +255,7 @@ function renderTraineeCardHtml(p, isActive, totalTrainees, customT, customFormat
     ? customFormatLevel
     : (typeof globalThis !== 'undefined' && typeof globalThis.formatLevel === 'function' ? globalThis.formatLevel : (x => x || 'مبتدئ'));
 
-  const isDefault = (p.name === 'المتدرب' || p.name === 'Trainee');
+  const isDefault = p.is_default === true || (p.is_default !== false && (p.name === 'المتدرب' || p.name === 'Trainee'));
   const displayName = isDefault ? (t('users.default_name') || p.name) : (p.name || '');
 
   const initials = (typeof globalThis !== 'undefined' && globalThis.TypingCore && typeof globalThis.TypingCore.getInitials === 'function')

@@ -1,8 +1,53 @@
 use crate::model::profile::{ExerciseType, ProfileStore, SessionRecord, UserPreferences};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+
+fn deserialize_strict_preferences<'de, D>(deserializer: D) -> Result<UserPreferences, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct StrictUserPreferencesInput {
+        #[serde(default = "default_pref_training_language")]
+        training_language: String,
+        #[serde(default = "default_pref_font_family")]
+        font_family: String,
+        #[serde(default = "default_pref_font_size")]
+        font_size: u32,
+        #[serde(default = "default_pref_sound_theme")]
+        sound_theme: String,
+        #[serde(default = "default_pref_sound_enabled")]
+        sound_enabled: bool,
+    }
+
+    fn default_pref_training_language() -> String {
+        "arabic".to_string()
+    }
+    fn default_pref_font_family() -> String {
+        "Cairo".to_string()
+    }
+    fn default_pref_font_size() -> u32 {
+        24
+    }
+    fn default_pref_sound_theme() -> String {
+        "mechanical".to_string()
+    }
+    fn default_pref_sound_enabled() -> bool {
+        true
+    }
+
+    let raw = StrictUserPreferencesInput::deserialize(deserializer)?;
+    Ok(UserPreferences {
+        training_language: raw.training_language,
+        font_family: raw.font_family,
+        font_size: raw.font_size,
+        sound_theme: raw.sound_theme,
+        sound_enabled: raw.sound_enabled,
+    })
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "action", content = "payload")]
+#[serde(tag = "action", content = "payload", deny_unknown_fields)]
 pub enum IpcRequest {
     GetStore,
     CreateUser {
@@ -22,6 +67,7 @@ pub enum IpcRequest {
     },
     UpdatePreferences {
         username: String,
+        #[serde(deserialize_with = "deserialize_strict_preferences")]
         preferences: UserPreferences,
     },
     SaveSessionResult {
@@ -119,16 +165,24 @@ pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcRespo
             Err(e) => IpcResponse::Error(e.to_string()),
         },
         IpcRequest::UpdatePreferences { username, preferences } => {
-            if let Some(profile) = store.profiles.iter_mut().find(|p| p.name == username) {
-                profile.preferences = Some(preferences);
+            let trimmed_user = username.trim();
+            if trimmed_user.is_empty() || trimmed_user.chars().count() > 64 {
+                return IpcResponse::Error("Invalid username".to_string());
+            }
+            let validated_prefs = match preferences.validate_and_normalize() {
+                Ok(p) => p,
+                Err(err) => return IpcResponse::Error(err),
+            };
+            if let Some(profile) = store.profiles.iter_mut().find(|p| p.name == trimmed_user) {
+                profile.preferences = Some(validated_prefs);
                 IpcResponse::Ok(serde_json::json!({
                     "status": "updated",
-                    "username": username
+                    "username": trimmed_user
                 }))
             } else {
-                IpcResponse::Error(format!("User '{}' not found", username))
+                IpcResponse::Error(format!("User '{}' not found", trimmed_user))
             }
-        },
+        }
         IpcRequest::SaveSessionResult {
             target_user,
             exercise_type,
@@ -175,7 +229,9 @@ pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcRespo
                 accuracy,
                 error_count: errors,
             };
-            store.record_user_session(target_user.as_deref(), record);
+            if let Err(err) = store.try_record_user_session(target_user.as_deref(), record) {
+                return IpcResponse::Error(err);
+            }
             IpcResponse::Ok(serde_json::json!({
                 "saved": true,
                 "active_user": store.active_user,
