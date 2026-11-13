@@ -49,19 +49,19 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z ' A B C D E F G H I J K L M N O P Q R S T U V W X Y Z ' it's don't we're"
+      "text": "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z ' AA BB CC DD EE FF GG HH II JJ KK LL MM NN OO PP QQ RR SS TT UU VV WW XX YY ZZ It's London Rome"
     },
     {
       "type": "reinforce",
-      "text": "It's time to start. Don't look at the keyboard, and we're going to succeed. Alice and Bob met in London. It's time to start. Don't look at the keyboard, and we're going to succeed. Great."
+      "text": "John's team visited London, Cairo, Rome, and Paris. Don't stop practicing; Mary's dedication showed extraordinary results across Europe. Daily dedication brings excellent success."
     },
     {
       "type": "words",
-      "text": "London Paris Rome Tokyo America Alice Bob Carol David Emma It's Don't We're London Paris Rome Tokyo America Alice Bob Carol David Emma It's Don't We're London Paris Rome Tokyo America Alice"
+      "text": "John's Mary's London Paris Rome Cairo Europe Africa Asia America Monday Friday Saturday Sunday January April August October It's Don't Dublin Berlin Madrid Tokyo Sydney Canada Mexico"
     },
     {
       "type": "sentences",
-      "text": "It's time to start. Don't look at the keyboard, and we're going to succeed. Alice and Bob met in London. It's time to start. Don't look at the keyboard, and we're going to succeed. Great."
+      "text": "London and Paris offer rich historic culture.\nMary's report covered European trade agreements.\nIt's always exciting to learn about World History.\nMonday's conference begins promptly at ten o'clock."
     },
     {
       "type": "review",

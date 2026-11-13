@@ -264,7 +264,7 @@
     "description": "Curriculum rewrite for beginner level: format specification §6 with unit indexes, 20 Arabic beginner lessons and 20 English beginner lessons (with 100% original texts), 2 beginner level tests, automated content checker enforcing all 8 spec rules with red broken fixtures, removal of legacy lessons and tests, synchronized frontend and Rust loader wiring, Arabic symbols map matching spec §8, digits 1 2 3, and i18n special key labels.",
     "verification": "cargo build --release --target-dir target/rel && cargo test --all-targets && node --test tests/js/*.test.js",
     "status": "passing",
-    "evidence": "cargo test --all-targets passed: 158 tests passed across 29 test suites (0 failed). node --test tests/js/*.test.js passed: 178/178 tests passed (0 failed). cargo clippy: 0 errors, 15 pre-existing warnings (0 new warnings). CLI dry-run verified for Arabic and English lesson 1 (100% accuracy). Release binary built cleanly at target/rel/release/typing-tutor.exe and verified with isolated APPDATA/LOCALAPPDATA.",
+    "evidence": "cargo build --release && cargo test --all-targets passed: 172 tests passed across 32 suites (0 failed). node --test tests/js/*.test.js passed: 295/295 tests passed across 21 test suites (0 failed). cargo clippy --all-targets: 0 errors, 0 new warnings. All 40 beginner curriculum lessons (ar-00..19 and en-00..19) completely rewritten with 0 repetition violations, satisfying all 12 spec rules in curriculum-checker.js with 100% static in-memory bundle parity. Standard track (350-600 chars) verified with sentence inclusion and no duplicate words. FEAT-47 review finding 1 fixed in app.js with onboarding guide decoupled from startup profile selector.",
     "review": "changes-requested"
   },
   {

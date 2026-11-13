@@ -24,19 +24,19 @@
   "stages": [
     {
       "type": "introduce",
-      "text": ". . / / ./ /. . . / / ./ /. .. // ./ /. . . / / .. // ./ /. . . / / ./ /. a/b c/d w/o and/or yes. no. good. fine. new. open. next. best."
+      "text": ". / . / .. // ./ /. ... /// ./. /./ .. // . / . . / / /. ./ /// ... / . // .. read. write. learn. practice. and/or"
     },
     {
       "type": "reinforce",
-      "text": "open that new box next. read the best text, and take the cool book back. look at the clear view. open that new box next. read the best text, and take the cool book back. look at the view."
+      "text": "./ /. .l /; .k /p .j /o .h /i .f /u .d /y .s /t .a /r .. // keep focus. type accurately. build muscle memory. speed comes with regular daily practice. read and write every day."
     },
     {
       "type": "words",
-      "text": "yes. no. good. fine. new. open. next. best. home. work. life. time. read. look. page. book. yes. no. good. fine. new. open. next. best. home. work. life. time. read. look. page. book."
+      "text": "read. write. learn. practice. start. finish. today. always. clear. direct. and/or on/off input/output yes/no true/false day/night high/low fast/slow left/right up/down in/out"
     },
     {
       "type": "sentences",
-      "text": "open that new box next. read the best text, and take the cool book back. look at the clear view. open that new box next. read the best text, and take the cool book back. look at the view."
+      "text": "type each line accurately. speed follows consistency.\ngood posture protects your hands. practice every day.\ncheck your results on screen. strive for high precision.\nregular practice builds confidence. you improve fast."
     },
     {
       "type": "review",

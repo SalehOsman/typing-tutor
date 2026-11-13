@@ -1,5 +1,45 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## FEAT-24 (Round 2) Complete Beginner Curriculum Rewrite, Checker Rules & Standard Track (2026-11-13)
+- **Status**: Complete & Passing (on isolated branch `feature/FEAT-24-r2`).
+- **Evidence**:
+  - **C7 Curriculum Checker Enhancements (`assets/ui/curriculum-checker.js`)**:
+    - Added Rule 10: Rejects identical stages or subset prefix copies within the same lesson.
+    - Added Rule 11: Rejects repeated 4-consecutive-word/token runs within any stage.
+    - Added Rule 12: Rejects stage duplication from previous lesson and cross-lesson 6-word runs (review lesson 19 exempt from cross-lesson run).
+    - Updated Rule 5 introduce stage upper bound from 180 to 150 characters.
+    - Authored 9 broken fixtures and unit tests in `tests/js/curriculum_checker.test.js` (22/22 tests passing).
+  - **Complete Rewrite of All 40 Beginner Lessons (`assets/curriculum/`)**:
+    - Rewrote all 20 Arabic beginner lessons (`assets/curriculum/arabic/beginner-00.json` .. `beginner-19.json`).
+    - Rewrote all 20 English beginner lessons (`assets/curriculum/english/beginner-00.json` .. `beginner-19.json`).
+    - 0 repetition violations across the entire curriculum.
+    - Satisfies all stage length bounds: introduce [60, 150], reinforce [150, 300], words [150, 300], sentences [150, 350].
+    - Lead-in >= 70 pure keystrokes for introduce stages.
+    - Real vocabulary (20-35 distinct words per words stage, no invented non-words).
+    - High-quality Arabic texts: resolved C3, C4, C5 (removed untaught «امان», corrected «غالٍ» / «ثمين», «قال الإمام», natural phrasing without tashkeel).
+    - High-quality English texts: C9 clean natural drills without clichés ("a sad lad; ask dad").
+  - **C6 Standard Track Refactoring (`assets/ui/typing-core.js`)**:
+    - Refactored `composeLessonText(..., 'standard')` to eliminate word duplication from `introduce` and to incorporate sentences.
+    - Produces coherent 350–600 character standard track texts.
+    - Verified by `tests/js/lesson_text_composition.test.js` (7/7 passing).
+  - **FEAT-47 Review Finding 1 Fix (`assets/ui/app.js`)**:
+    - Decoupled onboarding guide from startup profile selector via `isStartupProfileConfirmed` guard.
+    - Stopped Enter event propagation on profile selector from closing the onboarding guide.
+    - Onboarding guide opens only when trainee is confirmed and lesson 0 begins.
+    - Verified by `tests/js/intro_onboarding_guide.test.js` (5/5 passing).
+  - **C8 Lesson Title Symmetry & Script Independence (`assets/ui/i18n/`)**:
+    - Aligned lesson titles symmetrically across `ar.json` and `en.json`.
+    - Maintained strict script independence in `en.json` (zero Arabic characters `[\u0600-\u06FF]`).
+  - **In-Memory Static Bundle Parity**:
+    - Synchronized `CURRICULUM_DATA_STATIC` in `assets/ui/app.js` using `scripts/sync_curriculum_bundle.js`.
+    - Verified 100% parity via `tests/js/curriculum_bundle_parity.test.js`.
+  - **Verification Gate**:
+    - Full Node.js test suite: 295 passed, 0 failed (`node --test tests/js/*.test.js`).
+    - Full Rust backend test suite: 172 passed across 32 suites (`cargo test --all-targets`).
+    - Clippy: 0 errors, 0 new warnings (`cargo clippy --all-targets`).
+    - Release build: clean compilation and linking (`cargo build --release`).
+
+
 ## FEAT-46 Project Restructuring, Dead Code Pruning, Hygiene, and v1.0.0 Release Preparation (2026-11-09)
 - **Status**: Complete & Passing (Merged to `main`, Tag `v1.0.0` Created).
 - **Evidence**:

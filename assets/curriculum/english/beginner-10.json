@@ -24,19 +24,19 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "q q p p qp pq q q p p qp pq qq pp qp pq q q p p qq pp qp pq q q p p qp pq quit quiet quote help part play drop keep step stop post path"
+      "text": "q p q p qq pp qp pq qqq ppp qpq pqp qq pp q p q q p p pq qp ppp qqq p q pp qq quiet quit quote pupil power pure"
     },
     {
       "type": "reinforce",
-      "text": "help keep that path quiet; stop at that post; play a part with hope; a deep step will help; help keep that path quiet; stop at that post; play a part with hope; a deep step will help;"
+      "text": "qp pq qa p; qf pj qd pk qs pl qg ph qt py qr pu qe pi qw po qq pp quiet quit quote pupil proud power sport shape apply speak speed equip pulse pure plate proof proper equal"
     },
     {
       "type": "words",
-      "text": "quit quiet quote help part play drop keep step stop post path quit quiet quote help part play drop keep step stop post path quit quiet quote help part play drop keep step stop post path quit"
+      "text": "quiet quit quote pupil proud power sport shape apply speak speed equip pulse pure plate proof proper equal play plot plus pool poor post pour push paper apple sleep deep drop help hope"
     },
     {
       "type": "sentences",
-      "text": "help keep that path quiet; stop at that post; play a part with hope; a deep step will help; help keep that path quiet; stop at that post; play a part with hope; a deep step will help;"
+      "text": "a quiet pupil helps speak with pride\nproud pupils keep proper speed at play\nequip all pupils with proper paper sheets\napply high speed to keep that great shape\nput that pure plate aside with quiet hope"
     },
     {
       "type": "review",

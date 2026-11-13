@@ -40,19 +40,19 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "1 2 3 4 5 6 7 8 9 0 0 9 8 7 6 5 4 3 2 1 12 34 56 78 90 09 87 65 43 21 1 2 3 4 5 6 7 8 9 0 10 20 30 50 100 2024 2026 1985 350 480 75 99"
+      "text": "0 1 2 3 4 5 6 7 8 9 01 23 45 67 89 012 345 678 901 234 567 890 123 456 789 10 20 30 40 50 100 2026"
     },
     {
       "type": "reinforce",
-      "text": "In 2026, over 150 students graduated with a 98 percent pass rate. The price of the book was 35 pounds, and call 0123456789. In 2026, over 150 students graduated with a 98 percent pass rate."
+      "text": "0 1 2 3 4 5 6 7 8 9 10 21 32 43 54 65 76 87 98 100 200 300 400 500 600 700 800 900 1000 2026 In 2026, over 1500 students completed level 4 with high scores."
     },
     {
       "type": "words",
-      "text": "10 25 50 100 250 500 1000 1985 2024 2026 98 45 35 12 10 25 50 100 250 500 1000 1985 2024 2026 98 45 35 12 10 25 50 100 250 500 1000 1985 2024 2026 98 45 35 12 10 25 50 100 250 500"
+      "text": "0 1 2 3 4 5 6 7 8 9 10 15 20 25 30 50 75 100 250 500 1000 1445 2024 2025 2026 Room 101, Flight 747, Route 66, Code 404, Page 365, Total 9999 Unit 202 Area 51"
     },
     {
       "type": "sentences",
-      "text": "In 2026, over 150 students graduated with a 98 percent pass rate. The price of the book was 35 pounds, and call 0123456789. In 2026, over 150 students graduated with a 98 percent pass rate."
+      "text": "In 2026, our university awarded degrees to 1500 graduates.\nFlight 747 departs from Gate 28 at exactly 14:30 today.\nThe laboratory recorded 365 successful experiments in 2024.\nCall emergency dispatch at 911 for immediate support."
     },
     {
       "type": "review",

@@ -24,19 +24,19 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "c c , , c, ,c c c , , c, ,c cc ,, c, ,c c c , , cc ,, c, ,c c c , , c, ,c call city fact cool cold care clear close clock card case"
+      "text": "c , c , cc ,, c, ,c ccc ,,, c,c ,c, cc ,, c , c c , , ,c c, ,,, ccc , c ,, cc come, care, call, cold, city, clear, fact"
     },
     {
       "type": "reinforce",
-      "text": "call a doctor, take care, see that clear view; keep cool, stay close, make time; call a doctor, take care, see that clear view; keep cool, stay close, make time; call a doctor, take care;"
+      "text": "c, ,c cd ,k cf ,j cs ,l ca ,; cg ,h ct ,y cr ,u ce ,i cw ,o cq ,p cv ,m cc ,, come, care, call, cold, city, clear, fact, act, case, camp, claim, circle, direct, active, catch, carry, create"
     },
     {
       "type": "words",
-      "text": "call city fact cool cold care clear close clock card case call city fact cool cold care clear close clock card case call city fact cool cold care clear close clock card case call city fact"
+      "text": "come, care, call, cold, city, clear, fact, act, case, camp, claim, circle, direct, active, catch, carry, create, credit, doctor, music, correct, place, piece, peace, police, price, space, voice"
     },
     {
       "type": "sentences",
-      "text": "call a doctor, take care, see that clear view; keep cool, stay close, make time; call a doctor, take care, see that clear view; keep cool, stay close, make time; call a doctor, take care;"
+      "text": "come, act with clear care, create sweet peace\na clear call, direct, active, came from that city\ncareful acts, cool, quiet, create sweet peace\ncarry cold water, call them home, keep peace\nfacts are clear, correct, direct, simple, practical"
     },
     {
       "type": "review",

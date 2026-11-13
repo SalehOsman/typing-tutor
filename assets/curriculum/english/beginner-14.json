@@ -24,19 +24,19 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "x x b b xb bx x x b b xb bx xx bb xb bx x x b b xx bb xb bx x x b b xb bx text box exam next best boat back book busy baby fix mix six"
+      "text": "x b x b xx bb xb bx xxx bbb xbx bxb xx bb x b x x b b bx xb bbb xxx b x bb xx back, best, book, boat, bear, box, tax"
     },
     {
       "type": "reinforce",
-      "text": "open that box next, read the best text, and take the book back; be busy on the exam; open that box next, read the best text, and take the book back; be busy on the exam; open that box;"
+      "text": "xb bx xs bf xd bj xf bk xa bl xg bh xt by xr bu xe bi xw bo xq bp xv bm xc b, xz bn xx bb back, best, book, boat, bear, box, tax, next, exam, text, fix, six, basic, brave, build, blank, black"
     },
     {
       "type": "words",
-      "text": "text box exam next best boat back book busy baby fix mix six text box exam next best boat back book busy baby fix mix six text box exam next best boat back book busy baby fix mix six text"
+      "text": "back, best, book, boat, bear, box, tax, next, exam, text, fix, six, basic, brave, build, blank, black, expert, relax, index, exact, bridge, boxer, extra, labor, public, about, table, bright"
     },
     {
       "type": "sentences",
-      "text": "open that box next, read the best text, and take the book back; be busy on the exam; open that box next, read the best text, and take the book back; be busy on the exam; open that box;"
+      "text": "bring that best box back, and relax by the bridge\nbrave experts fix basic texts before the next exam\nsix black boats brought exact boxes back home\nbuild a brave bridge, and fix each exact text box\nread that best book, relax well, and check the box"
     },
     {
       "type": "review",

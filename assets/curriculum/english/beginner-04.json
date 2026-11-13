@@ -24,19 +24,19 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "a a a ; ; ; aa ;; a; ;a aaa ;;; a;a ;a; aa ;; a; ;a a a ; ; aa ;; a; ;a aa ;; a; ;a asdf jkl; fdsa ;lkj as ask all fall lad sad dad flask salad adds alas fall; ask;"
+      "text": "aa ;;; aa ;;; aa a; a ;; a; aa ;a; a aa ;a aa aaa a; ;a a; a ;;; aa ;a; a ; as ;l ad ;k af ;j fa ja sa la ask fall"
     },
     {
       "type": "reinforce",
-      "text": "asdf jkl; fdsa ;lkj asdf jkl; fdsa ;lkj ask dad; fall as a lad; all sad lads; a flask; a salad; ask all lads; alas a sad fall; dad adds a flask; asdf jkl; fdsa ;lkj ask dad; a salad; alas;"
+      "text": "a; ;a as ;l ad ;k af ;j aa ;; dd ff jj kk ll ss sa l; da k; fa j; fa ja sa la ;a a; ;l as ;k ad ;j af aaa ;;; sss ddd fff lll kkk jjj a;a ;a; ask fall salad all add sad dad"
     },
     {
       "type": "words",
-      "text": "all ask fall lad sad dad flask salad alas adds all ask fall lad sad dad flask salad alas adds all ask fall lad sad dad flask salad alas adds all ask fall lad sad dad flask salad alas adds"
+      "text": "ask fall salad all add sad dad lad flask falls alas salsa fad fads dads lads flasks salads adds daff daffs skald skalds sass alfa alfas alfalfa faff faffs dals kaf kafs lass fallal"
     },
     {
       "type": "sentences",
-      "text": "ask dad; fall as a lad; all sad lads; a flask; a salad; ask all lads; alas a sad fall; dad adds a flask; ask dad; fall as a lad; all sad lads; a flask; a salad; ask all lads; alas;"
+      "text": "all salads fall as a flask falls\ndad asks a lad; a flask falls\na sad lad asks all lads\nall lads ask dad; dad adds salads\na flask falls; a lad asks dad"
     },
     {
       "type": "review",

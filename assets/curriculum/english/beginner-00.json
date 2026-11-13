@@ -18,11 +18,11 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "f f f j j j fj jf fj fj jf jf ff ff jj jj fj jf jf fj fjj jff fjf jfj fj jf fjj jff ff jj fj"
+      "text": "f j f j ff jj fj jf f f j j jf fj ff jj fff jjj fjf jfj fjj jff ffj jjf jf fj f j j f ff jj"
     },
     {
       "type": "reinforce",
-      "text": "f j f j ff jj f f j j fj jf ff jj fj jf f j f j ff jj f f j j fj jf ff jj fj jf f j f j ff jj f f j j fj jf ff jj fj jf f j f j ff jj f f j j fj jf ff jj fj jf"
+      "text": "jff fjj f fj fff jf f jjj fj fjjf jjj fjf fjj jj jf jjf ffj jj jjj f fjjf jffj jfj fff ff jf fff ff fjj ff jjj jfj fj jjj fjf ffj jffj jfj f ff jf jffj jf jj fjf jff jj fjf fjjf ffj"
     },
     {
       "type": "review",

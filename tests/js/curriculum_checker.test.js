@@ -71,8 +71,186 @@ test('test_rule_9_accepts_valid_lead_in', () => {
   assert.equal(res.ok, true);
 });
 
-test('test_rule_5_allows_introduce_up_to_180', () => {
-  assert.equal(checker.STAGE_BOUNDS.introduce.max, 180);
+test('test_rule_5_introduce_max_bound_is_150', () => {
+  assert.equal(checker.STAGE_BOUNDS.introduce.max, 150);
+});
+
+test('test_rule_10_rejects_identical_stages_broken_fixture', () => {
+  const brokenLessons = [
+    {
+      id: 'ar-beginner-05',
+      order: 5,
+      stages: [
+        { type: 'introduce', text: 'intro text here that meets sixty characters minimum length requirement test' },
+        { type: 'reinforce', text: 'identical text between reinforce and sentences in this broken fixture test 150 chars required here at least for testing purposes.' },
+        { type: 'sentences', text: 'identical text between reinforce and sentences in this broken fixture test 150 chars required here at least for testing purposes.' }
+      ]
+    }
+  ];
+  const res = checker.checkRule10(brokenLessons);
+  assert.equal(res.ok, false);
+  assert.equal(res.rule, 10);
+  assert.equal(res.code, 'ERR_DUPLICATE_STAGE');
+});
+
+test('test_rule_10_rejects_subset_prefix_stage_broken_fixture', () => {
+  const brokenLessons = [
+    {
+      id: 'ar-beginner-05',
+      order: 5,
+      stages: [
+        { type: 'introduce', text: 'sample introduce text with sufficient characters' },
+        { type: 'words', text: 'word1 word2 word3 word4 word5' },
+        { type: 'reinforce', text: 'sample prefix: word1 word2 word3 word4 word5 with additional text appended' }
+      ]
+    }
+  ];
+  const res = checker.checkRule10(brokenLessons);
+  assert.equal(res.ok, false);
+  assert.equal(res.rule, 10);
+  assert.equal(res.code, 'ERR_SUBSET_STAGE');
+});
+
+test('test_rule_10_accepts_distinct_stages', () => {
+  const validLessons = [
+    {
+      id: 'en-beginner-01',
+      order: 1,
+      stages: [
+        { type: 'introduce', text: 'f f j j ff jj fj jf' },
+        { type: 'reinforce', text: 'fj jf fjj jff ff jj' },
+        { type: 'words', text: 'distinct word list' },
+        { type: 'sentences', text: 'distinct sentences here' }
+      ]
+    }
+  ];
+  const res = checker.checkRule10(validLessons);
+  assert.equal(res.ok, true);
+});
+
+test('test_rule_11_rejects_repeated_4_word_run_broken_fixture', () => {
+  const brokenLessons = [
+    {
+      id: 'en-beginner-04',
+      order: 4,
+      stages: [
+        {
+          type: 'words',
+          text: 'all ask fall lad sad dad flask salad alas adds all ask fall lad sad dad flask salad alas adds'
+        }
+      ]
+    }
+  ];
+  const res = checker.checkRule11(brokenLessons);
+  assert.equal(res.ok, false);
+  assert.equal(res.rule, 11);
+  assert.equal(res.code, 'ERR_REPEATED_WORD_RUN');
+  assert.equal(res.run, 'all ask fall lad');
+});
+
+test('test_rule_11_rejects_repeated_4_token_run_in_introduce_stage', () => {
+  const brokenLessons = [
+    {
+      id: 'en-beginner-00',
+      order: 0,
+      stages: [
+        {
+          type: 'introduce',
+          text: 'f j f j ff jj f j f j other tokens'
+        }
+      ]
+    }
+  ];
+  const res = checker.checkRule11(brokenLessons);
+  assert.equal(res.ok, false);
+  assert.equal(res.rule, 11);
+  assert.equal(res.code, 'ERR_REPEATED_WORD_RUN');
+  assert.equal(res.run, 'f j f j');
+});
+
+test('test_rule_11_accepts_varied_tokens', () => {
+  const validLessons = [
+    {
+      id: 'en-beginner-01',
+      order: 1,
+      stages: [
+        {
+          type: 'introduce',
+          text: 'f f f j j j ff jj fj jf fff jjj fjf jfj'
+        }
+      ]
+    }
+  ];
+  const res = checker.checkRule11(validLessons);
+  assert.equal(res.ok, true);
+});
+
+test('test_rule_12_rejects_previous_lesson_duplicate_stage_broken_fixture', () => {
+  const brokenLessons = [
+    {
+      id: 'en-beginner-00',
+      order: 0,
+      stages: [
+        { type: 'reinforce', text: 'exact reinforce text in lesson 0' }
+      ]
+    },
+    {
+      id: 'en-beginner-01',
+      order: 1,
+      stages: [
+        { type: 'reinforce', text: 'exact reinforce text in lesson 0' }
+      ]
+    }
+  ];
+  const res = checker.checkRule12(brokenLessons);
+  assert.equal(res.ok, false);
+  assert.equal(res.rule, 12);
+  assert.equal(res.code, 'ERR_PREVIOUS_LESSON_STAGE_DUPLICATE');
+});
+
+test('test_rule_12_rejects_cross_lesson_6_word_run_broken_fixture', () => {
+  const brokenLessons = [
+    {
+      id: 'ar-beginner-02',
+      order: 2,
+      stages: [
+        { type: 'reinforce', text: 'كمنت شسيب تنمك بيسش سالم كتب مع كلمات أخرى في التمرين' }
+      ]
+    },
+    {
+      id: 'ar-beginner-03',
+      order: 3,
+      stages: [
+        { type: 'reinforce', text: 'نص إضافي هنا مع كمنت شسيب تنمك بيسش سالم كتب مكرر من الدرس السابق' }
+      ]
+    }
+  ];
+  const res = checker.checkRule12(brokenLessons);
+  assert.equal(res.ok, false);
+  assert.equal(res.rule, 12);
+  assert.equal(res.code, 'ERR_CROSS_LESSON_WORD_RUN');
+  assert.equal(res.run, 'كمنت شسيب تنمك بيسش سالم كتب');
+});
+
+test('test_rule_12_exempts_review_lesson_19_from_cross_lesson_run', () => {
+  const validLessons = [
+    {
+      id: 'ar-beginner-02',
+      order: 2,
+      stages: [
+        { type: 'words', text: 'شمس سكن سمك كتب مسك كشك مشمش' }
+      ]
+    },
+    {
+      id: 'ar-beginner-19',
+      order: 19,
+      stages: [
+        { type: 'words', text: 'مراجعة شاملة شمس سكن سمك كتب مسك كشك مشمش كلمات المستوى' }
+      ]
+    }
+  ];
+  const res = checker.checkRule12(validLessons);
+  assert.equal(res.ok, true);
 });
 
 test('test_rule_1_rejects_unlearned_character_broken_fixture', () => {
@@ -323,4 +501,22 @@ test('test_real_curriculum_satisfies_all_spec_rules', (t) => {
   assert.ok(r9Ar.ok, `Rule 9 Arabic failure: ${r9Ar.message}`);
   const r9En = checker.checkRule9(enLessons, 'english', 18);
   assert.ok(r9En.ok, `Rule 9 English failure: ${r9En.message}`);
+
+  // Rule 10: No duplicate or subset stages
+  const r10Ar = checker.checkRule10(arLessons);
+  assert.ok(r10Ar.ok, `Rule 10 Arabic failure: ${r10Ar.message}`);
+  const r10En = checker.checkRule10(enLessons);
+  assert.ok(r10En.ok, `Rule 10 English failure: ${r10En.message}`);
+
+  // Rule 11: No repeated 4-word runs in any stage
+  const r11Ar = checker.checkRule11(arLessons);
+  assert.ok(r11Ar.ok, `Rule 11 Arabic failure: ${r11Ar.message}`);
+  const r11En = checker.checkRule11(enLessons);
+  assert.ok(r11En.ok, `Rule 11 English failure: ${r11En.message}`);
+
+  // Rule 12: No cross-lesson duplicates or shared 6-word runs
+  const r12Ar = checker.checkRule12(arLessons);
+  assert.ok(r12Ar.ok, `Rule 12 Arabic failure: ${r12Ar.message}`);
+  const r12En = checker.checkRule12(enLessons);
+  assert.ok(r12En.ok, `Rule 12 English failure: ${r12En.message}`);
 });

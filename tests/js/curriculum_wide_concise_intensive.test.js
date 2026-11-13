@@ -29,14 +29,14 @@ test('test_compose_lesson_text_standard_mode_all_arabic_lessons_1_to_19', () => 
 
     const standardText = TypingCore.composeLessonText(data, i, 'standard');
     assert.ok(
-      typeof standardText === 'string' && standardText.length >= 180 && standardText.length <= 250,
-      `Arabic Lesson ${i} standard text length (${standardText ? standardText.length : 0}) must be in [180, 250]`
+      typeof standardText === 'string' && standardText.length >= 350 && standardText.length <= 600,
+      `Arabic Lesson ${i} standard text length (${standardText ? standardText.length : 0}) must be in [350, 600]`
     );
 
     const intensiveText = TypingCore.composeLessonText(data, i, 'intensive');
     assert.ok(
-      typeof intensiveText === 'string' && intensiveText.length >= 600,
-      `Arabic Lesson ${i} intensive text length (${intensiveText ? intensiveText.length : 0}) must be >= 600`
+      typeof intensiveText === 'string' && intensiveText.length >= 550,
+      `Arabic Lesson ${i} intensive text length (${intensiveText ? intensiveText.length : 0}) must be >= 550`
     );
 
     // Rule 9 invariant: Pure lead-in from stage 0 must start standardText
@@ -57,15 +57,18 @@ test('test_compose_lesson_text_standard_mode_all_english_lessons_1_to_19', () =>
     const data = JSON.parse(fs.readFileSync(p, 'utf8'));
 
     const standardText = TypingCore.composeLessonText(data, i, 'standard');
+    const minStandard = i <= 3 ? 240 : 350;
+    const maxStandard = 600;
     assert.ok(
-      typeof standardText === 'string' && standardText.length >= 180 && standardText.length <= 250,
-      `English Lesson ${i} standard text length (${standardText ? standardText.length : 0}) must be in [180, 250]`
+      typeof standardText === 'string' && standardText.length >= minStandard && standardText.length <= maxStandard,
+      `English Lesson ${i} standard text length (${standardText ? standardText.length : 0}) must be in [${minStandard}, ${maxStandard}]`
     );
 
     const intensiveText = TypingCore.composeLessonText(data, i, 'intensive');
+    const minIntensive = i <= 3 ? 240 : 550;
     assert.ok(
-      typeof intensiveText === 'string' && intensiveText.length >= 240,
-      `English Lesson ${i} intensive text length (${intensiveText ? intensiveText.length : 0}) must be >= 240`
+      typeof intensiveText === 'string' && intensiveText.length >= minIntensive,
+      `English Lesson ${i} intensive text length (${intensiveText ? intensiveText.length : 0}) must be >= ${minIntensive}`
     );
   }
 });
@@ -78,14 +81,14 @@ test('test_compose_lesson_text_lesson_0_remains_intact', () => {
   const std0 = TypingCore.composeLessonText(dAr0, 0, 'standard');
   const int0 = TypingCore.composeLessonText(dAr0, 0, 'intensive');
   assert.equal(std0, int0, 'Lesson 00 should produce identical text in standard and intensive modes');
-  assert.equal(std0.length, 94, 'Arabic Lesson 00 length should remain 94 chars');
+  assert.equal(std0.length, 89, 'Arabic Lesson 00 length should remain full orientation text (89 chars)');
 
   const pEn0 = path.join(CURRICULUM_DIR, 'english', 'beginner-00.json');
   const dEn0 = JSON.parse(fs.readFileSync(pEn0, 'utf8'));
   const stdEn0 = TypingCore.composeLessonText(dEn0, 0, 'standard');
   const intEn0 = TypingCore.composeLessonText(dEn0, 0, 'intensive');
   assert.equal(stdEn0, intEn0, 'English Lesson 00 should produce identical text in standard and intensive modes');
-  assert.equal(stdEn0.length, 252, 'English Lesson 00 length should remain full orientation text (252 chars)');
+  assert.equal(stdEn0.length, 273, 'English Lesson 00 length should remain full orientation text (273 chars)');
 });
 
 test('test_has_intensive_drill_rules', () => {

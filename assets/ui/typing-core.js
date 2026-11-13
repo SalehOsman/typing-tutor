@@ -766,11 +766,18 @@ function resolveRepeatTarget(state) {
  */
 function composeLessonText(lessonData, lessonNum, mode = 'standard') {
   if (!lessonData || !Array.isArray(lessonData.stages)) return '';
-  const stageTexts = lessonData.stages
-    .filter(s => s && s.text && !s.generated)
-    .map(s => String(s.text).trim())
-    .filter(Boolean);
-  if (stageTexts.length === 0) return '';
+  const stageMap = {};
+  const stageList = [];
+  for (const s of lessonData.stages) {
+    if (s && s.text && !s.generated) {
+      const trimmed = String(s.text).trim();
+      if (trimmed) {
+        stageMap[s.type] = trimmed;
+        stageList.push({ type: s.type, text: trimmed });
+      }
+    }
+  }
+  if (stageList.length === 0) return '';
 
   const order = (typeof lessonNum === 'number')
     ? lessonNum
@@ -780,33 +787,104 @@ function composeLessonText(lessonData, lessonNum, mode = 'standard') {
   const isIntroOrHomeRow = (unit === 'intro' || unit === 'home-row' || order <= 5);
   const separator = isIntroOrHomeRow ? ' ' : '\n';
 
-  const fullJoined = stageTexts.join(separator);
+  const fullJoined = stageList.map(s => s.text).join(separator);
 
-  // Intensive mode, Lesson 0 orientation, or short lessons (<= 250 characters or single stage)
-  if (mode === 'intensive' || order === 0 || stageTexts.length <= 1 || fullJoined.length <= 250) {
+  // Intensive mode, Lesson 0 orientation, single stage, or already short full lessons (<= 350 chars)
+  if (mode === 'intensive' || order === 0 || stageList.length <= 1 || fullJoined.length <= 350) {
     return isIntroOrHomeRow ? fullJoined.replace(/ {2,}/g, ' ').trim() : fullJoined.trim();
   }
 
-  // Standard mode for multi-stage lessons: concise ~200-210 character drill
-  const intro = stageTexts[0];
-  let concise = intro;
+  // Standard mode for multi-stage lessons: 350–600 characters, includes sentences where possible,
+  // and eliminates duplicate words tail from introduce.
+  const introText = stageMap.introduce || stageList[0].text;
+  const introTokens = introText.split(/\s+/).filter(Boolean);
+  const introTailSet = new Set(introTokens.slice(-6));
 
-  const wordPool = stageTexts[2] || stageTexts[1] || '';
-  if (wordPool) {
-    const words = wordPool.split(/\s+/).filter(Boolean);
-    const appendedWords = [];
+  const parts = [introText];
+  let currentLength = introText.length;
+
+  // 1. Add words from 'words' stage (or 'reinforce' if no words), skipping any duplicate tail words
+  const wordSource = stageMap.words || (stageMap.sentences ? null : stageMap.reinforce);
+  if (wordSource) {
+    const words = wordSource.split(/\s+/).filter(Boolean);
+    const nonDuplicateWords = [];
+    let skippedTail = true;
     for (const w of words) {
-      if ((concise.length + appendedWords.join(' ').length + 1) >= 200) {
+      if (skippedTail && introTailSet.has(w)) {
+        continue;
+      }
+      skippedTail = false;
+      nonDuplicateWords.push(w);
+    }
+    const wordPool = nonDuplicateWords.length > 0 ? nonDuplicateWords : words;
+    const addedWords = [];
+    for (const w of wordPool) {
+      const candidateLen = currentLength + separator.length + (addedWords.length ? 1 : 0) + addedWords.join(' ').length + w.length;
+      if (stageMap.sentences && candidateLen > 280) {
         break;
       }
-      appendedWords.push(w);
+      if (candidateLen >= 550) {
+        break;
+      }
+      addedWords.push(w);
     }
-    if (appendedWords.length > 0) {
-      concise = `${intro}${separator}${appendedWords.join(' ')}`;
+    if (addedWords.length > 0) {
+      parts.push(addedWords.join(' '));
+      currentLength += separator.length + addedWords.join(' ').length;
     }
   }
 
-  return isIntroOrHomeRow ? concise.replace(/ {2,}/g, ' ').trim() : concise.trim();
+  // 2. Add sentences from 'sentences' stage if available
+  if (stageMap.sentences) {
+    const sentText = stageMap.sentences;
+    const sentLines = sentText.split(/\n+/).map(s => s.trim()).filter(Boolean);
+    const addedSentences = [];
+    if (sentLines.length > 1) {
+      for (const line of sentLines) {
+        if (currentLength + separator.length + line.length > 580) {
+          if (currentLength >= 350) break;
+        }
+        addedSentences.push(line);
+        currentLength += separator.length + line.length;
+        if (currentLength >= 420) break;
+      }
+    }
+    if (addedSentences.length > 0) {
+      parts.push(addedSentences.join(separator));
+    } else {
+      const sentWords = sentText.split(/\s+/).filter(Boolean);
+      const addedWords = [];
+      for (const w of sentWords) {
+        if (currentLength + separator.length + (addedWords.length ? 1 : 0) + addedWords.join(' ').length + w.length > 580) {
+          if (currentLength >= 350) break;
+        }
+        addedWords.push(w);
+      }
+      if (addedWords.length > 0) {
+        parts.push(addedWords.join(' '));
+        currentLength += separator.length + addedWords.join(' ').length;
+      }
+    }
+  }
+
+  // 3. Fallback: if still below 350 characters and reinforce stage exists, append from reinforce
+  if (currentLength < 350 && stageMap.reinforce && !parts.includes(stageMap.reinforce)) {
+    const reinfWords = stageMap.reinforce.split(/\s+/).filter(Boolean);
+    const addedWords = [];
+    for (const w of reinfWords) {
+      if (currentLength + separator.length + (addedWords.length ? 1 : 0) + addedWords.join(' ').length + w.length > 580) {
+        if (currentLength >= 350) break;
+      }
+      addedWords.push(w);
+    }
+    if (addedWords.length > 0) {
+      parts.push(addedWords.join(' '));
+      currentLength += separator.length + addedWords.join(' ').length;
+    }
+  }
+
+  const result = parts.join(separator);
+  return isIntroOrHomeRow ? result.replace(/ {2,}/g, ' ').trim() : result.trim();
 }
 
 function hasIntensiveDrill(lessonData, lessonNum) {
@@ -821,7 +899,8 @@ function hasIntensiveDrill(lessonData, lessonNum) {
     .filter(Boolean);
   if (stageTexts.length <= 1) return false;
   const fullJoined = stageTexts.join(' ');
-  return fullJoined.length > 250;
+  const standardText = composeLessonText(lessonData, lessonNum, 'standard');
+  return fullJoined.length > standardText.length + 50;
 }
 
 /* ==========================================================================

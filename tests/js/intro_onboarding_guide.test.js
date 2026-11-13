@@ -16,6 +16,11 @@ test('test_intro_guide_opens_on_lesson_0_and_blocks_all_typing_keys_until_dismis
     }
   });
 
+  const selectorModal = sandbox.document.getElementById('modal-profile-selector');
+  const initialGuideModal = sandbox.document.getElementById('modal-intro-guide');
+  assert.equal(selectorModal.style.display, 'flex', 'Profile selector must be shown at launch');
+  assert.equal(initialGuideModal.style.display, 'none', 'Intro guide must NOT open on top of profile selector at launch');
+
   // Dismiss startup profile selector so Lesson 00 opens intro guide
   sandbox.dispatchWindowEvent('keydown', { key: 'Enter', code: 'Enter' });
   await new Promise(r => setTimeout(r, 70));
@@ -108,4 +113,37 @@ test('test_lesson_00_curriculum_syllables_and_character_bounds', () => {
   assert.ok(enText.includes('fj') && enText.includes('jf') && enText.includes('fjj') && enText.includes('jff'));
   assert.equal([...enText].filter(c => c !== 'f' && c !== 'j' && c !== ' ').length, 0);
   assert.ok(enText.length >= 80 && enText.length <= 180);
+});
+
+test('test_profile_selector_enter_confirms_trainee_and_opens_intro_guide_only_after_lesson_starts', async () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext({
+    initialUiLanguage: 'en',
+    initialProfileStore: {
+      active_user: 'Trainee',
+      profiles: [{ name: 'Trainee', language: 'arabic', level: 'beginner', target_wpm: 30, history: [], is_default: true }]
+    }
+  });
+
+  const selectorModal = sandbox.document.getElementById('modal-profile-selector');
+  const introModal = sandbox.document.getElementById('modal-intro-guide');
+
+  // Initial state at launch
+  assert.equal(selectorModal.style.display, 'flex', 'Profile selector must be displayed on launch');
+  assert.equal(introModal.style.display, 'none', 'Intro guide must not be displayed while selector is active');
+  assert.equal(vm.runInContext('sessionIntroGuideSeen', context), false, 'sessionIntroGuideSeen must be false before confirmation');
+
+  // Press Enter on the profile selector: confirms trainee, closes selector
+  sandbox.dispatchWindowEvent('keydown', { key: 'Enter', code: 'Enter', target: selectorModal });
+  assert.equal(selectorModal.style.display, 'none', 'Selector must close on Enter');
+  assert.equal(introModal.style.display, 'none', 'Enter on selector must NOT dismiss guide (guide not yet open)');
+  assert.equal(vm.runInContext('sessionIntroGuideSeen', context), false, 'sessionIntroGuideSeen must remain false on selector confirmation');
+
+  // Now wait for lesson 0 to start and open guide
+  await new Promise(r => setTimeout(r, 70));
+  assert.equal(introModal.style.display, 'flex', 'Intro guide must open cleanly once lesson 0 starts for confirmed trainee');
+
+  // Now Enter or Space dismisses the guide
+  sandbox.dispatchWindowEvent('keydown', { key: 'Enter', code: 'Enter', target: introModal });
+  assert.equal(introModal.style.display, 'none', 'Enter on intro guide modal dismisses it');
+  assert.equal(vm.runInContext('sessionIntroGuideSeen', context), true, 'sessionIntroGuideSeen is set true after guide dismissal');
 });

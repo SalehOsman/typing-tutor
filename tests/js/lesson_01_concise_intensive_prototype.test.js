@@ -18,8 +18,8 @@ test('test_lesson_01_compose_lesson_text_standard_mode_length_and_pedagogy', () 
   const text = TypingCore.composeLessonText(l01, 1, 'standard');
   assert.ok(typeof text === 'string', 'Text must be string');
   assert.ok(
-    text.length >= 180 && text.length <= 250,
-    `Standard mode text length (${text.length}) must be in [180, 250] for swift 1.5-min mastery`
+    text.length >= 350 && text.length <= 600,
+    `Standard mode text length (${text.length}) must be in [350, 600] per FEAT-24 C6 spec`
   );
 
   // Pure lead-in of new keys U+ and US must be at least 70 characters

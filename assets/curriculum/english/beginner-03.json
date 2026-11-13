@@ -24,11 +24,11 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "s s s l l l ss ll sl ls sss lll sls lsl ss ll sl ls s s l l ss ll sl ls ss ll sl ls fs jl sf lj ks ld sk dl sdf jkl lkj fds sfd jlk dsf kjl fds jkl"
+      "text": "s l s l ss ll sl ls sss lll sls lsl ss ll s l s s l l ls sl lll sss sl ls sk ld sf lj fs jl sd lk"
     },
     {
       "type": "reinforce",
-      "text": "s s s l l l ss ll sl ls sdf jkl lkj fds sl ls fs jl sf lj ks ld sk dl sdf jkl lkj fds sfd jlk dsf kjl fds jkl sl ls fs jl sf lj ks ld sk dl sl ls fs jl sf lj ks ld sk dl sdf jkl lkj fds"
+      "text": "sl ls sk ld sf lj fs jl ss ll dd kk ff jj sl ls s l d k f j sf lj jl fs ss ll ls sl sss lll ddd kkk fff jjj sls lsl dkd kdk fjf jfj sl ls ld sk fs jl lk sd ls sl"
     },
     {
       "type": "review",

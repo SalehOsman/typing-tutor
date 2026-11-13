@@ -90,3 +90,59 @@ test('test_real_curriculum_lessons_0_to_5_compose_with_zero_newline', () => {
     }
   }
 });
+
+test('test_compose_lesson_text_standard_mode_length_between_350_and_600', () => {
+  const mockLesson = {
+    id: 'ar-beginner-06',
+    order: 6,
+    unit: 'top-row',
+    stages: [
+      { type: 'introduce', text: 'ف ف ف ق ق ق فق قف فق قف فق قف فق قف فق قف فق قف فق قف فق قف فق قف فق قف فق قف فق قف' },
+      { type: 'reinforce', text: 'فق قف فق قف فم قم فم قم فق قف فم قم فق قف فم قم فق قف فم قم فق قف فم قم فق قف فم قم فق قف فم قم فق قف فم قم فق قف فم قم فق قف فم قم فق قف فم قم فق قف فم قم فق قف فم قم فق قف فم قم فق قف فم قم' },
+      { type: 'words', text: 'فهم فتح فاز فاق فوق وقف قفز قال قفل قلم قلب قبل فكر فرح فصل فرس فرع قمر قدر قارب قائد فريق فنان فضل فقير قفل قمر قدر قارب قائد فريق فنان فضل فقير قفل قمر قدر قارب قائد فريق فنان' },
+      { type: 'sentences', text: 'وقف الطالب أمام الفصل\nقال المعلم اقرأ الدرس بفهم\nفتح الولد القفل بالقلم\nفاز الفريق بالسباق في القمر\nوقف المعلم يشرح الدرس للتلاميذ\nقال القائد تقدموا نحو الهدف بإصرار' }
+    ]
+  };
+
+  const std = typingCore.composeLessonText(mockLesson, 6, 'standard');
+  assert.ok(std.length >= 350 && std.length <= 600, `Standard text length (${std.length}) must be in [350, 600]`);
+
+  const intensive = typingCore.composeLessonText(mockLesson, 6, 'intensive');
+  assert.ok(intensive.length > std.length, 'Intensive mode must be longer than standard mode');
+});
+
+test('test_compose_lesson_text_standard_mode_does_not_repeat_introduce_words', () => {
+  const mockLesson = {
+    id: 'en-beginner-04',
+    order: 4,
+    unit: 'home-row',
+    stages: [
+      { type: 'introduce', text: 'a a a ; ; ; aa ;; a; ;a aaa ;;; a;a ;a; aa ;; a; ;a as ask all fall lad sad dad flask' },
+      { type: 'reinforce', text: 'asdf jkl; fdsa ;lkj asdf jkl; fdsa ;lkj ask all lads alas a sad fall dad adds a flask' },
+      { type: 'words', text: 'as ask all fall lad sad dad flask salad alas adds' },
+      { type: 'sentences', text: 'a lad asks dad\na glass falls\nall lads add a salad' }
+    ]
+  };
+
+  const std = typingCore.composeLessonText(mockLesson, 4, 'standard');
+  assert.equal(std.includes('flask lad sad dad flask'), false, 'Standard text must not repeat introduce tail');
+  assert.ok(std.includes('a lad asks dad'), 'Standard text must include sentences stage');
+});
+
+test('test_compose_lesson_text_intensive_mode_preserves_full_length', () => {
+  const mockLesson = {
+    id: 'ar-beginner-07',
+    order: 7,
+    unit: 'top-row',
+    stages: [
+      { type: 'introduce', text: 'introduce stage text that has enough length 100 characters'.repeat(2) },
+      { type: 'reinforce', text: 'reinforce stage text that has enough length 200 characters'.repeat(3) },
+      { type: 'words', text: 'words stage text that has enough length 200 characters'.repeat(3) },
+      { type: 'sentences', text: 'sentences stage text that has enough length 250 characters'.repeat(3) }
+    ]
+  };
+
+  const intensive = typingCore.composeLessonText(mockLesson, 7, 'intensive');
+  const allJoined = mockLesson.stages.map(s => s.text).join('\n');
+  assert.equal(intensive, allJoined);
+});

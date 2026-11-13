@@ -23,7 +23,7 @@
   const DIGITS = new Set('0123456789'.split(''));
 
   const STAGE_BOUNDS = {
-    introduce: { min: 60, max: 180 },
+    introduce: { min: 60, max: 150 },
     reinforce: { min: 150, max: 300 },
     words: { min: 150, max: 300 },
     sentences: { min: 150, max: 350 }
@@ -485,6 +485,294 @@
     return { ok: true };
   }
 
+  /**
+   * Rule 10: No two stages of one lesson have identical text, and no stage
+   * is a prefix or subset copy of another stage in that lesson.
+   */
+  function checkRule10(lessons) {
+    for (const lesson of lessons) {
+      const stages = (lesson.stages || []).filter(s => s && s.type !== 'review' && typeof s.text === 'string');
+      for (let i = 0; i < stages.length; i++) {
+        const textA = stages[i].text.trim();
+        if (!textA) continue;
+        for (let j = i + 1; j < stages.length; j++) {
+          const textB = stages[j].text.trim();
+          if (!textB) continue;
+          if (textA === textB) {
+            return {
+              ok: false,
+              rule: 10,
+              code: 'ERR_DUPLICATE_STAGE',
+              lessonId: lesson.id,
+              stageA: stages[i].type,
+              stageB: stages[j].type,
+              message: `Stages "${stages[i].type}" and "${stages[j].type}" in ${lesson.id} have identical text`
+            };
+          }
+          if (textA.includes(textB)) {
+            return {
+              ok: false,
+              rule: 10,
+              code: 'ERR_SUBSET_STAGE',
+              lessonId: lesson.id,
+              stageA: stages[i].type,
+              stageB: stages[j].type,
+              message: `Stage "${stages[j].type}" in ${lesson.id} is a subset/prefix copy of stage "${stages[i].type}"`
+            };
+          }
+          if (textB.includes(textA)) {
+            return {
+              ok: false,
+              rule: 10,
+              code: 'ERR_SUBSET_STAGE',
+              lessonId: lesson.id,
+              stageA: stages[j].type,
+              stageB: stages[i].type,
+              message: `Stage "${stages[i].type}" in ${lesson.id} is a subset/prefix copy of stage "${stages[j].type}"`
+            };
+          }
+        }
+      }
+    }
+    return { ok: true };
+  }
+
+  function collectRule10Violations(lessons) {
+    const violations = [];
+    for (const lesson of lessons) {
+      const stages = (lesson.stages || []).filter(s => s && s.type !== 'review' && typeof s.text === 'string');
+      for (let i = 0; i < stages.length; i++) {
+        const textA = stages[i].text.trim();
+        if (!textA) continue;
+        for (let j = i + 1; j < stages.length; j++) {
+          const textB = stages[j].text.trim();
+          if (!textB) continue;
+          if (textA === textB) {
+            violations.push({
+              rule: 10,
+              code: 'ERR_DUPLICATE_STAGE',
+              lessonId: lesson.id,
+              stageA: stages[i].type,
+              stageB: stages[j].type
+            });
+          } else if (textA.includes(textB)) {
+            violations.push({
+              rule: 10,
+              code: 'ERR_SUBSET_STAGE',
+              lessonId: lesson.id,
+              stageA: stages[i].type,
+              stageB: stages[j].type
+            });
+          } else if (textB.includes(textA)) {
+            violations.push({
+              rule: 10,
+              code: 'ERR_SUBSET_STAGE',
+              lessonId: lesson.id,
+              stageA: stages[j].type,
+              stageB: stages[i].type
+            });
+          }
+        }
+      }
+    }
+    return violations;
+  }
+
+  /**
+   * Rule 11: No run of 4 consecutive words appears twice inside one stage.
+   * Applies to EVERY stage (introduce, reinforce, words, sentences).
+   */
+  function checkRule11(lessons) {
+    for (const lesson of lessons) {
+      for (const stage of (lesson.stages || [])) {
+        if (stage.type === 'review' || !stage.text) continue;
+        const words = String(stage.text).trim().split(/\s+/).filter(Boolean);
+        if (words.length < 5) continue;
+        for (let i = 0; i <= words.length - 4; i++) {
+          const run4 = words.slice(i, i + 4).join(' ');
+          for (let j = i + 1; j <= words.length - 4; j++) {
+            if (words.slice(j, j + 4).join(' ') === run4) {
+              return {
+                ok: false,
+                rule: 11,
+                code: 'ERR_REPEATED_WORD_RUN',
+                lessonId: lesson.id,
+                stageType: stage.type,
+                run: run4,
+                firstIndex: i,
+                secondIndex: j,
+                message: `Run of 4 consecutive words "${run4}" appears twice in ${lesson.id} (${stage.type})`
+              };
+            }
+          }
+        }
+      }
+    }
+    return { ok: true };
+  }
+
+  function collectRule11Violations(lessons) {
+    const violations = [];
+    for (const lesson of lessons) {
+      for (const stage of (lesson.stages || [])) {
+        if (stage.type === 'review' || !stage.text) continue;
+        const words = String(stage.text).trim().split(/\s+/).filter(Boolean);
+        if (words.length < 5) continue;
+        const seenRuns = new Set();
+        for (let i = 0; i <= words.length - 4; i++) {
+          const run4 = words.slice(i, i + 4).join(' ');
+          if (seenRuns.has(run4)) {
+            violations.push({
+              rule: 11,
+              code: 'ERR_REPEATED_WORD_RUN',
+              lessonId: lesson.id,
+              stageType: stage.type,
+              run: run4
+            });
+            break; // Record once per stage
+          }
+          seenRuns.add(run4);
+        }
+      }
+    }
+    return violations;
+  }
+
+  /**
+   * Rule 12:
+   * (a) No stage text equals the same stage of the previous lesson in curriculum order.
+   * (b) For lessons 0..18 (lesson 19 exempt), no run of 6 or more consecutive words
+   * in reinforce or words appears in the same stage of any earlier lesson.
+   */
+  function checkRule12(lessons) {
+    for (let idx = 0; idx < lessons.length; idx++) {
+      const lesson = lessons[idx];
+      // Check (a): exact duplicate of same stage in previous lesson
+      if (idx > 0) {
+        const prevLesson = lessons[idx - 1];
+        for (const currStage of (lesson.stages || [])) {
+          if (currStage.type === 'review' || !currStage.text) continue;
+          const prevStage = (prevLesson.stages || []).find(s => s && s.type === currStage.type);
+          if (prevStage && prevStage.text && currStage.text.trim() === prevStage.text.trim()) {
+            return {
+              ok: false,
+              rule: 12,
+              code: 'ERR_PREVIOUS_LESSON_STAGE_DUPLICATE',
+              lessonId: lesson.id,
+              previousLessonId: prevLesson.id,
+              stageType: currStage.type,
+              message: `Stage "${currStage.type}" in ${lesson.id} is identical to the same stage in previous ${prevLesson.id}`
+            };
+          }
+        }
+      }
+
+      // Check (b): 6-word runs in reinforce or words shared with any earlier lesson (lesson 19 exempt)
+      if (lesson.order !== 19) {
+        for (const currStage of (lesson.stages || [])) {
+          if (currStage.type !== 'reinforce' && currStage.type !== 'words') continue;
+          if (!currStage.text) continue;
+          const wordsCurr = String(currStage.text).trim().split(/\s+/).filter(Boolean);
+          if (wordsCurr.length < 6) continue;
+
+          for (let pIdx = 0; pIdx < idx; pIdx++) {
+            const earlierLesson = lessons[pIdx];
+            const earlierStage = (earlierLesson.stages || []).find(s => s && s.type === currStage.type);
+            if (!earlierStage || !earlierStage.text) continue;
+            const wordsEarlier = String(earlierStage.text).trim().split(/\s+/).filter(Boolean);
+            if (wordsEarlier.length < 6) continue;
+
+            const earlier6Runs = new Set();
+            for (let e = 0; e <= wordsEarlier.length - 6; e++) {
+              earlier6Runs.add(wordsEarlier.slice(e, e + 6).join(' '));
+            }
+
+            for (let c = 0; c <= wordsCurr.length - 6; c++) {
+              const run6 = wordsCurr.slice(c, c + 6).join(' ');
+              if (earlier6Runs.has(run6)) {
+                return {
+                  ok: false,
+                  rule: 12,
+                  code: 'ERR_CROSS_LESSON_WORD_RUN',
+                  lessonId: lesson.id,
+                  earlierLessonId: earlierLesson.id,
+                  stageType: currStage.type,
+                  run: run6,
+                  message: `Run of 6 consecutive words "${run6}" in ${lesson.id} (${currStage.type}) was already in earlier ${earlierLesson.id}`
+                };
+              }
+            }
+          }
+        }
+      }
+    }
+    return { ok: true };
+  }
+
+  function collectRule12Violations(lessons) {
+    const violations = [];
+    for (let idx = 0; idx < lessons.length; idx++) {
+      const lesson = lessons[idx];
+      if (idx > 0) {
+        const prevLesson = lessons[idx - 1];
+        for (const currStage of (lesson.stages || [])) {
+          if (currStage.type === 'review' || !currStage.text) continue;
+          const prevStage = (prevLesson.stages || []).find(s => s && s.type === currStage.type);
+          if (prevStage && prevStage.text && currStage.text.trim() === prevStage.text.trim()) {
+            violations.push({
+              rule: 12,
+              code: 'ERR_PREVIOUS_LESSON_STAGE_DUPLICATE',
+              lessonId: lesson.id,
+              previousLessonId: prevLesson.id,
+              stageType: currStage.type
+            });
+          }
+        }
+      }
+
+      if (lesson.order !== 19) {
+        for (const currStage of (lesson.stages || [])) {
+          if (currStage.type !== 'reinforce' && currStage.type !== 'words') continue;
+          if (!currStage.text) continue;
+          const wordsCurr = String(currStage.text).trim().split(/\s+/).filter(Boolean);
+          if (wordsCurr.length < 6) continue;
+
+          for (let pIdx = 0; pIdx < idx; pIdx++) {
+            const earlierLesson = lessons[pIdx];
+            const earlierStage = (earlierLesson.stages || []).find(s => s && s.type === currStage.type);
+            if (!earlierStage || !earlierStage.text) continue;
+            const wordsEarlier = String(earlierStage.text).trim().split(/\s+/).filter(Boolean);
+            if (wordsEarlier.length < 6) continue;
+
+            const earlier6Runs = new Set();
+            for (let e = 0; e <= wordsEarlier.length - 6; e++) {
+              earlier6Runs.add(wordsEarlier.slice(e, e + 6).join(' '));
+            }
+
+            let found = false;
+            for (let c = 0; c <= wordsCurr.length - 6; c++) {
+              const run6 = wordsCurr.slice(c, c + 6).join(' ');
+              if (earlier6Runs.has(run6)) {
+                violations.push({
+                  rule: 12,
+                  code: 'ERR_CROSS_LESSON_WORD_RUN',
+                  lessonId: lesson.id,
+                  earlierLessonId: earlierLesson.id,
+                  stageType: currStage.type,
+                  run: run6
+                });
+                found = true;
+                break;
+              }
+            }
+            if (found) break;
+          }
+        }
+      }
+    }
+    return violations;
+  }
+
   return {
     ALL_ARABIC_LETTERS,
     ALL_ENGLISH_LETTERS,
@@ -499,6 +787,12 @@
     checkRule6,
     checkRule7,
     checkRule8,
-    checkRule9
+    checkRule9,
+    checkRule10,
+    checkRule11,
+    checkRule12,
+    collectRule10Violations,
+    collectRule11Violations,
+    collectRule12Violations
   };
 }));
