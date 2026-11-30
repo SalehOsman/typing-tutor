@@ -1167,3 +1167,33 @@
   - `node --test tests/js/*.test.js`: Passed (282/282 tests passed across 21 test suites, 0 failed).
   - `cargo clippy --all-targets`: 0 errors, 0 new warnings.
   - Real WebView2 CDP manual verification: 5/5 checks passed on release binary with isolated temp profile.
+
+## 2026-11-30 - Quad-Framework Comprehensive Project Audit (Health Score: 74/100)
+- **Audit Scope**: Branch `feature/FEAT-24-r2` (`9bd9e1e`, based on `main` `c6c0f6b`) across architecture (`egm-design`), simplicity/YAGNI (`egm-zoom-out`), implementation & spec fidelity (`egm-codebase-details`), documentation comprehension & style (`egm-comprehension`, `egm-style`), and security (`AgentShield`).
+- **Live Verification Baseline**:
+  - `cargo test --all-targets`: 32/32 Rust test suites passed (0 failures).
+  - `node --test tests/js/*.test.js`: 295/295 JS tests passed (0 failures).
+  - `cargo clippy --all-targets`: 0 errors, 14 warnings remaining in `src/`.
+  - `npx --yes ecc-agentshield scan --path .`: Grade A (100/100), 0 findings.
+- **Cataloged Gap Ledger (`GAP-11` .. `GAP-25`, 5 Waves)**:
+  - **Wave 1 (Critical User-Facing & Logic Fixes — `GAP-11` .. `GAP-16`)**:
+    - `GAP-11`: Unmapped typographic punctuation (`—` U+2014 in `samples.json` `en-sample-01`) soft-locks English dictation; expand `normalizeExerciseText` and fix `samples.json`.
+    - `GAP-12`: `UserProfile` omits `best_net_wpm` & `total_practice_time_secs`, resetting stats to `0`/`—` on every restart; derive aggregates dynamically from `profile.history`.
+    - `GAP-13`: `loadTest(num)` ignores Tests 2 & 3; `computeAchievements` falls back to 90% instead of 95% on Speed Tests; `id <= 0` blocks Lesson 0 certificate; Course Certificate cites "4 stages" instead of 7 units.
+    - `GAP-14`: `resolveRepeatTarget` property drift breaks Repeat/Next and category logging on built-in & custom articles.
+    - `GAP-15`: CSS `direction: rtl` overrides `dir="ltr"` on English `.text-stream-container`; raw `<bdi>` renders literally in `intro_guide.rule_accuracy`; `common.lang_ar` missing & dictation strings hardcoded; `Enter` on Cancel confirms delete in `#modal-app-dialog`; `Escape` blocked inside inputs & >32-char trainee names silently dropped over IPC.
+    - `GAP-16`: Arabic punctuation cross-layout remapping fails; `Backquote` Shift maps to `~` instead of Shadda `ّ`; missing `e.isComposing` & `CapsLock` guard; `\n` pollutes `user_mistakes_*` and trainee deletion leaks `localStorage` entries.
+  - **Wave 2 (Transport Unification, Browser Persistence & Robustness — `GAP-17` .. `GAP-19`)**:
+    - `GAP-17`: Unify desktop/browser `/api/profile` & `/api/ipc`, surface errors synchronously, retry `fs::rename` sharing violations on Windows, flush safely on shutdown.
+    - `GAP-18`: Move `localStorage`-only durable state (`custom_articles`, `user_mistakes_*`, `words_war_highscore_*`, UI preferences) to backend storage so ephemeral browser port `127.0.0.1:0` stops wiping data; move `WebView2` cache to `%LOCALAPPDATA%`.
+    - `GAP-19`: Bound `browser_server.rs` concurrency & pre-auth allocations; add `Range` (`206 Partial Content`), `.m4a`, and `index.json.bak` in `DictationStore`; add local reactivation channel instead of 30-min browser-mode lockout.
+  - **Wave 3 (Curriculum Round 3 & Articles — `GAP-20` .. `GAP-21`)**:
+    - `GAP-20`: Resolve `FEAT-24` round 2 escalated findings (Rule 13 preventing 5+ shared words across stages, Arabic/English sentence & grammar rewrites, family-safe vocabulary, preserving `\n` in sentence stages).
+    - `GAP-21`: Replace orphaned legacy `assets/articles/all_articles.json` with original bilingual articles free of untaught diacritics and wire them into the runtime UI.
+  - **Wave 4 (Architecture Simplification & Test Integrity — `GAP-22` .. `GAP-23`)**:
+    - `GAP-22`: Eliminate double-embedded curriculum (`CURRICULUM_DATA_STATIC` vs `CurriculumAssets`), relocate `curriculum-checker.js` out of release assets, prune dead Rust `engine`/`game`/`assets`/`cli` modules (~1,260 LOC), and resolve all 14 Clippy warnings.
+    - `GAP-23`: Fix non-greedy modal regex in `i18n_independence.test.js`, remove phantom IDs in `dom_vm_harness.js`, eliminate duplicate `tests/js_tests.rs` execution, and prune 96 dead legacy i18n keys.
+  - **Wave 5 (v1.0.0 Release Readiness — `GAP-24` .. `GAP-25`)**:
+    - `GAP-24`: Add mandatory `SIL OFL 1.1` font licenses & explicit audio licenses, fix owner/repo metadata (`SalehOsman/typing-tutor`), align `README.md` (bilingual + SmartScreen + accurate counts/portrait) & `CHANGELOG.md`, and clean internal plans before release.
+    - `GAP-25`: Implement true `portable.txt` data portability, add `WebView2` check/bootstrapper & license info in `packaging/installer.iss`, and pin GitHub Actions by SHA with tag-version validation.
+

@@ -265,7 +265,7 @@
     "verification": "cargo build --release --target-dir target/rel && cargo test --all-targets && node --test tests/js/*.test.js",
     "status": "passing",
     "evidence": "cargo build --release && cargo test --all-targets passed: 172 tests passed across 32 suites (0 failed). node --test tests/js/*.test.js passed: 295/295 tests passed across 21 test suites (0 failed). cargo clippy --all-targets: 0 errors, 0 new warnings. All 40 beginner curriculum lessons (ar-00..19 and en-00..19) completely rewritten with 0 repetition violations, satisfying all 12 spec rules in curriculum-checker.js with 100% static in-memory bundle parity. Standard track (350-600 chars) verified with sentence inclusion and no duplicate words. FEAT-47 review finding 1 fixed in app.js with onboarding guide decoupled from startup profile selector.",
-    "review": "changes-requested"
+    "review": "escalated"
   },
   {
     "id": "FEAT-25",
@@ -461,5 +461,110 @@
     "status": "passing",
     "evidence": "cargo build --release: passed. cargo test --all-targets: 172 passed across 32 test suites (0 failed). node --test tests/js/*.test.js: 282 passed across 21 test suites (0 failed). cargo clippy --all-targets: 0 errors, 0 new warnings. Real WebView2 CDP manual verification: verified start screen preselection, Enter confirmation, single percent resume tally, 84% lesson 0 attempt rejected, onboarding guide key blocking, and English training startup.",
     "review": "accepted"
+  },
+  {
+    "id": "GAP-11",
+    "category": "quality",
+    "behavior": "Normalize typographic punctuation (em-dash U+2014, en-dash U+2013, minus U+2212, curly quotes, ellipsis, NBSP, zero-width chars) in TypingCore.normalizeExerciseText and replace untypable em-dash in assets/ui/dictation-samples/samples.json (en-sample-01) so 100% of built-in content is typable.",
+    "verification": "node --test tests/js/typing_core.test.js tests/js/dictation_core.test.js",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-12",
+    "category": "quality",
+    "behavior": "Derive best_net_wpm and total_practice_time_secs dynamically from profile.history via TypingCore.computeProfileAggregateStats across header pill, trainee cards, selector cards, and analytics modal so trainee stats never reset to 0 or dash on app restart.",
+    "verification": "node --test tests/js/profile_stats_persistence.test.js",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-13",
+    "category": "quality",
+    "behavior": "Restrict Tests dropdown to authored tests only (removing phantom Tests 2 & 3), enforce unified 95% accuracy + target WPM pass criteria for speed tests in CertificateCore, fix resolveSummaryCertificateRequests (id < 0) so Lesson 0 earns certificates, add 7th Arabic stage ordinal, and update course certificate copy from 4 stages to all curriculum units.",
+    "verification": "node --test tests/js/certificate_core.test.js tests/js/i18n_keys.test.js tests/js/i18n_independence.test.js",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-14",
+    "category": "quality",
+    "behavior": "Fix TypingCore.resolveRepeatTarget, goToNextLesson, and saveSessionResult for built-in and custom articles using currentArticleId while preserving backward compatibility with separate category/index fields.",
+    "verification": "node --test tests/js/typing_core.test.js tests/js/articles_navigation.test.js",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-15",
+    "category": "quality",
+    "behavior": "Fix CSS .text-stream-container[dir='ltr'] punctuation inversion and hand-guide RTL locks; remove raw <bdi> from intro_guide.rule_accuracy; fix missing common.lang_ar, key.ar.ى direction, Arabic gender agreement, and hardcoded dictation/weak-keys strings; fix #modal-app-dialog Enter-on-Cancel destructive bug, modal Escape handling in inputs/stacking, and 32-char trainee name enforcement across JS and Rust.",
+    "verification": "node --test tests/js/ui_polish_and_dialog_safety.test.js tests/js/i18n_keys.test.js tests/js/i18n_independence.test.js && cargo test --test user_ipc_tests --test profile_tests",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-16",
+    "category": "quality",
+    "behavior": "Fix Backquote shifted label/remap to Shadda (U+0651), support cross-layout Arabic punctuation remapping when OS layout is English, guard e.isComposing and CapsLock XOR case + UI warning indicator, exclude newlines and capture Lam-Alef ligatures in recordUserMistake, and purge per-trainee localStorage keys on trainee deletion.",
+    "verification": "node --test tests/js/typing_core.test.js tests/js/keyboard_shift_visual_guide.test.js",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-17",
+    "category": "architecture",
+    "behavior": "Unify desktop WebView2 and browser mode behind a single /api/profile + /api/ipc request/response transport with synchronous UI error propagation, add bounded Windows fs::rename retry/backoff on sharing violations, and guarantee clean persistence flush on OS logoff/shutdown.",
+    "verification": "cargo test --test browser_server_tests --test user_ipc_tests --test profile_store_tests",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-18",
+    "category": "architecture",
+    "behavior": "Migrate localStorage-only durable user state (custom articles, weak-key mistakes, Words War high scores, theme, UI language, pace racer, dictation speed) into disk-backed ProfileStore/backend storage so ephemeral browser ports do not wipe data, and relocate WebView2 cache directory from Roaming APPDATA to LOCALAPPDATA.",
+    "verification": "cargo test --test profile_store_tests --test storage_tests && node --test tests/js/*.test.js",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-19",
+    "category": "security",
+    "behavior": "Bound concurrency and reject unauthenticated/oversized request bodies in browser_server.rs, implement real HTTP Range (206 Partial Content), .m4a audio support, and index.json.bak recovery in DictationStore, and replace the 30-minute headless browser mutex lockout with a local tab reactivation channel.",
+    "verification": "cargo test --test browser_server_tests --test dictation_store_tests --test dictation_route_tests --test support_url_tests",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-20",
+    "category": "quality",
+    "behavior": "Resolve FEAT-24 round 2 escalated curriculum findings: add checker Rule 13 forbidding 5+ consecutive shared words between lesson stages, fix stage duplication in lessons 02-18 and standard track, rewrite awkward/ungrammatical AR & EN sentences, replace inappropriate vocabulary, and preserve newline breaks in sentence stages.",
+    "verification": "node --test tests/js/curriculum_checker.test.js tests/js/lesson_text_composition.test.js tests/js/curriculum_bundle_parity.test.js",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-21",
+    "category": "quality",
+    "behavior": "Replace orphaned legacy assets/articles/all_articles.json with original bilingual practice articles free of untaught Arabic diacritics, embed them once in the application, and wire them cleanly into the Articles dropdown and session history.",
+    "verification": "cargo test --all-targets && node --test tests/js/*.test.js",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-22",
+    "category": "architecture",
+    "behavior": "Eliminate double-embedded curriculum duplication (remove CURRICULUM_DATA_STATIC from app.js in favor of CurriculumAssets or single bundle), exclude curriculum-checker.js from production EmbeddedAssets, prune dead Rust engine/game/assets/cli modules and unused unicode-segmentation dependency, and eliminate all 14 Clippy warnings.",
+    "verification": "cargo clippy --all-targets -- -D warnings && cargo test --all-targets && node --test tests/js/*.test.js",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-23",
+    "category": "quality",
+    "behavior": "Fix non-greedy modal regex in tests/js/i18n_independence.test.js, remove phantom legacy element shims in tests/js/helpers/dom_vm_harness.js, remove duplicate tests/js_tests.rs CI double-run, and prune 96 dead legacy curriculum i18n keys.",
+    "verification": "node --test tests/js/*.test.js && cargo test --all-targets",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-24",
+    "category": "documentation",
+    "behavior": "Add SIL OFL 1.1 font licenses and explicit audio license statements, fix owner/repository metadata in LICENSE/Cargo.toml/CONTRIBUTING.md, rewrite README.md bilingually (AR+EN) with accurate lesson/article counts, A4 portrait orientation, SmartScreen guidance, and data paths, update CHANGELOG.md, and archive superseded design/plan logs.",
+    "verification": "cargo test --test rebranding_tests --test ui_integration_tests",
+    "status": "not-started"
+  },
+  {
+    "id": "GAP-25",
+    "category": "architecture",
+    "behavior": "Implement portable.txt mode storing profiles, dictations, and WebView2 data under <exe_dir>/data, add WebView2 Runtime detection/bootstrapper and LicenseFile/UninstallDisplayIcon to packaging/installer.iss, and pin GitHub Actions workflows by SHA with version/tag parity validation.",
+    "verification": "cargo test --test storage_tests --test window_launch_tests && cargo build --release",
+    "status": "not-started"
   }
 ]
