@@ -2198,12 +2198,8 @@ function getCurriculumTests(lang) {
   const langPrefix = isTrainingEn ? 'en' : 'ar';
   const testId = `${langPrefix}-beginner-test`;
   const beginnerTitle = resolveCurriculumTestTitle(testId, isTrainingEn, currentUiLanguage);
-  const interTestId = `${langPrefix}-intermed-test`;
-  const advTestId = `${langPrefix}-advanced-test`;
   return [
-    { id: 1, testKey: testId, title: beginnerTitle },
-    { id: 2, testKey: interTestId, title: resolveCurriculumTestTitle(interTestId, isTrainingEn, currentUiLanguage) },
-    { id: 3, testKey: advTestId, title: resolveCurriculumTestTitle(advTestId, isTrainingEn, currentUiLanguage) }
+    { id: 1, testKey: testId, title: beginnerTitle, goal: { accuracy: 95, wpm: 'target' } }
   ];
 }
 

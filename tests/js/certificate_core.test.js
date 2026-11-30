@@ -721,3 +721,100 @@ test('test_open_certificate_modal_achievements_renders_real_session_values_and_u
   assert.ok(!rowsHtml.includes('99.4%'), 'Achievements table must not pull accuracy 99.4% from a different session');
   assert.ok(!/[\u0600-\u06FF]/.test(rowsHtml.replace(/Nora/g, '')), 'English UI achievements table headers/labels must not leak Arabic');
 });
+
+test('test_resolve_summary_certificate_requests_includes_lesson_0', () => {
+  const catalogWithLesson0 = {
+    lang: 'arabic',
+    stages: [
+      {
+        title: 'الوحدة التمهيدية',
+        lessons: [{ id: 0, title: 'الدرس 0: التمهيد', goal: { accuracy: 95, wpm: null } }]
+      }
+    ],
+    tests: []
+  };
+  const history = [
+    { exercise_type: { type: 'Lesson', number: 0 }, language: 'arabic', net_wpm: 20, accuracy: 96, date_iso: '2026-11-10T10:00:00Z' }
+  ];
+  const ach = computeAchievements(history, 30, catalogWithLesson0, 'arabic');
+  const res = resolveSummaryCertificateRequests(ach, { exerciseType: 'lesson', id: 0, passed: true });
+  assert.ok(res, 'Lesson 0 must receive summary certificate request when passed');
+  assert.ok(res.options.some(o => o.kind === 'lesson' && o.id === 0), 'Options must include Lesson 0 certificate');
+});
+
+test('test_speed_test_goal_enforces_95_percent_accuracy_and_target_wpm_parity', () => {
+  const catalog = {
+    lang: 'english',
+    stages: [],
+    tests: [{ id: 1, title: 'Beginner Level Test (English)', goal: { accuracy: 95, wpm: 'target' } }]
+  };
+
+  // 92% accuracy (>= 90% legacy default, < 95% speed test pass rule) must NOT earn test certificate
+  const failAccAch = computeAchievements(
+    [{ exercise_type: { type: 'Test', number: 1 }, language: 'english', net_wpm: 50, accuracy: 92, date_iso: '2026-11-10T10:00:00Z' }],
+    30,
+    catalog,
+    'english'
+  );
+  assert.equal(failAccAch.tests.length, 0, '92% accuracy must fail speed test achievement');
+
+  // 29 WPM (< 30 target) with 98% accuracy must NOT earn test certificate
+  const failWpmAch = computeAchievements(
+    [{ exercise_type: { type: 'Test', number: 1 }, language: 'english', net_wpm: 29, accuracy: 98, date_iso: '2026-11-10T10:00:00Z' }],
+    30,
+    catalog,
+    'english'
+  );
+  assert.equal(failWpmAch.tests.length, 0, '29 WPM below 30 target must fail speed test achievement');
+
+  // 35 WPM >= 30 and 95% >= 95% must PASS
+  const passAch = computeAchievements(
+    [{ exercise_type: { type: 'Test', number: 1 }, language: 'english', net_wpm: 35, accuracy: 95, date_iso: '2026-11-10T10:00:00Z' }],
+    30,
+    catalog,
+    'english'
+  );
+  assert.equal(passAch.tests.length, 1);
+});
+
+test('test_arabic_stage_7_ordinal_and_authored_tests_count_and_no_4_stages_claim', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const { loadIndexHtmlScriptsInSingleContext } = require('./helpers/dom_vm_harness.js');
+
+  const sevenStageCatalog = {
+    lang: 'arabic',
+    stages: Array.from({ length: 7 }, (_, i) => ({
+      title: `وحدة ${i + 1}`,
+      lessons: [{ id: i, title: `درس ${i}`, goal: { accuracy: 95, wpm: null } }]
+    })),
+    tests: []
+  };
+  const history = Array.from({ length: 7 }, (_, i) => ({
+    exercise_type: { type: 'Lesson', number: i },
+    language: 'arabic',
+    net_wpm: 35,
+    accuracy: 96,
+    date_iso: '2026-11-10T10:00:00Z'
+  }));
+  const ach = computeAchievements(history, 30, sevenStageCatalog, 'arabic');
+  const stage7Cert = certificateFor(ach, { kind: 'stage', id: 6 }, sevenStageCatalog, { uiLanguage: 'ar' });
+  assert.ok(stage7Cert);
+  assert.ok(stage7Cert.title.includes('المرحلة السابعة'), `Expected المرحلة السابعة, got: ${stage7Cert.title}`);
+
+  const { context } = loadIndexHtmlScriptsInSingleContext({ autoDismissStartupModals: true });
+  const arTests = vm.runInContext("getCurriculumTests('arabic')", context);
+  const enTests = vm.runInContext("getCurriculumTests('english')", context);
+  assert.equal(arTests.length, 1, 'Only authored Arabic beginner test must appear in Tests menu');
+  assert.equal(enTests.length, 1, 'Only authored English beginner test must appear in Tests menu');
+  assert.equal(arTests[0].goal.accuracy, 95);
+  assert.equal(arTests[0].goal.wpm, 'target');
+
+  const ar = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../assets/ui/i18n/ar.json'), 'utf8'));
+  const en = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../assets/ui/i18n/en.json'), 'utf8'));
+  assert.ok(!ar['cert.subtitle_course'].includes('الأربع'), 'ar cert.subtitle_course must not claim 4 stages');
+  assert.ok(!ar['cert.praise_course'].includes('الأربع'), 'ar cert.praise_course must not claim 4 stages');
+  assert.ok(!en['cert.subtitle_course'].includes('4'), 'en cert.subtitle_course must not claim 4 stages');
+  assert.ok(!en['cert.praise_course'].toLowerCase().includes('four'), 'en cert.praise_course must not claim four stages');
+});

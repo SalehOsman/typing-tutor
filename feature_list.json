@@ -483,7 +483,8 @@
     "category": "quality",
     "behavior": "Restrict Tests dropdown to authored tests only (removing phantom Tests 2 & 3), enforce unified 95% accuracy + target WPM pass criteria for speed tests in CertificateCore, fix resolveSummaryCertificateRequests (id < 0) so Lesson 0 earns certificates, add 7th Arabic stage ordinal, and update course certificate copy from 4 stages to all curriculum units.",
     "verification": "node --test tests/js/certificate_core.test.js tests/js/i18n_keys.test.js tests/js/i18n_independence.test.js",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "node --test tests/js/certificate_core.test.js tests/js/i18n_keys.test.js tests/js/i18n_independence.test.js: 58 passed, 0 failed (776ms). Verified Lesson 0 certificates, 95%+targetWpm parity on tests, single authored test in dropdown, 7th Arabic ordinal, and updated course copy."
   },
   {
     "id": "GAP-14",

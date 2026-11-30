@@ -11,7 +11,8 @@ const ARABIC_STAGE_ORDINALS = [
   'المرحلة الثالثة',
   'المرحلة الرابعة',
   'المرحلة الخامسة',
-  'المرحلة السادسة'
+  'المرحلة السادسة',
+  'المرحلة السابعة'
 ];
 
 /**
@@ -19,7 +20,7 @@ const ARABIC_STAGE_ORDINALS = [
  * Default targetWpm is 30 everywhere.
  * @param {object} session
  * @param {number} [targetWpm=30]
- * @param {object} [goal=null] Optional curriculum goal e.g. { accuracy: 95, wpm: null }
+ * @param {object} [goal=null] Optional curriculum goal e.g. { accuracy: 95, wpm: null | 'target' | number }
  * @returns {boolean}
  */
 function isPassingSession(session, targetWpm, goal) {
@@ -29,18 +30,22 @@ function isPassingSession(session, targetWpm, goal) {
   if (typeof netWpm !== 'number' || Number.isNaN(netWpm)) return false;
   if (typeof accuracy !== 'number' || Number.isNaN(accuracy)) return false;
 
+  const target = (typeof targetWpm === 'number' && !Number.isNaN(targetWpm) && targetWpm > 0)
+    ? targetWpm
+    : 30;
+
   if (goal && typeof goal === 'object' && typeof goal.accuracy === 'number') {
     if (goal.wpm === null || goal.wpm === undefined) {
       return accuracy >= goal.accuracy;
+    }
+    if (goal.wpm === 'target') {
+      return netWpm >= target && accuracy >= goal.accuracy;
     }
     if (typeof goal.wpm === 'number') {
       return netWpm >= goal.wpm && accuracy >= goal.accuracy;
     }
   }
 
-  const target = (typeof targetWpm === 'number' && !Number.isNaN(targetWpm) && targetWpm > 0)
-    ? targetWpm
-    : 30;
   return netWpm >= target && accuracy >= 90;
 }
 
@@ -680,7 +685,7 @@ function resolveSummaryCertificateRequests(achievements, sessionContext) {
   if (!achievements || !sessionContext || !sessionContext.passed) return null;
   const exType = sessionContext.exerciseType;
   const id = sessionContext.id;
-  if (typeof id !== 'number' || id <= 0) return null;
+  if (typeof id !== 'number' || id < 0) return null;
 
   if (exType === 'test') {
     const passedTest = (achievements.tests || []).find(t => t.id === id);
