@@ -87,6 +87,7 @@ fn test_rebranding_no_legacy_brand_names() {
     check_file_no_legacy(&manifest.join("packaging/installer.iss"));
     check_file_no_legacy(&manifest.join("run.bat"));
     check_file_no_legacy(&manifest.join("README.md"));
+    check_file_no_legacy(&manifest.join("README.en.md"));
     assert!(!manifest.join("تشغيل_مدرب_الطباعة.bat").exists());
 }
 
@@ -96,7 +97,13 @@ fn test_project_metadata_uses_official_repo_and_owner_and_accurate_docs() {
     use std::path::Path;
 
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    for rel in ["Cargo.toml", "LICENSE", "CONTRIBUTING.md", "README.md"] {
+    for rel in [
+        "Cargo.toml",
+        "LICENSE",
+        "CONTRIBUTING.md",
+        "README.md",
+        "README.en.md",
+    ] {
         let content = fs::read_to_string(root.join(rel))
             .unwrap_or_else(|e| panic!("Failed to read {}: {}", rel, e));
         assert!(
@@ -106,7 +113,7 @@ fn test_project_metadata_uses_official_repo_and_owner_and_accurate_docs() {
         );
     }
 
-    for rel in ["Cargo.toml", "CONTRIBUTING.md", "README.md"] {
+    for rel in ["Cargo.toml", "CONTRIBUTING.md", "README.md", "README.en.md"] {
         let content = fs::read_to_string(root.join(rel)).unwrap();
         assert!(
             content.contains("https://github.com/SalehOsman/typing-tutor"),
@@ -130,23 +137,27 @@ fn test_project_metadata_uses_official_repo_and_owner_and_accurate_docs() {
         "CONTRIBUTING.md must show exact JS test glob command"
     );
 
-    let readme = fs::read_to_string(root.join("README.md")).unwrap();
-    for stale in [
-        "72 درس",
-        "72 lesson",
-        "cargo run --bin cli",
-        "A4 Landscape",
-        "Landscape Certificate",
-    ] {
-        assert!(
-            !readme.contains(stale),
-            "README.md must not retain stale V1 claim '{}'",
-            stale
-        );
+    for rel in ["README.md", "README.en.md"] {
+        let content = fs::read_to_string(root.join(rel)).unwrap();
+        for stale in [
+            "72 درس",
+            "72 lesson",
+            "cargo run --bin cli",
+            "A4 Landscape",
+            "Landscape Certificate",
+        ] {
+            assert!(
+                !content.contains(stale),
+                "{} must not retain stale V1 claim '{}'",
+                rel,
+                stale
+            );
+        }
     }
 
     for rel in [
         "README.md",
+        "README.en.md",
         "Cargo.toml",
         "CHANGELOG.md",
         "CONTRIBUTING.md",

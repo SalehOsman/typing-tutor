@@ -76,6 +76,7 @@ fn test_installer_iss_metadata_and_webview2_bootstrapper() {
         "LicenseFile=LICENSE",
         "UninstallDisplayIcon={app}\\app.ico",
         "THIRD_PARTY_LICENSES.md",
+        "README.en.md",
         "EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
         "HKLM",
         "HKCU",
@@ -183,5 +184,9 @@ fn test_github_workflows_sha_pinned_and_version_parity() {
     assert!(
         release_yml.contains("portable.txt"),
         "release.yml must bundle portable.txt inside Portable ZIP release"
+    );
+    assert!(
+        release_yml.contains("README.en.md"),
+        "release.yml must bundle README.en.md alongside README.md inside Portable ZIP release"
     );
 }

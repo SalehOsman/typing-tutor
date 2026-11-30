@@ -218,34 +218,93 @@ fn test_ui_certificate_core_and_truthful_certificates_integrity() {
 
     let readme = std::fs::read_to_string(manifest_dir.join("README.md"))
         .expect("Failed to read README.md");
-    for required in [
-        "مدرب الطباعة",
-        "Typing Tutor",
-        "22",
-        "5",
-        "80",
-        "A4 Portrait",
-        "SmartScreen",
-        "%APPDATA%\\TypingTutor",
-        "%LOCALAPPDATA%\\TypingTutor\\WebView2",
-        "portable.txt",
-        "node --test tests/js/*.test.js",
-        "WebM",
-        "M4A",
+    let readme_en_path = manifest_dir.join("README.en.md");
+    assert!(
+        readme_en_path.is_file(),
+        "README.en.md must exist as the separate English documentation page"
+    );
+    let readme_en =
+        std::fs::read_to_string(&readme_en_path).expect("Failed to read README.en.md");
+
+    // Top language switchers: README.md (Arabic default) <-> README.en.md (English)
+    let ar_top: String = readme.lines().take(12).collect::<Vec<_>>().join("\n");
+    let en_top: String = readme_en.lines().take(12).collect::<Vec<_>>().join("\n");
+    assert!(
+        ar_top.contains("(README.en.md)"),
+        "README.md must place the English switcher link (README.en.md) at the top of the page"
+    );
+    assert!(
+        en_top.contains("(README.md)"),
+        "README.en.md must place the Arabic switcher link (README.md) at the top of the page"
+    );
+
+    // Ensure Arabic (default) and English pages stay separated cleanly
+    for mixed_in_ar in [
+        "#english-version",
+        "English Version —",
+        "Key Highlights",
+        "Build from Source",
+        "Licensing &amp; Third-Party Attribution",
+        "Licensing & Third-Party Attribution",
+        "Visual Showcase",
+        "Quick Download",
     ] {
         assert!(
-            readme.contains(required),
-            "README.md must document '{}'",
-            required
+            !readme.contains(mixed_in_ar),
+            "README.md (Arabic default) must stay separate and not contain English section '{}'",
+            mixed_in_ar
         );
     }
-    for stale in ["10 دقائق", "10 min", "النطق الآلي", "text-to-speech"] {
+    for mixed_in_en in [
+        "#النسخة-العربية",
+        "النسخة العربية",
+        "لماذا مدرب الطباعة",
+        "أبرز القدرات التفصيلية",
+        "معرض الصور",
+        "التحميل والتجربة الفورية",
+    ] {
         assert!(
-            !readme.contains(stale),
-            "README.md must not contain inaccurate claim '{}'",
-            stale
+            !readme_en.contains(mixed_in_en),
+            "README.en.md (English) must stay separate and not contain Arabic section '{}'",
+            mixed_in_en
         );
     }
+
+    for (doc_name, doc) in [("README.md", &readme), ("README.en.md", &readme_en)] {
+        for required in [
+            "Typing Tutor",
+            "22",
+            "5",
+            "80",
+            "A4 Portrait",
+            "SmartScreen",
+            "%APPDATA%\\TypingTutor",
+            "%LOCALAPPDATA%\\TypingTutor\\WebView2",
+            "portable.txt",
+            "node --test tests/js/*.test.js",
+            "WebM",
+            "M4A",
+        ] {
+            assert!(
+                doc.contains(required),
+                "{} must document '{}'",
+                doc_name,
+                required
+            );
+        }
+        for stale in ["10 دقائق", "10 min", "النطق الآلي", "text-to-speech"] {
+            assert!(
+                !doc.contains(stale),
+                "{} must not contain inaccurate claim '{}'",
+                doc_name,
+                stale
+            );
+        }
+    }
+    assert!(
+        readme.contains("مدرب الطباعة"),
+        "README.md must present the Arabic app title مدرب الطباعة"
+    );
 
     let changelog = std::fs::read_to_string(manifest_dir.join("CHANGELOG.md"))
         .expect("Failed to read CHANGELOG.md");
@@ -314,10 +373,19 @@ fn test_ui_certificate_core_and_truthful_certificates_integrity() {
             "README.md must embed screenshot '{}'",
             rel
         );
+        assert!(
+            readme_en.contains(rel),
+            "README.en.md must embed screenshot '{}'",
+            rel
+        );
     }
     assert!(
         readme.contains("assets/ui/app.png"),
         "README.md should display hero icon assets/ui/app.png"
+    );
+    assert!(
+        readme_en.contains("assets/ui/app.png"),
+        "README.en.md should display hero icon assets/ui/app.png"
     );
 
     // Ensure no screenshots were accidentally placed in assets/ui/ (which gets rust-embedded).
