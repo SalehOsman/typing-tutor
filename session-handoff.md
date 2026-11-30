@@ -1,44 +1,41 @@
-# Session Handoff — 5-Exercise Curriculum Redesign, Accordion Navigation & Right-Hand Numpad (`CUR-01` .. `CUR-05`)
+# Session Handoff — Project Backlog Complete (`CUR-01`..`CUR-05` + Content Safety + `GAP-24`..`GAP-25`)
 
 ## Branch & Implementation Status
-- **Git Branch**: `feature/5-exercise-curriculum-numpad` (branched from `feature/wave4-architecture-test-cleanup` `31f9d74`)
-- **Completed Features**: `CUR-01` (`1378b59`, `79642b9`), `CUR-02` (`c507196`, `cdb2745`), `CUR-03` (`0f92720`, `a1b3a3c`), `CUR-04` (`22ac340`), `CUR-05` (committed at tip)
-- **Status**: Complete & Verified (`feature_list.json` `CUR-01`..`CUR-05` marked `"passing"`; `GAP-24`..`GAP-25` remain `"not-started"`)
-- **Blockers**: None (Release verification binary built cleanly via `--target-dir target/rel` at `target/rel/release/typing-tutor.exe`)
+- **Git Branch**: `feature/wave5-docs-portable-ci` (carries `feature/5-exercise-curriculum-numpad` `CUR-01`..`CUR-05` + `b53a887` content safety + Wave 5 `GAP-24`..`GAP-25`)
+- **All Backlog Features Passing**: Every item in [`feature_list.json`](feature_list.json) (`FEAT-01`..`FEAT-47`, `GAP-01`..`GAP-25`, `CUR-01`..`CUR-05`) is marked `"passing"` with zero `"active"` or `"not-started"` rows remaining.
+- **Blockers**: None locally (`iscc` Inno Setup compiler is not installed on the local workstation and runs inside Windows GitHub Actions `.github/workflows/release.yml`).
 
 ---
 
-## Summary of Delivered Work
+## Wave 5 Summary (`GAP-24` & `GAP-25`)
 
-1. **`CUR-01` (`1378b59`, `79642b9`) — Schema v1, Asset Index Flatten Prep & Legacy 19 Migration**:
-   - Extended `ExerciseType::Lesson` in [src/model/profile.rs](file:///f:/TypingTutorWorkspace/typing-tutor/src/model/profile.rs) with `exercise: Option<u32>` and enforced `1..=5` bounds in [src/ui/ipc.rs](file:///f:/TypingTutorWorkspace/typing-tutor/src/ui/ipc.rs).
-   - Added `ProfileStore.schema_version = 1` (`migrate_if_needed()`) scrubbing legacy Lesson 19 Review while preserving `0..=18` completions, including legacy `profile.json` import migration prior to `save_atomic`.
-   - Refactored [src/ui/assets_embed.rs](file:///f:/TypingTutorWorkspace/typing-tutor/src/ui/assets_embed.rs) to parse flattened top-level `units`/`test` directly with `resolve_curriculum_rel_path` and explicit errors, and stripped `"المستوى المبتدئ"` / `"Beginner"` framing in [assets/ui/i18n/ar.json](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/i18n/ar.json) and [assets/ui/i18n/en.json](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/i18n/en.json).
-2. **`CUR-02` (`c507196`, `cdb2745`) — Numpad Engine, 5/5 Certificate Gating & V2 Checker**:
-   - Removed Intensive Mode (`composeLessonText`, `hasIntensiveDrill`, UI triggers) cleanly across [assets/ui/typing-core.js](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/typing-core.js), [assets/ui/app.js](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/app.js), and UI assets.
-   - Added `'Clear'` navigation guard, `NUMPAD_CODE_MAP`, `NUMPAD_MAPPINGS`, Arabic laptop operator fallbacks, and scoped numeric `WeakKeys` keys in [assets/ui/typing-core.js](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/typing-core.js).
-   - Updated [assets/ui/certificate-core.js](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/certificate-core.js) for single-pass `5/5` exercise aggregation, Lesson Certificate gating, legacy `0..=18` continuity, and legacy Lesson 19 Numpad exclusion.
-3. **`CUR-03` (`0f92720`, `a1b3a3c`) — Single-Open Accordion UI & Right-Hand Numpad View**:
-   - Implemented single-open `#dropdown-lessons` accordion (`0/5..5/5` ratios, `1..5` direct exercise selection, persistent search query, `#exercise-step-bar`, sequential Ex `1..5 -> Next Lesson -> Comprehensive Test`, `Repeat` exercise retention, `Ex X/5` Analytics rows, `switchActiveUser` `nextExercise` preservation, and explicit curriculum load error alert) across [assets/ui/index.html](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/index.html), [assets/ui/style.css](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/style.css), and [assets/ui/app.js](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/app.js).
-   - Added `#numpad-view` inside `#keyboard-view` with tactile `.home-anchor` styling on `Numpad5`, responsive `.kbd-main-rows` media-query height scoping, forced `dir="ltr"` text display, `#numlock-indicator`, and right-hand guide highlighting.
-4. **`CUR-04` (`22ac340`) & `CUR-05` — 22 Arabic & 22 English Lessons × 5 Simplified Exercises + Numpad 19–21**:
-   - Authored all 22 Arabic lessons (`arabic/beginner-00..18.json` + `numpad-19..21.json`) and 22 symmetric English lessons (`english/beginner-00..18.json` + `numpad-19..21.json`) with 5 non-generated exercises (`70–105` introduce; `80–140` reinforce/words/sentences/review), flattened `{arabic,english}/index.json`, cleaned `{arabic,english}/beginner-test.json`, deleted legacy `beginner-19.json` and dead V1 i18n keys, and unified [tests/js/helpers/curriculum-checker.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/helpers/curriculum-checker.js) around `validateCurriculumV2` with `checkRule9` reuse.
+1. **`GAP-24` — Licensing, Documentation & Historical Archive (`6dd9f07`, `f55f51c` + audit fixes)**:
+   - Added SIL Open Font License 1.1 + upstream copyright attributions for Google Fonts (`Almarai`, `Amiri`, `Cairo`, `Tajawal`) in [`assets/ui/fonts/OFL.txt`](assets/ui/fonts/OFL.txt).
+   - Documented AI-generated project owner audio assets under CC0 1.0 Universal in [`assets/ui/sounds/README.md`](assets/ui/sounds/README.md), [`assets/ui/dictation-samples/README.md`](assets/ui/dictation-samples/README.md), and [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
+   - Updated [`LICENSE`](LICENSE), [`Cargo.toml`](Cargo.toml), and [`CONTRIBUTING.md`](CONTRIBUTING.md) with `Saleh Osman` and official repo URL `https://github.com/SalehOsman/typing-tutor`.
+   - Rewrote bilingual [`README.md`](README.md) (`AR + EN`) and updated [`CHANGELOG.md`](CHANGELOG.md) accurately (`22` lessons × `5` exercises/language + Right-Hand Numpad `19–21`, `2` comprehensive tests + timed `open, 1, 2, 3, 5` min tests, `80` articles, `2` dictation samples + `MP3/WAV/OGG/WebM/M4A` & mic recording, `A4 Portrait` certificates, Windows SmartScreen guide, `%APPDATA%` / `%LOCALAPPDATA%` / `portable.txt` paths).
+   - Archived superseded specs (`docs/curriculum-spec.md`, `docs/modern-fluent-ui-design.md`, `docs/multi-user-analytics-design.md`) and `2026-11-06..09` plans into [`docs/archive/`](docs/archive/).
+
+2. **`GAP-25` — Portable Mode, Installer WebView2 Bootstrapper & SHA-Pinned CI/Release (`77833ee` + final commit)**:
+   - Implemented `portable.txt` isolation (`<exe_dir>/data` for `profiles.json`, `dictations/`, `WebView2/`, `typing-tutor.log`, and `.browser_session.json`) in [`src/storage.rs`](src/storage.rs), [`src/ui/window.rs`](src/ui/window.rs), and [`src/ui/browser_server.rs`](src/ui/browser_server.rs).
+   - Updated [`packaging/installer.iss`](packaging/installer.iss) with `Saleh Osman` publisher metadata, `LicenseFile=LICENSE`, `UninstallDisplayIcon={app}\app.ico`, HKLM/HKCU WebView2 Registry detection, stock Inno Setup 6 `CreateDownloadPage` Evergreen Bootstrapper download/install with non-fatal offline fallback and cancel guard.
+   - SHA-pinned all external actions in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and [`.github/workflows/release.yml`](.github/workflows/release.yml) (`actions/checkout` v4.4.0, `dtolnay/rust-toolchain` master + `toolchain: stable` + `clippy`, `actions/setup-node` v4.4.0, `softprops/action-gh-release` v3.0.5), enforced least-privilege `permissions`, fixed `node --test tests/js/*.test.js` with `shell: bash`, added version/tag parity validation, and staged `portable.txt` inside portable ZIPs.
+   - Boxed `PersistenceCommand::Save(Box<ProfileStore>)` in [`src/ui/ipc.rs`](src/ui/ipc.rs) to clear Clippy `large_enum_variant` cleanly.
 
 ---
 
-## Verification Table (Run After Final Code Edit)
+## Final Verification Table (After Final Code & Doc Edits)
 
 | Check / Command | Scope | Result | Status |
 |---|---|---|---|
-| `node --test tests/js/*.test.js` | All active JS test files | `317 passed, 0 failed` (`8826.10ms`) | PASS |
-| `cargo clippy --all-targets -- -D warnings` | Rust crate & all test targets | `0 errors, 0 warnings` | PASS |
-| `cargo test --all-targets` | 29 Rust test suites + library unit suite | `191 passed, 0 failed` | PASS |
-| `cargo build --release --target-dir target/rel` | Release desktop executable | Built cleanly in `1m 02s` (`target/rel/release/typing-tutor.exe`) | PASS |
-| `npx --yes ecc-agentshield scan --path .` | Security & config audit | `Grade A (100/100)`, `0` findings | PASS |
+| `cargo clippy --all-targets -- -D warnings` | Rust crate & all test targets | `0 errors, 0 warnings` (`3.27s`) | PASS |
+| `cargo test --all-targets` | All `29` Rust test suites (`198` tests total) | `198 passed, 0 failed` | PASS |
+| `node --test tests/js/*.test.js` | All active JavaScript test files | `317 passed, 0 failed` (`11212.45ms`) | PASS |
+| `cargo build --release` | Release desktop executable | `1m 03s` (`target/release/typing-tutor.exe`, `5,207,040` bytes) | PASS |
+| `npx --yes ecc-agentshield scan --path .` | Security & configuration audit | `Grade A (100/100)`, `0` findings | PASS |
 
 ---
 
-## Next Session Startup Steps (**Wave 5**: `GAP-24` .. `GAP-25`)
-1. Confirm with user whether to merge `feature/5-exercise-curriculum-numpad` and begin **Wave 5** (`GAP-24`, `GAP-25`) on an isolated branch.
-2. **`GAP-24`**: Add SIL OFL 1.1 font licenses and explicit audio license statements, fix owner/repository metadata in `LICENSE`/`Cargo.toml`/`CONTRIBUTING.md`, rewrite `README.md` bilingually (AR+EN) reflecting the 22-lesson × 5-exercise + Numpad curriculum, A4 portrait orientation, SmartScreen guidance, and data paths, update `CHANGELOG.md`, and archive superseded design/plan logs.
-3. **`GAP-25`**: Implement `portable.txt` mode storing profiles, dictations, and WebView2 data under `<exe_dir>/data`, add WebView2 Runtime detection/bootstrapper and `LicenseFile`/`UninstallDisplayIcon` to `packaging/installer.iss`, and pin GitHub Actions workflows by SHA with version/tag parity validation.
+## Next Session / Release Steps
+1. Review and merge `feature/wave5-docs-portable-ci` into `main` cleanly (`git checkout main && git merge --no-ff feature/wave5-docs-portable-ci`).
+2. Push `main` and create release tag `v1.0.0` (`git tag -a v1.0.0 -m "Typing Tutor v1.0.0" && git push origin main --tags`) so GitHub Actions [`release.yml`](.github/workflows/release.yml) runs `iscc packaging/installer.iss`, builds `TypingTutor-v1.0.0-Portable.zip` + `SHA256SUMS.txt`, and publishes the GitHub Release.

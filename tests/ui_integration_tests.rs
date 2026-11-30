@@ -204,13 +204,17 @@ fn test_ui_certificate_core_and_truthful_certificates_integrity() {
     );
     let tp_content = std::fs::read_to_string(&third_party)
         .expect("Failed to read THIRD_PARTY_LICENSES.md");
-    for required in ["MIT", "SIL Open Font License 1.1", "CC0 1.0", "Saleh Osman"] {
+    for required in ["MIT", "SIL Open Font License 1.1", "CC0 1.0", "Saleh Osman", "winres"] {
         assert!(
             tp_content.contains(required),
             "THIRD_PARTY_LICENSES.md must mention '{}'",
             required
         );
     }
+    assert!(
+        !tp_content.contains("base64"),
+        "THIRD_PARTY_LICENSES.md must not list transitive base64 as a direct Cargo.toml dependency"
+    );
 
     let readme = std::fs::read_to_string(manifest_dir.join("README.md"))
         .expect("Failed to read README.md");
@@ -226,11 +230,20 @@ fn test_ui_certificate_core_and_truthful_certificates_integrity() {
         "%LOCALAPPDATA%\\TypingTutor\\WebView2",
         "portable.txt",
         "node --test tests/js/*.test.js",
+        "WebM",
+        "M4A",
     ] {
         assert!(
             readme.contains(required),
             "README.md must document '{}'",
             required
+        );
+    }
+    for stale in ["10 دقائق", "10 min", "النطق الآلي", "text-to-speech"] {
+        assert!(
+            !readme.contains(stale),
+            "README.md must not contain inaccurate claim '{}'",
+            stale
         );
     }
 
@@ -243,7 +256,7 @@ fn test_ui_certificate_core_and_truthful_certificates_integrity() {
             required
         );
     }
-    for stale in ["72 lessons", "A4 Landscape", "two-tier"] {
+    for stale in ["72 lessons", "A4 Landscape", "two-tier", "10m", "Web Speech"] {
         assert!(
             !changelog.contains(stale),
             "CHANGELOG.md must not contain stale claim '{}'",

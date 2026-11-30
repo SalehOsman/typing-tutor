@@ -15,21 +15,21 @@
 
 ## المزايا الرئيسية
 
-* **منهج متكامل من `22` درساً × `5` تدريبات لكل لغة (`110` تدريبات عربية + `110` تدريبات إنجليزية = `220` تدريباً):**
+* **منهج متكامل من `22` درساً × `5` تمارين لكل لغة (`110` للغة العربية و`110` للإنجليزية = `220` تمريناً):**
   * يغطي `7` وحدات متدرّجة من صف الارتكاز والصف العلوي والسفلي والرموز والأرقام العلوية، وصولاً إلى **وحدة لوحة الأرقام الجانبية لليد اليمنى (Numpad)** في الدروس `19–21` (مع دعم لوحة الأرقام المرئية وتنبيه `NumLock` والبديل الكامل لأجهزة اللابتوب).
-  * قائمة دروس بنمط الأكورديون (درس واحد مفتوح دائماً مع نسبة الإنجاز `X/5`) واجتياز كل تدريب بدقة `95%` فأعلى.
+  * قائمة دروس بنمط الأكورديون (درس واحد مفتوح دائماً مع نسبة الإنجاز `X/5`) واجتياز كل تمرين بدقة `95%` فأعلى.
 * **الاختبارات والمقالات والإملاء والألعاب:**
-  * اختباران شاملان للمنهج (عربي وإنجليزي) واختبارات سرعة زمنية (`1`، `3`، `5`، `10` دقائق).
+  * اختباران شاملان للمنهج (عربي وإنجليزي) واختبارات سرعة بمدد زمنية متعدّدة (`مفتوح`، `1`، `2`، `3`، `5` دقائق).
   * **`80` مقالاً مدمجاً** للتدرّب على النصوص الطويلة (عربية وإنجليزية) مع إمكانية إضافة مقالات مخصّصة.
-  * **الإملاء المسموع**: عينتان صوتيتان مدمجتان (`ar-sample-01.mp3` و`en-sample-01.mp3`) بالإضافة لدعم النطق الآلي وإضافة ملفات إملاء خاصة.
-  * **لعبة حرب الكلمات (Words War)**: ثلاث مستويات متدرجة أو كلمات متكيفة مع الدروس.
+  * **الإملاء المسموع**: عينتان صوتيتان مدمجتان (`ar-sample-01.mp3` و`en-sample-01.mp3`)، مع إمكانية رفع ملفات صوتية مخصّصة (`MP3` / `WAV` / `OGG` / `WebM` / `M4A`) أو التسجيل المباشر بالميكروفون.
+  * **لعبة حرب الكلمات (Words War)**: ثلاثة مستويات متدرجة أو كلمات متكيفة مع الدروس.
 * **تعدد المتدربين والشهادات والتحليلات:**
   * إدارة عدة حسابات متدربين، ولوحة تحليلات يومية، وتحديد الحروف الأضعف، وشهادات إنجاز قابلة للطباعة بمقاس **`A4 Portrait` (عمودية)**.
   * تبديل فوري بين العربية والإنجليزية، والوضع الفاتح والداكن، و`4` خطوط عربية من Google Fonts (`Cairo`، `Amiri`، `Almarai`، `Tajawal`).
 
 ## التثبيت والتشغيل على Windows
 
-1. نزّل المثبّت الرسمي (`TypingTutor-Setup-1.0.0.exe`) أو الحزمة المحمولة (`TypingTutor-v1.0.0-Portable.zip`) من صفحة [Releases](https://github.com/SalehOsman/typing-tutor/releases).
+1. نزّل المثبّت الرسمي (`TypingTutor-Setup.exe`) أو الحزمة المحمولة (`TypingTutor-v1.0.0-Portable.zip`) من صفحة [Releases](https://github.com/SalehOsman/typing-tutor/releases).
 2. **تنبيه Windows SmartScreen**: لأن الملف التنفيذي غير موقّع بشهادة مدفوعة بعد، قد يعرض Windows رسالة «Windows protected your PC» عند التشغيل الأول. انقر **معلومات إضافية (`More info`)** ثم **تشغيل على أي حال (`Run anyway`)**.
 3. **وضع المتصفح البديل**: في حال تعذّر تشغيل WebView2 على نظام قديم، يعمل التطبيق تلقائياً في متصفحك، أو يمكنك تشغيله مباشرةً بالأمر:
    ```cmd
@@ -46,7 +46,7 @@
 
 ## البناء من المصدر وتشغيل الاختبارات
 
-المتطلبات: **Rust (`stable`)** و**Node.js 18+**.
+المتطلبات: **Rust (`stable`)** و**Node.js `21+`** (أو `20+` عبر Git Bash على Windows).
 
 ```bash
 git clone https://github.com/SalehOsman/typing-tutor.git
@@ -83,16 +83,16 @@ node --test tests/js/*.test.js
   * Covers `7` structured units across Home Row, Top Row, Bottom Row, Shift/Punctuation, Top-Row Numbers, and a dedicated **Right-Hand Numeric Keypad (`Numpad`) unit** (`Lessons 19–21`) featuring a visual keypad guide, right-hand finger highlights, `NumLock` warning indicator, and laptop top-row fallback.
   * Single-open Accordion navigation (`X/5` lesson progress badges) with sequential exercise flow and `95%` accuracy pass criteria per exercise.
 * **Assessments, Articles, Dictation & Words War:**
-  * Bilingual **Comprehensive Curriculum Assessments** plus timed speed tests (`1`, `3`, `5`, `10` min).
+  * Bilingual **Comprehensive Curriculum Assessments** plus timed speed tests (`open`, `1`, `2`, `3`, `5` min).
   * **`80` built-in practice articles** (`40` Arabic + `40` English) plus custom article support.
-  * **Dictation Mode** with `2` bundled AI-generated audio samples (`ar-sample-01.mp3`, `en-sample-01.mp3`), text-to-speech fallback, and custom MP3/WAV/OGG tracks.
+  * **Dictation Mode** with `2` bundled AI-generated audio samples (`ar-sample-01.mp3`, `en-sample-01.mp3`), custom audio upload (`MP3` / `WAV` / `OGG` / `WebM` / `M4A`), and in-app microphone recording.
   * **Words War** game (`3` curated difficulty tiers + adaptive curriculum words).
 * **Profiles, Analytics & Printable Certificates:**
   * Multi-user trainee profiles, daily WPM/accuracy analytics charts, weak-key coaching, and **A4 Portrait** (`@page { size: A4 portrait; }`) printable achievement/lesson certificates.
 
 ## Installation & Windows SmartScreen Guidance
 
-1. Download either the Windows Installer (`TypingTutor-Setup-1.0.0.exe`) or the Portable archive (`TypingTutor-v1.0.0-Portable.zip`) from [GitHub Releases](https://github.com/SalehOsman/typing-tutor/releases).
+1. Download either the Windows Installer (`TypingTutor-Setup.exe`) or the Portable archive (`TypingTutor-v1.0.0-Portable.zip`) from [GitHub Releases](https://github.com/SalehOsman/typing-tutor/releases).
 2. **Windows SmartScreen:** Because the binary is currently unsigned by a commercial Authenticode certificate, Windows may display *"Windows protected your PC"* on first launch. Click **More info** and then **Run anyway** (or verify source and build locally via `cargo build --release`).
 3. **Browser Fallback Mode:** If WebView2 Runtime is missing or blocked, Typing Tutor opens securely in your browser (`http://127.0.0.1:<port>` with per-session token). Force browser mode anytime via:
    ```cmd
@@ -109,7 +109,7 @@ node --test tests/js/*.test.js
 
 ## Building & Running Tests
 
-Requirements: **Rust (`stable`)** and **Node.js 18+**.
+Requirements: **Rust (`stable`)** and **Node.js `21+`** (or **Node.js `20+`** via Git Bash on Windows).
 
 ```bash
 git clone https://github.com/SalehOsman/typing-tutor.git

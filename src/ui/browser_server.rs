@@ -377,9 +377,7 @@ pub fn handle_http_request_with_headers(
     }
 
     let is_debug = cfg!(debug_assertions);
-    let exe_dir = env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|p| p.to_path_buf()));
+    let exe_dir = crate::storage::current_exe_dir();
 
     match resolve_asset(path, is_debug, exe_dir.as_deref()) {
         Some(asset) => (

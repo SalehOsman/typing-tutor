@@ -49,8 +49,9 @@ upstream copyright notices are included in
 
 ## 3. Build & Runtime Dependencies
 
-- Rust dependencies declared in [`Cargo.toml`](Cargo.toml) (`tao`, `wry`,
-  `serde`, `serde_json`, `rust-embed`, `base64`, `getrandom`, `winres`) carry
-  their respective permissive open-source licenses (`MIT` / `Apache-2.0` / `Zlib`).
+- Direct Rust dependencies declared in [`Cargo.toml`](Cargo.toml) (`tao`, `wry`,
+  `serde`, `serde_json`, `rust-embed`, `getrandom`, `winres`) and their transitive
+  dependencies locked in `Cargo.lock` carry permissive open-source licenses (`MIT` /
+  `Apache-2.0` / `Zlib`).
 - JavaScript test suites under [`tests/js/`](tests/js/) use Node.js built-in
   `node:test` and `node:assert` with zero external runtime npm packages.

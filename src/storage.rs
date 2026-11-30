@@ -311,12 +311,11 @@ pub fn resolve_app_storage_paths(
                 );
             }
         } else {
-            let exe_buf = std::env::current_exe().ok();
-            let exe_dir = exe_buf.as_deref().and_then(|p| p.parent());
+            let exe_buf = current_exe_dir();
             let program_files = std::env::var_os("ProgramFiles").map(PathBuf::from);
 
             let candidates = get_legacy_webview2_candidates(
-                exe_dir,
+                exe_buf.as_deref(),
                 local_appdata,
                 program_files.as_deref(),
             );
@@ -390,6 +389,13 @@ pub fn current_timestamp_iso() -> String {
 pub const PORTABLE_MARKER_FILE: &str = "portable.txt";
 pub const PORTABLE_DATA_DIR_NAME: &str = "data";
 
+/// Returns the directory containing the running executable, if available.
+pub fn current_exe_dir() -> Option<PathBuf> {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf))
+}
+
 fn portable_root(exe_dir: Option<&Path>) -> Option<&Path> {
     exe_dir.filter(|dir| dir.join(PORTABLE_MARKER_FILE).is_file())
 }
@@ -403,7 +409,13 @@ pub fn is_portable_mode(exe_dir: Option<&Path>) -> bool {
 /// migrating or touching `%APPDATA%` / `%LOCALAPPDATA%`.
 pub fn resolve_portable_storage_paths(exe_dir: &Path) -> AppStoragePaths {
     let data_dir = exe_dir.join(PORTABLE_DATA_DIR_NAME);
-    let _ = fs::create_dir_all(&data_dir);
+    if let Err(e) = fs::create_dir_all(&data_dir) {
+        eprintln!(
+            "Warning: failed to create portable data directory ({}): {}",
+            data_dir.display(),
+            e
+        );
+    }
     AppStoragePaths {
         dictations_dir: data_dir.join("dictations"),
         profiles_path: data_dir.join(PROFILES_FILE_NAME),

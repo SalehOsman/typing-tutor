@@ -619,6 +619,7 @@
     "category": "architecture",
     "behavior": "Implement portable.txt mode storing profiles, dictations, and WebView2 data under <exe_dir>/data, add WebView2 Runtime detection/bootstrapper and LicenseFile/UninstallDisplayIcon to packaging/installer.iss, and pin GitHub Actions workflows by SHA with version/tag parity validation.",
     "verification": "cargo test --test storage_tests --test window_launch_tests && cargo build --release",
-    "status": "active"
+    "status": "passing",
+    "evidence": "cargo clippy --all-targets -- -D warnings (0 errors/warnings), cargo test --all-targets (198 passed across 29 suites, 0 failed — including 21 storage_tests and 3 window_launch_tests), node --test tests/js/*.test.js (317 passed, 0 failed), cargo build --release (1m 03s, target/release/typing-tutor.exe = 5,207,040 bytes), and npx --yes ecc-agentshield scan --path . (Grade A, 100/100) all passed after final edits. Implemented portable.txt isolation under <exe_dir>/data in src/storage.rs and wired src/ui/window.rs & src/ui/browser_server.rs via shared current_exe_dir/resolve_profiles_path/resolve_runtime_storage_paths helpers; added LicenseFile, UninstallDisplayIcon, HKLM+HKCU WebView2 Registry detection, CreateDownloadPage Evergreen Bootstrapper download/install, and offline/abort guards in packaging/installer.iss; SHA-pinned all actions in .github/workflows/{ci,release}.yml (including dtolnay master + toolchain: stable + clippy and softprops/action-gh-release v3.0.5), enforced shell: bash for node --test tests/js/*.test.js, validated Cargo/installer/tag version parity, and staged portable.txt inside release Portable ZIPs."
   }
 ]

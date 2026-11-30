@@ -14,13 +14,28 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Verify Release Version Parity
+        shell: powershell
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $tagVer = $tag -replace '^v', ''
+          $cargo = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          $iss = (Select-String -Path packaging/installer.iss -Pattern '^#define\s+MyAppVersion\s+"([^"]+)"').Matches[0].Groups[1].Value
+          if ($tagVer -ne $cargo -or $cargo -ne $iss) {
+            throw "Release version mismatch: tag=$tag ($tagVer), Cargo.toml=$cargo, MyAppVersion=$iss"
+          }
+          Write-Host "Release version parity verified: $tag ($cargo)"
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+          components: clippy
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '20'
 
@@ -30,13 +45,18 @@ jobs:
           choco install innosetup -y --no-progress
           "C:\Program Files (x86)\Inno Setup 6" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
+      - name: Clippy Lint
+        run: cargo clippy --all-targets -- -D warnings
+
       - name: Compile Release Binary
         run: cargo build --release
 
-      - name: Run Test Verification
-        run: |
-          cargo test --all-targets
-          node --test tests/js
+      - name: Run Rust Test Verification
+        run: cargo test --all-targets
+
+      - name: Run Node.js Test Verification
+        shell: bash
+        run: node --test tests/js/*.test.js
 
       - name: Compile Windows Installer
         run: iscc packaging/installer.iss
@@ -44,8 +64,13 @@ jobs:
       - name: Package Portable ZIP
         shell: powershell
         run: |
-          New-Item -ItemType Directory -Path dist -Force | Out-Null
-          Compress-Archive -Path target\release\typing-tutor.exe, README.md, LICENSE -DestinationPath dist\TypingTutor-v1.0.0-Portable.zip -Force
+          $staging = "dist\portable-staging"
+          New-Item -ItemType Directory -Path $staging -Force | Out-Null
+          Copy-Item target\release\typing-tutor.exe, README.md, LICENSE, THIRD_PARTY_LICENSES.md -Destination $staging
+          New-Item -ItemType File -Path (Join-Path $staging "portable.txt") -Force | Out-Null
+          $zipPath = "dist\TypingTutor-$($env:GITHUB_REF_NAME)-Portable.zip"
+          Compress-Archive -Path "$staging\*" -DestinationPath $zipPath -Force
+          Remove-Item -Path $staging -Recurse -Force
 
       - name: Generate SHA256 Checksums
         shell: powershell
@@ -53,7 +78,7 @@ jobs:
           Get-ChildItem -Path dist -File | Where-Object { $_.Name -ne 'SHA256SUMS.txt' } | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $($_.Name)" } | Out-File -FilePath dist\SHA256SUMS.txt -Encoding ascii
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: dist/*
           draft: false

@@ -1,7 +1,9 @@
 use crate::dictations::{DictationError, DictationStore};
 use crate::model::profile::{LoadStatus, ProfileStore};
 use serde::Deserialize;
-use crate::storage::{resolve_profiles_path, resolve_runtime_storage_paths};
+use crate::storage::{
+    current_exe_dir, resolve_profiles_path, resolve_runtime_storage_paths, AppStoragePaths,
+};
 use crate::ui::assets_embed::{ArticleAssets, CurriculumAssets, EmbeddedAssets};
 use crate::ui::browser_server::{
     generate_browser_token, run_browser_fallback, try_reactivate_browser_session, BrowserServerState,
@@ -855,37 +857,23 @@ pub fn handle_dictation_route(
     ))
 }
 
-fn current_exe_dir() -> Option<PathBuf> {
-    env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+fn roaming_appdata_dir() -> PathBuf {
+    env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
 }
 
 fn get_profiles_path_only() -> PathBuf {
-    let base = env::var("APPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("."));
+    let base = roaming_appdata_dir();
     let exe_dir = current_exe_dir();
     resolve_profiles_path(exe_dir.as_deref(), &base)
 }
 
-fn get_appdata_paths() -> (PathBuf, PathBuf, PathBuf, bool) {
-    let base = env::var("APPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("."));
+fn get_appdata_paths() -> AppStoragePaths {
+    let base = roaming_appdata_dir();
     let local_app_data = env::var_os("LOCALAPPDATA").map(PathBuf::from);
     let exe_dir = current_exe_dir();
-    let paths = resolve_runtime_storage_paths(
-        exe_dir.as_deref(),
-        &base,
-        local_app_data.as_deref(),
-    );
-    (
-        paths.dictations_dir,
-        paths.profiles_path,
-        paths.webview2_dir,
-        paths.allow_save,
-    )
+    resolve_runtime_storage_paths(exe_dir.as_deref(), &base, local_app_data.as_deref())
 }
 
 pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
@@ -910,7 +898,11 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
         None
     };
 
-    let (dictations_dir, profiles_path, webview2_dir, initial_allow_save) = get_appdata_paths();
+    let storage_paths = get_appdata_paths();
+    let dictations_dir = storage_paths.dictations_dir;
+    let profiles_path = storage_paths.profiles_path;
+    let webview2_dir = storage_paths.webview2_dir;
+    let initial_allow_save = storage_paths.allow_save;
 
     let dictation_store = match DictationStore::open(&dictations_dir) {
         Ok(s) => Arc::new(Mutex::new(Some(s))),

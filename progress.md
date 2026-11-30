@@ -1320,3 +1320,26 @@
 
 
 
+
+## 2026-11-30 - Curriculum Content Safety Audit & Wave 5 Completion (`b53a887`, `GAP-24` .. `GAP-25`)
+- **Branch**: `feature/wave5-docs-portable-ci` (branched from `feature/5-exercise-curriculum-numpad` `b53a887`, which sits cleanly atop `CUR-01`..`CUR-05`).
+- **Pre-Wave-5 Content Safety Pass (`b53a887`)**:
+  - Removed inappropriate/violent/sensitive syllables and terms across Arabic/English lessons (`assets/curriculum/arabic/beginner-{02,08,10,12,14,15}.json`, `english/beginner-14.json`), Words War fallback (`assets/ui/typing-core.js`), and sports articles (`assets/articles/all_articles.json`), adding permanent banned-term assertions across lessons, all 80 articles, and Words War word pools in `tests/js/curriculum_checker.test.js`.
+- **Completed Wave 5 Features (`One Active Feature at a Time`)**:
+  - **`GAP-24` (`6dd9f07`, `f55f51c` + audit fixes) — Documentation, Asset Licensing & Historical Archival**:
+    - Added [`assets/ui/fonts/OFL.txt`](assets/ui/fonts/OFL.txt) with full SIL Open Font License 1.1 text and upstream copyright attributions for all four bundled Google Fonts (`Almarai`, `Amiri`, `Cairo`, `Tajawal`).
+    - Explicitly documented [`assets/ui/sounds/README.md`](assets/ui/sounds/README.md) and [`assets/ui/dictation-samples/README.md`](assets/ui/dictation-samples/README.md) as AI-generated owner assets dedicated under CC0 1.0 Universal, plus consolidated root [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
+    - Updated [`LICENSE`](LICENSE), [`Cargo.toml`](Cargo.toml), and [`CONTRIBUTING.md`](CONTRIBUTING.md) for copyright holder/publisher **Saleh Osman** and official GitHub URL `https://github.com/SalehOsman/typing-tutor`.
+    - Rewrote [`README.md`](README.md) bilingually (`AR + EN`) and updated [`CHANGELOG.md`](CHANGELOG.md) matching exact implemented capabilities (`22` lessons × `5` exercises/language incl. Right-Hand Numpad `19–21`, `2` comprehensive tests + timed tests `open, 1, 2, 3, 5` min, `80` articles, `2` dictation samples + custom `MP3/WAV/OGG/WebM/M4A` & mic recording, Words War `3` tiers, `A4 Portrait` certificates, Windows SmartScreen guide, data paths, and Node `21+` / Git Bash testing instructions).
+    - Archived superseded V1 specs and historical plans (`2026-11-06..09`) under [`docs/archive/`](docs/archive/) via `git mv`.
+  - **`GAP-25` (`77833ee` + final packaging/CI/audit fixes) — Portable Mode, Windows Installer & SHA-Pinned CI/Release**:
+    - Implemented `portable.txt` file detection (`current_exe_dir`, `is_portable_mode`, `resolve_portable_storage_paths`, `resolve_runtime_storage_paths`, `resolve_profiles_path`) in `src/storage.rs` and wired `src/ui/window.rs` & `src/ui/browser_server.rs` so `profiles.json`, `dictations/`, `WebView2/`, `typing-tutor.log`, and `.browser_session.json` stay isolated under `<exe_dir>/data` without touching `%APPDATA%` or `%LOCALAPPDATA%`.
+    - Upgraded `packaging/installer.iss` with `LicenseFile=LICENSE`, `UninstallDisplayIcon={app}\app.ico`, `THIRD_PARTY_LICENSES.md` payload, Windows WebView2 Registry detection (`HKLM` WOW6432Node + standard + `HKCU`), stock Inno Setup 6 `CreateDownloadPage` Evergreen Bootstrapper download/install (`ShowBaseNameInsteadOfUrl`, non-fatal offline fallback & `AbortedByUser` guard), and `[Run]` ordering prior to app launch.
+    - Pinned all external GitHub Actions in `.github/workflows/ci.yml` and `.github/workflows/release.yml` by full 40-char commit SHAs (`actions/checkout` v4.4.0, `dtolnay/rust-toolchain` master + `toolchain: stable` + `clippy`, `actions/setup-node` v4.4.0, `softprops/action-gh-release` v3.0.5), enforced least-privilege `permissions`, ran `node --test tests/js/*.test.js` under `shell: bash`, added `Cargo.toml`/`installer.iss`/tag version parity checks, and packaged `portable.txt` dynamically in portable release ZIPs.
+    - Resolved Clippy `large_enum_variant` in `src/ui/ipc.rs` (`PersistenceCommand::Save(Box<ProfileStore>)`).
+- **Verification Evidence (After Final Edit)**:
+  - `cargo clippy --all-targets -- -D warnings`: `0 errors, 0 warnings` (`3.27s`).
+  - `cargo test --all-targets`: `198 passed, 0 failed` across `29` Rust test suites (incl. `storage_tests` 21/21, `window_launch_tests` 3/3, `rebranding_tests` 3/3, `ui_integration_tests` 3/3, `embedded_assets_tests` 6/6, `font_assets_tests` 2/2).
+  - `node --test tests/js/*.test.js`: `317 passed, 0 failed` (`11212.45ms`).
+  - `cargo build --release`: `Finished release profile [optimized]` cleanly in `1m 03s` (`target/release/typing-tutor.exe`, `5,207,040` bytes).
+  - `npx --yes ecc-agentshield scan --path .`: `Grade A (100/100)`, `0` findings.

@@ -542,7 +542,7 @@ pub fn append_log_entry(data_dir: &Path, message: &str) {
 }
 
 enum PersistenceCommand {
-    Save(ProfileStore),
+    Save(Box<ProfileStore>),
     Flush(Sender<()>),
     Shutdown,
 }
@@ -653,7 +653,7 @@ impl ProfilePersistenceWorker {
 
     pub fn enqueue_save(&self, store: ProfileStore) {
         if let Some(ref tx) = self.tx {
-            let _ = tx.send(PersistenceCommand::Save(store));
+            let _ = tx.send(PersistenceCommand::Save(Box::new(store)));
         }
     }
 
