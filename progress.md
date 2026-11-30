@@ -1277,5 +1277,18 @@
   - `cargo build --release --target-dir target/rel`: `Finished release profile [optimized]` cleanly in `1m 42s` (`target/rel/release/typing-tutor.exe`, `5,159,424` bytes; default `target/release/typing-tutor.exe` was locked by running user instance PID `24308`).
   - `npx --yes ecc-agentshield scan --path .`: `Grade A (100/100)`, `0` findings.
 
+## 2026-11-30 - Post-Wave-4 Curriculum Refinement: Differentiate English Lessons 0 & 1 (`feb7bf1`)
+- **Scope (User-Selected Option 2)**: Preserve `f j` across English Lessons 0 and 1 while differentiating structure, drills, pacing, and metadata radically.
+  - **`assets/curriculum/english/beginner-00.json`**: Simplified to a concise single-stage `introduce` tactile anchor orientation drill (`88` chars: stationary `f f f j j j` + short anchor bigrams/trigrams), matching Arabic Lesson 00 orientation length (`89` chars).
+  - **`assets/curriculum/english/beginner-01.json`**: Rebuilt as a `416`-char 2-stage alternation & Space cadence workout (`119`-char `introduce` rhythmic alternating patterns + `296`-char `reinforce` endurance cadence drills) with zero 3-word consecutive run overlap with Lesson 00.
+  - **`assets/ui/i18n/ar.json` & `assets/ui/i18n/en.json`**: Updated `lesson.en-beginner-00.*` (Orientation — Posture & Tactile Bumps) and `lesson.en-beginner-01.*` (Index Alternation & Space Rhythm).
+  - **`tests/js/foundation_review_pedagogy.test.js` & `tests/js/curriculum_wide_concise_intensive.test.js`**: Added structural, 3-word non-overlap, and i18n title/summary regression test for Option 2 (`tests 5/5`) and aligned concise English L0 length bounds `[80, 150]`.
+- **Verification Evidence (`feb7bf1`)**:
+  - `node --test tests/js/*.test.js`: `326 passed, 0 failed` (`5102.7425ms`).
+  - `cargo clippy --all-targets -- -D warnings`: `0 errors`, `0 warnings`.
+  - `cargo test --all-targets`: `191 passed, 0 failed` across 28 integration suites.
+  - `cargo build --release --target-dir target/rel`: `Finished release profile [optimized]` cleanly in `57.14s`.
+
+
 
 

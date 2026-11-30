@@ -21,18 +21,20 @@
    - Removed phantom legacy element shims (`btn-repeat`, `input-article-title`, `custom-dictation-text`) from [tests/js/helpers/dom_vm_harness.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/helpers/dom_vm_harness.js) and updated [tests/js/scripts_load_together.test.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/scripts_load_together.test.js) to target real DOM IDs in [assets/ui/index.html](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/index.html).
    - Removed duplicate `tests/js_tests.rs` wrapper.
    - Pruned all 48 legacy `curriculum.(arabic|english).(lesson|stage|test).*` keys from [assets/ui/i18n/ar.json](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/i18n/ar.json) and [assets/ui/i18n/en.json](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/i18n/en.json) (96 entries) and tightened [tests/js/i18n_keys.test.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/i18n_keys.test.js) to assert active curriculum keys cleanly.
+3. **Post-Wave-4 Refinement (`feb7bf1`) — English Lessons 0 & 1 Radical Differentiation (Option 2)**:
+   - Realigned [assets/curriculum/english/beginner-00.json](file:///f:/TypingTutorWorkspace/typing-tutor/assets/curriculum/english/beginner-00.json) into a concise 88-character single-stage `introduce` tactile orientation drill, and rebuilt [assets/curriculum/english/beginner-01.json](file:///f:/TypingTutorWorkspace/typing-tutor/assets/curriculum/english/beginner-01.json) into a 416-character two-stage alternation & Space cadence drill (`119` + `296` chars) with zero 3-word run overlap, updated bilingual metadata in `ar.json`/`en.json`, and updated [tests/js/foundation_review_pedagogy.test.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/foundation_review_pedagogy.test.js) and [tests/js/curriculum_wide_concise_intensive.test.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/curriculum_wide_concise_intensive.test.js).
 
 ---
 
-## Verification Table (Run After Final Code Edit `ef9caeb`)
+## Verification Table (Run After Final Code Edit `feb7bf1`)
 
 | Check / Command | Scope | Result | Status |
 |---|---|---|---|
 | `cargo clippy --all-targets -- -D warnings` | Rust crate & all test targets | `0 errors`, `0 warnings` | PASS |
 | `cargo test --all-targets` | 28 integration suites + 2 unit harnesses | `191 passed, 0 failed` | PASS |
-| `node --test tests/js/*.test.js` | All 39 JS test files | `325 passed, 0 failed` (`4984.3665ms`) | PASS |
-| `cargo build --release --target-dir target/rel` | Release desktop executable | Built cleanly in `1m 42s` (`5,159,424` bytes) | PASS |
-| `npx --yes ecc-agentshield scan --path .` | Security & config audit | `Grade A (100/100)`, `0` findings | PASS |
+| `node --test tests/js/*.test.js` | All 39 JS test files | `326 passed, 0 failed` (`5102.7425ms`) | PASS |
+| `cargo build --release --target-dir target/rel` | Release desktop executable | Built cleanly in `57.14s` (`target/rel/release/typing-tutor.exe`) | PASS |
+| `npx --yes ecc-agentshield scan --path .` | Security & config audit (`43516d9`) | `Grade A (100/100)`, `0` findings | PASS |
 
 ---
 
