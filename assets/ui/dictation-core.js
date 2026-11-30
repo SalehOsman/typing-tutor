@@ -240,8 +240,12 @@ function renderCustomArticleRowHtml(a, customT) {
 
 function renderTraineeCardHtml(p, isActive, totalTrainees, customT, customFormatLevel) {
   const t = getTranslator(customT);
-  const totalSessions = (p.history || []).length;
-  const bestWpmNum = Math.round(p.best_net_wpm || 0);
+  const history = Array.isArray(p.history) ? p.history : [];
+  const totalSessions = history.length;
+  const aggBest = (typeof globalThis !== 'undefined' && globalThis.TypingCore && typeof globalThis.TypingCore.computeProfileAggregateStats === 'function')
+    ? globalThis.TypingCore.computeProfileAggregateStats(p).bestNetWpm
+    : history.reduce((max, h) => (h && typeof h.net_wpm === 'number' && Number.isFinite(h.net_wpm) && h.net_wpm > max ? h.net_wpm : max), (p.best_net_wpm || 0));
+  const bestWpmNum = Math.round(aggBest || 0);
   const wpmUnit = t('stats.wpm_unit') || 'ك/د';
   const bestWpmStr = totalSessions > 0 ? `${bestWpmNum} ${wpmUnit}` : (t('users.stats_none') || '—');
   const switchLabel = t('trainees.switch_btn') || 'اختيار المتدرب';

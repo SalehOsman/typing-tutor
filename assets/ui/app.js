@@ -613,10 +613,22 @@ function escapeUiHtml(str) {
 let browserHeartbeatTimer = null;
 let browserPagehideBound = false;
 
+function hydrateProfileStoreStats(store) {
+  if (!store || !Array.isArray(store.profiles)) return;
+  if (!window.TypingCore || typeof window.TypingCore.computeProfileAggregateStats !== 'function') return;
+  store.profiles.forEach(p => {
+    const agg = window.TypingCore.computeProfileAggregateStats(p);
+    p.best_net_wpm = agg.bestNetWpm;
+    p.total_practice_time_secs = agg.totalPracticeTimeSecs;
+    p.avg_accuracy = agg.avgAccuracy;
+  });
+}
+
 function initProfileStore() {
   initBrowserLaunchToken();
   if (window.__INITIAL_PROFILE_STORE__) {
     profileStore = window.__INITIAL_PROFILE_STORE__;
+    hydrateProfileStoreStats(profileStore);
   } else if (typeof fetch !== 'undefined') {
     // Universal Browser Mode (Chrome, Firefox, Brave, Opera, etc.): fetch profile from local server
     fetch('/api/profile', { headers: getBrowserApiHeaders() })
@@ -624,6 +636,7 @@ function initProfileStore() {
       .then(data => {
         if (data && Array.isArray(data.profiles)) {
           profileStore = data;
+          hydrateProfileStoreStats(profileStore);
           const active = getActiveProfile();
           if (active) applyActiveUserPreferences(active);
           let initialId = 0;
@@ -771,8 +784,11 @@ function populateUsersDropdown() {
   if (headerStats) {
     const targetWpm = activeProfile.target_wpm || 30;
     const sessions = (Array.isArray(activeProfile.history) ? activeProfile.history.length : 0);
-    const bestDisplay = (sessions > 0 && activeProfile.best_net_wpm > 0)
-      ? `${Math.round(activeProfile.best_net_wpm)} ${t('stats.wpm_unit')}`
+    const activeAgg = (window.TypingCore && typeof window.TypingCore.computeProfileAggregateStats === 'function')
+      ? window.TypingCore.computeProfileAggregateStats(activeProfile)
+      : { bestNetWpm: activeProfile.best_net_wpm || 0 };
+    const bestDisplay = (sessions > 0 && activeAgg.bestNetWpm > 0)
+      ? `${Math.round(activeAgg.bestNetWpm)} ${t('stats.wpm_unit')}`
       : (t('users.stats_none') || '—');
     headerStats.textContent = (typeof t === 'function')
       ? t('users.stats_line', { target: targetWpm, best: bestDisplay })
@@ -797,8 +813,11 @@ function populateUsersDropdown() {
       : (displayName ? displayName.charAt(0) : '?');
 
     const sessions = (Array.isArray(p.history) ? p.history.length : 0);
-    const speedDisplay = (sessions > 0 && p.best_net_wpm > 0)
-      ? `${Math.round(p.best_net_wpm)} ${t('stats.wpm_unit')}`
+    const rowAgg = (window.TypingCore && typeof window.TypingCore.computeProfileAggregateStats === 'function')
+      ? window.TypingCore.computeProfileAggregateStats(p)
+      : { bestNetWpm: p.best_net_wpm || 0 };
+    const speedDisplay = (sessions > 0 && rowAgg.bestNetWpm > 0)
+      ? `${Math.round(rowAgg.bestNetWpm)} ${t('stats.wpm_unit')}`
       : (t('users.stats_none') || '—');
 
     const escInitials = escapeUiHtml(rowInitials);
@@ -1523,18 +1542,14 @@ function openAnalyticsModal() {
   });
   document.getElementById('analytics-target-badge').textContent = targetLabel;
 
-  // Aggregate stats
-  const bestWpm = formatWpmDisplay(profile.best_net_wpm);
-  const totalMins = Math.round((profile.total_practice_time_secs || 0) / 60);
-
-  let avgWpm = 0;
-  let avgAcc = 100;
-  if (profile.history && profile.history.length > 0) {
-    const sumWpm = profile.history.reduce((acc, h) => acc + (h.net_wpm || 0), 0);
-    const sumAcc = profile.history.reduce((acc, h) => acc + (h.accuracy || 100), 0);
-    avgWpm = formatWpmDisplay(sumWpm / profile.history.length);
-    avgAcc = formatAccuracyDisplay(sumAcc / profile.history.length);
-  }
+  // Aggregate stats (derived from history + live session deltas)
+  const agg = (window.TypingCore && typeof window.TypingCore.computeProfileAggregateStats === 'function')
+    ? window.TypingCore.computeProfileAggregateStats(profile)
+    : { bestNetWpm: profile.best_net_wpm || 0, totalPracticeTimeSecs: profile.total_practice_time_secs || 0, avgNetWpm: 0, avgAccuracy: 100 };
+  const bestWpm = formatWpmDisplay(agg.bestNetWpm);
+  const totalMins = Math.round(agg.totalPracticeTimeSecs / 60);
+  const avgWpm = formatWpmDisplay(agg.avgNetWpm);
+  const avgAcc = formatAccuracyDisplay(agg.avgAccuracy);
 
   document.getElementById('stat-best-wpm').textContent = `${bestWpm} ${t('stats.wpm_unit')}`;
   document.getElementById('stat-avg-wpm').textContent = `${avgWpm} ${t('stats.wpm_unit')}`;

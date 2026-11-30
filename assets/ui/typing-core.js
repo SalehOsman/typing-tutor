@@ -1089,6 +1089,62 @@ function evaluateGameWordMatch(typed, activeWords, isEn = false) {
   return -1;
 }
 
+/**
+ * Computes aggregate trainee stats directly from session history so stats
+ * persist accurately across restarts even when summary fields are omitted.
+ * @param {object} profile
+ * @returns {{ bestNetWpm: number, totalPracticeTimeSecs: number, avgNetWpm: number, avgAccuracy: number }}
+ */
+function computeProfileAggregateStats(profile) {
+  if (!profile || typeof profile !== 'object') {
+    return { bestNetWpm: 0, totalPracticeTimeSecs: 0, avgNetWpm: 0, avgAccuracy: 100 };
+  }
+  const history = Array.isArray(profile.history) ? profile.history : [];
+  let maxWpm = (typeof profile.best_net_wpm === 'number' && Number.isFinite(profile.best_net_wpm) && profile.best_net_wpm > 0)
+    ? profile.best_net_wpm
+    : 0;
+  let sumDuration = 0;
+  let sumWpm = 0;
+  let wpmCount = 0;
+  let sumAcc = 0;
+  let accCount = 0;
+
+  for (const h of history) {
+    if (!h || typeof h !== 'object') continue;
+    if (typeof h.net_wpm === 'number' && Number.isFinite(h.net_wpm) && h.net_wpm >= 0) {
+      if (h.net_wpm > maxWpm) maxWpm = h.net_wpm;
+      sumWpm += h.net_wpm;
+      wpmCount += 1;
+    }
+    if (typeof h.accuracy === 'number' && Number.isFinite(h.accuracy) && h.accuracy >= 0) {
+      sumAcc += h.accuracy;
+      accCount += 1;
+    }
+    const dur = (typeof h.duration_secs === 'number' && Number.isFinite(h.duration_secs) && h.duration_secs > 0)
+      ? h.duration_secs
+      : ((typeof h.duration_seconds === 'number' && Number.isFinite(h.duration_seconds) && h.duration_seconds > 0)
+          ? h.duration_seconds
+          : 0);
+    sumDuration += dur;
+  }
+
+  const storedTime = (typeof profile.total_practice_time_secs === 'number' && Number.isFinite(profile.total_practice_time_secs) && profile.total_practice_time_secs > 0)
+    ? profile.total_practice_time_secs
+    : 0;
+  const totalPracticeTimeSecs = Math.max(storedTime, sumDuration);
+  const avgNetWpm = wpmCount > 0 ? (sumWpm / wpmCount) : 0;
+  const avgAccuracy = accCount > 0
+    ? (sumAcc / accCount)
+    : (typeof profile.avg_accuracy === 'number' && Number.isFinite(profile.avg_accuracy) ? profile.avg_accuracy : 100);
+
+  return {
+    bestNetWpm: maxWpm,
+    totalPracticeTimeSecs,
+    avgNetWpm,
+    avgAccuracy
+  };
+}
+
 const TypingCoreApi = {
   LAM_ALEF_KEYS,
   KEY_LABELS_ENGLISH,
@@ -1108,6 +1164,7 @@ const TypingCoreApi = {
   filterWeakKeysByLanguage,
   buildWeakKeysDrill,
   calculateTypingMetrics,
+  computeProfileAggregateStats,
   computeSecondLineScroll,
   formatWpm,
   formatAccuracy,

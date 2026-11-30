@@ -475,7 +475,8 @@
     "category": "quality",
     "behavior": "Derive best_net_wpm and total_practice_time_secs dynamically from profile.history via TypingCore.computeProfileAggregateStats across header pill, trainee cards, selector cards, and analytics modal so trainee stats never reset to 0 or dash on app restart.",
     "verification": "node --test tests/js/profile_stats_persistence.test.js",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "node --test tests/js/profile_stats_persistence.test.js tests/js/i18n_independence.test.js: 21 passed, 0 failed (738ms). Verified cold-start Rust ProfileStore hydration across header pill, trainee card, and analytics dashboard."
   },
   {
     "id": "GAP-13",
