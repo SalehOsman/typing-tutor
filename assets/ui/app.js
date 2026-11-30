@@ -1261,7 +1261,7 @@ function updateResumeCard(username) {
     ? CertificateCore.buildLessonProgressMap(history, currentLanguage, catalog)
     : {};
 
-  // Derive previous passed lesson from history (scan in reverse for latest passed Lesson in currentLanguage)
+  // Derive last completed lesson ONLY from progressMap (5/5 passed + legacy 0..18), scanned from latest history
   let previousLessonId = null;
   let previousLessonBest = null;
 
@@ -1269,22 +1269,20 @@ function updateResumeCard(username) {
     const rec = history[i];
     if (rec && rec.exercise_type && rec.exercise_type.type === 'Lesson') {
       const num = rec.exercise_type.number;
-      if (typeof num === 'number' && num >= 0) {
+      const pEntry = (typeof num === 'number') ? progressMap[num] : null;
+      if (pEntry && pEntry.status === 'passed') {
         const recLang = (typeof rec.language === 'string' && rec.language.trim().length > 0)
           ? rec.language.trim().toLowerCase()
           : (typeof rec.lesson_title === 'string' && /[\u0600-\u06FF]/.test(rec.lesson_title)
               ? 'arabic'
               : (typeof rec.lesson_title === 'string' && /[A-Za-z]/.test(rec.lesson_title) ? 'english' : null));
         if (recLang === currentLanguage) {
-          const goal = { accuracy: 95, wpm: null };
-          if (typeof CertificateCore !== 'undefined' && CertificateCore.isPassingSession(rec, 30, goal)) {
-            previousLessonId = num;
-            previousLessonBest = {
-              net_wpm: typeof rec.net_wpm === 'number' ? rec.net_wpm : 0,
-              accuracy: typeof rec.accuracy === 'number' ? rec.accuracy : 0
-            };
-            break;
-          }
+          previousLessonId = num;
+          previousLessonBest = pEntry.best || {
+            net_wpm: typeof rec.net_wpm === 'number' ? rec.net_wpm : 0,
+            accuracy: typeof rec.accuracy === 'number' ? rec.accuracy : 0
+          };
+          break;
         }
       }
     }
@@ -1355,9 +1353,10 @@ function updateResumeCard(username) {
       nextInfoEl.innerHTML = `<span class="resume-next-title">${baseLabel}</span>`;
     }
     if (btnNext) {
+      const resumeEx = (progressMap[nextLessonId] && progressMap[nextLessonId].nextExercise) || 1;
       btnNext.textContent = t('resume.btn_next');
       btnNext.onclick = () => {
-        loadLesson(nextLessonId);
+        loadLesson(nextLessonId, resumeEx);
         hideResumeCard();
       };
     }
@@ -2581,12 +2580,14 @@ function getCurriculumStages(lang) {
       const lessonData = (curriculumCache[langKey] && curriculumCache[langKey].lessons && curriculumCache[langKey].lessons[order]) || null;
       return {
         id: order,
+        unit: unit.id,
         lessonKey: lessonId,
         title: lessonTitle,
         goal: (lessonData && lessonData.goal) ? lessonData.goal : { accuracy: 95, wpm: null }
       };
     });
     return {
+      id: unit.id,
       title: unitTitle,
       lessons
     };

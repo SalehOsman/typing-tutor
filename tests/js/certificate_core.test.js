@@ -818,3 +818,62 @@ test('test_arabic_stage_7_ordinal_and_authored_tests_count_and_no_4_stages_claim
   assert.ok(!en['cert.subtitle_course'].includes('4'), 'en cert.subtitle_course must not claim 4 stages');
   assert.ok(!en['cert.praise_course'].toLowerCase().includes('four'), 'en cert.praise_course must not claim four stages');
 });
+
+test('test_five_exercise_certificate_gating_and_legacy_19_exclusion', () => {
+  const { resolveSummaryCertificateRequests } = require('../../assets/ui/certificate-core.js');
+  const catalog = {
+    lang: 'arabic',
+    stages: [
+      {
+        id: 'home-row',
+        title: 'صف الارتكاز',
+        lessons: [
+          { id: 1, unit: 'home-row', title: 'الدرس 1', goal: { accuracy: 95, wpm: null } }
+        ]
+      },
+      {
+        id: 'numpad',
+        title: 'لوحة الأرقام',
+        lessons: [
+          { id: 19, unit: 'numpad', title: 'الدرس 19: Numpad', goal: { accuracy: 95, wpm: null } }
+        ]
+      }
+    ],
+    tests: []
+  };
+
+  // Passing only exercises 1..4 on Lesson 1 + legacy Lesson 19 Review must earn ZERO certificates
+  const partialHistory = [
+    ...[1, 2, 3, 4].map(ex => ({
+      exercise_type: { type: 'Lesson', number: 1, exercise: ex },
+      language: 'arabic',
+      net_wpm: 45,
+      accuracy: 98,
+      date_iso: `2026-11-30T10:0${ex}:00Z`
+    })),
+    {
+      exercise_type: { type: 'Lesson', number: 19 },
+      language: 'arabic',
+      net_wpm: 50,
+      accuracy: 99,
+      date_iso: '2026-11-12T10:00:00Z'
+    }
+  ];
+  const achPartial = computeAchievements(partialHistory, 30, catalog, 'arabic');
+  assert.equal(achPartial.lessons.length, 0, 'Incomplete 4/5 lesson and legacy Lesson 19 must earn no certificates');
+  assert.equal(resolveSummaryCertificateRequests(achPartial, { exerciseType: 'lesson', id: 1, passed: true }), null);
+
+  // Passing exercise 5 unlocks Lesson 1 + Stage 1 certificates
+  partialHistory.push({
+    exercise_type: { type: 'Lesson', number: 1, exercise: 5 },
+    language: 'arabic',
+    net_wpm: 35,
+    accuracy: 97,
+    date_iso: '2026-11-30T10:15:00Z'
+  });
+  const achPassed1 = computeAchievements(partialHistory, 30, catalog, 'arabic');
+  assert.deepStrictEqual(achPassed1.lessons.map(l => l.id), [1]);
+  assert.equal(achPassed1.courseCompleted, false, 'Numpad stage is not passed via legacy Lesson 19');
+  const req1 = resolveSummaryCertificateRequests(achPassed1, { exerciseType: 'lesson', id: 1, passed: true });
+  assert.ok(req1 && req1.options.some(o => o.kind === 'lesson' && o.id === 1));
+});

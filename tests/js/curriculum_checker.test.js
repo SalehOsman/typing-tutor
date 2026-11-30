@@ -578,3 +578,38 @@ test('test_rule_13_forbids_5_consecutive_shared_words_between_stages_within_less
   const passRes = checker.checkRule13(valid);
   assert.equal(passRes.ok, true, `4 shared words should pass Rule 13: ${passRes.message}`);
 });
+
+test('test_validateCurriculumV2_enforces_5_stages_numpad_isolation_and_zone_scoped_keys', () => {
+  assert.equal(typeof checker.validateCurriculumV2, 'function', 'validateCurriculumV2 must be exported');
+
+  const validNumpadLesson19 = {
+    id: 'ar-numpad-19',
+    language: 'arabic',
+    order: 19,
+    unit: 'numpad',
+    new_keys: ['4', '5', '6'],
+    stages: [
+      { type: 'introduce', text: '4 4 4 5 5 5 6 6 6 45 54 56 65 46 64 456 654 45 56 46 54 65 456 546 645 456' },
+      { type: 'reinforce', text: '45 54 56 65 46 64 445 556 664 456 564 645 654 546 465 44 55 66 456 546 654 465 456 546' },
+      { type: 'words', text: '454 565 646 456 654 545 656 464 4456 5564 6645 4565 5646 6454 4564 5645 6546 4566' },
+      { type: 'sentences', text: '45 56 64 456\n54 65 46 654\n456 564 645\n445 556 664 456\n546 645 465 654\n456 654 45 56' },
+      { type: 'review', text: '45 65 54 46 456 654 564 645 44 55 66 455 566 644 4565 5646 6454 4566 5464 6545 456' }
+    ]
+  };
+  const brokenNumpadEqual = {
+    ...validNumpadLesson19,
+    stages: [
+      validNumpadLesson19.stages[0],
+      validNumpadLesson19.stages[1],
+      validNumpadLesson19.stages[2],
+      validNumpadLesson19.stages[3],
+      { type: 'review', text: '45 = 56 64 456 654 564 645 44 55 66 455 566 644 4565 5646 6454 4566 5464 6545 456' }
+    ]
+  };
+
+  const passNumpad = checker.checkNumpadLessonV2(validNumpadLesson19, ['4', '5', '6']);
+  assert.equal(passNumpad.ok, true, `Valid numpad lesson should pass: ${passNumpad.message}`);
+
+  const failEqual = checker.checkNumpadLessonV2(brokenNumpadEqual, ['4', '5', '6']);
+  assert.equal(failEqual.ok, false, 'Numpad drill containing "=" must fail strict V2 Numpad charset check');
+});

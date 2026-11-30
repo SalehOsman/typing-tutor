@@ -39,16 +39,30 @@
     'review'
   ];
 
-  /**
-   * Expands ligatures (لا, لأ, لإ, لآ) to their constituent letters.
-   */
-  function expandLigatures(text) {
-    if (!text) return '';
-    return text
-      .replace(/لآ/g, 'لآ')
-      .replace(/لإ/g, 'لإ')
-      .replace(/لأ/g, 'لأ')
-      .replace(/لا/g, 'لا');
+  const EXPECTED_UNITS_V2 = [
+    'intro',
+    'home-row',
+    'top-row',
+    'bottom-row',
+    'shift-symbols',
+    'numbers',
+    'numpad'
+  ];
+
+  const STAGE_BOUNDS_V2 = {
+    introduce: { min: 70, max: 105 },
+    reinforce: { min: 80, max: 140 },
+    words: { min: 80, max: 140 },
+    sentences: { min: 80, max: 140 },
+    review: { min: 80, max: 140 }
+  };
+
+  function addAllowedKey(set, k) {
+    set.add(k);
+    if (k === 'لا') { set.add('ل'); set.add('ا'); }
+    if (k === 'لأ') { set.add('ل'); set.add('أ'); }
+    if (k === 'لإ') { set.add('ل'); set.add('إ'); }
+    if (k === 'لآ') { set.add('ل'); set.add('آ'); }
   }
 
   /**
@@ -489,58 +503,12 @@
    * Rule 10: No two stages of one lesson have identical text, and no stage
    * is a prefix or subset copy of another stage in that lesson.
    */
-  function checkRule10(lessons) {
-    for (const lesson of lessons) {
-      const stages = (lesson.stages || []).filter(s => s && s.type !== 'review' && typeof s.text === 'string');
-      for (let i = 0; i < stages.length; i++) {
-        const textA = stages[i].text.trim();
-        if (!textA) continue;
-        for (let j = i + 1; j < stages.length; j++) {
-          const textB = stages[j].text.trim();
-          if (!textB) continue;
-          if (textA === textB) {
-            return {
-              ok: false,
-              rule: 10,
-              code: 'ERR_DUPLICATE_STAGE',
-              lessonId: lesson.id,
-              stageA: stages[i].type,
-              stageB: stages[j].type,
-              message: `Stages "${stages[i].type}" and "${stages[j].type}" in ${lesson.id} have identical text`
-            };
-          }
-          if (textA.includes(textB)) {
-            return {
-              ok: false,
-              rule: 10,
-              code: 'ERR_SUBSET_STAGE',
-              lessonId: lesson.id,
-              stageA: stages[i].type,
-              stageB: stages[j].type,
-              message: `Stage "${stages[j].type}" in ${lesson.id} is a subset/prefix copy of stage "${stages[i].type}"`
-            };
-          }
-          if (textB.includes(textA)) {
-            return {
-              ok: false,
-              rule: 10,
-              code: 'ERR_SUBSET_STAGE',
-              lessonId: lesson.id,
-              stageA: stages[j].type,
-              stageB: stages[i].type,
-              message: `Stage "${stages[i].type}" in ${lesson.id} is a subset/prefix copy of stage "${stages[j].type}"`
-            };
-          }
-        }
-      }
-    }
-    return { ok: true };
-  }
-
-  function collectRule10Violations(lessons) {
+  function collectRule10Violations(lessons, includeReview = false) {
     const violations = [];
     for (const lesson of lessons) {
-      const stages = (lesson.stages || []).filter(s => s && s.type !== 'review' && typeof s.text === 'string');
+      const stages = (lesson.stages || []).filter(
+        s => s && (includeReview || s.type !== 'review') && typeof s.text === 'string'
+      );
       for (let i = 0; i < stages.length; i++) {
         const textA = stages[i].text.trim();
         if (!textA) continue;
@@ -553,7 +521,8 @@
               code: 'ERR_DUPLICATE_STAGE',
               lessonId: lesson.id,
               stageA: stages[i].type,
-              stageB: stages[j].type
+              stageB: stages[j].type,
+              message: `Stages "${stages[i].type}" and "${stages[j].type}" in ${lesson.id} have identical text`
             });
           } else if (textA.includes(textB)) {
             violations.push({
@@ -561,7 +530,8 @@
               code: 'ERR_SUBSET_STAGE',
               lessonId: lesson.id,
               stageA: stages[i].type,
-              stageB: stages[j].type
+              stageB: stages[j].type,
+              message: `Stage "${stages[j].type}" in ${lesson.id} is a subset/prefix copy of stage "${stages[i].type}"`
             });
           } else if (textB.includes(textA)) {
             violations.push({
@@ -569,7 +539,8 @@
               code: 'ERR_SUBSET_STAGE',
               lessonId: lesson.id,
               stageA: stages[j].type,
-              stageB: stages[i].type
+              stageB: stages[i].type,
+              message: `Stage "${stages[i].type}" in ${lesson.id} is a subset/prefix copy of stage "${stages[j].type}"`
             });
           }
         }
@@ -578,47 +549,25 @@
     return violations;
   }
 
-  /**
-   * Rule 11: No run of 4 consecutive words appears twice inside one stage.
-   * Applies to EVERY stage (introduce, reinforce, words, sentences).
-   */
-  function checkRule11(lessons) {
-    for (const lesson of lessons) {
-      for (const stage of (lesson.stages || [])) {
-        if (stage.type === 'review' || !stage.text) continue;
-        const words = String(stage.text).trim().split(/\s+/).filter(Boolean);
-        if (words.length < 5) continue;
-        for (let i = 0; i <= words.length - 4; i++) {
-          const run4 = words.slice(i, i + 4).join(' ');
-          for (let j = i + 1; j <= words.length - 4; j++) {
-            if (words.slice(j, j + 4).join(' ') === run4) {
-              return {
-                ok: false,
-                rule: 11,
-                code: 'ERR_REPEATED_WORD_RUN',
-                lessonId: lesson.id,
-                stageType: stage.type,
-                run: run4,
-                firstIndex: i,
-                secondIndex: j,
-                message: `Run of 4 consecutive words "${run4}" appears twice in ${lesson.id} (${stage.type})`
-              };
-            }
-          }
-        }
-      }
+  function checkRule10(lessons, includeReview = false) {
+    const violations = collectRule10Violations(lessons, includeReview);
+    if (violations.length > 0) {
+      return { ok: false, ...violations[0] };
     }
     return { ok: true };
   }
 
-  function collectRule11Violations(lessons) {
+  /**
+   * Rule 11: No run of 4 consecutive words appears twice inside one stage.
+   */
+  function collectRule11Violations(lessons, includeReview = false) {
     const violations = [];
     for (const lesson of lessons) {
       for (const stage of (lesson.stages || [])) {
-        if (stage.type === 'review' || !stage.text) continue;
+        if ((!includeReview && stage.type === 'review') || !stage.text) continue;
         const words = String(stage.text).trim().split(/\s+/).filter(Boolean);
         if (words.length < 5) continue;
-        const seenRuns = new Set();
+        const seenRuns = new Map();
         for (let i = 0; i <= words.length - 4; i++) {
           const run4 = words.slice(i, i + 4).join(' ');
           if (seenRuns.has(run4)) {
@@ -627,96 +576,39 @@
               code: 'ERR_REPEATED_WORD_RUN',
               lessonId: lesson.id,
               stageType: stage.type,
-              run: run4
+              run: run4,
+              firstIndex: seenRuns.get(run4),
+              secondIndex: i,
+              message: `Run of 4 consecutive words "${run4}" appears twice in ${lesson.id} (${stage.type})`
             });
-            break; // Record once per stage
+            break;
           }
-          seenRuns.add(run4);
+          seenRuns.set(run4, i);
         }
       }
     }
     return violations;
   }
 
-  /**
-   * Rule 12:
-   * (a) No stage text equals the same stage of the previous lesson in curriculum order.
-   * (b) For lessons 0..18 (lesson 19 exempt), no run of 6 or more consecutive words
-   * in reinforce or words appears in the same stage of any earlier lesson.
-   */
-  function checkRule12(lessons) {
-    for (let idx = 0; idx < lessons.length; idx++) {
-      const lesson = lessons[idx];
-      // Check (a): exact duplicate of same stage in previous lesson
-      if (idx > 0) {
-        const prevLesson = lessons[idx - 1];
-        for (const currStage of (lesson.stages || [])) {
-          if (currStage.type === 'review' || !currStage.text) continue;
-          const prevStage = (prevLesson.stages || []).find(s => s && s.type === currStage.type);
-          if (prevStage && prevStage.text && currStage.text.trim() === prevStage.text.trim()) {
-            return {
-              ok: false,
-              rule: 12,
-              code: 'ERR_PREVIOUS_LESSON_STAGE_DUPLICATE',
-              lessonId: lesson.id,
-              previousLessonId: prevLesson.id,
-              stageType: currStage.type,
-              message: `Stage "${currStage.type}" in ${lesson.id} is identical to the same stage in previous ${prevLesson.id}`
-            };
-          }
-        }
-      }
-
-      // Check (b): 6-word runs in reinforce or words shared with any earlier lesson (lesson 19 exempt)
-      if (lesson.order !== 19) {
-        for (const currStage of (lesson.stages || [])) {
-          if (currStage.type !== 'reinforce' && currStage.type !== 'words') continue;
-          if (!currStage.text) continue;
-          const wordsCurr = String(currStage.text).trim().split(/\s+/).filter(Boolean);
-          if (wordsCurr.length < 6) continue;
-
-          for (let pIdx = 0; pIdx < idx; pIdx++) {
-            const earlierLesson = lessons[pIdx];
-            const earlierStage = (earlierLesson.stages || []).find(s => s && s.type === currStage.type);
-            if (!earlierStage || !earlierStage.text) continue;
-            const wordsEarlier = String(earlierStage.text).trim().split(/\s+/).filter(Boolean);
-            if (wordsEarlier.length < 6) continue;
-
-            const earlier6Runs = new Set();
-            for (let e = 0; e <= wordsEarlier.length - 6; e++) {
-              earlier6Runs.add(wordsEarlier.slice(e, e + 6).join(' '));
-            }
-
-            for (let c = 0; c <= wordsCurr.length - 6; c++) {
-              const run6 = wordsCurr.slice(c, c + 6).join(' ');
-              if (earlier6Runs.has(run6)) {
-                return {
-                  ok: false,
-                  rule: 12,
-                  code: 'ERR_CROSS_LESSON_WORD_RUN',
-                  lessonId: lesson.id,
-                  earlierLessonId: earlierLesson.id,
-                  stageType: currStage.type,
-                  run: run6,
-                  message: `Run of 6 consecutive words "${run6}" in ${lesson.id} (${currStage.type}) was already in earlier ${earlierLesson.id}`
-                };
-              }
-            }
-          }
-        }
-      }
+  function checkRule11(lessons, includeReview = false) {
+    const violations = collectRule11Violations(lessons, includeReview);
+    if (violations.length > 0) {
+      return { ok: false, ...violations[0] };
     }
     return { ok: true };
   }
 
-  function collectRule12Violations(lessons) {
+  /**
+   * Rule 12: Cross-lesson stage uniqueness & shared 6-word run prevention.
+   */
+  function collectRule12Violations(lessons, includeReview = false) {
     const violations = [];
     for (let idx = 0; idx < lessons.length; idx++) {
       const lesson = lessons[idx];
       if (idx > 0) {
         const prevLesson = lessons[idx - 1];
         for (const currStage of (lesson.stages || [])) {
-          if (currStage.type === 'review' || !currStage.text) continue;
+          if ((!includeReview && currStage.type === 'review') || !currStage.text) continue;
           const prevStage = (prevLesson.stages || []).find(s => s && s.type === currStage.type);
           if (prevStage && prevStage.text && currStage.text.trim() === prevStage.text.trim()) {
             violations.push({
@@ -724,15 +616,18 @@
               code: 'ERR_PREVIOUS_LESSON_STAGE_DUPLICATE',
               lessonId: lesson.id,
               previousLessonId: prevLesson.id,
-              stageType: currStage.type
+              stageType: currStage.type,
+              message: `Stage "${currStage.type}" in ${lesson.id} is identical to the same stage in previous ${prevLesson.id}`
             });
           }
         }
       }
 
-      if (lesson.order !== 19) {
+      if (includeReview || lesson.order !== 19) {
         for (const currStage of (lesson.stages || [])) {
-          if (currStage.type !== 'reinforce' && currStage.type !== 'words') continue;
+          if (currStage.type !== 'reinforce' && currStage.type !== 'words' && (!includeReview || currStage.type !== 'review')) {
+            continue;
+          }
           if (!currStage.text) continue;
           const wordsCurr = String(currStage.text).trim().split(/\s+/).filter(Boolean);
           if (wordsCurr.length < 6) continue;
@@ -759,7 +654,8 @@
                   lessonId: lesson.id,
                   earlierLessonId: earlierLesson.id,
                   stageType: currStage.type,
-                  run: run6
+                  run: run6,
+                  message: `Run of 6 consecutive words "${run6}" in ${lesson.id} (${currStage.type}) was already in earlier ${earlierLesson.id}`
                 });
                 found = true;
                 break;
@@ -773,15 +669,19 @@
     return violations;
   }
 
-  /**
-   * Rule 13: No run of 5 or more consecutive words may appear in two distinct
-   * stages of the same lesson (e.g. introduce vs reinforce vs words vs sentences).
-   */
-  function collectRule13Violations(lessons) {
+  function checkRule12(lessons, includeReview = false) {
+    const violations = collectRule12Violations(lessons, includeReview);
+    if (violations.length > 0) {
+      return { ok: false, ...violations[0] };
+    }
+    return { ok: true };
+  }
+
+  function collectRule13Violations(lessons, includeReview = false) {
     const violations = [];
     for (const lesson of lessons) {
       const stages = (lesson.stages || []).filter(
-        s => s && s.type !== 'review' && typeof s.text === 'string' && s.text.trim().length > 0
+        s => s && (includeReview || s.type !== 'review') && typeof s.text === 'string' && s.text.trim().length > 0
       );
       for (let i = 0; i < stages.length; i++) {
         const wordsA = String(stages[i].text).trim().split(/\s+/).filter(Boolean);
@@ -813,8 +713,8 @@
     return violations;
   }
 
-  function checkRule13(lessons) {
-    const violations = collectRule13Violations(lessons);
+  function checkRule13(lessons, includeReview = false) {
+    const violations = collectRule13Violations(lessons, includeReview);
     if (violations.length > 0) {
       const v = violations[0];
       return {
@@ -831,12 +731,160 @@
     return { ok: true };
   }
 
+  function checkNumpadLessonV2(lesson, allowedNumpadChars) {
+    if (!lesson || lesson.unit !== 'numpad') {
+      return { ok: false, code: 'ERR_INVALID_NUMPAD_UNIT', message: `Expected unit "numpad" on ${lesson && lesson.id}` };
+    }
+    const allowed = new Set([' ', '\n', ...(allowedNumpadChars || [])]);
+    const stages = lesson.stages || [];
+    if (stages.length !== 5) {
+      return { ok: false, code: 'ERR_STAGE_COUNT', lessonId: lesson.id, message: `Expected 5 stages on ${lesson.id}, found ${stages.length}` };
+    }
+    for (const stage of stages) {
+      if (!stage || stage.generated || typeof stage.text !== 'string') {
+        return { ok: false, code: 'ERR_MISSING_STAGE_TEXT', lessonId: lesson.id, message: `Stage missing text in ${lesson.id}` };
+      }
+      const bounds = STAGE_BOUNDS_V2[stage.type];
+      if (!bounds || stage.text.length < bounds.min || stage.text.length > bounds.max) {
+        return { ok: false, code: 'ERR_STAGE_LENGTH', lessonId: lesson.id, stageType: stage.type, length: stage.text.length, message: `Stage ${stage.type} in ${lesson.id} length ${stage.text.length} out of V2 bounds` };
+      }
+      for (let i = 0; i < stage.text.length; i++) {
+        if (!allowed.has(stage.text[i])) {
+          return {
+            ok: false,
+            code: 'ERR_UNALLOWED_NUMPAD_CHAR',
+            lessonId: lesson.id,
+            stageType: stage.type,
+            char: stage.text[i],
+            message: `Unallowed Numpad char "${stage.text[i]}" in ${lesson.id} (${stage.type})`
+          };
+        }
+      }
+    }
+    return { ok: true };
+  }
+
+  function validateCurriculumV2({ lessons, index, testObj, lang, arDict, enDict, qwertyMap, numpadMap }) {
+    if (!index || !Array.isArray(index.units)) {
+      return { ok: false, rule: 8, code: 'ERR_INDEX_MISMATCH', message: `V2 index for ${lang} missing top-level units array` };
+    }
+    if (index.levels !== undefined) {
+      return { ok: false, rule: 8, code: 'ERR_LEGACY_LEVELS', message: `V2 index for ${lang} must not declare levels wrapper` };
+    }
+    const unitIds = index.units.map(u => u.id);
+    if (JSON.stringify(unitIds) !== JSON.stringify(EXPECTED_UNITS_V2)) {
+      return { ok: false, rule: 8, code: 'ERR_INDEX_MISMATCH', message: `V2 units ${JSON.stringify(unitIds)} mismatch expected ${JSON.stringify(EXPECTED_UNITS_V2)}` };
+    }
+    if (!Array.isArray(lessons) || lessons.length !== 22) {
+      return { ok: false, rule: 8, code: 'ERR_LESSON_COUNT', message: `Expected 22 lessons for ${lang}, found ${lessons ? lessons.length : 0}` };
+    }
+
+    const coreLessons = lessons.filter(l => l.unit !== 'numpad');
+    const numpadLessons = lessons.filter(l => l.unit === 'numpad');
+
+    // Zone-scoped Rule 1..4 on core 0..18
+    for (const r of [
+      checkRule1(coreLessons, lang),
+      checkRule2(coreLessons, qwertyMap),
+      checkRule3(coreLessons),
+      checkRule4(coreLessons, lang)
+    ]) {
+      if (!r.ok) return r;
+    }
+
+    // Strict cumulative V2 Numpad checks on 19..21
+    const seenNumpad = new Set();
+    const accNumpad = [];
+    for (const nLesson of numpadLessons) {
+      for (const k of (nLesson.new_keys || [])) {
+        if (!numpadMap || !numpadMap[k]) {
+          return { ok: false, rule: 2, code: 'ERR_UNMAPPED_KEY', lessonId: nLesson.id, key: k, message: `Key "${k}" in ${nLesson.id} missing from numpadMap` };
+        }
+        if (seenNumpad.has(k)) {
+          return { ok: false, rule: 3, code: 'ERR_DUPLICATE_KEY', lessonId: nLesson.id, key: k, message: `Duplicate numpad key "${k}" in ${nLesson.id}` };
+        }
+        seenNumpad.add(k);
+        accNumpad.push(k);
+      }
+      const nRes = checkNumpadLessonV2(nLesson, accNumpad);
+      if (!nRes.ok) return nRes;
+    }
+
+    // 5-stage length & non-generated check across all 22 lessons
+    const expectedTypes = ['introduce', 'reinforce', 'words', 'sentences', 'review'];
+    for (const lesson of lessons) {
+      const stages = lesson.stages || [];
+      if (stages.length !== 5) {
+        return { ok: false, rule: 5, code: 'ERR_STAGE_COUNT', lessonId: lesson.id, message: `Lesson ${lesson.id} must have 5 authored stages, got ${stages.length}` };
+      }
+      for (let i = 0; i < 5; i++) {
+        const s = stages[i];
+        if (!s || s.generated || s.type !== expectedTypes[i] || typeof s.text !== 'string') {
+          return { ok: false, rule: 5, code: 'ERR_STAGE_SCHEMA', lessonId: lesson.id, message: `Stage ${i} of ${lesson.id} invalid` };
+        }
+        const bounds = STAGE_BOUNDS_V2[s.type];
+        if (s.text.length < bounds.min || s.text.length > bounds.max) {
+          return { ok: false, rule: 5, code: 'ERR_STAGE_LENGTH', lessonId: lesson.id, stageType: s.type, length: s.text.length, message: `Stage ${s.type} in ${lesson.id} length ${s.text.length} out of V2 bounds [${bounds.min}, ${bounds.max}]` };
+        }
+      }
+    }
+
+    // Lead-in check across all 22 lessons (>= 60 pure anchor/new_keys chars)
+    const accLeadPrior = new Set([' ', '\n']);
+    const anchorKeys = lang === 'arabic' ? ['ب', 'ت'] : ['f', 'j'];
+    for (const lesson of lessons) {
+      const stage0 = (lesson.stages || [])[0];
+      const text = stage0 && stage0.text ? stage0.text : '';
+      if (lesson.order === 0) {
+        anchorKeys.forEach(k => addAllowedKey(accLeadPrior, k));
+        let pure = 0;
+        for (let c = 0; c < text.length; c++) {
+          if (accLeadPrior.has(text[c])) pure++;
+          else break;
+        }
+        if (pure < 70) {
+          return { ok: false, rule: 9, code: 'ERR_SHORT_LEAD_IN', lessonId: lesson.id, pureLength: pure, minRequired: 70, message: `Lesson 0 pure lead-in ${pure} < 70` };
+        }
+        continue;
+      }
+      const newKeys = lesson.new_keys || [];
+      if (newKeys.length > 0) {
+        const allowedNew = new Set([' ', '\n']);
+        newKeys.forEach(k => addAllowedKey(allowedNew, k));
+        let pure = 0;
+        for (let c = 0; c < text.length; c++) {
+          if (allowedNew.has(text[c])) pure++;
+          else break;
+        }
+        if (pure < 60) {
+          return { ok: false, rule: 9, code: 'ERR_SHORT_LEAD_IN', lessonId: lesson.id, pureLength: pure, minRequired: 60, message: `Lead-in in ${lesson.id} is only ${pure} (< 60)` };
+        }
+        newKeys.forEach(k => addAllowedKey(accLeadPrior, k));
+      }
+    }
+
+    for (const r of [
+      checkRule6(lessons, arDict, enDict),
+      checkRule7(testObj, coreLessons, lang),
+      checkRule10(lessons, true),
+      checkRule11(lessons, true),
+      checkRule12(lessons, true),
+      checkRule13(lessons, true)
+    ]) {
+      if (!r.ok) return r;
+    }
+
+    return { ok: true };
+  }
+
   return {
     ALL_ARABIC_LETTERS,
     ALL_ENGLISH_LETTERS,
     DIGITS,
     STAGE_BOUNDS,
+    STAGE_BOUNDS_V2,
     EXPECTED_UNITS_ORDER,
+    EXPECTED_UNITS_V2,
     checkRule1,
     checkRule2,
     checkRule3,
@@ -853,6 +901,8 @@
     collectRule10Violations,
     collectRule11Violations,
     collectRule12Violations,
-    collectRule13Violations
+    collectRule13Violations,
+    checkNumpadLessonV2,
+    validateCurriculumV2
   };
 }));

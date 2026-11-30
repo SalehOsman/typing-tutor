@@ -138,18 +138,78 @@ test('resolveNextRecommendedLesson returns earliest uncompleted lesson in 0..19 
   const mapWith0 = buildLessonProgressMap(historyWith0, 'arabic');
   assert.equal(resolveNextRecommendedLesson(mapWith0, 'arabic'), 1);
 
-  // Case 3: All 20 lessons (0..19) passed -> returns null
+  // Case 3: All 20 lessons (0..19) passed via 5 exercises each -> returns null
   const allHistory = [];
   for (let i = 0; i < 20; i++) {
-    allHistory.push({
-      exercise_type: { type: 'Lesson', number: i },
-      lesson_id: i,
-      language: 'arabic',
-      date_iso: `2026-11-01T${String(i).padStart(2, '0')}:00:00Z`,
-      net_wpm: 20.0,
-      accuracy: 96.0
-    });
+    for (let ex = 1; ex <= 5; ex++) {
+      allHistory.push({
+        exercise_type: { type: 'Lesson', number: i, exercise: ex },
+        lesson_id: i,
+        language: 'arabic',
+        date_iso: `2026-11-01T${String(i).padStart(2, '0')}:0${ex}:00Z`,
+        net_wpm: 20.0,
+        accuracy: 96.0
+      });
+    }
   }
   const allMap = buildLessonProgressMap(allHistory, 'arabic');
   assert.equal(resolveNextRecommendedLesson(allMap, 'arabic'), null);
+});
+
+test('buildLessonProgressMap requires 5 distinct exercises and blocks legacy Lesson 19 credit on Numpad', () => {
+  const catalogWithNumpad = {
+    stages: [
+      { id: 'home-row', title: 'صف الارتكاز', lessons: [{ id: 2, unit: 'home-row', title: 'الدرس 2', goal: { accuracy: 95, wpm: null } }] },
+      { id: 'numpad', title: 'لوحة الأرقام', lessons: [{ id: 19, unit: 'numpad', title: 'الدرس 19: Numpad', goal: { accuracy: 95, wpm: null } }] }
+    ],
+    tests: []
+  };
+
+  // Repeating Exercise 1 five times on Lesson 2 stays 1/5 attempted, nextExercise = 2
+  const repeatedHistory = Array.from({ length: 5 }, (_, idx) => ({
+    exercise_type: { type: 'Lesson', number: 2, exercise: 1 },
+    lesson_id: 2,
+    language: 'arabic',
+    date_iso: `2026-11-30T10:0${idx}:00Z`,
+    net_wpm: 80,
+    accuracy: 100
+  }));
+
+  // Legacy Review pass on Lesson 19 (exercise omitted) MUST NOT credit new Numpad 19
+  repeatedHistory.push({
+    exercise_type: { type: 'Lesson', number: 19 },
+    lesson_id: 19,
+    lesson_title: 'الدرس 19: المراجعة الشاملة للمستوى المبتدئ',
+    language: 'arabic',
+    date_iso: '2026-11-12T10:00:00Z',
+    net_wpm: 45,
+    accuracy: 98
+  });
+
+  const partialMap = buildLessonProgressMap(repeatedHistory, 'arabic', catalogWithNumpad);
+  assert.equal(partialMap[2].status, 'attempted');
+  assert.equal(partialMap[2].passedCount, 1);
+  assert.deepStrictEqual(partialMap[2].passedExercises, [1]);
+  assert.equal(partialMap[2].nextExercise, 2);
+  assert.equal(partialMap[19].status, 'unstarted', 'Legacy Lesson 19 Review must not mark Numpad 19 attempted/passed');
+  assert.equal(partialMap[19].passedCount, 0);
+
+  // Completing exercises 2..5 on Lesson 2 switches status to passed with mean best metrics across 1..5
+  for (let ex = 2; ex <= 5; ex++) {
+    repeatedHistory.push({
+      exercise_type: { type: 'Lesson', number: 2, exercise: ex },
+      lesson_id: 2,
+      language: 'arabic',
+      date_iso: `2026-11-30T11:0${ex}:00Z`,
+      net_wpm: 30,
+      accuracy: 96
+    });
+  }
+  const doneMap = buildLessonProgressMap(repeatedHistory, 'arabic', catalogWithNumpad);
+  assert.equal(doneMap[2].status, 'passed');
+  assert.equal(doneMap[2].passedCount, 5);
+  assert.deepStrictEqual(doneMap[2].passedExercises, [1, 2, 3, 4, 5]);
+  assert.equal(doneMap[2].best.net_wpm, 40, 'Mean of bests (80+30*4)/5 = 40 WPM, not 80 WPM isolation inflation');
+  assert.equal(doneMap[2].best.accuracy, 96.8);
+  assert.equal(doneMap[2].firstPassDate, '2026-11-30T11:05:00Z');
 });

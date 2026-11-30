@@ -579,14 +579,15 @@
     "category": "architecture",
     "behavior": "Remove composeLessonText and Intensive Mode dead code/UI bindings, add Clear navigation guard plus Numpad keycode/operator resolution and NUMPAD_MAPPINGS in typing-core.js/app.js, update certificate-core.js single-pass 5/5 aggregation and Lesson Certificate calculation with legacy-19 exclusion, scope WeakKeys digits/operators without cross-language leakage, and update curriculum-checker.js for 22 lessons x 5 exercises and numpad unit validation.",
     "verification": "node --test tests/js/progress_aggregation.test.js tests/js/keystroke_engine.test.js tests/js/lesson_text_composition.test.js tests/js/curriculum_checker.test.js",
-    "status": "active"
+    "status": "passing",
+    "evidence": "node --test tests/js/*.test.js passed (314 passed, 0 failed, 5050.35ms), including keystroke_engine.test.js, progress_aggregation.test.js, certificate_core.test.js, and curriculum_checker.test.js. Added Clear/ArrowLeft NumLock-OFF safety, NUMPAD_CODE_MAP/NUMPAD_MAPPINGS, Arabic laptop operator fallbacks, scoped numeric WeakKeys, atomic Intensive Mode removal, single-pass 5/5 aggregation with legacy Lesson 19 exclusion in CertificateCore and updateResumeCard, and validateCurriculumV2 checker."
   },
   {
     "id": "CUR-03",
     "category": "ui",
     "behavior": "Implement #numpad-view visual grid and right-hand guide toggling inside #keyboard-view, force LTR paragraph direction for numeric exercises, add #numlock-indicator status warning, implement Single-Open Accordion dropdown (#dropdown-lessons) with per-lesson x/5 progress and clickable 1..5 sub-exercises, add exercise step bar (Exercise X of 5), sequential Ex 1->5->Next Lesson navigation, Repeat exercise retention, and Analytics exercise display.",
     "verification": "cargo test --test ui_layout_direction_tests && node --test tests/js/keyboard_shift_visual_guide.test.js tests/js/resume_card.test.js tests/js/lesson_badges.test.js tests/js/i18n_keys.test.js tests/js/i18n_independence.test.js",
-    "status": "not-started"
+    "status": "active"
   },
   {
     "id": "CUR-04",

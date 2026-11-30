@@ -121,6 +121,114 @@ function recordMatchesLanguage(record, effectiveLanguage, catalogTitlesSet) {
   return false;
 }
 
+function inferLessonUnit(lessonId, stageId, explicitUnit) {
+  if (typeof explicitUnit === 'string' && explicitUnit.trim()) return explicitUnit.trim().toLowerCase();
+  if (typeof stageId === 'string' && stageId.trim()) return stageId.trim().toLowerCase();
+  if (typeof lessonId === 'number' && lessonId >= 19) return 'numpad';
+  return '';
+}
+
+function createLessonAccumulator(id, unit, stageIndex) {
+  return {
+    id,
+    unit,
+    stageIndex,
+    legacyBest: null,
+    legacyFirstPass: null,
+    exBest: new Map(),
+    exFirstPass: new Map(),
+    attemptBest: null,
+    attempts: 0
+  };
+}
+
+function recordLessonAttempt(acc, exSlot, candidateBest, recDate, passed) {
+  const isLegacyRecord = (exSlot === undefined || exSlot === null);
+  if (isLegacyRecord && acc.unit === 'numpad') {
+    return false;
+  }
+  acc.attempts += 1;
+  acc.attemptBest = pickBestSession(acc.attemptBest, candidateBest);
+
+  if (!passed) {
+    return true;
+  }
+
+  if (isLegacyRecord) {
+    acc.legacyBest = pickBestSession(acc.legacyBest, candidateBest);
+    if (recDate) {
+      acc.legacyFirstPass = pickEarlierDate(acc.legacyFirstPass, recDate);
+    }
+  } else if (typeof exSlot === 'number' && exSlot >= 1 && exSlot <= 5) {
+    acc.exBest.set(exSlot, pickBestSession(acc.exBest.get(exSlot) || null, candidateBest));
+    if (recDate) {
+      acc.exFirstPass.set(exSlot, pickEarlierDate(acc.exFirstPass.get(exSlot) || null, recDate));
+    }
+  }
+  return true;
+}
+
+function finalizeLessonAccumulator(acc) {
+  const isLegacyPassed = Boolean(acc.legacyBest);
+  const isModularPassed = acc.exBest.size === 5;
+  const passed = isLegacyPassed || isModularPassed;
+
+  const passedExercises = isLegacyPassed
+    ? [1, 2, 3, 4, 5]
+    : Array.from(acc.exBest.keys()).sort((a, b) => a - b);
+
+  let best = null;
+  let firstPassDate = null;
+
+  if (isModularPassed) {
+    let sumWpm = 0;
+    let sumAcc = 0;
+    let latestBestDate = null;
+    for (let slot = 1; slot <= 5; slot++) {
+      const b = acc.exBest.get(slot);
+      sumWpm += b.net_wpm;
+      sumAcc += b.accuracy;
+      latestBestDate = pickLaterDate(latestBestDate, b.date_iso);
+      firstPassDate = pickLaterDate(firstPassDate, acc.exFirstPass.get(slot) || null);
+    }
+    best = {
+      net_wpm: Math.round((sumWpm / 5) * 10) / 10,
+      accuracy: Math.round((sumAcc / 5) * 10) / 10,
+      date_iso: latestBestDate
+    };
+  } else if (isLegacyPassed) {
+    best = acc.legacyBest;
+    firstPassDate = acc.legacyFirstPass;
+  } else {
+    best = acc.attemptBest;
+  }
+
+  let nextExercise = 1;
+  if (!passed) {
+    for (let slot = 1; slot <= 5; slot++) {
+      if (!acc.exBest.has(slot)) {
+        nextExercise = slot;
+        break;
+      }
+    }
+  }
+
+  return {
+    id: acc.id,
+    unit: acc.unit,
+    stageIndex: acc.stageIndex,
+    passed,
+    status: passed ? 'passed' : (acc.attempts > 0 ? 'attempted' : 'unstarted'),
+    passedExercises,
+    passedCount: passedExercises.length,
+    totalExercises: 5,
+    nextExercise,
+    attempts: acc.attempts,
+    best,
+    firstPassDate
+  };
+}
+
 /**
  * Computes all earned lesson, stage, course, and test achievements from saved history only.
  * @param {Array<object>} history
@@ -140,6 +248,7 @@ function computeAchievements(history, targetWpm, catalog, language) {
     : (isEnglishCatalog(catalog) ? 'english' : 'arabic');
 
   const lessonCatalogMap = new Map();
+  const lessonAccMap = new Map();
   const catalogTitlesSet = new Set();
   safeStages.forEach((stage, stageIndex) => {
     const lessons = (stage && Array.isArray(stage.lessons)) ? stage.lessons : [];
@@ -147,12 +256,15 @@ function computeAchievements(history, targetWpm, catalog, language) {
       if (lesson && typeof lesson.id === 'number' && lesson.id >= 0) {
         const title = (lesson.title || '').trim();
         if (title) catalogTitlesSet.add(title);
+        const unit = inferLessonUnit(lesson.id, stage.id, lesson.unit);
         lessonCatalogMap.set(lesson.id, {
           id: lesson.id,
           title: lesson.title || '',
+          unit,
           stageIndex,
           goal: lesson.goal || null
         });
+        lessonAccMap.set(lesson.id, createLessonAccumulator(lesson.id, unit, stageIndex));
       }
     });
   });
@@ -170,7 +282,6 @@ function computeAchievements(history, targetWpm, catalog, language) {
     }
   });
 
-  const passedLessonsMap = new Map();
   const passedTestsMap = new Map();
   let firstSessionDate = null;
   let lastSessionDate = null;
@@ -204,7 +315,7 @@ function computeAchievements(history, targetWpm, catalog, language) {
 
     const catInfo = isKnownLesson ? lessonCatalogMap.get(exNum) : (isKnownTest ? testCatalogMap.get(exNum) : null);
     const catGoal = catInfo ? catInfo.goal : null;
-    if (!isPassingSession(record, effectiveTarget, catGoal)) continue;
+    const passed = isPassingSession(record, effectiveTarget, catGoal);
 
     const candidateBest = {
       net_wpm: record.net_wpm,
@@ -213,20 +324,8 @@ function computeAchievements(history, targetWpm, catalog, language) {
     };
 
     if (isKnownLesson) {
-      const catInfo = lessonCatalogMap.get(exNum);
-      const existing = passedLessonsMap.get(exNum);
-      if (!existing) {
-        passedLessonsMap.set(exNum, {
-          id: exNum,
-          stageIndex: catInfo.stageIndex,
-          best: candidateBest,
-          firstPassDate: recDate
-        });
-      } else {
-        existing.best = pickBestSession(existing.best, candidateBest);
-        existing.firstPassDate = pickEarlierDate(existing.firstPassDate, recDate);
-      }
-    } else if (isKnownTest) {
+      recordLessonAttempt(lessonAccMap.get(exNum), ex.exercise, candidateBest, recDate, passed);
+    } else if (isKnownTest && passed) {
       const existing = passedTestsMap.get(exNum);
       if (!existing) {
         passedTestsMap.set(exNum, {
@@ -238,6 +337,19 @@ function computeAchievements(history, targetWpm, catalog, language) {
         existing.best = pickBestSession(existing.best, candidateBest);
         existing.firstPassDate = pickEarlierDate(existing.firstPassDate, recDate);
       }
+    }
+  }
+
+  const passedLessonsMap = new Map();
+  for (const [id, acc] of lessonAccMap.entries()) {
+    const fin = finalizeLessonAccumulator(acc);
+    if (fin.passed) {
+      passedLessonsMap.set(id, {
+        id: fin.id,
+        stageIndex: fin.stageIndex,
+        best: fin.best,
+        firstPassDate: fin.firstPassDate
+      });
     }
   }
 
@@ -735,15 +847,17 @@ function buildLessonProgressMap(history, language = 'arabic', catalog = null) {
   const safeHistory = Array.isArray(history) ? history : [];
   const effectiveLanguage = (language === 'english') ? 'english' : 'arabic';
 
-  // Extract lesson IDs and goals from catalog if present, else default to 20 beginner lessons (0..19)
+  // Extract lesson IDs, units, and goals from catalog if present, else default to 0..19
   const lessonMetaMap = new Map();
   if (catalog && Array.isArray(catalog.stages)) {
-    catalog.stages.forEach(stage => {
+    catalog.stages.forEach((stage, stageIndex) => {
       const stageLessons = (stage && Array.isArray(stage.lessons)) ? stage.lessons : [];
       stageLessons.forEach(l => {
         if (l && typeof l.id === 'number' && l.id >= 0) {
           lessonMetaMap.set(l.id, {
             id: l.id,
+            unit: inferLessonUnit(l.id, stage.id, l.unit),
+            stageIndex,
             goal: l.goal || { accuracy: 95, wpm: null }
           });
         }
@@ -751,32 +865,26 @@ function buildLessonProgressMap(history, language = 'arabic', catalog = null) {
     });
   }
 
-  // If no lessons discovered from catalog, populate standard 0..19 beginner lessons
   if (lessonMetaMap.size === 0) {
     for (let i = 0; i < 20; i++) {
       lessonMetaMap.set(i, {
         id: i,
+        unit: inferLessonUnit(i, '', ''),
+        stageIndex: 0,
         goal: { accuracy: 95, wpm: null }
       });
     }
   }
 
-  const progressMap = {};
-  for (const [id] of lessonMetaMap.entries()) {
-    progressMap[id] = {
-      id,
-      status: 'unstarted',
-      attempts: 0,
-      best: null,
-      firstPassDate: null
-    };
+  const accMap = new Map();
+  for (const [id, meta] of lessonMetaMap.entries()) {
+    accMap.set(id, createLessonAccumulator(id, meta.unit, meta.stageIndex));
   }
 
   for (const record of safeHistory) {
     if (!record || typeof record !== 'object') continue;
     const ex = record.exercise_type;
-    if (!ex || typeof ex !== 'object') continue;
-    if (ex.type !== 'Lesson') continue;
+    if (!ex || typeof ex !== 'object' || ex.type !== 'Lesson') continue;
     const num = ex.number;
     if (typeof num !== 'number' || num < 0 || !lessonMetaMap.has(num)) continue;
 
@@ -789,9 +897,6 @@ function buildLessonProgressMap(history, language = 'arabic', catalog = null) {
     if (recLang !== effectiveLanguage) {
       continue;
     }
-
-    const entry = progressMap[num];
-    entry.attempts += 1;
 
     const recDate = (typeof record.date_iso === 'string' && record.date_iso.trim().length > 0)
       ? record.date_iso
@@ -806,16 +911,12 @@ function buildLessonProgressMap(history, language = 'arabic', catalog = null) {
       date_iso: recDate
     };
 
-    if (passed) {
-      entry.status = 'passed';
-      if (recDate) {
-        entry.firstPassDate = pickEarlierDate(entry.firstPassDate, recDate);
-      }
-      entry.best = pickBestSession(entry.best, currentCandidate);
-    } else if (entry.status !== 'passed') {
-      entry.status = 'attempted';
-      entry.best = pickBestSession(entry.best, currentCandidate);
-    }
+    recordLessonAttempt(accMap.get(num), ex.exercise, currentCandidate, recDate, passed);
+  }
+
+  const progressMap = {};
+  for (const [id, acc] of accMap.entries()) {
+    progressMap[id] = finalizeLessonAccumulator(acc);
   }
 
   return progressMap;
