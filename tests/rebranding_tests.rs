@@ -89,3 +89,59 @@ fn test_rebranding_no_legacy_brand_names() {
     check_file_no_legacy(&manifest.join("README.md"));
     assert!(!manifest.join("تشغيل_مدرب_الطباعة.bat").exists());
 }
+
+#[test]
+fn test_project_metadata_uses_official_repo_and_owner_and_accurate_docs() {
+    use std::fs;
+    use std::path::Path;
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for rel in ["Cargo.toml", "LICENSE", "CONTRIBUTING.md", "README.md"] {
+        let content = fs::read_to_string(root.join(rel))
+            .unwrap_or_else(|e| panic!("Failed to read {}: {}", rel, e));
+        assert!(
+            !content.contains("saleh-alghmdi"),
+            "{} must not contain stale repository owner saleh-alghmdi",
+            rel
+        );
+    }
+
+    for rel in ["Cargo.toml", "CONTRIBUTING.md", "README.md"] {
+        let content = fs::read_to_string(root.join(rel)).unwrap();
+        assert!(
+            content.contains("https://github.com/SalehOsman/typing-tutor"),
+            "{} must reference https://github.com/SalehOsman/typing-tutor",
+            rel
+        );
+    }
+
+    for rel in ["Cargo.toml", "LICENSE", "THIRD_PARTY_LICENSES.md"] {
+        let content = fs::read_to_string(root.join(rel)).unwrap();
+        assert!(
+            content.contains("Saleh Osman"),
+            "{} must attribute Saleh Osman",
+            rel
+        );
+    }
+
+    let contributing = fs::read_to_string(root.join("CONTRIBUTING.md")).unwrap();
+    assert!(
+        contributing.contains("node --test tests/js/*.test.js"),
+        "CONTRIBUTING.md must show exact JS test glob command"
+    );
+
+    let readme = fs::read_to_string(root.join("README.md")).unwrap();
+    for stale in [
+        "72 درس",
+        "72 lesson",
+        "cargo run --bin cli",
+        "A4 Landscape",
+        "Landscape Certificate",
+    ] {
+        assert!(
+            !readme.contains(stale),
+            "README.md must not retain stale V1 claim '{}'",
+            stale
+        );
+    }
+}

@@ -1,6 +1,6 @@
 /**
  * curriculum-checker.js
- * Automated validation engine for Typing Tutor curriculum adhering to docs/curriculum-spec.md §7.
+ * Automated validation engine for Typing Tutor curriculum adhering to docs/archive/specs/curriculum-spec.md §7.
  */
 
 (function (root, factory) {

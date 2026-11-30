@@ -1,31 +1,32 @@
 # Contributing to Typing Tutor
 
-Thank you for your interest in contributing to Typing Tutor!
+Thank you for helping improve **Typing Tutor (مدرب الطباعة)**!
 
-## Prerequisites
-- **Rust**: Modern stable toolchain supporting Edition 2024 (Rust 1.85+) with MSVC C++ Build Tools.
-- **Node.js**: v18 or later for running JavaScript test suites.
-- **Inno Setup**: v6.0+ for building the Windows installer package.
+## Getting Started
 
-## Development Setup
 1. Clone the repository:
    ```bash
-   git clone https://github.com/saleh-alghmdi/typing-tutor.git
+   git clone https://github.com/SalehOsman/typing-tutor.git
    cd typing-tutor
    ```
-2. Run the application in debug mode:
-   ```bash
-   cargo run
-   ```
+2. Install prerequisites:
+   - **Rust** (`stable` toolchain via `rustup`)
+   - **Node.js** (v18+ for running the JavaScript test suite with `node:test`)
+   - **WebView2 Runtime** (pre-installed on Windows 11; optional when testing `--browser` mode)
 
-## Running Tests
-Before submitting any pull request, ensure all test suites pass:
+## Running Tests & Lints Before Opening a PR
+
+All Rust unit/integration tests, Clippy checks, and JavaScript tests must pass before submitting changes:
+
 ```bash
+cargo clippy --all-targets -- -D warnings
 cargo test --all-targets
-node --test tests/js
+node --test tests/js/*.test.js
 ```
 
-## Security & Code Guidelines
-- Zero hardcoded credentials or API keys.
-- Preserve strict Content Security Policy (`CSP`) in `assets/ui/index.html`.
-- External links must route through OS default browser via native `ShellExecuteW`.
+## Notes for Contributors
+
+- Keep **Arabic (`ar.json`)** and **English (`en.json`)** i18n keys synchronized with zero English-key Arabic leakage.
+- Any curriculum edit (`assets/curriculum/`) must pass `tests/js/curriculum_checker.test.js` and `tests/js/foundation_review_pedagogy.test.js` (progressive key unlock rules, `70–140` character ranges, no diacritics, no unsafe words).
+- Embedded asset and rebranding tests (`tests/embedded_assets_tests.rs`, `tests/rebranding_tests.rs`, `tests/font_assets_tests.rs`) guard license files and clean project naming.
+- Please open an issue on <https://github.com/SalehOsman/typing-tutor/issues> before starting large architectural changes.

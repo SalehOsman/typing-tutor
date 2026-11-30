@@ -211,4 +211,73 @@ fn test_ui_certificate_core_and_truthful_certificates_integrity() {
             required
         );
     }
+
+    let readme = std::fs::read_to_string(manifest_dir.join("README.md"))
+        .expect("Failed to read README.md");
+    for required in [
+        "مدرب الطباعة",
+        "Typing Tutor",
+        "22",
+        "5",
+        "80",
+        "A4 Portrait",
+        "SmartScreen",
+        "%APPDATA%\\TypingTutor",
+        "%LOCALAPPDATA%\\TypingTutor\\WebView2",
+        "portable.txt",
+        "node --test tests/js/*.test.js",
+    ] {
+        assert!(
+            readme.contains(required),
+            "README.md must document '{}'",
+            required
+        );
+    }
+
+    let changelog = std::fs::read_to_string(manifest_dir.join("CHANGELOG.md"))
+        .expect("Failed to read CHANGELOG.md");
+    for required in ["22", "Numpad", "80", "A4 Portrait"] {
+        assert!(
+            changelog.contains(required),
+            "CHANGELOG.md must mention '{}'",
+            required
+        );
+    }
+    for stale in ["72 lessons", "A4 Landscape", "two-tier"] {
+        assert!(
+            !changelog.contains(stale),
+            "CHANGELOG.md must not contain stale claim '{}'",
+            stale
+        );
+    }
+
+    let archive_specs = manifest_dir.join("docs").join("archive").join("specs");
+    let archive_plans = manifest_dir.join("docs").join("archive").join("plans");
+    assert!(archive_specs.is_dir(), "docs/archive/specs must exist");
+    assert!(archive_plans.is_dir(), "docs/archive/plans must exist");
+    for legacy_spec in [
+        "curriculum-spec.md",
+        "modern-fluent-ui-design.md",
+        "multi-user-analytics-design.md",
+    ] {
+        assert!(
+            !manifest_dir.join("docs").join(legacy_spec).exists(),
+            "docs/{} should be archived under docs/archive/specs",
+            legacy_spec
+        );
+        assert!(
+            archive_specs.join(legacy_spec).exists(),
+            "docs/archive/specs/{} must exist",
+            legacy_spec
+        );
+    }
+    let plans_dir = manifest_dir.join("docs").join("superpowers").join("plans");
+    for entry in std::fs::read_dir(&plans_dir).expect("Failed to read docs/superpowers/plans") {
+        let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+        assert!(
+            name.starts_with("2026-11-30-"),
+            "Superseded plan '{}' must be archived under docs/archive/plans/",
+            name
+        );
+    }
 }

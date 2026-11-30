@@ -1,72 +1,128 @@
-# مدرب الطباعة (Typing Tutor)
-### تطبيق مكتبي حديث لتعليم وإتقان الطباعة السريعة باللمس (مبني بلغة Rust)
+<div dir="rtl">
 
-تطبيق مكتبي متطور وعصري لتعليم وإتقان مهارة الطباعة السريعة باللمس باللغتين **العربية والإنجليزية**، بتصميم Windows 11 Fluent Design أنيق ومحاكاة تفاعلية لحركة الأصابع العشرة.
+# مدرب الطباعة — Typing Tutor
 
----
+[النسخة العربية](#النسخة-العربية) | [English Version](#english-version)
 
-## 🚀 المميزات الرئيسية
+<a id="النسخة-العربية"></a>
 
-- 🎨 **واجهة عصرية (Windows 11 Fluent Design)**: تصميم انسيابي حديث يدعم الوضعين النهاري والليلي، مع تمييز الحرف المطلوب كتابته باللون الأحمر الواضح، وأزرار تحكم سريعة لإعادة الدرس أو الانتقال للدرس التالي.
-- 🔊 **مؤثرات صوتية حقيقية (Authentic WAV Audio Samples)**: أصوات حقيقية مدمجة لمفاتيح الكيبورد الميكانيكي (Mechanical Switches)، والآلة الكاتبة الكلاسيكية (Vintage Typewriter)، والمفاتيح الهادئة (Soft Keys)، وصوت المسطرة (`Spacebar`)، مع نغمة تنبيه قصيرة ومميزة عند إتمام التمرين.
-- ⌨️ **دعم ذكي لتخطيطات لوحة المفاتيح وتركيبات (لأ / لإ / لآ / لا)**: مطابقة تلقائية للأزرار الفيزيائية باللغتين العربية والإنجليزية وأداء فائق السرعة (`O(1)` DOM Updates).
-- 🖐️ **لوحة إرشاد الأصابع التفاعلية (Illuminated Finger Dock)**: عرض فيزيائي دقيق لليدين اليمنى واليسرى ومفاتيح `Shift` مع إضاءة الإصبع المستهدف لحظياً.
-- 📚 **منهاج تدريبي شامل ثنائي اللغة (عربي / إنجليزي)**:
-  - **72 درساً واختباراً متدرجاً**: تغطي صف الارتكاز، الصفوف العليا والسفلى، الأرقام، الرموز البرمجية، وعلامات التشكيل.
-  - **80 مقالاً ثقافياً وعلمياً** مع إمكانية إضافة مقالات مخصصة.
-  - **مختبر الإملاء الصوتي والتسجيل بالميكروفون**: رفع ملفات صوتية (`WAV`, `MP3`, `OGG`, `WebM`) أو التسجيل المباشر بالميكروفون وحفظها على القرص في `%APPDATA%\TypingTutor\dictations`.
-  - **تمرين نقاط الضعف الذكي (Weak Keys Adaptive Drill)**: تحليل مستقل لأخطاء المتدرب في العربية والإنجليزية وتوليد تدريبات علاجية مخصصة لكل لغة دون خلط.
-- 🏆 **شهادات إنجاز موثقة بمقاس A4 بالعرض (A4 Landscape Certificates)**: إصدار وطباعة شهادات اجتياز الدروس، المراحل، الدورة الكاملة، اختبارات السرعة، وشهادة الإنجازات الشاملة بحجم الورقة الكامل.
-- 🌐 **دعم شامل لجميع المتصفحات (Universal Browser Mode)**: يعمل كتطبيق سطح مكتب أصلي عبر `WebView2`، وفي حال عدم توفره ينتقل تلقائياً لتشغيل واجهة التطبيق على أي متصفح مثبت على الجهاز (**Chrome**, **Brave**, **Firefox**, **Opera**, **Vivaldi** أو المتصفح الافتراضي).
-- 👥 **تعدد المتدربين وحفظ ذري آمن للبيانات**: إدارة حسابات متعددة للمتدربين مع نسخ احتياطي تلقائي وحفظ غير متزامن في الخلفية داخل `%APPDATA%\TypingTutor\profiles.json`.
-- 🎮 **لعبة حرب الكلمات (Words War Arcade)**: تدريب ترفيهي تفاعلي لسرعة البديهة والطباعة السريعة.
+**مدرب الطباعة (Typing Tutor)** تطبيق تعليمي مجاني ومفتوح المصدر لسطح مكتب Windows 11 لتعلّم الطباعة باللمس باللغتين **العربية والإنجليزية** بتصميم Fluent حديث، مبني بلغة **Rust** وتقنية **WebView2** مع وضع متصفح مدمج يعمل دون أي اعتماد خارجي.
+
+* المستودع الرسمي: <https://github.com/SalehOsman/typing-tutor>
+* الإصدار الحالي: `1.0.0` — الترخيص: `MIT` للكود المصدري
 
 ---
 
-## 💻 متطلبات التشغيل والتطوير
+## المزايا الرئيسية
 
-- **نظام التشغيل**: Windows 10 أو Windows 11 (معمارية 64-بت).
-- **بيئة العرض**: `Microsoft Edge WebView2 Runtime` أو **أي متصفح ويب مثبت على الجهاز** (Chrome / Firefox / Brave / Opera).
-- **متطلبات المطورين (لبناء المشروع من المصدر)**:
-  - حزمة **Rust** (الإصدار الحديث الداعم لـ Edition 2024) مع **MSVC C++ Build Tools**.
-  - بيئة **Node.js** (الإصدار 18 أو أحدث) لتشغيل اختبارات وحدات JavaScript القياسية.
+* **منهج متكامل من `22` درساً × `5` تدريبات لكل لغة (`110` تدريبات عربية + `110` تدريبات إنجليزية = `220` تدريباً):**
+  * يغطي `7` وحدات متدرّجة من صف الارتكاز والصف العلوي والسفلي والرموز والأرقام العلوية، وصولاً إلى **وحدة لوحة الأرقام الجانبية لليد اليمنى (Numpad)** في الدروس `19–21` (مع دعم لوحة الأرقام المرئية وتنبيه `NumLock` والبديل الكامل لأجهزة اللابتوب).
+  * قائمة دروس بنمط الأكورديون (درس واحد مفتوح دائماً مع نسبة الإنجاز `X/5`) واجتياز كل تدريب بدقة `95%` فأعلى.
+* **الاختبارات والمقالات والإملاء والألعاب:**
+  * اختباران شاملان للمنهج (عربي وإنجليزي) واختبارات سرعة زمنية (`1`، `3`، `5`، `10` دقائق).
+  * **`80` مقالاً مدمجاً** للتدرّب على النصوص الطويلة (عربية وإنجليزية) مع إمكانية إضافة مقالات مخصّصة.
+  * **الإملاء المسموع**: عينتان صوتيتان مدمجتان (`ar-sample-01.mp3` و`en-sample-01.mp3`) بالإضافة لدعم النطق الآلي وإضافة ملفات إملاء خاصة.
+  * **لعبة حرب الكلمات (Words War)**: ثلاث مستويات متدرجة أو كلمات متكيفة مع الدروس.
+* **تعدد المتدربين والشهادات والتحليلات:**
+  * إدارة عدة حسابات متدربين، ولوحة تحليلات يومية، وتحديد الحروف الأضعف، وشهادات إنجاز قابلة للطباعة بمقاس **`A4 Portrait` (عمودية)**.
+  * تبديل فوري بين العربية والإنجليزية، والوضع الفاتح والداكن، و`4` خطوط عربية من Google Fonts (`Cairo`، `Amiri`، `Almarai`، `Tajawal`).
 
----
+## التثبيت والتشغيل على Windows
 
-## ⚡ طرق التشغيل السريع
+1. نزّل المثبّت الرسمي (`TypingTutor-Setup-1.0.0.exe`) أو الحزمة المحمولة (`TypingTutor-v1.0.0-Portable.zip`) من صفحة [Releases](https://github.com/SalehOsman/typing-tutor/releases).
+2. **تنبيه Windows SmartScreen**: لأن الملف التنفيذي غير موقّع بشهادة مدفوعة بعد، قد يعرض Windows رسالة «Windows protected your PC» عند التشغيل الأول. انقر **معلومات إضافية (`More info`)** ثم **تشغيل على أي حال (`Run anyway`)**.
+3. **وضع المتصفح البديل**: في حال تعذّر تشغيل WebView2 على نظام قديم، يعمل التطبيق تلقائياً في متصفحك، أو يمكنك تشغيله مباشرةً بالأمر:
+   ```cmd
+   typing-tutor.exe --browser
+   ```
 
-### 1. التشغيل المباشر بنقرة واحدة
-- انقر نقراً مزدوجاً على ملف التشغيل: [`run.bat`](run.bat)
-- أو شغّل الملف التنفيذي مباشرة:
-  ```powershell
-  .\run.bat
-  ```
-- أو لتشغيل التطبيق مباشرة في وضع المتصفح المستقل:
-  ```powershell
-  .\run.bat --browser
-  ```
+## مسارات حفظ البيانات والوضع المحمول (`portable.txt`)
 
-### 2. البناء والتشغيل عبر Cargo
-```powershell
-cargo run --release --bin typing-tutor
-```
+* **التثبيت القياسي (Standard):**
+  * ملفات المتدربين والإعدادات والإملاءات والسجلات: `%APPDATA%\TypingTutor`
+  * ذاكرة التخزين المؤقت لـ WebView2: `%LOCALAPPDATA%\TypingTutor\WebView2`
+* **الوضع المحمول (Portable Mode):**
+  * عند وجود ملف باسم `portable.txt` بجانب `typing-tutor.exe` (ويكون مضمّناً تلقائياً في حزمة Portable ZIP)، تُحفظ جميع البيانات (`profiles.json`، و`dictations/`، و`WebView2/`، و`typing-tutor.log`، و`.browser_session.json`) داخل المجلد `<exe_dir>\data` دون المساس بـ `%APPDATA%` أو `%LOCALAPPDATA%`.
 
-### 3. أداة التحقق والمحاكاة في الطرفية (CLI Verification Runner)
-أداة مدمجة لسطر الأوامر للتحقق الآلي من محرك الطباعة وحساب السرعة والدقة:
-```powershell
-cargo run --bin cli -- --lesson 1 --level beginner --lang arabic --dry-run
-```
+## البناء من المصدر وتشغيل الاختبارات
 
-### 4. تشغيل حزمة الاختبارات الكاملة
-```powershell
+المتطلبات: **Rust (`stable`)** و**Node.js 18+**.
+
+```bash
+git clone https://github.com/SalehOsman/typing-tutor.git
+cd typing-tutor
+
+cargo build --release
 cargo test --all-targets
-node --test tests/js
+cargo clippy --all-targets -- -D warnings
+node --test tests/js/*.test.js
 ```
+
+## التراخيص وحقوق الأصول
+
+* **الكود المصدري**: مرخّص بموجب رخصة [MIT](LICENSE) — © 2026 Saleh Osman.
+* **الخطوط المدمجة (`Almarai`، `Amiri`، `Cairo`، `Tajawal`)**: خطوط Google Fonts بموجب رخصة **SIL Open Font License 1.1** في [`assets/ui/fonts/OFL.txt`](assets/ui/fonts/OFL.txt).
+* **الملفات الصوتية (`assets/ui/sounds/*.wav` و`assets/ui/dictation-samples/*.mp3`)**: أصول صوتية مولّدة بالذكاء الاصطناعي ومقدّمة من مالك المشروع (**Saleh Osman**) تحت إهداء **CC0 1.0 Universal**. التفاصيل الكاملة في [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
+
+</div>
 
 ---
 
-## 📦 التثبيت والتوزيع (Windows Installer)
+<a id="english-version"></a>
 
-يتضمن المشروع ملف إعداد **Inno Setup** لإنشاء مثبت رسمي لنظام ويندوز:
-- ملف الإعداد: [`packaging/installer.iss`](packaging/installer.iss)
-- ينتج حزمة التثبيت `dist\TypingTutor-Setup.exe` مع اختصارات سطح المكتب وقائمة ابدأ باسم **Typing Tutor**.
+# Typing Tutor (مدرب الطباعة)
+
+**Typing Tutor** is a free, open-source Windows 11 desktop application for learning **Arabic and English** touch typing. Built with **Rust** (`tao` / `wry` WebView2) and a Fluent UI frontend, all lessons, fonts, audio assets, and articles are embedded cleanly in a single lightweight executable with automatic **Universal Browser Mode** fallback.
+
+* Repository: <https://github.com/SalehOsman/typing-tutor>
+* Current Release: `1.0.0` — License: `MIT`
+
+## Key Highlights
+
+* **22 Lessons × 5 Simplified Exercises per Language (`110` AR + `110` EN = `220` Exercises):**
+  * Covers `7` structured units across Home Row, Top Row, Bottom Row, Shift/Punctuation, Top-Row Numbers, and a dedicated **Right-Hand Numeric Keypad (`Numpad`) unit** (`Lessons 19–21`) featuring a visual keypad guide, right-hand finger highlights, `NumLock` warning indicator, and laptop top-row fallback.
+  * Single-open Accordion navigation (`X/5` lesson progress badges) with sequential exercise flow and `95%` accuracy pass criteria per exercise.
+* **Assessments, Articles, Dictation & Words War:**
+  * Bilingual **Comprehensive Curriculum Assessments** plus timed speed tests (`1`, `3`, `5`, `10` min).
+  * **`80` built-in practice articles** (`40` Arabic + `40` English) plus custom article support.
+  * **Dictation Mode** with `2` bundled AI-generated audio samples (`ar-sample-01.mp3`, `en-sample-01.mp3`), text-to-speech fallback, and custom MP3/WAV/OGG tracks.
+  * **Words War** game (`3` curated difficulty tiers + adaptive curriculum words).
+* **Profiles, Analytics & Printable Certificates:**
+  * Multi-user trainee profiles, daily WPM/accuracy analytics charts, weak-key coaching, and **A4 Portrait** (`@page { size: A4 portrait; }`) printable achievement/lesson certificates.
+
+## Installation & Windows SmartScreen Guidance
+
+1. Download either the Windows Installer (`TypingTutor-Setup-1.0.0.exe`) or the Portable archive (`TypingTutor-v1.0.0-Portable.zip`) from [GitHub Releases](https://github.com/SalehOsman/typing-tutor/releases).
+2. **Windows SmartScreen:** Because the binary is currently unsigned by a commercial Authenticode certificate, Windows may display *"Windows protected your PC"* on first launch. Click **More info** and then **Run anyway** (or verify source and build locally via `cargo build --release`).
+3. **Browser Fallback Mode:** If WebView2 Runtime is missing or blocked, Typing Tutor opens securely in your browser (`http://127.0.0.1:<port>` with per-session token). Force browser mode anytime via:
+   ```cmd
+   typing-tutor.exe --browser
+   ```
+
+## Data Paths & Portable Mode
+
+* **Installed / Default Mode:**
+  * Profiles, dictations, logs & browser session info: `%APPDATA%\TypingTutor` (`profiles.json`, `dictations/`, `typing-tutor.log`, `.browser_session.json`)
+  * WebView2 cache: `%LOCALAPPDATA%\TypingTutor\WebView2`
+* **Portable Mode (`portable.txt`):**
+  * Place an empty `portable.txt` file beside `typing-tutor.exe` (included automatically in the Portable ZIP release). All user data, dictations, logs, `.browser_session.json`, and WebView2 cache stay completely isolated under `<exe_dir>\data`, without touching `%APPDATA%` or `%LOCALAPPDATA%`.
+
+## Building & Running Tests
+
+Requirements: **Rust (`stable`)** and **Node.js 18+**.
+
+```bash
+git clone https://github.com/SalehOsman/typing-tutor.git
+cd typing-tutor
+
+cargo build --release
+cargo test --all-targets
+cargo clippy --all-targets -- -D warnings
+node --test tests/js/*.test.js
+```
+
+## Licensing & Attribution
+
+* **Source Code:** [MIT License](LICENSE) — Copyright (c) 2026 Saleh Osman.
+* **Bundled Google Fonts (`Almarai`, `Amiri`, `Cairo`, `Tajawal`):** **SIL Open Font License 1.1** ([`assets/ui/fonts/OFL.txt`](assets/ui/fonts/OFL.txt)).
+* **Bundled Audio (`assets/ui/sounds/*.wav` & `assets/ui/dictation-samples/*.mp3`):** AI-generated audio assets provided by the project owner (**Saleh Osman**) and dedicated under **CC0 1.0 Universal**. See [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) for full details.

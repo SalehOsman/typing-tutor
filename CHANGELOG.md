@@ -1,21 +1,16 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+All notable changes to **Typing Tutor (مدرب الطباعة)** are documented in this file.
 
-## [1.0.0] - 2026-11-09
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2026-11-30
 
 ### Added
-- **Windows 11 Fluent UI**: Modern light/dark theme with dynamic font switcher (Cairo, Amiri, Almarai, Tajawal).
-- **Authentic Audio System**: Mechanical switches, vintage typewriter, soft keys, and spacebar sound samples.
-- **Illuminated Finger Dock**: Real-time vector SVG hands mapping keystrokes to exact fingers and shift keys.
-- **Comprehensive Curriculum**: 72 progressive bilingual lessons and tests (Arabic & English), with two-tier pacing (concise standard drills and intensive master drills).
-- **80 Practice Articles**: Cultural and scientific articles with custom article support.
-- **Dictation Audio Lab**: Audio recording via microphone and file playback with variable speeds.
-- **Words War Arcade**: 3-tier retro minigame with adaptive speeds and vocabulary filtering.
-- **A4 Landscape Certificates**: Full-page verifiable achievement certificates for lessons, stages, and courses.
-- **Universal Dual-Mode Architecture**: Native desktop execution via WebView2 with zero-configuration fallback to system web browsers.
-- **Multi-User Profile Manager**: Local persistent progress storage with atomic backups in `%APPDATA%\TypingTutor`.
-- **Single-Instance Application Mutex**: Windows mutex preventing concurrent multi-instance conflicts.
-- **In-App Project Support**: Voluntary donation modal with official Ko-fi link.
+- **Desktop & Browser Architecture:** Windows 11 Fluent UI desktop application powered by Rust (`tao` / `wry` WebView2 + `rust-embed` embedded assets) with automatic **Universal Browser Mode** (`--browser` / `--web`) fallback secured by per-session random CSRF tokens (`X-TT-Token`) on localhost.
+- **Structured 22-Lesson × 5-Exercise Curriculum (AR & EN):** `22` Arabic lessons and `22` English lessons (`110` simplified exercises per language / `220` total) across `7` units, featuring a single-open accordion dropdown (`X/5` tracking), sequential exercise progression, and lesson completion gating at `95%` accuracy across all `5` exercises.
+- **Dedicated Right-Hand Numpad Unit (Lessons 19–21):** Progressive training on numeric keypad keys (`4–6`, `7–9 / 1–3 / 0`, `. + - * /`) with a visual `#numpad-view` keypad guide, right-hand finger mapping, top-row laptop fallback, and `NumLock` warning indicator.
+- **Assessments, Articles, Dictation & Words War:** Comprehensive curriculum assessments (`AR` & `EN`), timed speed tests (`1m`, `3m`, `5m`, `10m`), `80` bilingual built-in practice articles (`40` AR + `40` EN) plus custom articles, Dictation studio with `2` built-in AI-generated audio samples (`CC0 1.0`) and Web Speech / custom audio playback, and the **Words War** game (`3` tiers + adaptive lesson words).
+- **Analytics, Multi-User Profiles & A4 Portrait Certificates:** Multi-trainee profile management, daily WPM/accuracy trend analytics, weak-key detection, and printable **A4 Portrait** certificates (`@page { size: A4 portrait; }`).
+- **Storage, Portable Mode & Packaging:** Atomic profile & dictation persistence under `%APPDATA%\TypingTutor` with `%LOCALAPPDATA%\TypingTutor\WebView2` cache separation, **Portable Mode** activated by placing `portable.txt` next to `typing-tutor.exe` (`<exe_dir>\data`), and an Inno Setup 6 Windows installer (`packaging/installer.iss`) with WebView2 Runtime detection and Evergreen Bootstrapper fallback.
+- **Explicit Asset Licensing:** SIL Open Font License 1.1 (`assets/ui/fonts/OFL.txt`) covering bundled Google Fonts (`Almarai`, `Amiri`, `Cairo`, `Tajawal`), CC0 1.0 declarations for AI-generated sound effects and dictation samples, and unified [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).

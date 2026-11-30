@@ -611,7 +611,8 @@
     "category": "documentation",
     "behavior": "Add SIL OFL 1.1 font licenses and explicit audio license statements, fix owner/repository metadata in LICENSE/Cargo.toml/CONTRIBUTING.md, rewrite README.md bilingually (AR+EN) with accurate lesson/article counts, A4 portrait orientation, SmartScreen guidance, and data paths, update CHANGELOG.md, and archive superseded design/plan logs.",
     "verification": "cargo test --test rebranding_tests --test ui_integration_tests",
-    "status": "active"
+    "status": "passing",
+    "evidence": "cargo test --test font_assets_tests (2 passed) --test embedded_assets_tests (6 passed) --test rebranding_tests (3 passed) --test ui_integration_tests (3 passed) and node --test tests/js/*.test.js (317 passed, 0 failed) all passed. Added assets/ui/fonts/OFL.txt (SIL OFL 1.1 with copyright headers for Almarai, Amiri, Cairo, Tajawal), explicit AI-generated CC0 1.0 notices in assets/ui/sounds/README.md and assets/ui/dictation-samples/README.md, root THIRD_PARTY_LICENSES.md, updated LICENSE/Cargo.toml/CONTRIBUTING.md for Saleh Osman & https://github.com/SalehOsman/typing-tutor, rewrote bilingual README.md and CHANGELOG.md for the 22x5 curriculum + Numpad + 80 articles + A4 Portrait + SmartScreen + portable.txt paths, and archived superseded specs/plans into docs/archive/."
   },
   {
     "id": "GAP-25",
