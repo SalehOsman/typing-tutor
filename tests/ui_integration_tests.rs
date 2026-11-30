@@ -293,4 +293,43 @@ fn test_ui_certificate_core_and_truthful_certificates_integrity() {
             name
         );
     }
+
+    let screenshots = [
+        "docs/screenshots/arabic-lesson-light.png",
+        "docs/screenshots/english-lesson-dark.png",
+        "docs/screenshots/numpad-right-hand.png",
+        "docs/screenshots/analytics-dashboard.png",
+        "docs/screenshots/words-war.png",
+    ];
+    for rel in screenshots {
+        let p = manifest_dir.join(rel);
+        assert!(p.is_file(), "Screenshot '{}' must exist on disk", rel);
+        assert!(
+            std::fs::metadata(&p).unwrap().len() > 5_000,
+            "Screenshot '{}' must be a non-empty rendered PNG",
+            rel
+        );
+        assert!(
+            readme.contains(rel),
+            "README.md must embed screenshot '{}'",
+            rel
+        );
+    }
+    assert!(
+        readme.contains("assets/ui/app.png"),
+        "README.md should display hero icon assets/ui/app.png"
+    );
+
+    // Ensure no screenshots were accidentally placed in assets/ui/ (which gets rust-embedded).
+    let ui_dir = manifest_dir.join("assets").join("ui");
+    for entry in std::fs::read_dir(&ui_dir).expect("Failed to read assets/ui") {
+        let path = entry.unwrap().path();
+        if path.extension().and_then(|e| e.to_str()) == Some("png") {
+            assert_eq!(
+                path.file_name().and_then(|n| n.to_str()),
+                Some("app.png"),
+                "Only app.png belongs in assets/ui/; keep screenshots under docs/screenshots/"
+            );
+        }
+    }
 }
