@@ -378,3 +378,35 @@ test('test_samples_json_validity_and_audio_files_exist: validates schema, texts,
     assert.ok(stats.size > 10000, `Audio file ${s.file} must be non-empty (got ${stats.size} bytes)`);
   }
 });
+
+test('test_samples_and_curriculum_are_100_percent_typable: no untypable em-dash or smart punctuation remains', () => {
+  const { normalizeExerciseText, matchKeystroke } = require('../../assets/ui/typing-core.js');
+  const samplesJsonPath = path.resolve(__dirname, '../../assets/ui/dictation-samples/samples.json');
+  const samples = JSON.parse(fs.readFileSync(samplesJsonPath, 'utf8'));
+
+  const isTypableChar = (ch) =>
+    ch === '\n' ||
+    (ch.length === 1 && ch >= ' ' && ch <= '~') ||
+    /^[\u0600-\u06FF]+$/.test(ch);
+
+  for (const s of samples) {
+    assert.ok(
+      !/[\u2013\u2014\u2018\u2019\u201C\u201D\u2026\u00A0]/.test(s.text),
+      `Sample ${s.id} must not rely on untypable typographic punctuation`
+    );
+    const normalized = normalizeExerciseText(s.text);
+    const chars = Array.from(normalized);
+    let cursor = 0;
+    while (cursor < chars.length) {
+      const ch = chars[cursor];
+      assert.ok(
+        isTypableChar(ch),
+        `Sample ${s.id} contains untypable char U+${ch.codePointAt(0).toString(16).toUpperCase()} at index ${cursor}`
+      );
+      const key = ch === '\n' ? 'Enter' : ch;
+      const res = matchKeystroke(chars, cursor, key);
+      assert.strictEqual(res.status, 'correct', `Failed matching char '${ch}' in ${s.id} at ${cursor}`);
+      cursor += res.advance;
+    }
+  }
+});

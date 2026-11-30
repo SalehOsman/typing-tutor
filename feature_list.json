@@ -467,7 +467,8 @@
     "category": "quality",
     "behavior": "Normalize typographic punctuation (em-dash U+2014, en-dash U+2013, minus U+2212, curly quotes, ellipsis, NBSP, zero-width chars) in TypingCore.normalizeExerciseText and replace untypable em-dash in assets/ui/dictation-samples/samples.json (en-sample-01) so 100% of built-in content is typable.",
     "verification": "node --test tests/js/typing_core.test.js tests/js/dictation_core.test.js",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "node --test tests/js/typing_core.test.js tests/js/dictation_core.test.js: 79 passed, 0 failed (387ms). Verified normalizeExerciseText typographic normalization and 100% character typability of samples.json."
   },
   {
     "id": "GAP-12",

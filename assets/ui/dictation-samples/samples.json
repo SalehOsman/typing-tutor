@@ -3,15 +3,15 @@
     "id": "ar-sample-01",
     "language": "arabic",
     "title": "حين تنطق الأصابع",
-    "text": "في هدوء الليل العميق، حين تسكن الضوضاء وتغلق النوافذ، يبدأ العقل في نسج أفكاره الخاصة، هل تساءلت يوما كيف تتحول الكلمات المكتوبة إلى صوت ينبض بالحياة؟\nالأمر لا يتعلق فقط بسرعة الأصابع على لوحة المفاتيح، بل بالدقة، والإيقاع، والتركيز الذهني العالي!\nعندما تضغط على كل مفتاح بثبات، فإنك تبني جسرا خفيا بين الفكرة والواقع.\nجرب الآن أن تقرأ هذه الجملة بهدوء تام: \"إن النجاح في إتقان أي مهارة جديدة يتطلب صبرا، وممارسة يومية لا تنقطع، حتى وإن كانت لبضع دقائق فقط\".",
+    "text": "في هدوء الليل العميق، حين تسكن الضوضاء وتغلق النوافذ، يبدأ العقل في نسج أفكاره الخاصة. هل تساءلت يوما كيف تتحول الكلمات المكتوبة إلى صوت ينبض بالحياة؟\nالأمر لا يتعلق فقط بسرعة الأصابع على لوحة المفاتيح، بل بالدقة، والإيقاع، والتركيز الذهني العالي!\nعندما تضغط على كل مفتاح بثبات، فإنك تبني جسرا خفيا بين الفكرة والواقع.\nجرب الآن أن تقرأ هذه الجملة بهدوء تام: \"إن النجاح في إتقان أي مهارة جديدة يتطلب صبرا، وممارسة يومية لا تنقطع، حتى وإن كانت لبضع دقائق فقط\".",
     "file": "ar-sample-01.mp3",
     "mime": "audio/mpeg"
   },
   {
     "id": "en-sample-01",
     "language": "english",
-    "title": "Speaking fingers",
-    "text": "In the deep quiet of the night, when the noise fades and the windows are closed, the mind begins to weave its own thoughts... Have you ever wondered how written words transform into a voice pulsing with life?\n\nIt is not just about the speed of your fingers on the keyboard — it is about precision, rhythm, and sharp mental focus! When you press each key steadily, you build an invisible bridge between thought and reality.\n\nNow, try reading this sentence with complete calm: \"Mastering any new skill requires patience and uninterrupted daily practice, even if it is just for a few minutes.\"",
+    "title": "Speaking Fingers",
+    "text": "In the deep quiet of the night, when the noise fades and the windows are closed, the mind begins to weave its own thoughts... Have you ever wondered how written words transform into a voice pulsing with life?\n\nIt is not just about the speed of your fingers on the keyboard - it is about precision, rhythm, and sharp mental focus! When you press each key steadily, you build an invisible bridge between thought and reality.\n\nNow, try reading this sentence with complete calm: \"Mastering any new skill requires patience and uninterrupted daily practice, even if it is just for a few minutes.\"",
     "file": "en-sample-01.mp3",
     "mime": "audio/mpeg"
   }

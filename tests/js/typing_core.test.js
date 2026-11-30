@@ -741,6 +741,12 @@ test('test_normalize_exercise_text_line_breaks_and_whitespace: normalizes CRLF, 
   assert.strictEqual(normalizeExerciseText(rawText), expected);
 });
 
+test('test_normalize_exercise_text_typographic_punctuation_and_invisible_chars: normalizes dashes, curly quotes, ellipsis, nbsp, and zero-width chars', () => {
+  const input = '\uFEFF“Hello,\u00A0world\u200B!” — It\u2019s a\u2013test\u2212case\u2026 \u2018ok\u02BC';
+  const expected = '"Hello, world!" - It\'s a-test-case... \'ok\'';
+  assert.strictEqual(normalizeExerciseText(input), expected);
+});
+
 test('test_normalize_exercise_text_invalid_inputs_error_path: handles invalid and empty inputs safely', () => {
   assert.strictEqual(typeof normalizeExerciseText, 'function');
   assert.strictEqual(normalizeExerciseText(''), '');
