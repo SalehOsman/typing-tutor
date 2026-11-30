@@ -496,25 +496,47 @@ test('test_real_curriculum_satisfies_all_spec_rules', (t) => {
   });
   assert.ok(v2EnRes.ok, `English V2 validation failed: ${v2EnRes.message}`);
 
-  // Clean pedagogical vocabulary & zero diacritics across all 22 Arabic + 22 English lessons
-  const forbiddenAr = ['شتم', 'ميت', 'نمش', 'علقم', 'طلاسم', 'أنياب', 'جحيم', 'صليب', 'صلبان', 'مصابين', 'أفاعي', 'تبيني', 'يبيني', 'تبنيت'];
+  // Clean pedagogical vocabulary & zero diacritics across all 44 lessons, tests, articles, and Words War
+  const forbiddenAr = new Set([
+    'كس', 'بز', 'زب', 'نيك', 'طيز', 'عير', 'سكس', 'شرموطة', 'عاهرة', 'قحبة', 'جنس', 'جنسي', 'جنسية',
+    'عري', 'عاري', 'عارية', 'شهوة', 'فرج', 'قضيب', 'مهبل', 'عر', 'مز',
+    'شتم', 'ميت', 'نمش', 'علقم', 'طلاسم', 'أنياب', 'جحيم', 'صليب', 'صلبان', 'مصابين', 'أفاعي',
+    'تبيني', 'يبيني', 'تبنيت', 'سم', 'شر', 'دم', 'دماء', 'قتل', 'ذبح', 'حرب', 'سلاح', 'قنبلة',
+    'عنف', 'انتحار', 'موت', 'مخالب', 'جهاد', 'جند', 'جلد', 'ذئب', 'هجوم', 'جريمة', 'إرهاب'
+  ]);
+  const forbiddenEn = /\b(gay|shag|hag|gag|fat|shoot|faff|skald|daff|sex|sexual|sexy|porn|nude|naked|kiss|lust|fuck|shit|ass|dick|cock|cunt|bitch|slut|whore|cum|boob|butt|anus|penis|vagina|rape|bj|kill|killed|killing|murder|blood|war|wars|weapon|gun|knife|bomb|violence|violent|attack|dead|death|die|suicide|terror|crime|hell|damn|hate|drug|drugs)\b/i;
+
+  const assertCleanText = (sourceLabel, rawText) => {
+    const text = String(rawText || '');
+    const tokens = text.trim().split(/[\s.,،؛:؟!"'\-\(\)\[\]\/\\+*]+/).filter(Boolean);
+    for (const tok of tokens) {
+      assert.equal(forbiddenAr.has(tok), false, `Inappropriate AR token "${tok}" in ${sourceLabel}`);
+    }
+    assert.equal(forbiddenEn.test(text), false, `Forbidden/inappropriate EN token in ${sourceLabel}`);
+  };
+
   for (const lesson of arLessons) {
     for (const st of (lesson.stages || [])) {
       if (!st.text) continue;
       assert.equal(/[\u064B-\u065F\u0670]/.test(st.text), false, `Untaught Arabic diacritics in ${lesson.id} (${st.type})`);
-      const tokens = String(st.text).trim().split(/\s+/);
-      for (const bad of forbiddenAr) {
-        assert.equal(tokens.includes(bad), false, `Inappropriate AR token "${bad}" in ${lesson.id} (${st.type})`);
-      }
+      assertCleanText(`${lesson.id} (${st.type})`, st.text);
     }
   }
-
-  const forbiddenEn = /\b(gay|shag|hag|gag|fat|shoot|faff|skald|daff)\b/i;
   for (const lesson of enLessons) {
     for (const st of (lesson.stages || [])) {
-      if (st.text) {
-        assert.equal(forbiddenEn.test(st.text), false, `Forbidden/inappropriate EN token in ${lesson.id} (${st.type}): ${st.text}`);
-      }
+      if (st.text) assertCleanText(`${lesson.id} (${st.type})`, st.text);
+    }
+  }
+  assertCleanText('ar-beginner-test', arTest.text);
+  assertCleanText('en-beginner-test', enTest.text);
+
+  const articles = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../assets/articles/all_articles.json'), 'utf8'));
+  for (const art of articles) {
+    assertCleanText(`article ${art.filename}`, `${art.title || ''} ${art.content || ''}`);
+  }
+  for (const [langKey, tiers] of Object.entries(typingCore.CURATED_GAME_TIER_WORDS || {})) {
+    for (const [tierName, words] of Object.entries(tiers || {})) {
+      assertCleanText(`WordsWar ${langKey}.${tierName}`, (words || []).join(' '));
     }
   }
 });

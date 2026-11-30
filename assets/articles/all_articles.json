@@ -388,10 +388,10 @@
     "category": "sports",
     "filename": "ar_sports_03.txt",
     "title": "كرة القدم والعمل الجماعي",
-    "content": "تحظى كرة القدم بشعبية واسعة في مختلف القارات لأنها تجمع بين المهارة الفردية والتعاون الجماعي.\nيحتاج الفريق المتكامل إلى تواصل مستمر بين الدفاع والوسط والهجوم لتنفيذ الخطط بفاعلية.\nيثبت اللعب المنظم أن التنسيق بين أعضاء الفريق أهم بكثير من الاعتماد على لاعب واحد.",
+    "content": "تحظى كرة القدم بشعبية واسعة في مختلف القارات لأنها تجمع بين المهارة الفردية والتعاون الجماعي.\nيحتاج الفريق المتكامل إلى تواصل مستمر بين الدفاع والوسط والمقدمة لتنفيذ الخطط بفاعلية.\nيثبت اللعب المنظم أن التنسيق بين أعضاء الفريق أهم بكثير من الاعتماد على لاعب واحد.",
     "lines": [
       "تحظى كرة القدم بشعبية واسعة في مختلف القارات لأنها تجمع بين المهارة الفردية والتعاون الجماعي.",
-      "يحتاج الفريق المتكامل إلى تواصل مستمر بين الدفاع والوسط والهجوم لتنفيذ الخطط بفاعلية.",
+      "يحتاج الفريق المتكامل إلى تواصل مستمر بين الدفاع والوسط والمقدمة لتنفيذ الخطط بفاعلية.",
       "يثبت اللعب المنظم أن التنسيق بين أعضاء الفريق أهم بكثير من الاعتماد على لاعب واحد."
     ]
   },
@@ -880,10 +880,10 @@
     "category": "sports",
     "filename": "en_sports_04.txt",
     "title": "Focus and Strategy in Chess",
-    "content": "Tournament chess tests patience, pattern recognition, and calm calculation under clock pressure.\nStrong players coordinate minor pieces toward central squares before launching a side attack.\nReviewing finished games honestly turns small mistakes into lasting strategic understanding.",
+    "content": "Tournament chess tests patience, pattern recognition, and calm calculation under clock pressure.\nStrong players coordinate minor pieces toward central squares before advancing along the flank.\nReviewing finished games honestly turns small mistakes into lasting strategic understanding.",
     "lines": [
       "Tournament chess tests patience, pattern recognition, and calm calculation under clock pressure.",
-      "Strong players coordinate minor pieces toward central squares before launching a side attack.",
+      "Strong players coordinate minor pieces toward central squares before advancing along the flank.",
       "Reviewing finished games honestly turns small mistakes into lasting strategic understanding."
     ]
   },
