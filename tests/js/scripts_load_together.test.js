@@ -249,12 +249,19 @@ test('test_vm_scripts_loaded_together_dropdown_delegation_actions', () => {
   assert.ok(dropdownLessons, '#dropdown-lessons must exist');
   assert.ok(dropdownTests, '#dropdown-tests must exist');
 
-  // 1. Click on generated lesson item [data-id="2"]
-  const lessonItem = dropdownLessons.querySelector('.nav-dropdown-item[data-id="2"]');
-  assert.ok(lessonItem, 'Generated lesson item with data-id="2" must exist');
-  lessonItem.click();
+  // 1. Click on lesson accordion trigger [data-lesson-id="2"] and sub-exercise [data-exercise="1"]
+  const trigger2 = dropdownLessons.querySelector('.lesson-accordion-trigger[data-lesson-id="2"]');
+  assert.ok(trigger2, 'Lesson accordion trigger [data-lesson-id="2"] must exist');
+  trigger2.click();
+  const group2 = dropdownLessons.querySelector('.lesson-accordion-group[data-lesson-id="2"]');
+  assert.ok(group2 && group2.classList.contains('is-open'), 'Clicking accordion trigger must expand Lesson 2');
 
-  assert.equal(vm.runInContext('currentLessonId', context), 2, 'Clicking lesson item must load lesson 2');
+  const exItem = dropdownLessons.querySelector('.lesson-exercise-item[data-lesson-id="2"][data-exercise="1"]');
+  assert.ok(exItem, 'Exercise 1 sub-item for Lesson 2 must exist');
+  exItem.click();
+
+  assert.equal(vm.runInContext('currentLessonId', context), 2, 'Clicking exercise sub-item must load lesson 2');
+  assert.equal(vm.runInContext('currentExerciseIndex', context), 1, 'Clicking exercise 1 must set currentExerciseIndex to 1');
   assert.equal(vm.runInContext('currentExerciseType', context), 'lesson', 'Exercise type must be lesson');
 
   // 2. Click on weak-keys drill button (with simulated mistakes)
@@ -294,10 +301,14 @@ test('test_vm_scripts_loaded_together_dropdown_delegation_actions', () => {
   vm.runInContext("populateLessonsDropdown('english')", context);
   vm.runInContext("populateTestsDropdown('english')", context);
 
-  const enLesson4 = dropdownLessons.querySelector('.nav-dropdown-item[data-id="4"]');
-  assert.ok(enLesson4, 'English lesson item with data-id="4" must exist after re-render');
-  enLesson4.click();
-  assert.equal(vm.runInContext('currentLessonId', context), 4, 'Delegated click on re-rendered lesson item must load lesson 4');
+  const enTrigger4 = dropdownLessons.querySelector('.lesson-accordion-trigger[data-lesson-id="4"]');
+  assert.ok(enTrigger4, 'English accordion trigger [data-lesson-id="4"] must exist after re-render');
+  enTrigger4.click();
+  const enLesson4Ex2 = dropdownLessons.querySelector('.lesson-exercise-item[data-lesson-id="4"][data-exercise="2"]');
+  assert.ok(enLesson4Ex2, 'English lesson 4 exercise 2 item must exist after expand');
+  enLesson4Ex2.click();
+  assert.equal(vm.runInContext('currentLessonId', context), 4, 'Delegated click on re-rendered exercise item must load lesson 4');
+  assert.equal(vm.runInContext('currentExerciseIndex', context), 2, 'Delegated click must load exercise 2');
 
   const enChip300 = dropdownTests.querySelector('.chip-btn[data-duration="300"]');
   assert.ok(enChip300, 'Duration chip [data-duration="300"] must exist after re-render');

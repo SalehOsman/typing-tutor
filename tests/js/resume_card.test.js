@@ -68,9 +68,9 @@ test('test_resume_card_and_lesson_menu_separate_arabic_and_english_completion', 
 
   // Currently training in English -> Arabic lesson 1 pass must NOT count toward English lesson menu, unit counter, or tally!
   const dropdownLessons = sandbox.document.getElementById('dropdown-lessons');
-  const enLesson1 = dropdownLessons.querySelector('.nav-dropdown-item[data-id="1"]');
-  assert.ok(enLesson1, 'Lesson 1 row must exist in dropdown');
-  assert.equal(enLesson1.querySelectorAll('.badge-passed').length, 0, 'English Lesson 1 must NOT show passed badge when only Arabic Lesson 1 passed');
+  const enLesson1Group = dropdownLessons.querySelector('.lesson-accordion-group[data-lesson-id="1"]');
+  assert.ok(enLesson1Group, 'Lesson 1 accordion group must exist in dropdown');
+  assert.equal(enLesson1Group.querySelectorAll('.badge-passed').length, 0, 'English Lesson 1 must NOT show passed badge when only Arabic Lesson 1 passed');
   assert.ok(dropdownLessons.innerHTML.includes('0/5'), 'Home-row stage counter must stay 0/5 for English');
 
   const tallyEl = sandbox.document.getElementById('resume-tally-badge');
@@ -81,8 +81,8 @@ test('test_resume_card_and_lesson_menu_separate_arabic_and_english_completion', 
   assert.equal(vm.runInContext('currentLanguage', context), 'arabic');
   vm.runInContext('updateResumeCard()', context);
 
-  const arLesson1 = dropdownLessons.querySelector('.nav-dropdown-item[data-id="1"]');
-  assert.equal(arLesson1.querySelectorAll('.badge-passed').length, 1, 'Arabic Lesson 1 must show passed badge');
+  const arLesson1Group = dropdownLessons.querySelector('.lesson-accordion-group[data-lesson-id="1"]');
+  assert.equal(arLesson1Group.querySelectorAll('.badge-passed').length, 1, 'Arabic Lesson 1 must show passed badge');
   assert.equal(tallyEl.textContent.trim(), '1 of 20 lessons (5%)');
 });
 

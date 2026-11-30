@@ -736,5 +736,6 @@
   "analytics.mins_unit": "min",
   "analytics.general_practice": "General Practice",
   "save_error.prefix": "⚠️ Could not save profile data: ",
-  "save_error.default_msg": "Disk write failed."
+  "save_error.default_msg": "Disk write failed.",
+  "dialog.error_title": "Error"
 }

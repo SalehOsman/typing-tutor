@@ -229,3 +229,78 @@ test('test_backquote_shadda_ime_guard_capslock_and_weak_keys_cleanup', async () 
   assert.equal(sandbox.localStorage.getItem('user_mistakes_Tester1'), null, 'user_mistakes must be purged on trainee deletion');
   assert.equal(sandbox.localStorage.getItem('words_war_highscore_Tester1_beginner'), null, 'words_war_highscore must be purged on trainee deletion');
 });
+
+test('test_numpad_lesson_toggles_visual_numpad_forces_ltr_bidi_and_warns_on_numlock_off', () => {
+  const vm = require('node:vm');
+  const { loadIndexHtmlScriptsInSingleContext } = require('./helpers/dom_vm_harness.js');
+
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext({
+    initialUiLanguage: 'ar',
+    autoDismissStartupModals: true
+  });
+
+  // Inject synthetic numpad lesson 19 cleanly for VM UI testing
+  vm.runInContext(`
+    curriculumCache.arabic.lessons[19] = {
+      id: 'ar-numpad-19',
+      language: 'arabic',
+      order: 19,
+      unit: 'numpad',
+      new_keys: ['4', '5', '6'],
+      goal: { accuracy: 95, wpm: null },
+      i18n: { title: 'lesson.ar-numpad-19.title' },
+      stages: [
+        { type: 'introduce', text: '45 + 65 - 12' },
+        { type: 'reinforce', text: '456 654' },
+        { type: 'words', text: '445 556' },
+        { type: 'sentences', text: '456 654' },
+        { type: 'review', text: '456 546' }
+      ]
+    };
+    loadLesson(19, 1);
+  `, context);
+
+  const kbdView = sandbox.document.getElementById('keyboard-view');
+  const stream = sandbox.document.getElementById('text-display');
+  const guideSection = sandbox.document.querySelector('.guide-section');
+  const badgeRight = sandbox.document.getElementById('badge-right-finger');
+  const badgeLeft = sandbox.document.getElementById('badge-left-finger');
+  const numLockEl = sandbox.document.getElementById('numlock-indicator');
+
+  assert.ok(kbdView.classList.contains('is-numpad'), '#keyboard-view must toggle .is-numpad for Numpad lesson');
+  assert.ok(guideSection.classList.contains('numpad-mode'), '.guide-section must toggle .numpad-mode');
+  assert.equal(stream.dir, 'ltr', '#text-display must force LTR for numeric/math expressions in Arabic');
+  assert.equal(badgeLeft.textContent, '-', 'Left hand must remain inactive during Numpad lesson');
+  assert.ok(badgeRight.textContent.includes('(4)'), `Right hand badge must target 4, got: ${badgeRight.textContent}`);
+
+  const numpad4El = sandbox.document.querySelector('.key[data-key="Numpad4"]');
+  assert.ok(numpad4El && numpad4El.classList.contains('active'), 'Physical key Numpad4 must be highlighted active');
+
+  // NumLock OFF on Numpad4 press turns warning visible without typing
+  sandbox.dispatchWindowEvent('keydown', {
+    key: 'ArrowLeft',
+    code: 'Numpad4',
+    shiftKey: false,
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
+    getModifierState: (m) => (m === 'NumLock' ? false : false),
+    preventDefault: () => {}
+  });
+  assert.equal(numLockEl.style.display, 'inline-flex', '#numlock-indicator must display when NumLock is OFF on Numpad press');
+
+  // Missing lesson fails with in-app error dialog instead of silent fallback to Lesson 1
+  const prevTitle = sandbox.document.getElementById('exercise-title').textContent;
+  const loadedMissing = vm.runInContext('loadLesson(999, 1)', context);
+  assert.equal(loadedMissing, false, 'Missing lesson ID must return false instead of silently loading Lesson 1');
+  assert.equal(sandbox.document.getElementById('modal-app-dialog').style.display, 'flex', 'Missing lesson must trigger in-app alert dialog');
+  sandbox.window.closeAppDialog(true);
+  assert.equal(sandbox.document.getElementById('exercise-title').textContent, prevTitle);
+
+  // Returning to Lesson 1 resets Numpad mode and restores Arabic RTL
+  vm.runInContext('loadLesson(1, 1)', context);
+  assert.equal(kbdView.classList.contains('is-numpad'), false, 'Non-numpad lesson must clear .is-numpad');
+  assert.equal(guideSection.classList.contains('numpad-mode'), false, 'Non-numpad lesson must clear .numpad-mode');
+  assert.equal(stream.dir, 'rtl', 'Arabic non-numpad lesson must restore dir=rtl');
+  assert.equal(numLockEl.style.display, 'none', 'NumLock indicator must hide when leaving Numpad lesson');
+});

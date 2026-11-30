@@ -18,6 +18,26 @@ let currentLanguage = "arabic";
 let currentLessonId = 1;
 let currentExerciseIndex = 1;
 let currentLessonData = null;
+let accordionOpenLessonId = null;
+let lessonSearchQuery = '';
+const EXERCISE_ROLE_KEYS = {
+  1: 'exercise.role.1',
+  2: 'exercise.role.2',
+  3: 'exercise.role.3',
+  4: 'exercise.role.4',
+  5: 'exercise.role.5'
+};
+function getExerciseRoleLabel(exNum) {
+  return t(EXERCISE_ROLE_KEYS[exNum] || 'exercise.role.1');
+}
+let startupPendingProfileSync = null;
+let profileLoaded = Boolean(typeof window !== 'undefined' && window.__INITIAL_PROFILE_STORE__);
+let resolveProfileReady = null;
+const profileReadyPromise = profileLoaded
+  ? Promise.resolve()
+  : new Promise((resolve) => {
+      resolveProfileReady = resolve;
+    });
 let currentExerciseType = 'lesson';
 let currentArticleId = null;
 let currentExerciseRunId = 0;
@@ -900,6 +920,11 @@ function initProfileStore() {
 
   if (window.__INITIAL_PROFILE_STORE__ && !isDesktopReload) {
     profileStore = window.__INITIAL_PROFILE_STORE__;
+    profileLoaded = true;
+    if (resolveProfileReady) {
+      resolveProfileReady();
+      resolveProfileReady = null;
+    }
     hydrateProfileStoreStats(profileStore);
     applyDurableAppStateFromStore(profileStore);
     migrateLegacyLocalStorageState();
@@ -915,14 +940,19 @@ function initProfileStore() {
           migrateLegacyLocalStorageState();
           const active = getActiveProfile();
           if (active) applyActiveUserPreferences(active);
-          let initialId = 0;
-          if (active && Array.isArray(active.history) && active.history.length > 0 && window.CertificateCore) {
-            const pMap = window.CertificateCore.buildLessonProgressMap(active.history, currentLanguage, buildCatalog(currentLanguage));
-            const nextRec = window.CertificateCore.resolveNextRecommendedLesson(pMap, currentLanguage, buildCatalog(currentLanguage));
-            initialId = (typeof nextRec === 'number') ? nextRec : 0;
+          if (startupPendingProfileSync &&
+              curriculumLoaded &&
+              currentExerciseType === 'lesson' &&
+              cursor === 0 &&
+              !startTime &&
+              currentExerciseRunId === startupPendingProfileSync.runId &&
+              currentTextVersion === startupPendingProfileSync.textVersion) {
+            const syncFn = startupPendingProfileSync.applyRecommended;
+            startupPendingProfileSync = null;
+            syncFn();
+          } else if (currentExerciseRunId > 0) {
+            checkAndShowProfileSelector();
           }
-          checkAndShowProfileSelector();
-          loadLesson(initialId);
           renderUserHeader();
           renderTraineesManagementList();
           if (typeof renderCustomArticlesList === 'function') renderCustomArticlesList();
@@ -931,7 +961,20 @@ function initProfileStore() {
           if (typeof updateExerciseFontPicker === 'function') updateExerciseFontPicker();
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        profileLoaded = true;
+        if (resolveProfileReady) {
+          resolveProfileReady();
+          resolveProfileReady = null;
+        }
+      });
+  } else {
+    profileLoaded = true;
+    if (resolveProfileReady) {
+      resolveProfileReady();
+      resolveProfileReady = null;
+    }
   }
 
   if (!desktopPagehideBound && typeof window !== 'undefined') {
@@ -1432,8 +1475,9 @@ function checkAndShowProfileSelector() {
     const userTrainingLang = (p.preferences && p.preferences.training_language) || p.language || 'arabic';
     let summaryText = t('profile_selector.not_started');
     if (p.history && p.history.length > 0 && window.CertificateCore) {
-      const pMap = window.CertificateCore.buildLessonProgressMap(p.history, userTrainingLang);
-      const nextRec = window.CertificateCore.resolveNextRecommendedLesson(pMap, userTrainingLang);
+      const cat = curriculumLoaded ? buildCatalog(userTrainingLang) : null;
+      const pMap = window.CertificateCore.buildLessonProgressMap(p.history, userTrainingLang, cat);
+      const nextRec = window.CertificateCore.resolveNextRecommendedLesson(pMap, userTrainingLang, cat);
       if (typeof nextRec === 'number') {
         const nextTitle = getCurriculumLessonTitle(nextRec, userTrainingLang);
         summaryText = t('profile_selector.next_lesson', { lesson: nextTitle });
@@ -2087,6 +2131,12 @@ function renderSessionsTable(profile) {
     if (!displayTitle) {
       displayTitle = t('analytics.general_practice');
     }
+    if (h.exercise_type && h.exercise_type.type === 'Lesson' && typeof h.exercise_type.exercise === 'number') {
+      const shortEx = t('exercise.short_badge', { current: h.exercise_type.exercise, total: 5 });
+      if (shortEx && shortEx !== 'exercise.short_badge') {
+        displayTitle = `${displayTitle} (${shortEx})`;
+      }
+    }
     const escDate = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(dateStr) : dateStr;
     const escTitle = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(displayTitle) : displayTitle;
     return `
@@ -2408,19 +2458,21 @@ const ENGLISH_DIGITS_MAP = {
   '0': { code: 'Digit0', hand: 'right', finger: 'pinky' }
 };
 
-const ARABIC_SYMBOLS_MAP = {
-  '،': { code: 'KeyK', hand: 'right', finger: 'middle', shift: true },
-  '.': { code: 'Period', hand: 'right', finger: 'ring', shift: true },
-  ',': { code: 'Comma', hand: 'right', finger: 'middle', shift: true },
-  '؟': { code: 'Slash', hand: 'right', finger: 'pinky', shift: true },
-  ':': { code: 'Semicolon', hand: 'right', finger: 'pinky', shift: true },
-  '؛': { code: 'KeyP', hand: 'right', finger: 'pinky', shift: true },
-  '"': { code: 'Quote', hand: 'right', finger: 'pinky', shift: true },
-  '/': { code: 'KeyL', hand: 'right', finger: 'ring', shift: true },
-  '[': { code: 'KeyF', hand: 'left', finger: 'index', shift: true },
-  ']': { code: 'KeyD', hand: 'left', finger: 'middle', shift: true },
-  'ـ': { code: 'KeyJ', hand: 'right', finger: 'index', shift: true }
-};
+const ARABIC_SYMBOLS_MAP = (typeof window !== 'undefined' && window.TypingCore && window.TypingCore.ARABIC_SYMBOLS_MAP)
+  ? window.TypingCore.ARABIC_SYMBOLS_MAP
+  : {
+      '،': { code: 'KeyK', hand: 'right', finger: 'middle', shift: true },
+      '.': { code: 'Period', hand: 'right', finger: 'ring', shift: true },
+      ',': { code: 'Comma', hand: 'right', finger: 'middle', shift: true },
+      '؟': { code: 'Slash', hand: 'right', finger: 'pinky', shift: true },
+      ':': { code: 'Semicolon', hand: 'right', finger: 'pinky', shift: true },
+      '؛': { code: 'KeyP', hand: 'right', finger: 'pinky', shift: true },
+      '"': { code: 'Quote', hand: 'right', finger: 'pinky', shift: true },
+      '/': { code: 'KeyL', hand: 'right', finger: 'ring', shift: true },
+      '[': { code: 'KeyF', hand: 'left', finger: 'index', shift: true },
+      ']': { code: 'KeyD', hand: 'left', finger: 'middle', shift: true },
+      'ـ': { code: 'KeyJ', hand: 'right', finger: 'index', shift: true }
+    };
 
 const ARABIC_DIACRITICS_MAP = {
   'َ': { code: 'KeyQ', hand: 'left', finger: 'pinky', shift: true },
@@ -2452,6 +2504,18 @@ const FINGER_NAMES_ARABIC = {
   thumb: 'الإبهام'
 };
 
+function applyTextStreamDirection(forceLtr = false) {
+  const stream = document.getElementById('text-display');
+  if (!stream) return;
+  if (forceLtr || currentLanguage === 'english') {
+    stream.dir = 'ltr';
+    stream.style.textAlign = 'left';
+  } else {
+    stream.dir = 'rtl';
+    stream.style.textAlign = 'right';
+  }
+}
+
 function updateKeyboardForLanguage(lang) {
   const map = lang === 'english'
     ? (window.TypingCore ? window.TypingCore.KEY_LABELS_ENGLISH : {})
@@ -2463,17 +2527,11 @@ function updateKeyboardForLanguage(lang) {
     }
   }
 
-  // Text stream alignment
-  const stream = document.getElementById('text-display');
-  if (stream) {
-    if (lang === 'english') {
-      stream.dir = 'ltr';
-      stream.style.textAlign = 'left';
-    } else {
-      stream.dir = 'rtl';
-      stream.style.textAlign = 'right';
-    }
-  }
+  // Text stream alignment (preserve LTR if currently practicing a Numpad lesson)
+  const activeIsNumpad = Boolean(
+    currentExerciseType === 'lesson' && currentLessonData && currentLessonData.unit === 'numpad'
+  );
+  applyTextStreamDirection(activeIsNumpad);
 
   const capsEl = document.getElementById('capslock-indicator');
   if (capsEl && lang !== 'english') {
@@ -2529,11 +2587,55 @@ function updateNavLabels(lang) {
 function filterDropdownItems(dropdownId, query) {
   const dropdown = document.getElementById(dropdownId);
   if (!dropdown) return;
-  const q = (query || '').trim().toLowerCase();
+  const rawQuery = String(query || '');
+  if (dropdownId === 'dropdown-lessons') {
+    lessonSearchQuery = rawQuery;
+  }
+  const q = rawQuery.trim().toLowerCase();
+
+  const accordionGroups = dropdown.querySelectorAll('.lesson-accordion-group');
+  if (accordionGroups.length > 0) {
+    accordionGroups.forEach(group => {
+      const gid = Number(group.getAttribute('data-lesson-id'));
+      const searchCorpus = String(group.getAttribute('data-search') || group.textContent || '').toLowerCase();
+      const match = !q || searchCorpus.includes(q);
+      group.style.display = match ? 'block' : 'none';
+      const panel = group.querySelector('.lesson-exercises-panel');
+      const trigger = group.querySelector('.lesson-accordion-trigger');
+      const shouldOpen = q ? match : (accordionOpenLessonId === gid);
+      group.classList.toggle('is-open', shouldOpen);
+      if (panel) panel.classList.toggle('is-open', shouldOpen);
+      if (trigger) trigger.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+    });
+
+    // Update stage header visibility linearly across dropdown children (VM-safe without nextElementSibling)
+    let activeStageHeader = null;
+    let stageHasVisible = false;
+    for (const child of Array.from(dropdown.children)) {
+      if (child.classList && child.classList.contains('stage-header')) {
+        if (activeStageHeader) {
+          activeStageHeader.style.display = stageHasVisible ? 'flex' : 'none';
+        }
+        activeStageHeader = child;
+        stageHasVisible = false;
+      } else if (child.classList && child.classList.contains('dropdown-divider')) {
+        if (activeStageHeader) {
+          activeStageHeader.style.display = stageHasVisible ? 'flex' : 'none';
+          activeStageHeader = null;
+        }
+      } else if (activeStageHeader && child.classList && child.classList.contains('lesson-accordion-group')) {
+        if (child.style.display !== 'none') stageHasVisible = true;
+      }
+    }
+    if (activeStageHeader) {
+      activeStageHeader.style.display = stageHasVisible ? 'flex' : 'none';
+    }
+    return;
+  }
 
   const items = dropdown.querySelectorAll('.nav-dropdown-item:not(.action-item)');
   items.forEach(it => {
-    const txt = it.textContent.toLowerCase();
+    const txt = (it.textContent || '').toLowerCase();
     const match = !q || txt.includes(q);
     it.style.display = match ? 'flex' : 'none';
   });
@@ -2554,9 +2656,59 @@ function filterDropdownItems(dropdownId, query) {
   });
 }
 
-function updateActiveDropdownItem(dropdownId, activeId) {
+function toggleLessonAccordion(lessonId) {
+  const numericId = Number(lessonId);
+  if (Number.isNaN(numericId)) return;
+  accordionOpenLessonId = (accordionOpenLessonId === numericId) ? null : numericId;
+
+  const dropdown = document.getElementById('dropdown-lessons');
+  if (!dropdown) return;
+  dropdown.querySelectorAll('.lesson-accordion-group').forEach(group => {
+    const gid = Number(group.getAttribute('data-lesson-id'));
+    const isOpen = (accordionOpenLessonId === gid);
+    group.classList.toggle('is-open', isOpen);
+    const trigger = group.querySelector('.lesson-accordion-trigger');
+    if (trigger) trigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    const panel = group.querySelector('.lesson-exercises-panel');
+    if (panel) panel.classList.toggle('is-open', isOpen);
+  });
+}
+
+function updateActiveDropdownItem(dropdownId, activeId, activeExercise = null) {
   const dropdown = document.getElementById(dropdownId);
   if (!dropdown) return;
+  const groups = dropdown.querySelectorAll('.lesson-accordion-group');
+  if (groups.length > 0 && dropdownId === 'dropdown-lessons') {
+    const exNum = (typeof activeExercise === 'number' && activeExercise >= 1) ? activeExercise : currentExerciseIndex;
+    accordionOpenLessonId = Number(activeId);
+    groups.forEach(group => {
+      const gid = Number(group.getAttribute('data-lesson-id'));
+      const isLessonActive = gid === Number(activeId);
+      const isOpen = isLessonActive && !lessonSearchQuery.trim();
+      if (!lessonSearchQuery.trim()) {
+        group.classList.toggle('is-open', isOpen);
+        const panel = group.querySelector('.lesson-exercises-panel');
+        if (panel) panel.classList.toggle('is-open', isOpen);
+      }
+      const trigger = group.querySelector('.lesson-accordion-trigger');
+      if (trigger) {
+        trigger.classList.toggle('active', isLessonActive);
+        trigger.setAttribute('aria-expanded', group.classList.contains('is-open') ? 'true' : 'false');
+      }
+    });
+    dropdown.querySelectorAll('.lesson-exercise-item').forEach(item => {
+      const itemLid = Number(item.getAttribute('data-lesson-id'));
+      const itemEx = Number(item.getAttribute('data-exercise'));
+      const isThis = (itemLid === Number(activeId) && itemEx === Number(exNum));
+      item.classList.toggle('active', isThis);
+      const checkIcon = item.querySelector('.item-check-icon');
+      if (checkIcon && !item.classList.contains('is-passed')) {
+        checkIcon.style.display = isThis ? 'inline-block' : 'none';
+      }
+    });
+    return;
+  }
+
   dropdown.querySelectorAll('.nav-dropdown-item').forEach(item => {
     const isThis = item.getAttribute('data-id') == activeId;
     item.classList.toggle('active', isThis);
@@ -2637,10 +2789,14 @@ function populateLessonsDropdown(lang) {
     ? CertificateCore.resolveNextRecommendedLesson(progressMap, lang, catalog)
     : null;
 
+  if (accordionOpenLessonId === null && typeof currentLessonId === 'number' && currentLessonId >= 0) {
+    accordionOpenLessonId = currentLessonId;
+  }
+
   let html = `
     <div class="dropdown-search-box">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="dropdown-search-icon"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-      <input type="text" class="dropdown-search-input" placeholder="${escapeUiHtml(t('dropdown.search_lessons'))}">
+      <input type="text" class="dropdown-search-input" value="${escapeUiHtml(lessonSearchQuery)}" placeholder="${escapeUiHtml(t('dropdown.search_lessons'))}">
     </div>
   `;
 
@@ -2651,7 +2807,19 @@ function populateLessonsDropdown(lang) {
     stg.lessons.forEach(l => {
       const numFormatted = l.id < 10 ? `0${l.id}` : `${l.id}`;
       const isActive = currentLessonId === l.id;
-      const p = progressMap[l.id] || { status: 'unstarted', attempts: 0, best: null };
+      const isOpen = accordionOpenLessonId === l.id;
+      const p = progressMap[l.id] || {
+        status: 'unstarted',
+        passedExercises: [],
+        passedCount: 0,
+        totalExercises: 5,
+        nextExercise: 1,
+        attempts: 0,
+        best: null
+      };
+      const passedCount = typeof p.passedCount === 'number' ? p.passedCount : 0;
+      const totalExercises = typeof p.totalExercises === 'number' ? p.totalExercises : 5;
+      const passedSet = new Set(Array.isArray(p.passedExercises) ? p.passedExercises : []);
 
       let badgeHtml = '';
       let tooltip = '';
@@ -2682,16 +2850,41 @@ function populateLessonsDropdown(lang) {
         badgeHtml = `<span class="lesson-status-badge badge-attempted" title="${escapeUiHtml(tooltip)}">○ ${roundedWpm} ${escapeUiHtml(wpmUnit)}</span>`;
       }
 
+      const roleParts = [];
+      for (let ex = 1; ex <= totalExercises; ex++) {
+        roleParts.push(`${ex} ${getExerciseRoleLabel(ex)}`);
+      }
+      const searchMeta = `${numFormatted} ${l.title} ${roleParts.join(' ')}`.toLowerCase();
+
+      html += `<div class="lesson-accordion-group ${isOpen ? 'is-open' : ''}" data-lesson-id="${l.id}" data-search="${escapeUiHtml(searchMeta)}">`;
       html += `
-        <div class="nav-dropdown-item ${isActive ? 'active' : ''}" data-id="${l.id}" title="${escapeUiHtml(tooltip)}">
+        <button type="button" class="lesson-accordion-trigger ${isActive ? 'active' : ''}" data-lesson-id="${l.id}" aria-expanded="${isOpen ? 'true' : 'false'}" title="${escapeUiHtml(tooltip)}">
           <div style="display:flex; align-items:center; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0;">
             <span class="lesson-badge">${numFormatted}</span>
             <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeUiHtml(l.title)}</span>
           </div>
           ${badgeHtml}
-          <svg class="item-check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-        </div>
+          <span class="lesson-ratio-badge ${passedCount === totalExercises ? 'is-complete' : ''}">${passedCount}/${totalExercises}</span>
+          <svg class="lesson-accordion-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
       `;
+
+      html += `<div class="lesson-exercises-panel ${isOpen ? 'is-open' : ''}" data-lesson-id="${l.id}">`;
+      for (let exIdx = 1; exIdx <= totalExercises; exIdx++) {
+        const roleTitle = getExerciseRoleLabel(exIdx);
+        const isCurrentEx = isActive && currentExerciseIndex === exIdx;
+        const exPassed = passedSet.has(exIdx);
+        html += `
+          <div class="nav-dropdown-item lesson-exercise-item ${isCurrentEx ? 'active' : ''} ${exPassed ? 'is-passed' : ''}" data-id="${l.id}" data-lesson-id="${l.id}" data-exercise="${exIdx}">
+            <div style="display:flex; align-items:center; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0;">
+              <span class="lesson-badge">${exIdx}</span>
+              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeUiHtml(roleTitle)}</span>
+            </div>
+            <svg class="item-check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="${(exPassed || isCurrentEx) ? 'display:inline-block;' : 'display:none;'}"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          </div>
+        `;
+      }
+      html += `</div></div>`;
     });
   });
 
@@ -2704,6 +2897,11 @@ function populateLessonsDropdown(lang) {
   `;
 
   dropdown.innerHTML = html;
+  const searchInput = dropdown.querySelector('.dropdown-search-input');
+  if (searchInput && lessonSearchQuery) {
+    searchInput.value = lessonSearchQuery;
+    filterDropdownItems('dropdown-lessons', lessonSearchQuery);
+  }
 }
 
 function populateTestsDropdown(lang) {
@@ -2966,6 +3164,70 @@ function updateThemeIcon(theme) {
    Lesson Loading & Stream Rendering
    ========================================================================== */
 
+function updateNextButtonLabels() {
+  const lblHeaderNext = document.getElementById('lbl-header-next');
+  const lblInlineNext = document.getElementById('lbl-inline-next');
+  const modalNextSpan = document.querySelector('#btn-modal-next span[data-i18n], #btn-modal-next > span:first-child');
+
+  let key = 'completed_bar.next_lesson';
+  if (currentExerciseType === 'lesson') {
+    const validStages = (currentLessonData && Array.isArray(currentLessonData.stages))
+      ? currentLessonData.stages.filter(s => s && s.text && !s.generated)
+      : [];
+    const totalEx = validStages.length || 5;
+    if (currentExerciseIndex < totalEx) {
+      key = 'completed_bar.next_exercise';
+    } else {
+      const stages = getCurriculumStages(currentLanguage);
+      const allLessons = stages.flatMap(s => s.lessons);
+      const lastLessonId = allLessons.length > 0 ? allLessons[allLessons.length - 1].id : 21;
+      key = (currentLessonId === lastLessonId) ? 'completed_bar.next_test' : 'completed_bar.next_lesson';
+    }
+  }
+
+  const label = t(key);
+  if (lblInlineNext) lblInlineNext.textContent = label;
+  const cleanLabel = label.replace(/\s*\(Enter\)\s*$/i, '').trim();
+  if (lblHeaderNext) lblHeaderNext.textContent = cleanLabel;
+  if (modalNextSpan) modalNextSpan.textContent = cleanLabel.replace(/^[^\p{L}\p{N}]+/u, '').trim() || cleanLabel;
+}
+
+function updateNumpadAndStepBarUi() {
+  const isNumpadLesson = Boolean(
+    currentExerciseType === 'lesson' && currentLessonData && currentLessonData.unit === 'numpad'
+  );
+  const kbdView = document.getElementById('keyboard-view');
+  if (kbdView) kbdView.classList.toggle('is-numpad', isNumpadLesson);
+  const guideSection = document.querySelector('.guide-section');
+  if (guideSection) guideSection.classList.toggle('numpad-mode', isNumpadLesson);
+  const numLockEl = document.getElementById('numlock-indicator');
+  if (numLockEl && !isNumpadLesson) {
+    numLockEl.style.display = 'none';
+  }
+  applyTextStreamDirection(isNumpadLesson);
+
+  const stepBar = document.getElementById('exercise-step-bar');
+  if (stepBar) {
+    if (currentExerciseType === 'lesson') {
+      const validStages = (currentLessonData && Array.isArray(currentLessonData.stages))
+        ? currentLessonData.stages.filter(s => s && s.text && !s.generated)
+        : [];
+      const totalEx = validStages.length || 5;
+      const roleLabel = getExerciseRoleLabel(currentExerciseIndex);
+      stepBar.textContent = t('exercise.step_indicator', {
+        current: currentExerciseIndex,
+        total: totalEx,
+        role: roleLabel
+      });
+      stepBar.style.display = 'flex';
+    } else {
+      stepBar.style.display = 'none';
+      stepBar.textContent = '';
+    }
+  }
+  updateNextButtonLabels();
+}
+
 function startExercise(spec) {
   if (!spec || typeof spec !== 'object') return 0;
   const runId = ++currentExerciseRunId;
@@ -2982,6 +3244,9 @@ function startExercise(spec) {
 
   if (spec.type) {
     currentExerciseType = spec.type;
+  }
+  if (spec.type !== 'lesson') {
+    currentLessonData = null;
   }
   if (spec.id !== undefined) {
     currentLessonId = spec.id;
@@ -3007,6 +3272,7 @@ function startExercise(spec) {
     }
   }
 
+  updateNumpadAndStepBarUi();
   resetExerciseState();
   renderExerciseText(true);
   updateVisualGuide();
@@ -3017,64 +3283,74 @@ function startExercise(spec) {
 function loadLesson(num, exerciseIdx = 1) {
   setActiveNavTab('nav-tab-lessons');
   const lessonNum = Number(num);
-  const stagesCount = 5;
   let parsedEx = parseInt(exerciseIdx, 10);
   if (Number.isNaN(parsedEx) || parsedEx < 1) parsedEx = 1;
-  currentLessonId = lessonNum;
-  currentExerciseIndex = parsedEx;
-  currentExerciseType = 'lesson';
-  currentArticleId = null;
 
   if (!curriculumLoaded) {
+    currentLessonId = lessonNum;
+    currentExerciseIndex = parsedEx;
+    currentExerciseType = 'lesson';
+    currentArticleId = null;
     const captureRunId = currentExerciseRunId;
     const captureLang = currentLanguage;
     loadCurriculumBundle().then(() => {
       if (currentExerciseRunId === captureRunId && currentLanguage === captureLang && curriculumLoaded) {
-        loadLesson(lessonNum, currentExerciseIndex);
+        loadLesson(lessonNum, parsedEx);
       }
     });
-    return;
+    return true;
   }
 
   const isAr = (currentLanguage !== 'english');
   const langPath = isAr ? 'arabic' : 'english';
 
-  let lessonData = curriculumCache[langPath].lessons[lessonNum] || curriculumCache[langPath].lessons[1];
-  currentLessonData = lessonData;
-
-  let text = '';
-  let title = '';
-  if (lessonData && Array.isArray(lessonData.stages)) {
-    const validStages = lessonData.stages.filter(s => s && s.text && !s.generated);
-    const boundedIdx = Math.min(Math.max(parsedEx - 1, 0), Math.max(validStages.length - 1, 0));
-    currentExerciseIndex = validStages.length > 0 ? (boundedIdx + 1) : 1;
-    if (validStages[boundedIdx]) {
-      text = String(validStages[boundedIdx].text).trim();
+  const lessonData = curriculumCache[langPath] && curriculumCache[langPath].lessons
+    ? curriculumCache[langPath].lessons[lessonNum]
+    : null;
+  if (!lessonData || !Array.isArray(lessonData.stages)) {
+    if (typeof showAppDialog === 'function') {
+      showAppDialog({
+        type: 'alert',
+        title: t('dialog.error_title'),
+        message: t('lesson.not_found', { id: lessonNum })
+      });
     }
-    if (lessonData.i18n && lessonData.i18n.title) {
-      title = t(lessonData.i18n.title);
-    }
+    return false;
   }
 
+  currentLessonId = lessonNum;
+  currentExerciseType = 'lesson';
+  currentArticleId = null;
+  currentLessonData = lessonData;
+
+  const validStages = lessonData.stages.filter(s => s && s.text && !s.generated);
+  const boundedIdx = Math.min(Math.max(parsedEx - 1, 0), Math.max(validStages.length - 1, 0));
+  currentExerciseIndex = validStages.length > 0 ? (boundedIdx + 1) : 1;
+  const text = validStages[boundedIdx] ? String(validStages[boundedIdx].text).trim() : '';
+
+  let title = '';
+  if (lessonData.i18n && lessonData.i18n.title) {
+    title = t(lessonData.i18n.title);
+  }
   if (!title) {
     const stages = getCurriculumStages(currentLanguage);
     for (const stg of stages) {
-      const found = (stg.lessons || []).find(l => l.id === num);
+      const found = (stg.lessons || []).find(l => l.id === lessonNum);
       if (found && found.title) { title = found.title; break; }
     }
   }
   if (!title) {
-    title = t('lesson.fallback_interactive_title', { id: num });
+    title = t('lesson.fallback_interactive_title', { id: lessonNum });
   }
 
   startExercise({
     type: 'lesson',
-    id: num,
+    id: lessonNum,
     title,
     text
   });
 
-  updateActiveDropdownItem('dropdown-lessons', num);
+  updateActiveDropdownItem('dropdown-lessons', lessonNum, currentExerciseIndex);
 
   const btnIntroGuide = document.getElementById('btn-show-intro-guide');
   if (btnIntroGuide) {
@@ -3313,12 +3589,18 @@ function updateVisualGuide() {
   const nextChar = (cursor + 1 < currentChars.length) ? currentChars[cursor + 1] : '';
   const pair = targetChar + nextChar;
 
+  const isNumpadLesson = Boolean(
+    currentExerciseType === 'lesson' && currentLessonData && currentLessonData.unit === 'numpad'
+  );
+  const numpadMap = (window.TypingCore && window.TypingCore.NUMPAD_MAPPINGS) ? window.TypingCore.NUMPAD_MAPPINGS : {};
   const map = currentLanguage === 'english' ? ENGLISH_MAPPINGS : ARABIC_MAPPINGS;
 
   // Highlight Lam-Alef pair if applicable in Arabic mode
   let displayChar = targetChar;
   let info = null;
-  if (currentLanguage === 'arabic' && map[pair]) {
+  if (isNumpadLesson) {
+    info = numpadMap[targetChar] || { code: 'Space', hand: 'right', finger: 'thumb' };
+  } else if (currentLanguage === 'arabic' && map[pair]) {
     info = map[pair];
     displayChar = pair;
   } else {
@@ -3830,7 +4112,7 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
   } else if (isWeakKeys) {
     exerciseType = { type: 'WeakKeys', target_keys: [] };
   } else {
-    exerciseType = { type: 'Lesson', number: lessonId || 0 };
+    exerciseType = { type: 'Lesson', number: lessonId || 0, exercise: currentExerciseIndex || 1 };
   }
 
   const session = {
@@ -3855,7 +4137,7 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
 
   // Flush any pending weak-key updates and save session to backend via IPC strictly with { action, payload } schema
   flushWeakKeysSync();
-  sendIpc({
+  const ipcPromise = sendIpc({
     action: "SaveSessionResult",
     payload: {
       target_user: (profile && profile.name) || profileStore.active_user,
@@ -3872,6 +4154,20 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
       exercise_type: exerciseType
     }
   });
+  if (ipcPromise && typeof ipcPromise.then === 'function') {
+    ipcPromise.then((ipcRes) => {
+      if (ipcRes && ipcRes.ok === false) {
+        const idx = Array.isArray(profile.history) ? profile.history.lastIndexOf(session) : -1;
+        if (idx !== -1) {
+          profile.history.splice(idx, 1);
+          hydrateProfileStoreStats(profileStore);
+          renderUserHeader();
+          if (typeof populateLessonsDropdown === 'function') populateLessonsDropdown(currentLanguage);
+          if (typeof updateResumeCard === 'function') updateResumeCard();
+        }
+      }
+    }).catch(() => {});
+  }
 
   renderUserHeader();
   if (typeof populateLessonsDropdown === 'function') {
@@ -5248,12 +5544,30 @@ function goToNextLesson() {
     loadTest(nextTest);
     return;
   }
+  if (currentExerciseType === 'weak-keys') {
+    startWeakKeysDrill();
+    return;
+  }
   const stages = getCurriculumStages(currentLanguage);
   const allLessons = stages.flatMap(s => s.lessons);
-  const maxLessons = allLessons.length;
-  let nextLesson = (currentLessonId !== undefined ? currentLessonId : 0) + 1;
-  if (nextLesson >= maxLessons) nextLesson = 0;
-  loadLesson(nextLesson);
+  const validStages = (currentLessonData && Array.isArray(currentLessonData.stages))
+    ? currentLessonData.stages.filter(s => s && s.text && !s.generated)
+    : [];
+  const totalExercises = validStages.length || 5;
+  if (currentExerciseIndex < totalExercises) {
+    loadLesson(currentLessonId, currentExerciseIndex + 1);
+    return;
+  }
+  const currArrIdx = allLessons.findIndex(l => l.id === currentLessonId);
+  if (currArrIdx >= 0 && currArrIdx + 1 < allLessons.length) {
+    loadLesson(allLessons[currArrIdx + 1].id, 1);
+    return;
+  }
+  if (currArrIdx === -1 && allLessons.length > 0 && currentLessonId < allLessons[0].id) {
+    loadLesson(allLessons[0].id, 1);
+    return;
+  }
+  loadTest(1);
 }
 
 function nextLesson() {
@@ -5754,20 +6068,6 @@ function speakText(text) {
   }
 }
 
-function selectLesson(type) {
-  closeAllDropdowns();
-  const map = {
-    'home_row': 1,
-    'top_row': 2,
-    'bottom_row': 3,
-    'shift_keys': 4,
-    'numbers': 5
-  };
-  loadLesson(map[type] || 1);
-}
-
-
-
 /* ==========================================================================
    Font & UI Settings
    ========================================================================== */
@@ -5949,12 +6249,34 @@ function updateCapsLockIndicator(e) {
   capsEl.style.display = (currentLanguage === 'english' && capsOn) ? 'inline-flex' : 'none';
 }
 
+/** Syncs the #numlock-indicator warning when typing on the Numpad while NumLock is OFF. */
+function updateNumLockIndicator(e) {
+  if (!e || typeof e.getModifierState !== 'function') return;
+  const numLockEl = document.getElementById('numlock-indicator');
+  if (!numLockEl) return;
+  const isNumpadLesson = Boolean(
+    currentExerciseType === 'lesson' && currentLessonData && currentLessonData.unit === 'numpad'
+  );
+  if (!isNumpadLesson) {
+    numLockEl.style.display = 'none';
+    return;
+  }
+  const numLockOn = Boolean(e.getModifierState('NumLock'));
+  const code = e.code || '';
+  if (numLockOn) {
+    numLockEl.style.display = 'none';
+  } else if (code.startsWith('Numpad')) {
+    numLockEl.style.display = 'inline-flex';
+  }
+}
+
 function setupKeyboardListener() {
   const collector = getAppKeyEventCollector();
 
   window.addEventListener('keydown', (e) => {
     if (e.isComposing || e.keyCode === 229) return;
     updateCapsLockIndicator(e);
+    updateNumLockIndicator(e);
     // Check if Intro Guide modal is open: block EVERY key from reaching the exercise
     if (isModalVisible('modal-intro-guide')) {
       e.preventDefault();
@@ -6127,7 +6449,16 @@ function setupKeyboardListener() {
         return;
       }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        const visibleItems = Array.from(openDropdown.querySelectorAll('.nav-dropdown-item:not(.action-item)')).filter(it => it.style.display !== 'none');
+        const visibleItems = Array.from(
+          openDropdown.querySelectorAll('.lesson-accordion-trigger, .nav-dropdown-item:not(.action-item)')
+        ).filter(it => {
+          if (it.style.display === 'none') return false;
+          const group = it.closest('.lesson-accordion-group');
+          if (group && group.style.display === 'none') return false;
+          const panel = it.closest('.lesson-exercises-panel');
+          if (panel && !panel.classList.contains('is-open')) return false;
+          return true;
+        });
         if (visibleItems.length > 0) {
           e.preventDefault();
           let focusedIdx = visibleItems.findIndex(it => it.classList.contains('focused'));
@@ -6143,7 +6474,7 @@ function setupKeyboardListener() {
         }
       }
       if (e.key === 'Enter') {
-        const focused = openDropdown.querySelector('.nav-dropdown-item.focused');
+        const focused = openDropdown.querySelector('.lesson-accordion-trigger.focused, .nav-dropdown-item.focused');
         if (focused) {
           e.preventDefault();
           focused.click();
@@ -6241,6 +6572,7 @@ function setupKeyboardListener() {
   window.addEventListener('keyup', (e) => {
     if (e.isComposing || e.keyCode === 229) return;
     updateCapsLockIndicator(e);
+    updateNumLockIndicator(e);
     if (isWordsWarActive() || isEditableElement(e.target) || isAnyModalBlockingTyping()) {
       return;
     }
@@ -6700,28 +7032,43 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   checkAndShowProfileSelector();
 
-  const initCurriculumStartup = () => {
+  const initCurriculumStartup = (allowOverwriteInitialRun = false) => {
     const activeProf = getActiveProfile();
+    if (activeProf) applyActiveUserPreferences(activeProf);
+    checkAndShowProfileSelector();
     let initialLessonId = 0;
+    let initialExerciseIdx = 1;
     if (activeProf && Array.isArray(activeProf.history) && activeProf.history.length > 0 && window.CertificateCore) {
       const catalog = buildCatalog(currentLanguage);
       const progressMap = window.CertificateCore.buildLessonProgressMap(activeProf.history, currentLanguage, catalog);
       const nextRec = window.CertificateCore.resolveNextRecommendedLesson(progressMap, currentLanguage, catalog);
       initialLessonId = (typeof nextRec === 'number') ? nextRec : 0;
+      initialExerciseIdx = (progressMap[initialLessonId] && progressMap[initialLessonId].nextExercise) || 1;
     }
     if (typeof populateLessonsDropdown === 'function') populateLessonsDropdown(currentLanguage);
     if (typeof populateTestsDropdown === 'function') populateTestsDropdown(currentLanguage);
-    if (currentExerciseRunId === 0) {
-      loadLesson(initialLessonId);
-      updateActiveDropdownItem('dropdown-lessons', (typeof currentLessonId === 'number' && currentLessonId >= 0) ? currentLessonId : 1);
+    if (currentExerciseRunId === 0 || allowOverwriteInitialRun) {
+      loadLesson(initialLessonId, initialExerciseIdx);
+      updateActiveDropdownItem(
+        'dropdown-lessons',
+        (typeof currentLessonId === 'number' && currentLessonId >= 0) ? currentLessonId : 0,
+        currentExerciseIndex
+      );
       if (typeof updateResumeCard === 'function') updateResumeCard();
     }
   };
 
   if (curriculumLoaded) {
-    initCurriculumStartup();
+    initCurriculumStartup(false);
+    if (!profileLoaded) {
+      startupPendingProfileSync = {
+        runId: currentExerciseRunId,
+        textVersion: currentTextVersion,
+        applyRecommended: () => initCurriculumStartup(true)
+      };
+    }
   } else {
-    loadCurriculumBundle().then(initCurriculumStartup);
+    Promise.all([profileReadyPromise, loadCurriculumBundle()]).then(() => initCurriculumStartup(false));
   }
 
   setupKeyboardListener();
@@ -6805,17 +7152,36 @@ function setupEventListeners() {
         e.stopPropagation();
         return;
       }
+      const accTrigger = e.target && e.target.closest('.lesson-accordion-trigger[data-lesson-id]');
+      if (accTrigger) {
+        e.stopPropagation();
+        const tid = parseInt(accTrigger.getAttribute('data-lesson-id'), 10);
+        if (!isNaN(tid)) {
+          toggleLessonAccordion(tid);
+        }
+        return;
+      }
       const weakBtn = e.target && e.target.closest('#btn-weak-keys-drill, [data-action="weak-keys"]');
       if (weakBtn) {
         startWeakKeysDrill();
         closeAllDropdowns();
         return;
       }
+      const exItem = e.target && e.target.closest('.lesson-exercise-item[data-lesson-id][data-exercise]');
+      if (exItem) {
+        const lid = parseInt(exItem.getAttribute('data-lesson-id'), 10);
+        const exNum = parseInt(exItem.getAttribute('data-exercise'), 10);
+        if (!isNaN(lid)) {
+          loadLesson(lid, isNaN(exNum) ? 1 : exNum);
+          closeAllDropdowns();
+        }
+        return;
+      }
       const item = e.target && e.target.closest('.nav-dropdown-item[data-id]');
       if (item) {
         const id = parseInt(item.getAttribute('data-id'), 10);
         if (!isNaN(id)) {
-          loadLesson(id);
+          loadLesson(id, 1);
           closeAllDropdowns();
         }
         return;

@@ -736,5 +736,6 @@
   "analytics.mins_unit": "دقيقة",
   "analytics.general_practice": "تمرين عام",
   "save_error.prefix": "⚠️ تعذر حفظ بيانات المتدرب: ",
-  "save_error.default_msg": "فشل الحفظ على القرص."
+  "save_error.default_msg": "فشل الحفظ على القرص.",
+  "dialog.error_title": "تنبيه"
 }

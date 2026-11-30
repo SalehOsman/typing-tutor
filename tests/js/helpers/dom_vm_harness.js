@@ -356,7 +356,7 @@ function createDomAndWindowStub(options = {}) {
     const tag = tm[1];
     const rawAttrs = tm[2] || '';
     const innerText = (tm[3] || '').trim();
-    if (!/\b(id|data-i18n|data-i18n-title|data-i18n-placeholder|data-i18n-aria-label|data-key|data-tier)=/.test(rawAttrs)) {
+    if (!(/\b(id|data-i18n|data-i18n-title|data-i18n-placeholder|data-i18n-aria-label|data-key|data-tier)=/.test(rawAttrs) || /\bguide-section\b/.test(rawAttrs))) {
       continue;
     }
     const el = makeElement(tag);

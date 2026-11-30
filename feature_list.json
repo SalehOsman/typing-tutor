@@ -587,14 +587,15 @@
     "category": "ui",
     "behavior": "Implement #numpad-view visual grid and right-hand guide toggling inside #keyboard-view, force LTR paragraph direction for numeric exercises, add #numlock-indicator status warning, implement Single-Open Accordion dropdown (#dropdown-lessons) with per-lesson x/5 progress and clickable 1..5 sub-exercises, add exercise step bar (Exercise X of 5), sequential Ex 1->5->Next Lesson navigation, Repeat exercise retention, and Analytics exercise display.",
     "verification": "cargo test --test ui_layout_direction_tests && node --test tests/js/keyboard_shift_visual_guide.test.js tests/js/resume_card.test.js tests/js/lesson_badges.test.js tests/js/i18n_keys.test.js tests/js/i18n_independence.test.js",
-    "status": "active"
+    "status": "passing",
+    "evidence": "cargo test --test ui_layout_direction_tests passed (1 passed, 0 failed) and full JS suite node --test tests/js/*.test.js passed (316 passed, 0 failed, 9021.95ms). Implemented single-open accordion dropdown with x/5 badges and 1..5 sub-exercise triggers, #exercise-step-bar, sequential Ex 1->5->Next Lesson navigation, Repeat exercise retention, #numpad-view inside #keyboard-view with Numpad5 anchor, forced LTR text direction and #numlock-indicator warning on Numpad lessons, Right-Hand visual guide mapping, Analytics Ex X/5 display, and explicit error dialog when missing a lesson."
   },
   {
     "id": "CUR-04",
     "category": "curriculum",
     "behavior": "Author and validate all 22 Arabic lessons x 5 simplified exercises (00..18 core QWERTY/TopRow at 70-140 chars per exercise with rhythmic pre-word drills for L00, plus Numpad unit lessons 19..21 covering 4-5-6, 7-8-9/1-2-3/0, and . + - * /) and update Comprehensive Curriculum Assessment copy without Beginner framing.",
     "verification": "node --test tests/js/curriculum_checker.test.js tests/js/foundation_review_pedagogy.test.js && cargo test --test embedded_assets_tests",
-    "status": "not-started"
+    "status": "active"
   },
   {
     "id": "CUR-05",
