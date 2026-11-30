@@ -5503,18 +5503,21 @@ function isAnyModalBlockingTyping() {
   return modalIds.some(isModalVisible);
 }
 
+/** Syncs the #capslock-indicator badge with modifier state when practicing English. */
+function updateCapsLockIndicator(e) {
+  if (!e || typeof e.getModifierState !== 'function') return;
+  const capsEl = document.getElementById('capslock-indicator');
+  if (!capsEl) return;
+  const capsOn = Boolean(e.getModifierState('CapsLock'));
+  capsEl.style.display = (currentLanguage === 'english' && capsOn) ? 'inline-flex' : 'none';
+}
+
 function setupKeyboardListener() {
   const collector = getAppKeyEventCollector();
 
   window.addEventListener('keydown', (e) => {
     if (e.isComposing || e.keyCode === 229) return;
-    if (typeof e.getModifierState === 'function') {
-      const capsEl = document.getElementById('capslock-indicator');
-      if (capsEl) {
-        const capsOn = Boolean(e.getModifierState('CapsLock'));
-        capsEl.style.display = (currentLanguage === 'english' && capsOn) ? 'inline-flex' : 'none';
-      }
-    }
+    updateCapsLockIndicator(e);
     // Check if Intro Guide modal is open: block EVERY key from reaching the exercise
     if (isModalVisible('modal-intro-guide')) {
       e.preventDefault();
@@ -5610,30 +5613,19 @@ function setupKeyboardListener() {
 
     // Allow Escape from inside inputs/controls to close ONLY the topmost open modal
     if (e.key === 'Escape') {
-      if (isModalVisible('modal-add-user')) {
-        e.preventDefault();
-        closeAddUserModal();
-        return;
-      }
-      if (isModalVisible('modal-certificate')) {
-        e.preventDefault();
-        closeCertificateModal();
-        return;
-      }
-      if (isModalVisible('modal-analytics')) {
-        e.preventDefault();
-        closeAnalyticsModal();
-        return;
-      }
-      if (isModalVisible('modal-settings')) {
-        e.preventDefault();
-        closeSettingsModal();
-        return;
-      }
-      if (isModalVisible('modal-summary')) {
-        e.preventDefault();
-        closeSummaryModal();
-        return;
+      const escOrder = [
+        ['modal-add-user', closeAddUserModal],
+        ['modal-certificate', closeCertificateModal],
+        ['modal-analytics', closeAnalyticsModal],
+        ['modal-settings', closeSettingsModal],
+        ['modal-summary', closeSummaryModal]
+      ];
+      for (const [id, closeFn] of escOrder) {
+        if (isModalVisible(id)) {
+          e.preventDefault();
+          closeFn();
+          return;
+        }
       }
     }
 
@@ -5811,13 +5803,7 @@ function setupKeyboardListener() {
 
   window.addEventListener('keyup', (e) => {
     if (e.isComposing || e.keyCode === 229) return;
-    if (typeof e.getModifierState === 'function') {
-      const capsEl = document.getElementById('capslock-indicator');
-      if (capsEl) {
-        const capsOn = Boolean(e.getModifierState('CapsLock'));
-        capsEl.style.display = (currentLanguage === 'english' && capsOn) ? 'inline-flex' : 'none';
-      }
-    }
+    updateCapsLockIndicator(e);
     if (isWordsWarActive() || isEditableElement(e.target) || isAnyModalBlockingTyping()) {
       return;
     }
