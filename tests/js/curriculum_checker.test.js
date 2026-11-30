@@ -2,8 +2,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const checker = require('./helpers/curriculum-checker.js');
+const typingCore = require('../../assets/ui/typing-core.js');
+const { loadIndexHtmlScriptsInSingleContext } = require('./helpers/dom_vm_harness.js');
 
 // ============================================================================
 // 8 Broken-Fixture Tests (Red tests proving validator catches every violation)
@@ -429,21 +432,59 @@ test('test_real_curriculum_satisfies_all_spec_rules', (t) => {
 
   const arIndex = JSON.parse(fs.readFileSync(arIndexPath, 'utf8'));
   const enIndex = JSON.parse(fs.readFileSync(enIndexPath, 'utf8'));
+  const arDict = JSON.parse(fs.readFileSync(path.join(uiDir, 'i18n', 'ar.json'), 'utf8'));
+  const enDict = JSON.parse(fs.readFileSync(path.join(uiDir, 'i18n', 'en.json'), 'utf8'));
+  const arTestPath = path.join(curriculumDir, 'arabic', 'beginner-test.json');
+  const enTestPath = path.join(curriculumDir, 'english', 'beginner-test.json');
+  assert.ok(fs.existsSync(arTestPath), `Missing Arabic test ${arTestPath}`);
+  assert.ok(fs.existsSync(enTestPath), `Missing English test ${enTestPath}`);
+  const arTest = JSON.parse(fs.readFileSync(arTestPath, 'utf8'));
+  const enTest = JSON.parse(fs.readFileSync(enTestPath, 'utf8'));
 
-  // Rule 8: Index structural parity
-  const r8 = checker.checkRule8(arIndex, enIndex);
-  assert.ok(r8.ok, `Rule 8 failure: ${r8.message}`);
+  // Load runtime physical keymaps for Rule 2 QWERTY + Numpad zone checks
+  const { context } = loadIndexHtmlScriptsInSingleContext({ autoDismissStartupModals: true });
+  const arQwertyMap = vm.runInContext(
+    'Object.assign({}, ARABIC_MAPPINGS, ARABIC_SYMBOLS_MAP, COMMON_SYMBOLS_MAP, ENGLISH_DIGITS_MAP)',
+    context
+  );
 
-  // Load all Arabic lessons
+  // Arabic V2: 22 lessons (0..18 beginner + 19..21 numpad) x 5 authored stages
+  assert.equal(fs.existsSync(path.join(curriculumDir, 'arabic', 'beginner-19.json')), false, 'arabic/beginner-19.json must be deleted');
   const arLessons = [];
-  for (let i = 0; i <= 19; i++) {
+  for (let i = 0; i <= 21; i++) {
     const num = i < 10 ? `0${i}` : `${i}`;
-    const p = path.join(curriculumDir, 'arabic', `beginner-${num}.json`);
-    assert.ok(fs.existsSync(p), `Missing Arabic lesson file ${p}`);
+    const fname = i <= 18 ? `beginner-${num}.json` : `numpad-${num}.json`;
+    const p = path.join(curriculumDir, 'arabic', fname);
+    assert.ok(fs.existsSync(p), `Missing Arabic V2 lesson file ${p}`);
     arLessons.push(JSON.parse(fs.readFileSync(p, 'utf8')));
   }
+  const v2ArRes = checker.validateCurriculumV2({
+    lessons: arLessons,
+    index: arIndex,
+    testObj: arTest,
+    lang: 'arabic',
+    arDict,
+    enDict,
+    qwertyMap: arQwertyMap,
+    numpadMap: typingCore.NUMPAD_MAPPINGS
+  });
+  assert.ok(v2ArRes.ok, `Arabic V2 validation failed: ${v2ArRes.message}`);
 
-  // Load all English lessons
+  // Clean pedagogical vocabulary & zero diacritics across all 22 Arabic lessons
+  const forbiddenAr = ['شتم', 'ميت', 'نمش', 'علقم', 'طلاسم', 'أنياب', 'جحيم', 'صليب', 'صلبان', 'مصابين', 'أفاعي', 'تبيني', 'يبيني', 'تبنيت'];
+  for (const lesson of arLessons) {
+    for (const st of (lesson.stages || [])) {
+      if (!st.text) continue;
+      assert.equal(/[\u064B-\u065F\u0670]/.test(st.text), false, `Untaught Arabic diacritics in ${lesson.id} (${st.type})`);
+      const tokens = String(st.text).trim().split(/\s+/);
+      for (const bad of forbiddenAr) {
+        assert.equal(tokens.includes(bad), false, `Inappropriate AR token "${bad}" in ${lesson.id} (${st.type})`);
+      }
+    }
+  }
+
+  // English stays V1 until CUR-05
+  assert.ok(Array.isArray(enIndex.levels) && enIndex.levels.length === 1, 'English index stays V1 until CUR-05');
   const enLessons = [];
   for (let i = 0; i <= 19; i++) {
     const num = i < 10 ? `0${i}` : `${i}`;
@@ -452,96 +493,34 @@ test('test_real_curriculum_satisfies_all_spec_rules', (t) => {
     enLessons.push(JSON.parse(fs.readFileSync(p, 'utf8')));
   }
 
-  // Rule 1: Stage chars allowed
-  const r1Ar = checker.checkRule1(arLessons, 'arabic');
-  assert.ok(r1Ar.ok, `Rule 1 Arabic failure: ${r1Ar.message}`);
   const r1En = checker.checkRule1(enLessons, 'english');
   assert.ok(r1En.ok, `Rule 1 English failure: ${r1En.message}`);
-
-  // Rule 3: No duplicate keys
-  const r3Ar = checker.checkRule3(arLessons);
-  assert.ok(r3Ar.ok, `Rule 3 Arabic failure: ${r3Ar.message}`);
   const r3En = checker.checkRule3(enLessons);
   assert.ok(r3En.ok, `Rule 3 English failure: ${r3En.message}`);
-
-  // Rule 4: Full alphabet and digits
-  const r4Ar = checker.checkRule4(arLessons, 'arabic');
-  assert.ok(r4Ar.ok, `Rule 4 Arabic failure: ${r4Ar.message}`);
   const r4En = checker.checkRule4(enLessons, 'english');
   assert.ok(r4En.ok, `Rule 4 English failure: ${r4En.message}`);
-
-  // Rule 5: Stage lengths
-  const r5Ar = checker.checkRule5(arLessons);
-  assert.ok(r5Ar.ok, `Rule 5 Arabic failure: ${r5Ar.message}`);
   const r5En = checker.checkRule5(enLessons);
   assert.ok(r5En.ok, `Rule 5 English failure: ${r5En.message}`);
-
-  // Rule 6: i18n keys
-  const arDict = JSON.parse(fs.readFileSync(path.join(uiDir, 'i18n', 'ar.json'), 'utf8'));
-  const enDict = JSON.parse(fs.readFileSync(path.join(uiDir, 'i18n', 'en.json'), 'utf8'));
-  const r6Ar = checker.checkRule6(arLessons, arDict, enDict);
-  assert.ok(r6Ar.ok, `Rule 6 Arabic failure: ${r6Ar.message}`);
   const r6En = checker.checkRule6(enLessons, arDict, enDict);
   assert.ok(r6En.ok, `Rule 6 English failure: ${r6En.message}`);
-
-  // Rule 7: Level tests
-  const arTestPath = path.join(curriculumDir, 'arabic', 'beginner-test.json');
-  const enTestPath = path.join(curriculumDir, 'english', 'beginner-test.json');
-  assert.ok(fs.existsSync(arTestPath), `Missing Arabic test ${arTestPath}`);
-  assert.ok(fs.existsSync(enTestPath), `Missing English test ${enTestPath}`);
-  const arTest = JSON.parse(fs.readFileSync(arTestPath, 'utf8'));
-  const enTest = JSON.parse(fs.readFileSync(enTestPath, 'utf8'));
-  const r7Ar = checker.checkRule7(arTest, arLessons, 'arabic');
-  assert.ok(r7Ar.ok, `Rule 7 Arabic failure: ${r7Ar.message}`);
   const r7En = checker.checkRule7(enTest, enLessons, 'english');
   assert.ok(r7En.ok, `Rule 7 English failure: ${r7En.message}`);
-
-  // Rule 9: Pure lead-in isolation (lessons 0..18)
-  const r9Ar = checker.checkRule9(arLessons, 'arabic', 18);
-  assert.ok(r9Ar.ok, `Rule 9 Arabic failure: ${r9Ar.message}`);
   const r9En = checker.checkRule9(enLessons, 'english', 18);
   assert.ok(r9En.ok, `Rule 9 English failure: ${r9En.message}`);
-
-  // Rule 10: No duplicate or subset stages
-  const r10Ar = checker.checkRule10(arLessons);
-  assert.ok(r10Ar.ok, `Rule 10 Arabic failure: ${r10Ar.message}`);
   const r10En = checker.checkRule10(enLessons);
   assert.ok(r10En.ok, `Rule 10 English failure: ${r10En.message}`);
-
-  // Rule 11: No repeated 4-word runs in any stage
-  const r11Ar = checker.checkRule11(arLessons);
-  assert.ok(r11Ar.ok, `Rule 11 Arabic failure: ${r11Ar.message}`);
   const r11En = checker.checkRule11(enLessons);
   assert.ok(r11En.ok, `Rule 11 English failure: ${r11En.message}`);
-
-  // Rule 12: No cross-lesson duplicates or shared 6-word runs
-  const r12Ar = checker.checkRule12(arLessons);
-  assert.ok(r12Ar.ok, `Rule 12 Arabic failure: ${r12Ar.message}`);
   const r12En = checker.checkRule12(enLessons);
   assert.ok(r12En.ok, `Rule 12 English failure: ${r12En.message}`);
-
-  // Rule 13: No 5+ consecutive shared words between stages in the same lesson
-  const r13Ar = checker.checkRule13(arLessons);
-  assert.ok(r13Ar.ok, `Rule 13 Arabic failure: ${r13Ar.message}`);
   const r13En = checker.checkRule13(enLessons);
   assert.ok(r13En.ok, `Rule 13 English failure: ${r13En.message}`);
 
-  // Clean pedagogical vocabulary: no inappropriate/awkward words in lessons 0..19
   const forbiddenEn = /\b(gay|shag|hag|gag|fat|shoot|faff|skald|daff)\b/i;
   for (const lesson of enLessons) {
     for (const st of (lesson.stages || [])) {
       if (st.text) {
         assert.equal(forbiddenEn.test(st.text), false, `Forbidden/inappropriate EN token in ${lesson.id} (${st.type}): ${st.text}`);
-      }
-    }
-  }
-  const forbiddenAr = ['شتم', 'ميت', 'نمش', 'علقم', 'طلاسم', 'أنياب', 'جحيم', 'صليب', 'صلبان', 'مصابين', 'أفاعي', 'تبيني', 'يبيني', 'تبنيت'];
-  for (const lesson of arLessons) {
-    for (const st of (lesson.stages || [])) {
-      if (!st.text) continue;
-      const tokens = String(st.text).trim().split(/\s+/);
-      for (const bad of forbiddenAr) {
-        assert.equal(tokens.includes(bad), false, `Inappropriate AR token "${bad}" in ${lesson.id} (${st.type})`);
       }
     }
   }

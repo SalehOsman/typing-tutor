@@ -80,14 +80,17 @@ test('FEAT-32: ar-beginner-02 must have >= 80 chars of pure syllables before int
   );
 });
 
-test('FEAT-32: L19 review lessons must have structured rhythmic lead-in within [60, 180] chars', () => {
-  const ar19 = loadLesson('arabic', '19');
+test('FEAT-32 + V2: Arabic Numpad 19..21 (5 stages) replace old L19 Review; EN L19 retains structured lead-in until CUR-05', () => {
+  assert.strictEqual(fs.existsSync(path.join(curriculumDir, 'arabic/beginner-19.json')), false, 'arabic/beginner-19.json must not exist in V2');
+  for (const id of [19, 20, 21]) {
+    const arNumpad = JSON.parse(fs.readFileSync(path.join(curriculumDir, 'arabic', `numpad-${id}.json`), 'utf8'));
+    assert.strictEqual(arNumpad.unit, 'numpad');
+    assert.strictEqual(arNumpad.stages.length, 5);
+    assert.ok(arNumpad.stages[0].text.length >= 70 && arNumpad.stages[0].text.length <= 105, `ar-numpad-${id} introduce length out of [70, 105]`);
+  }
+
   const en19 = loadLesson('english', '19');
-
-  const arText = ar19.stages[0].text;
   const enText = en19.stages[0].text;
-
-  assert.ok(arText.length >= 70 && arText.length <= 180, `ar-beginner-19 length ${arText.length} out of bounds`);
   assert.ok(enText.length >= 70 && enText.length <= 180, `en-beginner-19 length ${enText.length} out of bounds`);
 });
 

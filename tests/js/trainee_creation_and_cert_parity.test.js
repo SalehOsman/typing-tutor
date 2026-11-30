@@ -47,10 +47,10 @@ test('submit_add_new_user_switches_user_resets_progress_and_preserves_typed_name
     }
   });
 
-  // Before adding user, tally reflects 2 passed lessons
-  assert.equal(sandbox.document.getElementById('resume-tally-badge').textContent.trim(), '2 of 20 lessons (10%)');
+  // Before adding user, tally reflects 2 passed lessons of 22 (Arabic V2)
+  assert.equal(sandbox.document.getElementById('resume-tally-badge').textContent.trim(), '2 of 22 lessons (9%)');
 
-  // Create new trainee whose typed name literally equals "المتدرب2" or "Trainee" (user-typed -> shown as typed!)
+  // Create new trainee whose typed name literally equals "المتدرب الجديد" (user-typed -> shown as typed!)
   sandbox.document.getElementById('input-user-name').value = 'المتدرب الجديد';
   sandbox.document.getElementById('select-user-level').value = 'مبتدئ';
   sandbox.document.getElementById('input-target-wpm').value = '40';
@@ -59,7 +59,7 @@ test('submit_add_new_user_switches_user_resets_progress_and_preserves_typed_name
 
   assert.equal(sandbox.profileStore.active_user, 'المتدرب الجديد');
   assert.equal(sandbox.document.getElementById('user-display-name').textContent, 'المتدرب الجديد', 'User-typed name must be shown exactly as typed');
-  assert.equal(sandbox.document.getElementById('resume-tally-badge').textContent.trim(), '0 of 20 lessons (0%)', 'New trainee must start at 0/20');
+  assert.equal(sandbox.document.getElementById('resume-tally-badge').textContent.trim(), '0 of 22 lessons (0%)', 'New trainee must start at 0/22');
   assert.equal(vm.runInContext('currentLessonId', context), 0, 'New trainee must start on Lesson 00');
 });
 

@@ -29,7 +29,7 @@ test('test_resume_card_tally_and_goal_badge_behavioural', () => {
   const goal = sandbox.document.getElementById('resume-goal-badge');
   const summary = sandbox.document.getElementById('resume-summary');
 
-  assert.equal(tally.textContent.trim(), '1 of 20 lessons (5%)', 'Only 1 passed lesson (94.9% must not count)');
+  assert.equal(tally.textContent.trim(), '1 of 22 lessons (5%)', 'Only 1 passed lesson of 22 (94.9% must not count)');
   assert.ok(goal.textContent.includes('95%'), 'Goal badge must state 95% accuracy requirement');
   assert.ok(!summary.textContent.includes('%%'), 'Summary must not double % sign');
   assert.ok(!summary.textContent.includes('ك/د'), 'English summary must not hardcode Arabic ك/د unit');

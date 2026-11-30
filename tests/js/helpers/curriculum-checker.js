@@ -72,7 +72,7 @@
    * Arabic: ب, ت, space, \n
    * English: f, j, space, \n
    */
-  function checkRule1(lessons, lang) {
+  function checkRule1(lessons, lang, includeReview = false) {
     const accumulatedKeys = new Set([' ', '\n']);
     const isArabic = lang === 'arabic';
 
@@ -94,7 +94,7 @@
       }
 
       for (const stage of (lesson.stages || [])) {
-        if (!stage.text || stage.type === 'review') continue;
+        if (!stage.text || (!includeReview && stage.type === 'review')) continue;
         const text = stage.text;
         for (let c = 0; c < text.length; c++) {
           const char = text[c];
@@ -782,9 +782,9 @@
     const coreLessons = lessons.filter(l => l.unit !== 'numpad');
     const numpadLessons = lessons.filter(l => l.unit === 'numpad');
 
-    // Zone-scoped Rule 1..4 on core 0..18
+    // Zone-scoped Rule 1..4 on core 0..18 (including authored review stage)
     for (const r of [
-      checkRule1(coreLessons, lang),
+      checkRule1(coreLessons, lang, true),
       checkRule2(coreLessons, qwertyMap),
       checkRule3(coreLessons),
       checkRule4(coreLessons, lang)

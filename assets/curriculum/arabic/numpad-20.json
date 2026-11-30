@@ -1,0 +1,55 @@
+{
+  "id": "ar-numpad-20",
+  "language": "arabic",
+  "order": 20,
+  "unit": "numpad",
+  "new_keys": [
+    "7",
+    "8",
+    "9",
+    "1",
+    "2",
+    "3",
+    "0"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.ar-numpad-20.title",
+    "summary": "lesson.ar-numpad-20.summary",
+    "tip": "lesson.ar-numpad-20.tip",
+    "key_tips": {
+      "0": "key.numpad.0",
+      "1": "key.numpad.1",
+      "2": "key.numpad.2",
+      "3": "key.numpad.3",
+      "7": "key.numpad.7",
+      "8": "key.numpad.8",
+      "9": "key.numpad.9"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "7 7 8 8 9 9 789 987 1 1 2 2 3 3 123 321 0 0 70 80 90 10 20 30 789 456 123 0"
+    },
+    {
+      "type": "reinforce",
+      "text": "741 852 963 147 258 369 102 203 708 809 405 506 7890 1230 4560 9870 3210 6540 1500"
+    },
+    {
+      "type": "words",
+      "text": "100 250 375 480 590 615 725 840 960 1024 1447 1995 2026 3580 4790 6810 7925 8040 9500"
+    },
+    {
+      "type": "sentences",
+      "text": "789 456 123 0\n741 852 963 0\n120 345 678 900\n1980 2026 4500 7890\n105 204 309 807\n7890 1230 4560"
+    },
+    {
+      "type": "review",
+      "text": "741 852 963 010 203 405 607 809 1470 2580 3690 9876 5432 1000 2026 4590 8712 3064"
+    }
+  ]
+}

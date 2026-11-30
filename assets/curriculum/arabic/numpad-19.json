@@ -1,0 +1,47 @@
+{
+  "id": "ar-numpad-19",
+  "language": "arabic",
+  "order": 19,
+  "unit": "numpad",
+  "new_keys": [
+    "4",
+    "5",
+    "6"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.ar-numpad-19.title",
+    "summary": "lesson.ar-numpad-19.summary",
+    "tip": "lesson.ar-numpad-19.tip",
+    "key_tips": {
+      "4": "key.numpad.4",
+      "5": "key.numpad.5",
+      "6": "key.numpad.6"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "4 4 4 5 5 5 6 6 6 45 54 56 65 46 64 456 654 45 56 46 54 65 456 546 645 456"
+    },
+    {
+      "type": "reinforce",
+      "text": "46 64 56 65 45 54 445 556 664 456 564 645 654 546 465 44 55 66 564 645 456 546 654 456"
+    },
+    {
+      "type": "words",
+      "text": "454 565 646 456 654 545 656 464 4456 5564 6645 4565 5646 6454 4564 5645 6546 4566"
+    },
+    {
+      "type": "sentences",
+      "text": "45 56 64 456\n54 65 46 654\n456 564 645\n445 556 664 456\n546 645 465 654\n456 654 45 56"
+    },
+    {
+      "type": "review",
+      "text": "45 65 54 46 456 654 564 645 44 55 66 455 566 644 4565 5646 6454 4566 5464 6545 456"
+    }
+  ]
+}

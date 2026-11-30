@@ -595,14 +595,15 @@
     "category": "curriculum",
     "behavior": "Author and validate all 22 Arabic lessons x 5 simplified exercises (00..18 core QWERTY/TopRow at 70-140 chars per exercise with rhythmic pre-word drills for L00, plus Numpad unit lessons 19..21 covering 4-5-6, 7-8-9/1-2-3/0, and . + - * /) and update Comprehensive Curriculum Assessment copy without Beginner framing.",
     "verification": "node --test tests/js/curriculum_checker.test.js tests/js/foundation_review_pedagogy.test.js && cargo test --test embedded_assets_tests",
-    "status": "active"
+    "status": "passing",
+    "evidence": "cargo test --test embedded_assets_tests passed (6 passed, 0 failed) and full JS suite node --test tests/js/*.test.js passed (316 passed, 0 failed, 9090.54ms). Authored all 22 Arabic V2 lessons x 5 authored exercises (110 total: beginner-00..18 at 70-140 chars + numpad-19..21 for right-hand 4-5-6, 7-8-9/1-2-3/0, and . + - * /), flattened arabic/index.json top-level units, cleaned arabic/beginner-test.json (type=curriculum-test), removed legacy arabic/beginner-19.json and lesson.ar-beginner-19.* i18n keys, and verified validateCurriculumV2 + pedagogical/diacritic/tally checks 100% green."
   },
   {
     "id": "CUR-05",
     "category": "curriculum",
     "behavior": "Author and validate all 22 English lessons x 5 simplified exercises (00..18 core QWERTY/TopRow at 70-140 chars per exercise with pre-vowel rhythmic patterns for L00-03 and natural words from L04+, plus symmetric Numpad unit lessons 19..21), enforce full AR/EN i18n parity, and pass full Rust, JS, and Clippy test gates.",
     "verification": "cargo clippy --all-targets -- -D warnings && cargo test --all-targets && node --test tests/js/*.test.js",
-    "status": "not-started"
+    "status": "active"
   },
   {
     "id": "GAP-24",

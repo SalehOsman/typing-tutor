@@ -19,13 +19,13 @@ test('test_resume_card_tally_single_percent_and_default_trainee_name_in_both_ui_
   const greetingEl = sandbox.document.getElementById('resume-greeting');
   const headerNameEl = sandbox.document.getElementById('user-display-name');
 
-  assert.equal(tallyEl.textContent.trim(), '0 of 20 lessons (0%)', 'English tally must have exactly one % sign');
+  assert.equal(tallyEl.textContent.trim(), '0 of 22 lessons (0%)', 'English tally for Arabic 22-lesson catalog must have exactly one % sign');
   assert.ok(!tallyEl.textContent.includes('%%'), 'English tally must not contain %%');
   assert.equal(headerNameEl.textContent, 'Trainee', 'Header default name in EN UI must be Trainee');
   assert.ok(greetingEl.textContent.includes('Trainee'), `Welcome greeting (${greetingEl.textContent}) must agree with header ("Trainee")`);
 
   vm.runInContext("setUiLanguage('ar', false)", context);
-  assert.equal(tallyEl.textContent.trim(), '0 من 20 درساً (0%)', 'Arabic tally must have exactly one % sign');
+  assert.equal(tallyEl.textContent.trim(), '0 من 22 درساً (0%)', 'Arabic tally for 22-lesson catalog must have exactly one % sign');
   assert.ok(!tallyEl.textContent.includes('%%'), 'Arabic tally must not contain %%');
   assert.equal(headerNameEl.textContent, 'المتدرب', 'Header default name in AR UI must be المتدرب');
   assert.ok(greetingEl.textContent.includes('المتدرب'), `Welcome greeting (${greetingEl.textContent}) must agree with header ("المتدرب")`);
@@ -83,7 +83,7 @@ test('test_resume_card_and_lesson_menu_separate_arabic_and_english_completion', 
 
   const arLesson1Group = dropdownLessons.querySelector('.lesson-accordion-group[data-lesson-id="1"]');
   assert.equal(arLesson1Group.querySelectorAll('.badge-passed').length, 1, 'Arabic Lesson 1 must show passed badge');
-  assert.equal(tallyEl.textContent.trim(), '1 of 20 lessons (5%)');
+  assert.equal(tallyEl.textContent.trim(), '1 of 22 lessons (5%)');
 });
 
 test('test_resume_card_next_repeat_buttons_and_typing_hides_card', () => {

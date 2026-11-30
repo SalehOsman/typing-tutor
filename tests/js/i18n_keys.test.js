@@ -49,23 +49,35 @@ test('test_curriculum_keys_all_exist_in_dictionaries', () => {
   const ar = JSON.parse(fs.readFileSync(arJsonPath, 'utf8'));
   const en = JSON.parse(fs.readFileSync(enJsonPath, 'utf8'));
 
-  // Active curriculum units
-  for (const unit of ['intro', 'home-row', 'top-row', 'bottom-row', 'shift-symbols', 'numbers', 'review']) {
+  // Active curriculum units (unit.review retained temporarily until CUR-05 migrates English)
+  for (const unit of ['intro', 'home-row', 'top-row', 'bottom-row', 'shift-symbols', 'numbers', 'numpad', 'review']) {
     const k = `unit.${unit}`;
     assert.ok(k in ar, `Missing ${k} in ar.json`);
     assert.ok(k in en, `Missing ${k} in en.json`);
   }
 
-  // Active beginner lessons (0..19 in both languages) and level tests
-  for (const prefix of ['ar', 'en']) {
-    for (let i = 0; i <= 19; i++) {
-      const num = i < 10 ? `0${i}` : `${i}`;
-      for (const field of ['title', 'summary', 'tip']) {
-        const k = `lesson.${prefix}-beginner-${num}.${field}`;
-        assert.ok(k in ar, `Missing ${k} in ar.json`);
-        assert.ok(k in en, `Missing ${k} in en.json`);
-      }
+  // Arabic V2 lessons (00..18 beginner + 19..21 numpad; old ar-beginner-19.* removed in CUR-04)
+  for (let i = 0; i <= 21; i++) {
+    const num = i < 10 ? `0${i}` : `${i}`;
+    for (const field of ['title', 'summary', 'tip']) {
+      const k = i <= 18 ? `lesson.ar-beginner-${num}.${field}` : `lesson.ar-numpad-${num}.${field}`;
+      assert.ok(k in ar, `Missing ${k} in ar.json`);
+      assert.ok(k in en, `Missing ${k} in en.json`);
     }
+  }
+  assert.equal('lesson.ar-beginner-19.title' in ar, false, 'Dead lesson.ar-beginner-19.title must be removed in CUR-04');
+  assert.equal('lesson.ar-beginner-19.title' in en, false, 'Dead lesson.ar-beginner-19.title must be removed in CUR-04');
+
+  // English stays 00..19 until CUR-05
+  for (let i = 0; i <= 19; i++) {
+    const num = i < 10 ? `0${i}` : `${i}`;
+    for (const field of ['title', 'summary', 'tip']) {
+      const k = `lesson.en-beginner-${num}.${field}`;
+      assert.ok(k in ar, `Missing ${k} in ar.json`);
+      assert.ok(k in en, `Missing ${k} in en.json`);
+    }
+  }
+  for (const prefix of ['ar', 'en']) {
     const testKey = `test.${prefix}-beginner-test.title`;
     assert.ok(testKey in ar, `Missing ${testKey} in ar.json`);
     assert.ok(testKey in en, `Missing ${testKey} in en.json`);

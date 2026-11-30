@@ -50,31 +50,53 @@ test('test_async_curriculum_bundle_fetch_matches_disk_lessons_tests_and_indexes'
   const cache = vm.runInContext('curriculumCache', context);
   assert.ok(cache && cache.arabic && cache.english, 'curriculumCache populated for ar and en');
 
-  for (const lang of ['arabic', 'english']) {
-    for (let order = 0; order <= 19; order++) {
-      const num = order < 10 ? `0${order}` : `${order}`;
-      const diskJson = JSON.parse(
-        fs.readFileSync(path.join(CURRICULUM_DIR, lang, `beginner-${num}.json`), 'utf8')
-      );
-      const cachedLesson = cache[lang].lessons[order.toString()] || cache[lang].lessons[order];
-      assert.deepEqual(
-        cachedLesson,
-        diskJson,
-        `Fetched cache mismatch for ${lang} lesson ${order}`
-      );
-    }
-
-    const diskTest = JSON.parse(
-      fs.readFileSync(path.join(CURRICULUM_DIR, lang, 'beginner-test.json'), 'utf8')
+  // Arabic V2 (22 lessons: 0..18 + numpad 19..21, flat units)
+  for (let order = 0; order <= 21; order++) {
+    const num = order < 10 ? `0${order}` : `${order}`;
+    const fname = order <= 18 ? `beginner-${num}.json` : `numpad-${num}.json`;
+    const diskJson = JSON.parse(
+      fs.readFileSync(path.join(CURRICULUM_DIR, 'arabic', fname), 'utf8')
     );
-    assert.deepEqual(cache[lang].test, diskTest, `Fetched test mismatch for ${lang}`);
-
-    const diskIndex = JSON.parse(
-      fs.readFileSync(path.join(CURRICULUM_DIR, lang, 'index.json'), 'utf8')
+    const cachedLesson = cache.arabic.lessons[order.toString()] || cache.arabic.lessons[order];
+    assert.deepEqual(
+      cachedLesson,
+      diskJson,
+      `Fetched cache mismatch for arabic lesson ${order}`
     );
-    const beginnerLevel = (diskIndex.levels || []).find((lvl) => lvl.id === 'beginner');
-    assert.equal(cache[lang].index.language, diskIndex.language);
-    assert.equal(cache[lang].index.test, beginnerLevel.test);
-    assert.deepEqual(cache[lang].index.units, beginnerLevel.units);
   }
+  const arDiskTest = JSON.parse(
+    fs.readFileSync(path.join(CURRICULUM_DIR, 'arabic', 'beginner-test.json'), 'utf8')
+  );
+  assert.deepEqual(cache.arabic.test, arDiskTest, 'Fetched test mismatch for arabic');
+  const arDiskIndex = JSON.parse(
+    fs.readFileSync(path.join(CURRICULUM_DIR, 'arabic', 'index.json'), 'utf8')
+  );
+  assert.equal(cache.arabic.index.language, arDiskIndex.language);
+  assert.equal(cache.arabic.index.test, arDiskIndex.test);
+  assert.deepEqual(cache.arabic.index.units, arDiskIndex.units);
+
+  // English stays V1 until CUR-05
+  for (let order = 0; order <= 19; order++) {
+    const num = order < 10 ? `0${order}` : `${order}`;
+    const diskJson = JSON.parse(
+      fs.readFileSync(path.join(CURRICULUM_DIR, 'english', `beginner-${num}.json`), 'utf8')
+    );
+    const cachedLesson = cache.english.lessons[order.toString()] || cache.english.lessons[order];
+    assert.deepEqual(
+      cachedLesson,
+      diskJson,
+      `Fetched cache mismatch for english lesson ${order}`
+    );
+  }
+  const enDiskTest = JSON.parse(
+    fs.readFileSync(path.join(CURRICULUM_DIR, 'english', 'beginner-test.json'), 'utf8')
+  );
+  assert.deepEqual(cache.english.test, enDiskTest, 'Fetched test mismatch for english');
+  const enDiskIndex = JSON.parse(
+    fs.readFileSync(path.join(CURRICULUM_DIR, 'english', 'index.json'), 'utf8')
+  );
+  const enBeginnerLevel = (enDiskIndex.levels || []).find((lvl) => lvl.id === 'beginner');
+  assert.equal(cache.english.index.language, enDiskIndex.language);
+  assert.equal(cache.english.index.test, enBeginnerLevel.test);
+  assert.deepEqual(cache.english.index.units, enBeginnerLevel.units);
 });
