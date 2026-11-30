@@ -866,5 +866,41 @@ test('test_resolve_repeat_target_invalid_or_missing_state_error_path: defaults s
   assert.deepStrictEqual(resolveRepeatTarget('unknown'), { kind: 'lesson', id: 1 });
 });
 
+test('test_arabic_punctuation_shadda_and_capslock_cross_layout_remapping', () => {
+  const { KEY_LABELS_ARABIC } = require('../../assets/ui/typing-core.js');
+  assert.deepStrictEqual(KEY_LABELS_ARABIC['Backquote'], ['ذ', 'ّ']);
+
+  // Arabic exercise expecting '.', OS keyboard layout is English (Shift+Period produces '>')
+  assert.strictEqual(
+    resolveInputKeyForExercise({ key: '>', code: 'Period', shiftKey: true }, ['.'], 0, 'arabic'),
+    '.'
+  );
+  // Arabic exercise expecting '/', OS layout is English (Shift+KeyL produces 'L')
+  assert.strictEqual(
+    resolveInputKeyForExercise({ key: 'L', code: 'KeyL', shiftKey: true }, ['/'], 0, 'arabic'),
+    '/'
+  );
+  // Arabic exercise expecting '[', OS layout is English (Shift+KeyF produces 'F')
+  assert.strictEqual(
+    resolveInputKeyForExercise({ key: 'F', code: 'KeyF', shiftKey: true }, ['['], 0, 'arabic'),
+    '['
+  );
+  // Arabic exercise expecting Shadda 'ّ', OS layout is English (Shift+Backquote produces '~')
+  assert.strictEqual(
+    resolveInputKeyForExercise({ key: '~', code: 'Backquote', shiftKey: true }, ['ّ'], 0, 'arabic'),
+    'ّ'
+  );
+  // English exercise expecting 'H', OS layout is Arabic with CapsLock ON (shiftKey: false)
+  assert.strictEqual(
+    resolveInputKeyForExercise({ key: 'ا', code: 'KeyH', shiftKey: false, capsLock: true }, ['H'], 0, 'english'),
+    'H'
+  );
+  // English exercise expecting 'a', OS layout is Arabic with Shift+CapsLock ON
+  assert.strictEqual(
+    resolveInputKeyForExercise({ key: 'ِ', code: 'KeyA', shiftKey: true, capsLock: true }, ['a'], 0, 'english'),
+    'a'
+  );
+});
+
 
 

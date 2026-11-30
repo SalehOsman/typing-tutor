@@ -507,7 +507,8 @@
     "category": "quality",
     "behavior": "Fix Backquote shifted label/remap to Shadda (U+0651), support cross-layout Arabic punctuation remapping when OS layout is English, guard e.isComposing and CapsLock XOR case + UI warning indicator, exclude newlines and capture Lam-Alef ligatures in recordUserMistake, and purge per-trainee localStorage keys on trainee deletion.",
     "verification": "node --test tests/js/typing_core.test.js tests/js/keyboard_shift_visual_guide.test.js",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "node --test tests/js/typing_core.test.js tests/js/keyboard_shift_visual_guide.test.js: 60 passed, 0 failed (403.9ms); full JS suite node --test tests/js/*.test.js: 314 passed, 0 failed (4477ms, including scripts_load_together.test.js aligned with GAP-13 single authored test)."
   },
   {
     "id": "GAP-17",

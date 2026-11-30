@@ -166,3 +166,66 @@ test('test_app_js_update_visual_guide_dual_hand_badges_implementation', () => {
     'app.js updateVisualGuide must populate opposite hand badge with (⇧ Shift) when info.shift is true'
   );
 });
+
+test('test_backquote_shadda_ime_guard_capslock_and_weak_keys_cleanup', async () => {
+  const vm = require('node:vm');
+  const { loadIndexHtmlScriptsInSingleContext } = require('./helpers/dom_vm_harness.js');
+
+  const html = fs.readFileSync(indexHtmlPath, 'utf8');
+  assert.ok(
+    html.includes('<div class="key" data-key="Backquote">ذ<span class="key-sub">ّ</span></div>'),
+    'index.html Backquote must label Shadda (ّ) as shifted sub-character'
+  );
+  assert.ok(html.includes('id="capslock-indicator"'), 'index.html must include #capslock-indicator');
+
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext({
+    initialUiLanguage: 'en',
+    autoDismissStartupModals: true,
+    initialProfileStore: {
+      active_user: 'Tester1',
+      profiles: [
+        { name: 'Tester1', language: 'arabic', level: 'beginner', target_wpm: 30, history: [], is_default: false },
+        { name: 'Tester2', language: 'arabic', level: 'beginner', target_wpm: 30, history: [], is_default: false }
+      ]
+    }
+  });
+
+  // 1. IME composing event must be ignored (no error or cursor advance)
+  sandbox.dispatchWindowEvent('keydown', { key: 'x', code: 'KeyX', isComposing: true });
+  assert.equal(vm.runInContext('cursor', context), 0);
+  assert.equal(vm.runInContext('errorKeystrokes', context), 0);
+
+  // 2. CapsLock indicator appears on English exercise when CapsLock is ON, and hides on Arabic switch
+  vm.runInContext("if (currentLanguage !== 'english') toggleLanguage();", context);
+  sandbox.dispatchWindowEvent('keydown', {
+    key: 'F',
+    code: 'KeyF',
+    shiftKey: false,
+    getModifierState: (m) => m === 'CapsLock'
+  });
+  const capsEl = sandbox.document.getElementById('capslock-indicator');
+  assert.equal(capsEl.style.display, 'inline-flex', 'CapsLock warning must show when CapsLock is active on English exercise');
+
+  // Switching back to Arabic must immediately hide CapsLock warning
+  vm.runInContext("if (currentLanguage !== 'arabic') toggleLanguage();", context);
+  assert.equal(capsEl.style.display, 'none', 'CapsLock warning must hide when switching back to Arabic');
+
+  // 3. Newline error does not pollute user_mistakes, while Lam-Alef error records 'لا'
+  vm.runInContext("startExercise({ type: 'lesson', id: 1, title: 'T', text: 'ب\\nلا' });", context);
+  sandbox.dispatchWindowEvent('keydown', { key: 'ب', code: 'KeyF', shiftKey: false }); // advance past 'ب' to '\n'
+  sandbox.dispatchWindowEvent('keydown', { key: 'ب', code: 'KeyF', shiftKey: false }); // error on '\n'
+  let mistakes = JSON.parse(sandbox.localStorage.getItem('user_mistakes_Tester1') || '{}');
+  assert.equal(mistakes['\n'], undefined, 'Newline must not be recorded in user_mistakes');
+
+  sandbox.dispatchWindowEvent('keydown', { key: 'Enter', code: 'Enter' }); // advance past '\n' to 'لا'
+  sandbox.dispatchWindowEvent('keydown', { key: 'ب', code: 'KeyF', shiftKey: false }); // error while expecting 'لا'
+  mistakes = JSON.parse(sandbox.localStorage.getItem('user_mistakes_Tester1') || '{}');
+  assert.equal(mistakes['لا'], 1, 'Error at Lam-Alef ligature must record full ligature لا');
+
+  // 4. Deleting Tester1 purges user_mistakes_Tester1 and words_war_highscore_Tester1_*
+  sandbox.localStorage.setItem('words_war_highscore_Tester1_beginner', '500');
+  vm.runInContext("window.showAppDialog = async () => true;", context);
+  await vm.runInContext("confirmDeleteTrainee('Tester1')", context);
+  assert.equal(sandbox.localStorage.getItem('user_mistakes_Tester1'), null, 'user_mistakes must be purged on trainee deletion');
+  assert.equal(sandbox.localStorage.getItem('words_war_highscore_Tester1_beginner'), null, 'words_war_highscore must be purged on trainee deletion');
+});

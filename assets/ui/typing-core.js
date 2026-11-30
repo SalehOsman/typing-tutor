@@ -24,7 +24,7 @@ const KEY_LABELS_ENGLISH = {
 };
 
 const KEY_LABELS_ARABIC = {
-  'Backquote': ['ذ', '~'],
+  'Backquote': ['ذ', 'ّ'],
   'Digit1': ['1', '!'], 'Digit2': ['2', '@'], 'Digit3': ['3', '#'], 'Digit4': ['4', '$'],
   'Digit5': ['5', '%'], 'Digit6': ['6', '^'], 'Digit7': ['7', '&'], 'Digit8': ['8', '*'],
   'Digit9': ['9', ')'], 'Digit0': ['0', '('], 'Minus': ['-', '_'], 'Equal': ['=', '+'],
@@ -299,20 +299,23 @@ function resolveInputKeyForExercise(e, chars, cursor, currentLanguage) {
   const isAsciiPrintable = (str) => str.length === 1 && str >= ' ' && str <= '~';
 
   // If the exercise is in English (or expects an ASCII char) but the OS keyboard layout is set to Arabic:
-  // map the physical key code (e.code + e.shiftKey) to the English QWERTY character.
+  // map the physical key code (e.code + e.shiftKey / e.capsLock) to the English QWERTY character.
   if ((currentLanguage === 'english' || isAsciiPrintable(expected)) && isArabicChar(rawKey)) {
     const enLabels = KEY_LABELS_ENGLISH[code];
     if (enLabels) {
       if (code.startsWith('Key')) {
-        return e.shiftKey ? enLabels[0].toUpperCase() : enLabels[0].toLowerCase();
+        const useUpper = Boolean(e.shiftKey) !== Boolean(e.capsLock);
+        return useUpper ? enLabels[0].toUpperCase() : enLabels[0].toLowerCase();
       }
       return e.shiftKey ? (enLabels[1] || enLabels[0]) : enLabels[0];
     }
   }
 
-  // If the exercise is in Arabic (and expects an Arabic char) but the OS keyboard layout is set to English:
-  // map the physical key code (e.code + e.shiftKey) to the Arabic keyboard character.
-  if ((!currentLanguage || currentLanguage === 'arabic') && (isArabicChar(expected) || isArabicChar(expectedPair)) && isAsciiPrintable(rawKey)) {
+  // If the exercise is in Arabic (and expects an Arabic char or Arabic-layout punctuation)
+  // while the OS keyboard layout is set to English: map physical key code to the Arabic keyboard character.
+  const arLabelsForCode = KEY_LABELS_ARABIC[code];
+  const expectedMatchesArLabel = Boolean(arLabelsForCode) && ((e.shiftKey ? (arLabelsForCode[1] || arLabelsForCode[0]) : arLabelsForCode[0]) === expected);
+  if ((!currentLanguage || currentLanguage === 'arabic') && (isArabicChar(expected) || isArabicChar(expectedPair) || expectedMatchesArLabel) && isAsciiPrintable(rawKey)) {
     if (!e.shiftKey && code.startsWith('Digit')) {
       const EASTERN_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
       const WESTERN_DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -321,9 +324,8 @@ function resolveInputKeyForExercise(e, chars, cursor, currentLanguage) {
         return EASTERN_DIGITS[digitIdx];
       }
     }
-    const arLabels = KEY_LABELS_ARABIC[code];
-    if (arLabels) {
-      return e.shiftKey ? (arLabels[1] || arLabels[0]) : arLabels[0];
+    if (arLabelsForCode) {
+      return e.shiftKey ? (arLabelsForCode[1] || arLabelsForCode[0]) : arLabelsForCode[0];
     }
   }
 

@@ -1322,6 +1322,21 @@ async function confirmDeleteTrainee(name) {
   if (profileStore.active_user === name) {
     profileStore.active_user = profileStore.profiles[0].name;
   }
+  try {
+    localStorage.removeItem('user_mistakes_' + name);
+    const hsPrefix = 'words_war_highscore_' + name + '_';
+    for (const tier of ['beginner', 'intermediate', 'pro']) {
+      localStorage.removeItem(hsPrefix + tier);
+    }
+    if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(hsPrefix)) toRemove.push(k);
+      }
+      toRemove.forEach(k => localStorage.removeItem(k));
+    }
+  } catch (_) {}
   renderUserHeader();
   renderTraineesManagementList();
   sendIpc({ action: "DeleteUser", payload: { name } });
@@ -2071,6 +2086,11 @@ function updateKeyboardForLanguage(lang) {
       stream.dir = 'rtl';
       stream.style.textAlign = 'right';
     }
+  }
+
+  const capsEl = document.getElementById('capslock-indicator');
+  if (capsEl && lang !== 'english') {
+    capsEl.style.display = 'none';
   }
 }
 
@@ -2931,7 +2951,7 @@ function updateVisualGuide() {
     info = map[pair];
     displayChar = pair;
   } else {
-    info = map[targetChar] || map[targetChar.toLowerCase()] || { code: 'Space', hand: 'right', finger: 'thumb' };
+    info = map[targetChar] || map[targetChar.toLowerCase()] || (currentLanguage === 'arabic' ? COMMON_SYMBOLS_MAP[targetChar] : null) || { code: 'Space', hand: 'right', finger: 'thumb' };
   }
 
   // Highlight physical key
@@ -3148,7 +3168,11 @@ function handleKeystroke(charEntered, isBackspace = false) {
       totalKeystrokes++;
     }
 
-    recordUserMistake(currentChars[cursor]);
+    const expectedPair = currentChars[cursor] + (currentChars[cursor + 1] || '');
+    const mistakeUnit = (currentLanguage === 'arabic' && window.TypingCore && Array.isArray(window.TypingCore.LAM_ALEF_KEYS) && window.TypingCore.LAM_ALEF_KEYS.includes(expectedPair))
+      ? expectedPair
+      : currentChars[cursor];
+    recordUserMistake(mistakeUnit);
     playSound('error');
     const updates = (window.TypingCore && window.TypingCore.computeSpanUpdates)
       ? window.TypingCore.computeSpanUpdates(oldCursor, cursor, false, true)
@@ -3166,7 +3190,7 @@ let isPaceRacerVisible = true;
 let isAutoNextEnabled = true;
 
 function recordUserMistake(char) {
-  if (!char || char === ' ') return;
+  if (!char || char === ' ' || char === '\n' || char === '\r') return;
   const user = (profileStore && profileStore.active_user) || 'default';
   const storageKey = 'user_mistakes_' + user;
   let mistakes = {};
@@ -5483,6 +5507,14 @@ function setupKeyboardListener() {
   const collector = getAppKeyEventCollector();
 
   window.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (typeof e.getModifierState === 'function') {
+      const capsEl = document.getElementById('capslock-indicator');
+      if (capsEl) {
+        const capsOn = Boolean(e.getModifierState('CapsLock'));
+        capsEl.style.display = (currentLanguage === 'english' && capsOn) ? 'inline-flex' : 'none';
+      }
+    }
     // Check if Intro Guide modal is open: block EVERY key from reaching the exercise
     if (isModalVisible('modal-intro-guide')) {
       e.preventDefault();
@@ -5740,10 +5772,12 @@ function setupKeyboardListener() {
 
     const resolved = resolveExerciseKey(e);
     const keyToFeed = (resolved && resolved !== 'Unidentified') ? resolved : (e.key || '');
+    const capsLockOn = Boolean(typeof e.getModifierState === 'function' && e.getModifierState('CapsLock'));
     const synthetic = {
       key: keyToFeed,
       code: e.code || '',
       shiftKey: Boolean(e.shiftKey),
+      capsLock: capsLockOn,
       ctrlKey: Boolean(e.ctrlKey),
       altKey: Boolean(e.altKey),
       metaKey: Boolean(e.metaKey)
@@ -5760,6 +5794,7 @@ function setupKeyboardListener() {
   });
 
   window.addEventListener('keypress', (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
     if (isWordsWarActive() || isEditableElement(e.target) || isAnyModalBlockingTyping()) {
       return;
     }
@@ -5775,6 +5810,14 @@ function setupKeyboardListener() {
   });
 
   window.addEventListener('keyup', (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (typeof e.getModifierState === 'function') {
+      const capsEl = document.getElementById('capslock-indicator');
+      if (capsEl) {
+        const capsOn = Boolean(e.getModifierState('CapsLock'));
+        capsEl.style.display = (currentLanguage === 'english' && capsOn) ? 'inline-flex' : 'none';
+      }
+    }
     if (isWordsWarActive() || isEditableElement(e.target) || isAnyModalBlockingTyping()) {
       return;
     }

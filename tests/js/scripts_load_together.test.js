@@ -234,11 +234,12 @@ test('test_vm_scripts_loaded_together_dropdown_delegation_actions', () => {
   chip120.click();
   assert.equal(vm.runInContext('testTimeLimitSeconds', context), 120, 'Clicking duration chip must update testTimeLimitSeconds to 120');
 
-  // 5. Click on generated test item [data-id="3"]
-  const testItem = dropdownTests.querySelector('.nav-dropdown-item[data-id="3"]');
-  assert.ok(testItem, 'Generated test item with data-id="3" must exist');
+  // 5. Click on authored test item [data-id="1"] (phantom tests 2 & 3 removed in GAP-13)
+  assert.equal(dropdownTests.querySelector('.nav-dropdown-item[data-id="2"]'), null, 'Phantom test 2 must not be generated');
+  const testItem = dropdownTests.querySelector('.nav-dropdown-item[data-id="1"]');
+  assert.ok(testItem, 'Authored test item with data-id="1" must exist');
   testItem.click();
-  assert.equal(vm.runInContext('currentLessonId', context), 3, 'Clicking test item must load test 3');
+  assert.equal(vm.runInContext('currentLessonId', context), 1, 'Clicking test item must load test 1');
   assert.equal(vm.runInContext('currentExerciseType', context), 'test', 'Exercise type must be test');
 
   // 6. Delegated listeners survive menu re-renders (e.g. language toggle)
@@ -450,20 +451,20 @@ test('test_vm_requirement_f_single_entry_point_invariants_and_scripted_sequence'
   typeChar(true);
   assertInvariants('After Space repeat - char 2');
 
-  // Step 11: Press Next (or Enter after completion)
+  // Step 11: Press Next (wraps back to authored test 1 since only 1 speed test exists per language)
   vm.runInContext('goToNextLesson()', context);
-  assert.equal(vm.runInContext('currentExerciseType', context), 'test', 'Going to next from test must load next test');
-  assert.equal(vm.runInContext('currentLessonId', context), 2, 'Going to next from test 1 must load test 2');
+  assert.equal(vm.runInContext('currentExerciseType', context), 'test', 'Going to next from test must keep exerciseType test');
+  assert.equal(vm.runInContext('currentLessonId', context), 1, 'Going to next from only authored test must wrap cleanly to test 1');
   assert.equal(vm.runInContext('cursor', context), 0, 'Next test must reset cursor to 0');
   assertInvariants('After goToNextLesson()');
 
-  // Step 12: Type a few chars in test 2
+  // Step 12: Type a few chars in restarted test 1
   typeChar(true);
-  assertInvariants('Test 2 - char 1');
+  assertInvariants('Test 1 wrap - char 1');
   typeChar(true);
-  assertInvariants('Test 2 - char 2');
+  assertInvariants('Test 1 wrap - char 2');
   typeChar(true);
-  assertInvariants('Test 2 - char 3');
+  assertInvariants('Test 1 wrap - char 3');
 });
 
 test('test_vm_in_app_dialog_modal_promise_keyboard_and_clicks', async () => {
