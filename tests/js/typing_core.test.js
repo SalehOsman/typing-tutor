@@ -787,10 +787,14 @@ test('test_match_keystroke_other_control_keys_stay_ignored: non-typing keys retu
 test('test_resolve_repeat_target_all_exercise_types: resolves state for each supported exercise type', () => {
   assert.strictEqual(typeof resolveRepeatTarget, 'function', 'resolveRepeatTarget must be exported');
 
-  // Lesson
+  // Lesson (with and without explicit exercise index)
   assert.deepStrictEqual(
     resolveRepeatTarget({ currentExerciseType: 'lesson', currentLessonId: 4 }),
     { kind: 'lesson', id: 4 }
+  );
+  assert.deepStrictEqual(
+    resolveRepeatTarget({ currentExerciseType: 'lesson', currentLessonId: 5, currentExerciseIndex: 3 }),
+    { kind: 'lesson', id: 5, exercise: 3 }
   );
 
   // Test

@@ -51,13 +51,51 @@ const ARABIC_SYMBOLS_MAP = {
   'ـ': { code: 'KeyJ', hand: 'right', finger: 'index', shift: true }
 };
 
+const NUMPAD_CODE_MAP = {
+  Numpad0: '0',
+  Numpad1: '1',
+  Numpad2: '2',
+  Numpad3: '3',
+  Numpad4: '4',
+  Numpad5: '5',
+  Numpad6: '6',
+  Numpad7: '7',
+  Numpad8: '8',
+  Numpad9: '9',
+  NumpadDecimal: '.',
+  NumpadAdd: '+',
+  NumpadSubtract: '-',
+  NumpadMultiply: '*',
+  NumpadDivide: '/'
+};
+
+const NUMPAD_MAPPINGS = {
+  '0': { code: 'Numpad0', hand: 'right', finger: 'thumb' },
+  '1': { code: 'Numpad1', hand: 'right', finger: 'index' },
+  '2': { code: 'Numpad2', hand: 'right', finger: 'middle' },
+  '3': { code: 'Numpad3', hand: 'right', finger: 'ring' },
+  '4': { code: 'Numpad4', hand: 'right', finger: 'index' },
+  '5': { code: 'Numpad5', hand: 'right', finger: 'middle' },
+  '6': { code: 'Numpad6', hand: 'right', finger: 'ring' },
+  '7': { code: 'Numpad7', hand: 'right', finger: 'index' },
+  '8': { code: 'Numpad8', hand: 'right', finger: 'middle' },
+  '9': { code: 'Numpad9', hand: 'right', finger: 'ring' },
+  '.': { code: 'NumpadDecimal', hand: 'right', finger: 'ring' },
+  '+': { code: 'NumpadAdd', hand: 'right', finger: 'pinky' },
+  '-': { code: 'NumpadSubtract', hand: 'right', finger: 'pinky' },
+  '*': { code: 'NumpadMultiply', hand: 'right', finger: 'ring' },
+  '/': { code: 'NumpadDivide', hand: 'right', finger: 'middle' },
+  '\n': { code: 'NumpadEnter', hand: 'right', finger: 'pinky' },
+  ' ': { code: 'Space', hand: 'right', finger: 'thumb' }
+};
+
 const CONTROL_AND_NAVIGATION_KEYS = new Set([
   'Shift', 'ShiftLeft', 'ShiftRight',
   'Control', 'ControlLeft', 'ControlRight',
   'Alt', 'AltLeft', 'AltRight', 'AltGraph',
   'Meta', 'MetaLeft', 'MetaRight', 'OS',
   'CapsLock', 'NumLock', 'ScrollLock',
-  'Tab', 'Enter', 'Backspace', 'Escape', 'Delete', 'Insert',
+  'Tab', 'Enter', 'Backspace', 'Escape', 'Delete', 'Insert', 'Clear',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   'Home', 'End', 'PageUp', 'PageDown',
   'ContextMenu', 'Pause', 'PrintScreen',
@@ -278,18 +316,35 @@ function collectKeyEventsToKeystrokes(events) {
  * @param {string} [currentLanguage] - 'arabic' | 'english'
  * @returns {string}
  */
-function resolveInputKeyForExercise(e, chars, cursor, currentLanguage) {
+function resolveInputKeyForExercise(e, chars, cursor, currentLanguage, options = null) {
   if (!e || typeof e !== 'object') return '';
   const rawKey = e.key || '';
   const code = e.code || '';
   if (rawKey === ' ' || code === 'Space') return ' ';
-  if (rawKey === 'Enter' || code === 'Enter') return 'Enter';
+  if (rawKey === 'Enter' || code === 'Enter' || code === 'NumpadEnter') return 'Enter';
+
+  // Keep NumLock-OFF navigation keys (e.g. Clear / ArrowLeft / Delete sharing Numpad* codes) ignored
+  if (isControlOrModifierKey(rawKey)) return rawKey;
 
   const safeChars = Array.isArray(chars) ? chars : [];
   const safeCursor = (typeof cursor === 'number' && cursor >= 0) ? cursor : 0;
   const expected = safeCursor < safeChars.length ? safeChars[safeCursor] : '';
   const nextExpected = (safeCursor + 1) < safeChars.length ? safeChars[safeCursor + 1] : '';
   const expectedPair = expected + nextExpected;
+
+  if (code && NUMPAD_CODE_MAP[code]) {
+    const mappedNumpad = NUMPAD_CODE_MAP[code];
+    if (mappedNumpad === '.' && (rawKey === ',' || rawKey === '٫' || rawKey === '.')) {
+      return expected === '.' ? '.' : mappedNumpad;
+    }
+    return mappedNumpad;
+  }
+
+  if (options && options.isNumpadLesson) {
+    if (rawKey === '×' && expected === '*') return '*';
+    if (rawKey === '÷' && expected === '/') return '/';
+    if ((rawKey === '،' || rawKey === '٫' || rawKey === ',') && expected === '.') return '.';
+  }
 
   if (rawKey === expected || (LAM_ALEF_KEYS.includes(rawKey) && rawKey === expectedPair)) {
     return rawKey;
@@ -523,6 +578,24 @@ function getKeySoundProfile(type) {
   };
 }
 
+function formatMistakeStorageKey(ch, lang) {
+  if (!ch || typeof ch !== 'string') return '';
+  const trimmed = ch.trim();
+  if (!trimmed) return '';
+  if (/[\u0600-\u06FFa-zA-Z]/.test(trimmed)) {
+    return trimmed;
+  }
+  const prefix = (lang === 'english') ? 'en:' : 'ar:';
+  return `${prefix}${trimmed}`;
+}
+
+function parseMistakeStorageKey(key) {
+  if (!key || typeof key !== 'string') return { lang: null, ch: '' };
+  if (key.startsWith('ar:')) return { lang: 'arabic', ch: key.slice(3) };
+  if (key.startsWith('en:')) return { lang: 'english', ch: key.slice(3) };
+  return { lang: null, ch: key };
+}
+
 /**
  * Checks whether a recorded mistake character belongs to the specified language.
  * Prevents mixing Arabic and English characters in Weak Keys Adaptive Drills.
@@ -534,6 +607,10 @@ function isCharForLanguage(ch, lang) {
   if (!ch || typeof ch !== 'string') return false;
   const trimmed = ch.trim();
   if (!trimmed) return false;
+  const parsed = parseMistakeStorageKey(trimmed);
+  if (parsed.lang) {
+    return parsed.lang === (lang === 'english' ? 'english' : 'arabic') && parsed.ch.length > 0;
+  }
 
   if (lang === 'english') {
     return /^[\x21-\x7E]+$/.test(trimmed) && !/[\u0600-\u06FF]/.test(trimmed);
@@ -551,8 +628,16 @@ function isCharForLanguage(ch, lang) {
 function filterWeakKeysByLanguage(mistakes, lang) {
   if (!mistakes || typeof mistakes !== 'object') return [];
   const targetLang = lang === 'english' ? 'english' : 'arabic';
-  return Object.entries(mistakes)
-    .filter(([ch, count]) => typeof count === 'number' && count > 0 && isCharForLanguage(ch, targetLang))
+  const mergedCounts = new Map();
+  for (const [rawKey, count] of Object.entries(mistakes)) {
+    if (typeof count !== 'number' || count <= 0 || !isCharForLanguage(rawKey, targetLang)) {
+      continue;
+    }
+    const bareChar = parseMistakeStorageKey(rawKey.trim()).ch;
+    if (!bareChar) continue;
+    mergedCounts.set(bareChar, (mergedCounts.get(bareChar) || 0) + count);
+  }
+  return Array.from(mergedCounts.entries())
     .sort((a, b) => b[1] - a[1])
     .map(entry => entry[0]);
 }
@@ -570,9 +655,12 @@ function buildWeakKeysDrill(mistakes, lang) {
   if (sortedChars.length === 0) return null;
 
   const weakKeys = sortedChars.slice(0, 5);
-  const fallbackPool = isEn
-    ? ['e', 'r', 't', 'a', 's', 'd', 'f', 'j']
-    : ['ب', 'ي', 'س', 'ش', 'ت', 'ن', 'م', 'ك'];
+  const allNumericOrOps = weakKeys.every(k => /^[0-9.+\-*/]+$/.test(k));
+  const fallbackPool = allNumericOrOps
+    ? ['4', '5', '6', '7', '8', '9', '+', '-']
+    : (isEn
+        ? ['e', 'r', 't', 'a', 's', 'd', 'f', 'j']
+        : ['ب', 'ي', 'س', 'ش', 'ت', 'ن', 'م', 'ك']);
 
   const drillChars = [...weakKeys.slice(0, 4)];
   for (const fb of fallbackPool) {
@@ -765,170 +853,10 @@ function resolveRepeatTarget(state) {
   }
 
   const id = state.currentLessonId !== undefined ? state.currentLessonId : (state.lessonId !== undefined ? state.lessonId : (state.id !== undefined ? state.id : 1));
+  if (typeof state.currentExerciseIndex === 'number' && state.currentExerciseIndex >= 1) {
+    return { kind: 'lesson', id, exercise: state.currentExerciseIndex };
+  }
   return { kind: 'lesson', id };
-}
-
-/**
- * Composes stage texts for a lesson adhering to curriculum pedagogy:
- * - Lessons in 'intro' and 'home-row' units (lessons 0..5) MUST NOT require the Enter key.
- *   Their stages are joined with a space (' ') for uninterrupted continuous typing.
- * - Subsequent lessons where Enter is integrated use '\n' between stages.
- *
- * @param {object} lessonData - Lesson object with stages array
- * @param {number|string} [lessonNum] - Lesson order / number
- * @returns {string} - Composed exercise text
- */
-function composeLessonText(lessonData, lessonNum, mode = 'standard') {
-  if (!lessonData || !Array.isArray(lessonData.stages)) return '';
-  const stageMap = {};
-  const stageList = [];
-  for (const s of lessonData.stages) {
-    if (s && s.text && !s.generated) {
-      const trimmed = String(s.text).trim();
-      if (trimmed) {
-        stageMap[s.type] = trimmed;
-        stageList.push({ type: s.type, text: trimmed });
-      }
-    }
-  }
-  if (stageList.length === 0) return '';
-
-  const order = (typeof lessonNum === 'number')
-    ? lessonNum
-    : (lessonData && typeof lessonData.order === 'number' ? lessonData.order : Number(lessonNum || 0));
-
-  const unit = lessonData && lessonData.unit ? String(lessonData.unit).toLowerCase() : '';
-  const isIntroOrHomeRow = (unit === 'intro' || unit === 'home-row' || order <= 5);
-  const separator = isIntroOrHomeRow ? ' ' : '\n';
-
-  const fullJoined = stageList.map(s => s.text).join(separator);
-
-  // Intensive mode, Lesson 0 orientation, single stage, or already short full lessons (<= 350 chars)
-  if (mode === 'intensive' || order === 0 || stageList.length <= 1 || fullJoined.length <= 350) {
-    return isIntroOrHomeRow ? fullJoined.replace(/ {2,}/g, ' ').trim() : fullJoined.trim();
-  }
-
-  // Standard mode for multi-stage lessons: 350–600 characters, includes sentences where possible,
-  // eliminates repeated 4-word runs across stages, and preserves newline breaks in sentence stages.
-  const collectWordRunSet = (text, span = 4) => {
-    const runs = new Set();
-    const tokens = String(text || '').trim().split(/\s+/).filter(Boolean);
-    for (let i = 0; i <= tokens.length - span; i++) {
-      runs.add(tokens.slice(i, i + span).join(' '));
-    }
-    return runs;
-  };
-
-  const appendNonOverlappingWords = (sourceText, existingParts, maxTotalLen, minTargetLen = 0) => {
-    const tokens = String(sourceText || '').trim().split(/\s+/).filter(Boolean);
-    if (tokens.length === 0) return '';
-    const introTailSet = new Set(String(existingParts[0] || '').trim().split(/\s+/).filter(Boolean).slice(-8));
-    const existingRuns = collectWordRunSet(existingParts.join(' '), 4);
-
-    const filtered = [];
-    let skippingIntroTail = true;
-    for (const w of tokens) {
-      if (skippingIntroTail && introTailSet.has(w)) {
-        continue;
-      }
-      skippingIntroTail = false;
-      filtered.push(w);
-    }
-    const candidatePool = filtered.length > 0 ? filtered : tokens;
-    const added = [];
-    for (const w of candidatePool) {
-      if (added.length >= 3) {
-        const probeRun4 = [...added.slice(-3), w].join(' ');
-        if (existingRuns.has(probeRun4)) continue;
-      }
-      const nextStr = added.length ? `${added.join(' ')} ${w}` : w;
-      const nextLen = currentLength + separator.length + nextStr.length;
-      if (nextLen > maxTotalLen && (minTargetLen === 0 || currentLength + separator.length + added.join(' ').length >= minTargetLen)) {
-        break;
-      }
-      added.push(w);
-    }
-    return added.join(' ');
-  };
-
-  const introText = stageMap.introduce || stageList[0].text;
-  const parts = [introText];
-  let currentLength = introText.length;
-
-  // 1. Add words from 'words' stage (or 'reinforce' if no words), avoiding duplicate runs
-  const wordSource = stageMap.words || (stageMap.sentences ? null : stageMap.reinforce);
-  if (wordSource) {
-    const wordCap = stageMap.sentences ? 280 : 550;
-    const chunk = appendNonOverlappingWords(wordSource, parts, wordCap, 0);
-    if (chunk) {
-      parts.push(chunk);
-      currentLength += separator.length + chunk.length;
-    }
-  }
-
-  // 2. Add sentences from 'sentences' stage while preserving line breaks
-  if (stageMap.sentences) {
-    const sentText = stageMap.sentences;
-    const sentLines = sentText.split(/\n+/).map(s => s.trim()).filter(Boolean);
-    const addedSentences = [];
-    for (const line of sentLines) {
-      const nextLen = currentLength + separator.length + line.length;
-      if (nextLen > 580) {
-        if (addedSentences.length === 0 || currentLength < 350) {
-          // Trim only the overflowing line on word boundaries without stripping previous line breaks
-          const lineWords = line.split(/\s+/).filter(Boolean);
-          const trimmedLine = [];
-          for (const w of lineWords) {
-            const candidateLine = trimmedLine.length ? `${trimmedLine.join(' ')} ${w}` : w;
-            if (currentLength + separator.length + candidateLine.length > 580 && trimmedLine.length > 0) {
-              break;
-            }
-            trimmedLine.push(w);
-          }
-          if (trimmedLine.length > 0) {
-            const partial = trimmedLine.join(' ');
-            addedSentences.push(partial);
-            currentLength += separator.length + partial.length;
-          }
-        }
-        break;
-      }
-      addedSentences.push(line);
-      currentLength = nextLen;
-      if (currentLength >= 440) break;
-    }
-    if (addedSentences.length > 0) {
-      parts.push(addedSentences.join(separator));
-    }
-  }
-
-  // 3. Fallback: if still below 350 characters and reinforce stage exists, append non-overlapping words
-  if (currentLength < 350 && stageMap.reinforce && !parts.includes(stageMap.reinforce)) {
-    const chunk = appendNonOverlappingWords(stageMap.reinforce, parts, 580, 350);
-    if (chunk) {
-      parts.push(chunk);
-      currentLength += separator.length + chunk.length;
-    }
-  }
-
-  const result = parts.join(separator);
-  return isIntroOrHomeRow ? result.replace(/ {2,}/g, ' ').trim() : result.trim();
-}
-
-function hasIntensiveDrill(lessonData, lessonNum) {
-  const order = (typeof lessonNum === 'number')
-    ? lessonNum
-    : (lessonData && typeof lessonData.order === 'number' ? lessonData.order : Number(lessonNum || 0));
-  if (order <= 0) return false;
-  if (!lessonData || !Array.isArray(lessonData.stages)) return false;
-  const stageTexts = lessonData.stages
-    .filter(s => s && s.text && !s.generated)
-    .map(s => String(s.text).trim())
-    .filter(Boolean);
-  if (stageTexts.length <= 1) return false;
-  const fullJoined = stageTexts.join(' ');
-  const standardText = composeLessonText(lessonData, lessonNum, 'standard');
-  return fullJoined.length > standardText.length + 50;
 }
 
 /* ==========================================================================
@@ -1172,6 +1100,8 @@ const TypingCoreApi = {
   KEY_LABELS_ENGLISH,
   KEY_LABELS_ARABIC,
   ARABIC_SYMBOLS_MAP,
+  NUMPAD_CODE_MAP,
+  NUMPAD_MAPPINGS,
   isControlOrModifierKey,
   shouldCollectKeypressForKeydown,
   combineCollectedKeypressChars,
@@ -1182,6 +1112,8 @@ const TypingCoreApi = {
   applyKeystrokeStats,
   computeSpanUpdates,
   getKeySoundProfile,
+  formatMistakeStorageKey,
+  parseMistakeStorageKey,
   isCharForLanguage,
   filterWeakKeysByLanguage,
   buildWeakKeysDrill,
@@ -1193,8 +1125,6 @@ const TypingCoreApi = {
   getInitials,
   normalizeExerciseText,
   resolveRepeatTarget,
-  composeLessonText,
-  hasIntensiveDrill,
   CURATED_GAME_TIER_WORDS,
   GAME_TIERS,
   extractLessonWords,

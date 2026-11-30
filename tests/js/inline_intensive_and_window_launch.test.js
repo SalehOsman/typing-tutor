@@ -19,48 +19,33 @@ const INDEX_HTML = path.join(ROOT, 'assets/ui/index.html');
 const APP_JS = path.join(ROOT, 'assets/ui/app.js');
 const WINDOW_RS = path.join(ROOT, 'src/ui/window.rs');
 
-test('test_completed_bar_contains_btn_inline_intensive_dom', () => {
+test('test_completed_bar_and_summary_omit_intensive_drill_dom', () => {
   const html = fs.readFileSync(INDEX_HTML, 'utf8');
 
-  assert.ok(
+  assert.equal(
     html.includes('id="btn-inline-intensive"'),
-    'index.html #exercise-completed-bar must contain #btn-inline-intensive'
+    false,
+    'index.html #exercise-completed-bar must not contain #btn-inline-intensive after 5-exercise redesign'
   );
-  assert.ok(
+  assert.equal(
     html.includes('id="lbl-inline-intensive"'),
-    'index.html #btn-inline-intensive must contain localized span #lbl-inline-intensive'
+    false,
+    'index.html must not contain #lbl-inline-intensive'
   );
-  assert.ok(
-    html.includes('data-i18n="summary.btn_intensive_drill"'),
-    '#lbl-inline-intensive must have data-i18n="summary.btn_intensive_drill"'
-  );
-  assert.ok(
-    html.includes('data-i18n-title="summary.btn_intensive_drill_title"'),
-    '#btn-inline-intensive must have data-i18n-title="summary.btn_intensive_drill_title"'
+  assert.equal(
+    html.includes('id="btn-modal-intensive"'),
+    false,
+    'index.html must not contain #btn-modal-intensive'
   );
 });
 
-test('test_app_js_updates_inline_intensive_in_update_nav_labels', () => {
+test('test_app_js_removes_intensive_mode_handlers_and_mode_state', () => {
   const appJs = fs.readFileSync(APP_JS, 'utf8');
 
-  assert.ok(
-    appJs.includes('lbl-inline-intensive') || appJs.includes('btn-inline-intensive'),
-    'app.js updateNavLabels must synchronize #lbl-inline-intensive / #btn-inline-intensive localization'
-  );
-});
-
-test('test_app_js_set_exercise_completed_ui_controls_inline_intensive_visibility', () => {
-  const appJs = fs.readFileSync(APP_JS, 'utf8');
-
-  assert.ok(
-    appJs.includes('btn-inline-intensive') || appJs.includes('btnInlineIntensive'),
-    'setExerciseCompletedUi must reference #btn-inline-intensive'
-  );
-  assert.ok(
-    appJs.includes('loadLesson(currentLessonId || 1, \'intensive\')') ||
-    appJs.includes('loadLesson(1, \'intensive\')'),
-    'Clicking #btn-inline-intensive must load lesson 1 in intensive mode'
-  );
+  assert.equal(appJs.includes('btn-inline-intensive'), false, 'app.js must not bind #btn-inline-intensive');
+  assert.equal(appJs.includes('btn-modal-intensive'), false, 'app.js must not bind #btn-modal-intensive');
+  assert.equal(appJs.includes('hasIntensiveDrill'), false, 'app.js must not define or call hasIntensiveDrill');
+  assert.equal(appJs.includes('currentLessonMode'), false, 'app.js must not maintain currentLessonMode');
 });
 
 test('test_app_js_keyboard_listener_yields_when_button_active', () => {

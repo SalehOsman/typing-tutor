@@ -16,7 +16,7 @@ let timerInterval = null;
 let isSoundEnabled = true;
 let currentLanguage = "arabic";
 let currentLessonId = 1;
-let currentLessonMode = 'standard';
+let currentExerciseIndex = 1;
 let currentLessonData = null;
 let currentExerciseType = 'lesson';
 let currentArticleId = null;
@@ -2523,11 +2523,6 @@ function updateNavLabels(lang) {
   const lblInlineSummary = document.getElementById('lbl-inline-summary');
   if (lblInlineSummary) lblInlineSummary.textContent = t('completed_bar.summary');
 
-  const lblInlineIntensive = document.getElementById('lbl-inline-intensive');
-  if (lblInlineIntensive) lblInlineIntensive.textContent = t('summary.btn_intensive_drill');
-  const btnInlineIntensive = document.getElementById('btn-inline-intensive');
-  if (btnInlineIntensive) btnInlineIntensive.title = t('summary.btn_intensive_drill_title') || 'تمرين شامل ومكثف على نفس الحروف لتثبيت الذاكرة العضلية';
-
   const lblInlineNext = document.getElementById('lbl-inline-next');
   if (lblInlineNext) lblInlineNext.textContent = t('completed_bar.next');
 }
@@ -3018,11 +3013,14 @@ function startExercise(spec) {
   return runId;
 }
 
-function loadLesson(num, mode = 'standard') {
+function loadLesson(num, exerciseIdx = 1) {
   setActiveNavTab('nav-tab-lessons');
   const lessonNum = Number(num);
+  const stagesCount = 5;
+  let parsedEx = parseInt(exerciseIdx, 10);
+  if (Number.isNaN(parsedEx) || parsedEx < 1) parsedEx = 1;
   currentLessonId = lessonNum;
-  currentLessonMode = (mode === 'intensive') ? 'intensive' : 'standard';
+  currentExerciseIndex = parsedEx;
   currentExerciseType = 'lesson';
   currentArticleId = null;
 
@@ -3031,7 +3029,7 @@ function loadLesson(num, mode = 'standard') {
     const captureLang = currentLanguage;
     loadCurriculumBundle().then(() => {
       if (currentExerciseRunId === captureRunId && currentLanguage === captureLang && curriculumLoaded) {
-        loadLesson(lessonNum, mode);
+        loadLesson(lessonNum, currentExerciseIndex);
       }
     });
     return;
@@ -3046,15 +3044,11 @@ function loadLesson(num, mode = 'standard') {
   let text = '';
   let title = '';
   if (lessonData && Array.isArray(lessonData.stages)) {
-    if (window.TypingCore && typeof window.TypingCore.composeLessonText === 'function') {
-      text = window.TypingCore.composeLessonText(lessonData, lessonNum, currentLessonMode);
-    } else {
-      const stageTexts = lessonData.stages
-        .filter(s => s && s.text && !s.generated)
-        .map(s => String(s.text).trim())
-        .filter(Boolean);
-      const isIntroOrHomeRow = (lessonData.unit === 'intro' || lessonData.unit === 'home-row' || lessonNum <= 5);
-      text = stageTexts.join(isIntroOrHomeRow ? ' ' : '\n');
+    const validStages = lessonData.stages.filter(s => s && s.text && !s.generated);
+    const boundedIdx = Math.min(Math.max(parsedEx - 1, 0), Math.max(validStages.length - 1, 0));
+    currentExerciseIndex = validStages.length > 0 ? (boundedIdx + 1) : 1;
+    if (validStages[boundedIdx]) {
+      text = String(validStages[boundedIdx].text).trim();
     }
     if (lessonData.i18n && lessonData.i18n.title) {
       title = t(lessonData.i18n.title);
@@ -3070,11 +3064,6 @@ function loadLesson(num, mode = 'standard') {
   }
   if (!title) {
     title = t('lesson.fallback_interactive_title', { id: num });
-  }
-
-  if (currentLessonMode === 'intensive') {
-    const intensiveBadge = t('lesson.badge_intensive');
-    title = `${title} (${intensiveBadge})`;
   }
 
   startExercise({
@@ -3108,27 +3097,6 @@ function loadLesson(num, mode = 'standard') {
 let isExerciseCompleted = false;
 let lastExercisePassed = true;
 
-function hasIntensiveDrill(lessonNum, lessonData) {
-  const num = (typeof lessonNum === 'number') ? lessonNum : Number(currentLessonId || 0);
-  if (num <= 0) return false;
-  const isAr = (currentLanguage !== 'english');
-  const langPath = isAr ? 'arabic' : 'english';
-  const data = lessonData || currentLessonData || (
-    (curriculumCache && curriculumCache[langPath] && curriculumCache[langPath].lessons)
-      ? curriculumCache[langPath].lessons[num]
-      : null
-  );
-  if (window.TypingCore && typeof window.TypingCore.hasIntensiveDrill === 'function') {
-    return window.TypingCore.hasIntensiveDrill(data, num);
-  }
-  if (!data || !Array.isArray(data.stages)) {
-    return num >= 1;
-  }
-  const stages = data.stages.filter(s => s && s.text && !s.generated);
-  const totalLength = stages.reduce((acc, s) => acc + String(s.text).length, 0);
-  return stages.length > 1 && totalLength > 250;
-}
-
 function setExerciseCompletedUi(completed) {
   isExerciseCompleted = Boolean(completed);
   const ws = document.getElementById('main-workspace');
@@ -3142,15 +3110,6 @@ function setExerciseCompletedUi(completed) {
   const completedBar = document.getElementById('exercise-completed-bar');
   if (completedBar) {
     completedBar.style.display = isExerciseCompleted ? 'flex' : 'none';
-  }
-  const btnInlineIntensive = document.getElementById('btn-inline-intensive');
-  if (btnInlineIntensive) {
-    const showIntensive = isExerciseCompleted &&
-      currentExerciseType === 'lesson' &&
-      hasIntensiveDrill(currentLessonId, currentLessonData) &&
-      Boolean(lastExercisePassed) &&
-      currentLessonMode !== 'intensive';
-    btnInlineIntensive.style.display = showIntensive ? 'inline-flex' : 'none';
   }
   const lblCompletedMsg = document.getElementById('lbl-completed-bar-msg');
   if (lblCompletedMsg) {
@@ -3605,7 +3564,11 @@ function recordUserMistake(char) {
   const user = (profileStore && profileStore.active_user) || 'default';
   const storageKey = 'user_mistakes_' + user;
   const mistakes = getWeakKeysMapForUser(user);
-  mistakes[char] = (mistakes[char] || 0) + 1;
+  const mistakeKey = (window.TypingCore && typeof window.TypingCore.formatMistakeStorageKey === 'function')
+    ? window.TypingCore.formatMistakeStorageKey(char, currentLanguage)
+    : char;
+  if (!mistakeKey) return;
+  mistakes[mistakeKey] = (mistakes[mistakeKey] || 0) + 1;
   const activeProf = getActiveProfile();
   if (activeProf && activeProf.name === user) {
     activeProf.weak_keys = mistakes;
@@ -4070,15 +4033,6 @@ function showSummaryModal(elapsedSecs, netWpm, grossWpm, accuracy) {
     }
   }
 
-  const btnIntensive = document.getElementById('btn-modal-intensive');
-  if (btnIntensive) {
-    if (currentExerciseType === 'lesson' && hasIntensiveDrill(currentLessonId, currentLessonData) && passed && currentLessonMode !== 'intensive') {
-      btnIntensive.style.display = 'inline-flex';
-    } else {
-      btnIntensive.style.display = 'none';
-    }
-  }
-
   const modal = document.getElementById('modal-summary');
   if (modal) modal.style.display = 'flex';
 }
@@ -4090,47 +4044,12 @@ function startWeakKeysDrillFromSummary() {
 
 function startWeakKeysDrill(silentIfEmpty = false) {
   closeAllDropdowns();
-  const isEn = (currentLanguage === 'english');
   const user = (profileStore && profileStore.active_user) || 'default';
   const mistakes = getWeakKeysMapForUser(user);
 
-  let drill = null;
-  if (window.TypingCore && typeof window.TypingCore.buildWeakKeysDrill === 'function') {
-    drill = window.TypingCore.buildWeakKeysDrill(mistakes, currentLanguage);
-  } else {
-    const sortedChars = Object.entries(mistakes)
-      .filter(([ch, count]) => {
-        if (typeof count !== 'number' || count <= 0 || !ch) return false;
-        return isEn
-          ? (/^[\x21-\x7E]+$/.test(ch) && !/[\u0600-\u06FF]/.test(ch))
-          : (/[\u0600-\u06FF]/.test(ch) && !/[a-zA-Z]/.test(ch));
-      })
-      .sort((a, b) => b[1] - a[1])
-      .map(entry => entry[0]);
-
-    if (sortedChars.length > 0) {
-      const weakKeys = sortedChars.slice(0, 5);
-      const fallbackPool = isEn
-        ? ['e', 'r', 't', 'a', 's', 'd', 'f', 'j']
-        : ['ب', 'ي', 'س', 'ش', 'ت', 'ن', 'م', 'ك'];
-      const drillChars = [...weakKeys.slice(0, 4)];
-      for (const fb of fallbackPool) {
-        if (drillChars.length >= 4) break;
-        if (!drillChars.includes(fb)) drillChars.push(fb);
-      }
-      const [c1, c2, c3, c4] = drillChars;
-      drill = {
-        weakKeys,
-        drillChars,
-        drillText: `${c1}${c2}${c3} ${c1}${c3}${c2} ${c2}${c1}${c3} ${c3}${c2}${c1} ${c4}${c1}${c2} ` +
-                   `${c1}${c1} ${c2}${c2} ${c3}${c3} ${c4}${c4} ${c1}${c2} ${c2}${c3} ${c3}${c4} ` +
-                   `${c3}${c1}${c4} ${c2}${c4}${c1} ${c4}${c3}${c2} ${c1}${c4}${c2} ${c3}${c1}${c2}`,
-        title: isEn
-          ? `Weak Keys Adaptive Drill: Focus on (${weakKeys.join(', ')})`
-          : `تمرين نقاط الضعف الذكي: التركيز على الحروف (${weakKeys.join('، ')})`
-      };
-    }
-  }
+  const drill = (window.TypingCore && typeof window.TypingCore.buildWeakKeysDrill === 'function')
+    ? window.TypingCore.buildWeakKeysDrill(mistakes, currentLanguage)
+    : null;
 
   if (!drill) {
     if (!silentIfEmpty) {
@@ -5347,9 +5266,10 @@ function repeatCurrentLesson() {
         currentExerciseType,
         currentDictationId,
         currentLessonId,
+        currentExerciseIndex,
         currentArticleId
       })
-    : { kind: currentExerciseType || 'lesson', id: (typeof currentLessonId === 'number' ? currentLessonId : 1) };
+    : { kind: currentExerciseType || 'lesson', id: (typeof currentLessonId === 'number' ? currentLessonId : 1), exercise: currentExerciseIndex || 1 };
 
   if (target.kind === 'dictation') {
     loadDictation(target.id);
@@ -5378,7 +5298,7 @@ function repeatCurrentLesson() {
     startWeakKeysDrill();
     return;
   }
-  loadLesson(typeof target.id === 'number' ? target.id : 1, currentLessonMode);
+  loadLesson(typeof target.id === 'number' ? target.id : 1, target.exercise || currentExerciseIndex || 1);
 }
 
 function repeatLesson() {
@@ -6338,8 +6258,11 @@ function setupKeyboardListener() {
 function resolveExerciseKey(e) {
   if (!e) return '';
   syncCurrentChars();
+  const isNumpadLesson = Boolean(
+    currentExerciseType === 'lesson' && currentLessonData && currentLessonData.unit === 'numpad'
+  );
   if (window.TypingCore && typeof window.TypingCore.resolveInputKeyForExercise === 'function') {
-    return window.TypingCore.resolveInputKeyForExercise(e, currentChars, cursor, currentLanguage);
+    return window.TypingCore.resolveInputKeyForExercise(e, currentChars, cursor, currentLanguage, { isNumpadLesson });
   }
   return e.key || '';
 }
@@ -7015,13 +6938,6 @@ function setupEventListeners() {
   bindClick('btn-modal-next', () => goToNextLesson());
   bindClick('btn-inline-next', () => goToNextLesson());
   bindClick('btn-header-next', () => goToNextLesson());
-  bindClick('btn-modal-intensive', () => {
-    closeSummaryModal();
-    loadLesson(currentLessonId || 1, 'intensive');
-  });
-  bindClick('btn-inline-intensive', () => {
-    loadLesson(currentLessonId || 1, 'intensive');
-  });
   bindClick('btn-modal-weak-keys', () => startWeakKeysDrillFromSummary());
   bindClick('btn-modal-certificate', () => openCertificateModal());
   bindClick('btn-modal-close', () => closeSummaryModal());
