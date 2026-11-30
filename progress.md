@@ -1238,3 +1238,22 @@
   - `cargo build --release`: `Finished release profile [optimized]` cleanly in `1m 48s`.
   - `npx --yes ecc-agentshield scan --path .`: `Grade A (100/100)`, `0` findings.
 
+## 2026-11-30 - Wave 3 Curriculum Round 3 & Practice Articles (`GAP-20` .. `GAP-21`)
+- **Branch**: `feature/wave3-curriculum-articles` (branched from `feature/wave2-transport-persistence` at `393740d`).
+- **Scope & Strict One-Active-Feature Sequence**:
+  - **`GAP-20` (`92d4af3`) — Checker Rule 13, Intra-Lesson Deduplication, Sentence Rewrites & Newline Integrity**:
+    - Added `collectRule13Violations` and `checkRule13` in `assets/ui/curriculum-checker.js` rejecting 5+ consecutive shared words between any two stages in the same lesson.
+    - Updated `composeLessonText` in `assets/ui/typing-core.js` (`collectWordRunSet`, `appendNonOverlappingWords`) to prevent repeated multi-word chunks across standard-mode stage joining while preserving `\n` breaks inside `sentences` stages (and keeping lessons `0..5` standard mode newline-free).
+    - Rewrote `assets/curriculum/arabic/beginner-01..18.json` and `assets/curriculum/english/beginner-03..14,18.json` to eliminate stage duplication, resolve grammatical/awkward AR & EN sentences, and replace inappropriate vocabulary while passing Rules 1–13; synchronized `CURRICULUM_DATA_STATIC` in `assets/ui/app.js` and expanded tests in `tests/js/curriculum_checker.test.js` and `tests/js/lesson_text_composition.test.js`.
+  - **`GAP-21` (`938f763`) — Original Diacritic-Free Bilingual Articles, Single Binary Embedding & History Wiring**:
+    - Replaced legacy `assets/articles/all_articles.json` with 80 original bilingual practice articles (40 Arabic + 40 English across `history`, `literat`, `science`, and `sports`, 10 per category/language) with zero untaught Arabic diacritics, zero smart punctuation, and 100% virtual keyboard map coverage & typability via `TypingCore.matchKeystroke`.
+    - Added `pub struct ArticleAssets` (`#[folder = "assets/articles/"]`) in `src/ui/assets_embed.rs`, added `#[serde(default)] pub title: String` on `Article` in `src/model/article.rs`, wired `articles/` resolution in `src/ui/window.rs::resolve_asset_with_roots` (release embed-only + browser server support), and added `ArticleAssets` fallback in `src/assets/loader.rs::get_articles`.
+    - Removed inline hardcoded `ARABIC_ARTICLES`/`ENGLISH_ARTICLES` duplication from `assets/ui/app.js`, implemented `loadBuiltinArticles()` (`fetch('articles/all_articles.json')`) with category-grouped `#dropdown-articles` rendering and `ExerciseType::Article` filename/title persistence + fallback display in `renderSessionsTable`, and added comprehensive Rust & JS tests in `tests/embedded_assets_tests.rs`, `tests/asset_resolver_tests.rs`, `tests/js/articles_navigation.test.js`, and `tests/js/helpers/dom_vm_harness.js`.
+- **Verification Evidence (Run After Final Code Edit `938f763`)**:
+  - `node --test tests/js/*.test.js`: `324 passed, 0 failed` (`5133.1497ms`).
+  - `cargo test --all-targets`: `201 passed, 0 failed` across 32 integration suites (plus 0 tests in lib/bin unit harnesses).
+  - `cargo clippy --all-targets`: `0 errors`, 11 pre-existing warnings in `src/` (`0` new warnings).
+  - `cargo build --release`: `Finished release profile [optimized]` cleanly in `1m 02s`.
+  - `npx --yes ecc-agentshield scan --path .`: `Grade A (100/100)`, `0` findings.
+
+
