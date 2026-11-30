@@ -2,7 +2,7 @@ use crate::dictations::{DictationError, DictationStore};
 use crate::model::profile::{LoadStatus, ProfileStore};
 use serde::Deserialize;
 use crate::storage::{resolve_app_storage_paths, APP_DIR_NAME, PROFILES_FILE_NAME};
-use crate::ui::assets_embed::{CurriculumAssets, EmbeddedAssets};
+use crate::ui::assets_embed::{ArticleAssets, CurriculumAssets, EmbeddedAssets};
 use crate::ui::browser_server::{
     generate_browser_token, run_browser_fallback, try_reactivate_browser_session, BrowserServerState,
 };
@@ -470,6 +470,15 @@ pub fn resolve_asset_with_roots(
 
     if let Some(curr_file) = target_file.strip_prefix("curriculum/")
         && let Some(asset) = CurriculumAssets::get(curr_file)
+    {
+        return Some(ResolvedAsset {
+            bytes: asset.data,
+            mime,
+        });
+    }
+
+    if let Some(article_file) = target_file.strip_prefix("articles/")
+        && let Some(asset) = ArticleAssets::get(article_file)
     {
         return Some(ResolvedAsset {
             bytes: asset.data,

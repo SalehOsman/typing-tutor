@@ -1,4 +1,5 @@
-use typing_tutor::ui::assets_embed::{CurriculumAssets, EmbeddedAssets};
+use typing_tutor::model::article::Article;
+use typing_tutor::ui::assets_embed::{ArticleAssets, CurriculumAssets, EmbeddedAssets};
 
 #[test]
 fn test_embedded_assets_load() {
@@ -92,5 +93,69 @@ fn test_embedded_curriculum_assets() {
     assert!(
         CurriculumAssets::get("english/beginner-test.json").is_some(),
         "english/beginner-test.json must be embedded"
+    );
+}
+
+#[test]
+fn test_embedded_articles_single_source_and_clean_schema() {
+    assert!(
+        EmbeddedAssets::get("articles/all_articles.json").is_none(),
+        "articles/all_articles.json must NOT be duplicated in EmbeddedAssets (assets/ui/)"
+    );
+
+    let embedded = ArticleAssets::get("all_articles.json")
+        .expect("ArticleAssets::get(\"all_articles.json\") must exist");
+    let json_text = String::from_utf8(embedded.data.into_owned())
+        .expect("all_articles.json must be valid UTF-8");
+    let articles: Vec<Article> =
+        serde_json::from_str(&json_text).expect("all_articles.json must parse as Vec<Article>");
+
+    assert_eq!(articles.len(), 80, "Expected 40 Arabic + 40 English articles");
+
+    let mut counts = std::collections::BTreeMap::new();
+    let mut filenames = std::collections::BTreeSet::new();
+    for art in &articles {
+        assert!(!art.title.trim().is_empty(), "Article title missing in {}", art.filename);
+        assert!(!art.filename.trim().is_empty(), "Article filename missing");
+        assert!(filenames.insert(art.filename.clone()), "Duplicate article filename: {}", art.filename);
+        assert!(!art.content.trim().is_empty(), "Article content empty in {}", art.filename);
+        assert!(!art.lines.is_empty(), "Article lines empty in {}", art.filename);
+        assert_eq!(art.lines.join("\n"), art.content, "lines and content mismatch in {}", art.filename);
+        assert!(!art.content.contains('\r'), "CRLF found in {}", art.filename);
+
+        let has_diacritics = art
+            .content
+            .chars()
+            .chain(art.title.chars())
+            .any(|c| ('\u{064B}'..='\u{065F}').contains(&c) || c == '\u{0670}');
+        assert!(
+            !has_diacritics,
+            "Untaught Arabic diacritics found in {}",
+            art.filename
+        );
+
+        *counts
+            .entry((art.language.clone(), art.category.clone()))
+            .or_insert(0usize) += 1;
+    }
+
+    for lang in ["arabic", "english"] {
+        for cat in ["history", "literat", "science", "sports"] {
+            assert_eq!(
+                counts.get(&(lang.to_string(), cat.to_string())).copied().unwrap_or(0),
+                10,
+                "Expected 10 articles for ({}, {})",
+                lang,
+                cat
+            );
+        }
+    }
+
+    // Verify app.js does NOT duplicate hardcoded inline articles
+    let app_js = EmbeddedAssets::get("app.js").expect("app.js must be embedded");
+    let app_src = String::from_utf8_lossy(&app_js.data);
+    assert!(
+        !app_src.contains("const ARABIC_ARTICLES") && !app_src.contains("const ENGLISH_ARTICLES"),
+        "app.js must not duplicate hardcoded ARABIC_ARTICLES/ENGLISH_ARTICLES blobs"
     );
 }

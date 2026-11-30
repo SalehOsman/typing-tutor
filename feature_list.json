@@ -547,7 +547,8 @@
     "category": "quality",
     "behavior": "Replace orphaned legacy assets/articles/all_articles.json with original bilingual practice articles free of untaught Arabic diacritics, embed them once in the application, and wire them cleanly into the Articles dropdown and session history.",
     "verification": "cargo test --all-targets && node --test tests/js/*.test.js",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "node --test tests/js/*.test.js passed (324 passed, 0 failed, including 5 assertions in tests/js/articles_navigation.test.js) and cargo test --all-targets passed (201 passed across 32 integration suites, 0 failed, including embedded_assets_tests, asset_resolver_tests, and asset_loader_tests). Replaced assets/articles/all_articles.json with 80 original bilingual practice articles (40 Arabic + 40 English across history/literat/science/sports) free of Arabic diacritics and smart punctuation, embedded once via ArticleAssets in src/ui/assets_embed.rs and resolved in window.rs/loader.rs, removed inline ARABIC_ARTICLES/ENGLISH_ARTICLES duplication in app.js, and wired fetch('articles/all_articles.json') hydration into the Articles dropdown and ExerciseType::Article session history."
   },
   {
     "id": "GAP-22",

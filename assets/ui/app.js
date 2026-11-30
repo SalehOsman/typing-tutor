@@ -2066,7 +2066,17 @@ function renderSessionsTable(profile) {
       if (h.exercise_type && typeof h.exercise_type === 'object') {
         const typeName = h.exercise_type.type;
         const num = h.exercise_type.number;
-        if (num && num > 0) {
+        if (typeName === 'Article') {
+          const catLabel = h.exercise_type.category
+            ? resolveArticleCategoryLabel(h.exercise_type.category)
+            : '';
+          const artName = h.exercise_type.title || h.exercise_type.filename;
+          if (artName && catLabel) {
+            displayTitle = t('article.title_prefix', { category: catLabel, title: artName });
+          } else if (artName) {
+            displayTitle = artName;
+          }
+        } else if (num && num > 0) {
           if (currentUiLanguage === 'en') {
             displayTitle = typeName === 'Test' ? `Test ${num}` : `Lesson ${num}`;
           } else {
@@ -2144,43 +2154,91 @@ const curriculumCache = {
   }
 };
 
-const ARABIC_ARTICLES = {
-  'history': {
-    1: { title: "صلاح الدين الأيوبي", category: "تاريخ", text: "ولد القائد الفذ صلاح الدين الأيوبي في تكريت وعاش حياة حافلة بالجهاد والبطولة واستطاع توحيد الصفوف وتحقيق النصر العظيم في معركة حطين التاريخية مسترداً القدس الشريف ومسطراً أروع أمثلة التسامح والشهامة." },
-    2: { title: "أفلاطون والفلسفة", category: "تاريخ", text: "يعتبر الفيلسوف اليوناني أفلاطون أحد أبرز مؤسسي الفكر الفلسفي الغربي وقد ترك حوارات رائدة تناولت العدالة والجمال والدولة المثالية وأسس أكاديمية أثينا الشهيرة التي تتلمذ فيها كبار المفكرين." }
-  },
-  'literat': {
-    0: { title: "فن المقامة والبيان", category: "أدب", text: "يمثل فن المقامة لوناً بديعاً من ألوان الأدب العربي الذي يجمع بين السرد القصصي المشوق وبراعة السجع والبلاغة اللغوية الرفيعة متألقاً في مقامات بديع الزمان الهمذاني والحريري." },
-    1: { title: "شوقي وحافظ إبراهيم", category: "أدب", text: "شهد مطلع القرن العشرين نهضة شعرية باهرة قادها أمير الشعراء أحمد شوقي وشاعر النيل حافظ إبراهيم حيث عبرا بأصدق المشاعر عن آمال الأمة وثقافتها وصاغا روائع القصائد بأسلوب عربي أصيل." }
-  },
-  'science': {
-    0: { title: "الكيمياء وتطبيقاتها", category: "علوم", text: "تعد الكيمياء علم المادة وتحولاتها وتدخل في صلب حياتنا اليومية من صناعة الأدوية والسبائك المعدنية إلى الطاقة المتجددة وحماية البيئة مقدمة حلولاً تقنية غيرت مسار الحضارة الإنسانية." },
-    1: { title: "الذكاء الاصطناعي", category: "علوم", text: "يقود الذكاء الاصطناعي الثورة الصناعية الرابعة من خلال معالجة اللغات الطبيعية وتعلم الآلة والروبوتات الذكية مما يمكن الأنظمة الرقمية من إنجاز مهام دقيقة بكفاءة وسرعة فائقة." }
-  },
-  'sports': {
-    0: { title: "الألعاب الأولمبية", category: "رياضة", text: "تعد الألعاب الأولمبية أكبر حدث رياضي دولي يجمع نخبة الرياضيين من كافة أنحاء العالم ليتنافسوا في أجواء من الروح الرياضية والسلام والتميز محققين أرقاماً قياسية تخلد في سجلات المجد." }
-  }
-};
+const ARTICLE_CATEGORY_ORDER = ['history', 'literat', 'science', 'sports', 'general'];
+let builtinArticles = { arabic: {}, english: {} };
+let builtinArticlesLoaded = false;
+let builtinArticlesPromise = null;
 
-const ENGLISH_ARTICLES = {
-  'history': {
-    1: { title: "The Industrial Revolution", category: "History", text: "The Industrial Revolution marked a profound turning point in human history, fundamentally altering economic structures, labor systems, and daily life through mechanization, steam power, and rapid urbanization." },
-    2: { title: "Ancient Philosophy & Logic", category: "History", text: "Classical philosophers laid the groundwork for modern scientific inquiry and ethical reasoning, establishing intellectual academies in ancient Greece that championed rational discourse and critical thinking." }
-  },
-  'literat': {
-    0: { title: "Masterpieces of Literature", category: "Literature", text: "Great literary works transcend temporal and geographic boundaries, reflecting universal human experiences, moral dilemmas, and the timeless pursuit of truth, beauty, and emotional resonance." },
-    1: { title: "The Art of Creative Writing", category: "Literature", text: "Effective prose balances vivid imagery with structural rhythm, allowing writers to construct captivating narratives, evoke deep contemplation, and communicate nuanced ideas with clarity." }
-  },
-  'science': {
-    0: { title: "Frontiers of Artificial Intelligence", category: "Science", text: "Artificial intelligence is driving the fourth industrial revolution through advanced machine learning algorithms, natural language understanding, and automated robotics that enhance analytical productivity." },
-    1: { title: "Cosmology and Quantum Physics", category: "Science", text: "Modern astrophysicists explore the origin of distant galaxies and quantum phenomena, seeking unified mathematical models to explain gravitational forces, black holes, and dark energy." }
-  },
-  'sports': {
-    0: { title: "The Spirit of the Olympic Games", category: "Sports", text: "The Olympic Games unite world-class athletes from every continent in celebration of fair competition, sportsmanship, and international unity, inspiring generations to reach new heights of human excellence." }
+function hydrateBuiltinArticles(rawList) {
+  const grouped = { arabic: {}, english: {} };
+  if (Array.isArray(rawList)) {
+    for (const entry of rawList) {
+      if (!entry || typeof entry !== 'object') continue;
+      const lang = entry.language === 'english' ? 'english' : 'arabic';
+      const cat = String(entry.category || 'general').toLowerCase();
+      const text = typeof entry.content === 'string'
+        ? entry.content
+        : (Array.isArray(entry.lines) ? entry.lines.join('\n') : '');
+      if (!text.trim()) continue;
+      if (!grouped[lang][cat]) grouped[lang][cat] = [];
+      grouped[lang][cat].push({
+        title: entry.title || entry.filename || '',
+        category: cat,
+        filename: entry.filename || `${cat}_${grouped[lang][cat].length + 1}.txt`,
+        text
+      });
+    }
   }
-};
+  builtinArticles = grouped;
+  builtinArticlesLoaded = true;
+  return builtinArticles;
+}
 
-const ARTICLES = ARABIC_ARTICLES;
+if (typeof window !== 'undefined' && Array.isArray(window.__INITIAL_ARTICLES__)) {
+  hydrateBuiltinArticles(window.__INITIAL_ARTICLES__);
+}
+
+function getBuiltinArticlesMap(lang) {
+  const effectiveLang = lang === 'english' ? 'english' : 'arabic';
+  return builtinArticles[effectiveLang] || {};
+}
+
+function getOrderedArticleCategories(articlesMap) {
+  const keys = Object.keys(articlesMap || {});
+  return keys.sort((a, b) => {
+    const ia = ARTICLE_CATEGORY_ORDER.indexOf(a);
+    const ib = ARTICLE_CATEGORY_ORDER.indexOf(b);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return a.localeCompare(b);
+  });
+}
+
+function resolveArticleCategoryLabel(catKey) {
+  const key = String(catKey || 'general').toLowerCase();
+  const translationKey = `category.${key}`;
+  const translated = t(translationKey);
+  return (translated && translated !== translationKey) ? translated : catKey;
+}
+
+async function loadBuiltinArticles() {
+  if (builtinArticlesLoaded) return builtinArticles;
+  if (typeof window !== 'undefined' && Array.isArray(window.__INITIAL_ARTICLES__)) {
+    return hydrateBuiltinArticles(window.__INITIAL_ARTICLES__);
+  }
+  if (builtinArticlesPromise) return builtinArticlesPromise;
+
+  builtinArticlesPromise = (async () => {
+    try {
+      const res = await fetch('articles/all_articles.json');
+      if (res && res.ok) {
+        const data = await res.json();
+        hydrateBuiltinArticles(data);
+      }
+    } catch (e) {
+      console.warn('Failed to load built-in articles:', e);
+    } finally {
+      builtinArticlesPromise = null;
+    }
+    if (typeof populateArticlesDropdown === 'function') {
+      populateArticlesDropdown(currentLanguage);
+    }
+    return builtinArticles;
+  })();
+
+  return builtinArticlesPromise;
+}
 
 const ARABIC_MAPPINGS = {
   'ذ': { code: 'Backquote', hand: 'left', finger: 'pinky' },
@@ -2682,26 +2740,27 @@ function populateTestsDropdown(lang) {
 function populateArticlesDropdown(lang) {
   const dropdown = document.getElementById('dropdown-articles');
   if (!dropdown) return;
-  const isTrainingEn = (lang === 'english');
-  const articlesMap = isTrainingEn ? ENGLISH_ARTICLES : ARABIC_ARTICLES;
-
-  const catKeyMap = {
-    history: t('category.history'),
-    literat: t('category.literat'),
-    science: t('category.science'),
-    sports: t('category.sports'),
-    general: t('category.general')
-  };
+  const articlesMap = getBuiltinArticlesMap(lang);
+  const orderedCats = getOrderedArticleCategories(articlesMap);
 
   let html = '';
-  for (const [catKey, catItems] of Object.entries(articlesMap)) {
-    for (const [idx, item] of Object.entries(catItems)) {
-      const catLabel = catKeyMap[catKey] || item.category;
-      const escCat = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(catLabel) : catLabel;
-      const escTitle = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(item.title) : item.title;
-      const escKey = (window.DictationCore && DictationCore.escapeHtml) ? DictationCore.escapeHtml(catKey) : catKey;
-      html += `<div class="nav-dropdown-item btn-load-article" data-cat-key="${escKey}" data-cat-idx="${idx}"><span>${escCat}: ${escTitle}</span></div>`;
-    }
+  for (const catKey of orderedCats) {
+    const catItems = articlesMap[catKey];
+    if (!Array.isArray(catItems) || catItems.length === 0) continue;
+    const catLabel = resolveArticleCategoryLabel(catKey);
+    const escCat = escapeUiHtml(catLabel);
+    const escKey = escapeUiHtml(catKey);
+    html += `<div class="stage-header">${escCat}</div>`;
+    catItems.forEach((item, idx) => {
+      const escTitle = escapeUiHtml(item.title || item.filename || '');
+      const isActive = (currentExerciseType === 'article' && currentArticleId === `${catKey}/${idx}`);
+      html += `
+        <div class="nav-dropdown-item btn-load-article ${isActive ? 'active' : ''}" data-cat-key="${escKey}" data-cat-idx="${idx}">
+          <span>${escTitle}</span>
+          <svg class="item-check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        </div>
+      `;
+    });
   }
 
   // Append custom user articles
@@ -2827,7 +2886,7 @@ function toggleLanguage() {
 
   // Reload the appropriate active mode in the newly selected language
   if (document.getElementById('nav-tab-articles')?.classList.contains('active')) {
-    loadArticle('history', 1);
+    loadArticle('history', 0);
   } else if (document.getElementById('nav-tab-dictation')?.classList.contains('active')) {
     const filtered = window.DictationCore
       ? DictationCore.filterDictationsByLanguage(storedDictations, currentLanguage)
@@ -3757,14 +3816,25 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
   } else if (isArticle) {
     let artCategory = currentExerciseType === 'custom-article' ? 'custom' : 'general';
     let artFilename = (lessonTitle || 'article') + '.txt';
+    let artTitle = lessonTitle;
     if (typeof currentArticleId === 'string' && currentArticleId.includes('/')) {
       const slashIdx = currentArticleId.indexOf('/');
       artCategory = currentArticleId.slice(0, slashIdx) || artCategory;
-      artFilename = `${artCategory}_${currentArticleId.slice(slashIdx + 1)}.txt`;
+      const idxStr = currentArticleId.slice(slashIdx + 1);
+      const catItems = getBuiltinArticlesMap(sessionLang)[artCategory];
+      const idxNum = parseInt(idxStr, 10);
+      const loadedArt = Array.isArray(catItems) && !isNaN(idxNum) ? catItems[idxNum] : null;
+      if (loadedArt) {
+        artFilename = loadedArt.filename || `${artCategory}_${idxStr}.txt`;
+        if (loadedArt.title) artTitle = loadedArt.title;
+      } else {
+        artFilename = `${artCategory}_${idxStr}.txt`;
+      }
     } else if (currentExerciseType === 'custom-article' && currentArticleId) {
       const customArt = getCustomArticles().find(a => a.id === currentArticleId);
       if (customArt) {
         if (customArt.category) artCategory = customArt.category;
+        if (customArt.title) artTitle = customArt.title;
         artFilename = `${customArt.id}.txt`;
       }
     }
@@ -3772,7 +3842,7 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
       type: 'Article',
       category: artCategory,
       filename: artFilename,
-      title: lessonTitle
+      title: artTitle
     };
   } else if (isWeakKeys) {
     exerciseType = { type: 'WeakKeys', target_keys: [] };
@@ -5216,11 +5286,13 @@ function goToNextLesson() {
     }
   }
   if (currentExerciseType === 'article' || currentExerciseType === 'custom-article') {
-    const articlesSource = (currentLanguage === 'english') ? ENGLISH_ARTICLES : ARABIC_ARTICLES;
+    const articlesSource = getBuiltinArticlesMap(currentLanguage);
+    const orderedCats = getOrderedArticleCategories(articlesSource);
     const flatList = [];
-    for (const [catKey, catItems] of Object.entries(articlesSource)) {
-      for (const idxKey of Object.keys(catItems)) {
-        flatList.push({ cat: catKey, idx: idxKey });
+    for (const catKey of orderedCats) {
+      const catItems = articlesSource[catKey] || [];
+      for (let idx = 0; idx < catItems.length; idx++) {
+        flatList.push({ cat: catKey, idx: String(idx) });
       }
     }
     if (flatList.length > 0) {
@@ -5352,17 +5424,33 @@ function loadTest(num) {
 
 function loadArticle(cat, idx) {
   setActiveNavTab('nav-tab-articles');
+  if (!builtinArticlesLoaded) {
+    const captureRunId = currentExerciseRunId;
+    const captureLang = currentLanguage;
+    loadBuiltinArticles().then(() => {
+      if (currentExerciseRunId === captureRunId && currentLanguage === captureLang && builtinArticlesLoaded) {
+        loadArticle(cat, idx);
+      }
+    });
+    return;
+  }
+
   const isEn = (currentLanguage === 'english');
-  const articlesSource = isEn ? ENGLISH_ARTICLES : ARABIC_ARTICLES;
-  const targetCat = cat || Object.keys(articlesSource)[0];
-  const catObj = articlesSource[targetCat] || articlesSource[Object.keys(articlesSource)[0]];
-  const targetIdx = (idx !== undefined && idx !== null && String(idx) !== '') ? String(idx) : Object.keys(catObj)[0];
-  const art = catObj[targetIdx] || catObj[Object.keys(catObj)[0]] || {
+  const articlesSource = getBuiltinArticlesMap(currentLanguage);
+  const orderedCats = getOrderedArticleCategories(articlesSource);
+  const targetCat = (cat && Array.isArray(articlesSource[cat]) && articlesSource[cat].length > 0)
+    ? cat
+    : (orderedCats[0] || 'general');
+  const catItems = Array.isArray(articlesSource[targetCat]) ? articlesSource[targetCat] : [];
+  const parsedIdx = (idx !== undefined && idx !== null && String(idx) !== '') ? parseInt(idx, 10) : 0;
+  const targetIdx = (!isNaN(parsedIdx) && parsedIdx >= 0 && parsedIdx < catItems.length) ? parsedIdx : 0;
+  const art = catItems[targetIdx] || {
     title: t('article.general_title'),
-    category: t('article.general_category'),
+    category: targetCat,
     text: isEn ? "Knowledge is the true foundation of human civilization and progress." : "العلم أساس التقدم والحضارة وبناء المجتمعات القوية."
   };
-  const title = t('article.title_prefix', { category: art.category, title: art.title });
+  const catLabel = resolveArticleCategoryLabel(targetCat);
+  const title = t('article.title_prefix', { category: catLabel, title: art.title });
 
   startExercise({
     type: 'article',
@@ -5370,6 +5458,7 @@ function loadArticle(cat, idx) {
     title,
     text: art.text
   });
+  populateArticlesDropdown(currentLanguage);
 }
 
 /* ==========================================================================
@@ -6646,6 +6735,7 @@ window.addEventListener('DOMContentLoaded', () => {
   preloadSoundSamples();
   initI18n();
   loadSampleDictations();
+  loadBuiltinArticles();
   refreshDictationsList();
   migrateLegacyDictations().then(() => {
     refreshDictationsList();
@@ -6957,6 +7047,7 @@ if (typeof window !== 'undefined') {
   window.closeAppDialog = closeAppDialog;
   window.setDictationSpeed = setDictationSpeed;
   window.loadSampleDictations = loadSampleDictations;
+  window.loadBuiltinArticles = loadBuiltinArticles;
   window.setUiLanguage = setUiLanguage;
   window.initI18n = initI18n;
   window.t = t;

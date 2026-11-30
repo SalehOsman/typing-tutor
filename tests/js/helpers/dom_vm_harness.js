@@ -419,14 +419,19 @@ function createDomAndWindowStub(options = {}) {
 
   const arJsonPath = path.join(UI_DIR, 'i18n/ar.json');
   const enJsonPath = path.join(UI_DIR, 'i18n/en.json');
+  const articlesJsonPath = path.resolve(UI_DIR, '../articles/all_articles.json');
   const arDict = fs.existsSync(arJsonPath) ? JSON.parse(fs.readFileSync(arJsonPath, 'utf8')) : {};
   const enDict = fs.existsSync(enJsonPath) ? JSON.parse(fs.readFileSync(enJsonPath, 'utf8')) : {};
+  const builtinArticlesData = fs.existsSync(articlesJsonPath)
+    ? JSON.parse(fs.readFileSync(articlesJsonPath, 'utf8'))
+    : [];
 
   const defaultFetch = options.fetch || (async (url) => {
     fetchCalls.push({ url });
     if (typeof url === 'string') {
       if (url.includes('i18n/ar.json')) return { ok: true, status: 200, json: async () => arDict };
       if (url.includes('i18n/en.json')) return { ok: true, status: 200, json: async () => enDict };
+      if (url.includes('articles/all_articles.json')) return { ok: true, status: 200, json: async () => builtinArticlesData };
       if (url === '/api/ipc') return { ok: true, status: 200, json: async () => ({ status: 'Ok', data: {} }) };
     }
     return {
@@ -442,6 +447,7 @@ function createDomAndWindowStub(options = {}) {
       ar: arDict,
       en: enDict
     },
+    __INITIAL_ARTICLES__: options.preloadArticles === false ? undefined : builtinArticlesData,
     __INITIAL_PROFILE_STORE__: options.initialProfileStore || undefined,
     console,
     Date,

@@ -1,6 +1,6 @@
 use crate::model::article::Article;
 use crate::model::lesson::{CurriculumLesson, CurriculumTest, Lesson, TestDrill};
-use crate::ui::assets_embed::CurriculumAssets;
+use crate::ui::assets_embed::{ArticleAssets, CurriculumAssets};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -88,9 +88,13 @@ impl AssetRegistry {
 
     pub fn get_articles(&self, lang: &str, category: Option<&str>) -> Vec<Article> {
         let path = self.assets_dir.join("articles").join("all_articles.json");
-        let content = match fs::read_to_string(path) {
-            Ok(c) => c,
-            Err(_) => return Vec::new(),
+        let content_opt = fs::read_to_string(path).ok().or_else(|| {
+            ArticleAssets::get("all_articles.json")
+                .and_then(|e| String::from_utf8(e.data.into_owned()).ok())
+        });
+        let content = match content_opt {
+            Some(c) => c,
+            None => return Vec::new(),
         };
 
         let all: Vec<Article> = serde_json::from_str(&content).unwrap_or_default();

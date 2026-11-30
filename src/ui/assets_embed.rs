@@ -9,3 +9,8 @@ pub struct EmbeddedAssets;
 #[derive(RustEmbed)]
 #[folder = "assets/curriculum/"]
 pub struct CurriculumAssets;
+
+// Embedded Practice Articles asset: all_articles.json
+#[derive(RustEmbed)]
+#[folder = "assets/articles/"]
+pub struct ArticleAssets;
