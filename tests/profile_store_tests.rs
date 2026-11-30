@@ -327,7 +327,7 @@ fn test_profile_store_crud_and_atomic_persistence() {
 
     // 4. Record session into active user
     let record = SessionRecord {
-        exercise_type: ExerciseType::Lesson { number: 1 },
+        exercise_type: ExerciseType::Lesson { number: 1, exercise: None },
         date_iso: "2026-11-06T14:00:00Z".to_string(),
         timestamp: Some("2026-11-06T14:00:00Z".to_string()),
         lesson_id: Some(1),

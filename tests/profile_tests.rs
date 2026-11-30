@@ -16,7 +16,7 @@ fn test_user_profile_record_session() {
     let mut profile = UserProfile::new("صالح", "arabic", "beginner", 30);
 
     let record = SessionRecord {
-        exercise_type: ExerciseType::Lesson { number: 1 },
+        exercise_type: ExerciseType::Lesson { number: 1, exercise: None },
         date_iso: "2026-11-06T15:00:00Z".to_string(),
         timestamp: Some("2026-11-06T15:00:00Z".to_string()),
         lesson_id: Some(1),
@@ -189,7 +189,7 @@ fn test_profile_store_record_user_session_scoped() {
     store.profiles.push(UserProfile::new("سالم", "arabic", "مبتدئ", 30));
 
     let record = SessionRecord {
-        exercise_type: ExerciseType::Lesson { number: 0 },
+        exercise_type: ExerciseType::Lesson { number: 0, exercise: None },
         date_iso: "2026-11-08T10:00:00Z".to_string(),
         timestamp: Some("2026-11-08T10:00:00Z".to_string()),
         lesson_id: Some(0),
@@ -217,7 +217,7 @@ fn test_lesson_zero_is_added_to_completed_lessons() {
     assert!(user.completed_lessons.is_empty());
 
     user.add_record(SessionRecord {
-        exercise_type: ExerciseType::Lesson { number: 0 },
+        exercise_type: ExerciseType::Lesson { number: 0, exercise: None },
         date_iso: "2026-11-08T10:00:00Z".to_string(),
         timestamp: None,
         lesson_id: Some(0),
@@ -258,7 +258,7 @@ fn test_lesson_completion_requires_95_unrounded_accuracy() {
 
     // 84% attempt on lesson 00 must NOT appear in completed_lessons
     user.add_record(SessionRecord {
-        exercise_type: ExerciseType::Lesson { number: 0 },
+        exercise_type: ExerciseType::Lesson { number: 0, exercise: None },
         date_iso: "2026-11-12T10:00:00Z".to_string(),
         timestamp: None,
         lesson_id: Some(0),
@@ -275,7 +275,7 @@ fn test_lesson_completion_requires_95_unrounded_accuracy() {
 
     // Unrounded 94.99% must NOT pass
     user.add_record(SessionRecord {
-        exercise_type: ExerciseType::Lesson { number: 1 },
+        exercise_type: ExerciseType::Lesson { number: 1, exercise: None },
         date_iso: "2026-11-12T10:05:00Z".to_string(),
         timestamp: None,
         lesson_id: Some(1),
@@ -292,7 +292,7 @@ fn test_lesson_completion_requires_95_unrounded_accuracy() {
 
     // Exact 95.0% MUST pass
     user.add_record(SessionRecord {
-        exercise_type: ExerciseType::Lesson { number: 1 },
+        exercise_type: ExerciseType::Lesson { number: 1, exercise: None },
         date_iso: "2026-11-12T10:10:00Z".to_string(),
         timestamp: None,
         lesson_id: Some(1),
@@ -314,7 +314,7 @@ fn test_lesson_completion_separated_by_training_language() {
 
     // Pass Arabic lesson 1
     user.add_record(SessionRecord {
-        exercise_type: ExerciseType::Lesson { number: 1 },
+        exercise_type: ExerciseType::Lesson { number: 1, exercise: None },
         date_iso: "2026-11-12T10:00:00Z".to_string(),
         timestamp: None,
         lesson_id: Some(1),
@@ -329,7 +329,7 @@ fn test_lesson_completion_separated_by_training_language() {
 
     // Pass English lesson 2
     user.add_record(SessionRecord {
-        exercise_type: ExerciseType::Lesson { number: 2 },
+        exercise_type: ExerciseType::Lesson { number: 2, exercise: None },
         date_iso: "2026-11-12T10:05:00Z".to_string(),
         timestamp: None,
         lesson_id: Some(2),
@@ -357,7 +357,7 @@ fn test_lesson_completion_invalid_nan_or_negative_accuracy_rejected() {
 
     for bad_acc in [f64::NAN, f64::INFINITY, -10.0, 0.0] {
         user.add_record(SessionRecord {
-            exercise_type: ExerciseType::Lesson { number: 3 },
+            exercise_type: ExerciseType::Lesson { number: 3, exercise: None },
             date_iso: "2026-11-12T10:00:00Z".to_string(),
             timestamp: None,
             lesson_id: Some(3),
@@ -425,7 +425,7 @@ fn test_record_user_session_unknown_target_user_returns_error_without_crediting_
 
     let mut store = ProfileStore::new();
     let record = SessionRecord {
-        exercise_type: ExerciseType::Lesson { number: 1 },
+        exercise_type: ExerciseType::Lesson { number: 1, exercise: None },
         date_iso: "2026-11-12T10:00:00Z".to_string(),
         timestamp: None,
         lesson_id: Some(1),
@@ -456,4 +456,193 @@ fn test_add_user_rejects_case_insensitive_duplicates() {
         .expect("First Alice must succeed");
     let dup = store.add_user("alice", "beginner", 30, "english");
     assert!(dup.is_err(), "Case-insensitive duplicate trainee name must be rejected");
+}
+
+#[test]
+fn test_lesson_requires_five_distinct_exercises() {
+    let mut user = UserProfile::new("سالم", "arabic", "مبتدئ", 30);
+
+    // Repeating exercise 1 five times must NOT complete Lesson 2
+    for i in 0..5 {
+        user.add_record(SessionRecord {
+            exercise_type: ExerciseType::Lesson {
+                number: 2,
+                exercise: Some(1),
+            },
+            date_iso: format!("2026-11-30T10:0{}:00Z", i),
+            timestamp: None,
+            lesson_id: Some(2),
+            lesson_title: Some("الدرس 2".to_string()),
+            language: Some("arabic".to_string()),
+            duration_secs: 20.0,
+            gross_wpm: 45.0,
+            net_wpm: 45.0,
+            accuracy: 98.0,
+            error_count: 0,
+        });
+    }
+    assert!(
+        !user.is_lesson_completed("arabic", 2),
+        "Passing exercise 1 multiple times must NOT complete lesson 2"
+    );
+    assert!(!user.completed_lessons.contains(&2));
+
+    // Failing exercise 2 (< 95%) alongside passing 3, 4, 5 must NOT complete Lesson 2
+    user.add_record(SessionRecord {
+        exercise_type: ExerciseType::Lesson {
+            number: 2,
+            exercise: Some(2),
+        },
+        date_iso: "2026-11-30T10:10:00Z".to_string(),
+        timestamp: None,
+        lesson_id: Some(2),
+        lesson_title: Some("الدرس 2".to_string()),
+        language: Some("arabic".to_string()),
+        duration_secs: 20.0,
+        gross_wpm: 35.0,
+        net_wpm: 32.0,
+        accuracy: 92.0,
+        error_count: 3,
+    });
+    for ex in 3..=5 {
+        user.add_record(SessionRecord {
+            exercise_type: ExerciseType::Lesson {
+                number: 2,
+                exercise: Some(ex),
+            },
+            date_iso: format!("2026-11-30T10:1{}:00Z", ex),
+            timestamp: None,
+            lesson_id: Some(2),
+            lesson_title: Some("الدرس 2".to_string()),
+            language: Some("arabic".to_string()),
+            duration_secs: 25.0,
+            gross_wpm: 38.0,
+            net_wpm: 36.0,
+            accuracy: 96.0,
+            error_count: 1,
+        });
+    }
+    assert!(
+        !user.is_lesson_completed("arabic", 2),
+        "Lesson 2 must still be incomplete while exercise 2 is below 95%"
+    );
+
+    // Passing exercise 2 completes all 1..=5 distinct exercises
+    user.add_record(SessionRecord {
+        exercise_type: ExerciseType::Lesson {
+            number: 2,
+            exercise: Some(2),
+        },
+        date_iso: "2026-11-30T10:20:00Z".to_string(),
+        timestamp: None,
+        lesson_id: Some(2),
+        lesson_title: Some("الدرس 2".to_string()),
+        language: Some("arabic".to_string()),
+        duration_secs: 25.0,
+        gross_wpm: 38.0,
+        net_wpm: 36.0,
+        accuracy: 95.0,
+        error_count: 1,
+    });
+    assert!(user.is_lesson_completed("arabic", 2));
+    assert!(user.completed_lessons.contains(&2));
+}
+
+#[test]
+fn test_legacy_lesson_19_scrubbed_on_migration_while_0_to_18_preserved() {
+    use typing_tutor::model::profile::{LoadStatus, ProfileStore, CURRENT_PROFILE_SCHEMA_VERSION};
+
+    let dir = std::env::temp_dir().join(format!("typing_tutor_mig19_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let profiles_path = dir.join("profiles.json");
+
+    let legacy_json = r#"{
+        "active_user": "سالم",
+        "profiles": [
+            {
+                "name": "سالم",
+                "language": "arabic",
+                "level": "مبتدئ",
+                "target_wpm": 35,
+                "completed_lessons": [0, 19],
+                "completed_lessons_by_language": {
+                    "arabic": [0, 19]
+                },
+                "history": [
+                    {
+                        "exercise_type": { "type": "Lesson", "number": 0 },
+                        "date_iso": "2026-11-12T10:00:00Z",
+                        "lesson_id": 0,
+                        "lesson_title": "الدرس 0",
+                        "language": "arabic",
+                        "duration_secs": 30.0,
+                        "gross_wpm": 25.0,
+                        "net_wpm": 25.0,
+                        "accuracy": 97.0,
+                        "error_count": 1
+                    },
+                    {
+                        "exercise_type": { "type": "Lesson", "number": 19 },
+                        "date_iso": "2026-11-12T11:00:00Z",
+                        "lesson_id": 19,
+                        "lesson_title": "الدرس 19: المراجعة الشاملة للمستوى المبتدئ",
+                        "language": "arabic",
+                        "duration_secs": 80.0,
+                        "gross_wpm": 40.0,
+                        "net_wpm": 40.0,
+                        "accuracy": 98.0,
+                        "error_count": 1
+                    }
+                ]
+            },
+            {
+                "name": "قديم",
+                "language": "arabic",
+                "level": "مبتدئ",
+                "target_wpm": 30,
+                "completed_lessons": [0, 1, 19],
+                "history": []
+            }
+        ]
+    }"#;
+    std::fs::write(&profiles_path, legacy_json).unwrap();
+
+    let (mut store, status) = ProfileStore::load_or_default_with_status(&profiles_path);
+    assert_eq!(status, LoadStatus::LoadedValid);
+    assert_eq!(store.schema_version, CURRENT_PROFILE_SCHEMA_VERSION);
+
+    let salem = store.profiles.iter().find(|p| p.name == "سالم").unwrap();
+    assert_eq!(salem.history.len(), 2, "History records must never be deleted");
+    assert_eq!(salem.completed_lessons, vec![0]);
+    assert_eq!(salem.completed_lessons_for("arabic"), vec![0]);
+    assert!(!salem.is_lesson_completed("arabic", 19), "Legacy Lesson 19 Review must NOT credit new Numpad 19");
+
+    let qadeem = store.profiles.iter().find(|p| p.name == "قديم").unwrap();
+    assert_eq!(qadeem.completed_lessons, vec![0, 1], "Empty-history profile preserves 0..=18 and scrubs 19");
+    assert_eq!(qadeem.completed_lessons_for("arabic"), vec![0, 1]);
+
+    // Later passing all 5 Numpad 19 exercises grants Lesson 19 completion
+    for ex in 1..=5 {
+        store.record_active_session(SessionRecord {
+            exercise_type: ExerciseType::Lesson {
+                number: 19,
+                exercise: Some(ex),
+            },
+            date_iso: format!("2026-11-30T12:0{}:00Z", ex),
+            timestamp: None,
+            lesson_id: Some(19),
+            lesson_title: Some("الدرس 19: لوحة الأرقام — ارتكاز 4 5 6".to_string()),
+            language: Some("arabic".to_string()),
+            duration_secs: 20.0,
+            gross_wpm: 45.0,
+            net_wpm: 45.0,
+            accuracy: 98.0,
+            error_count: 0,
+        });
+    }
+    let salem_after = store.profiles.iter().find(|p| p.name == "سالم").unwrap();
+    assert_eq!(salem_after.completed_lessons_for("arabic"), vec![0, 19]);
+
+    let _ = std::fs::remove_dir_all(&dir);
 }

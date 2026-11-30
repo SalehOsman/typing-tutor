@@ -49,7 +49,13 @@ fn test_ipc_save_session_result_stores_real_lesson_and_title() {
     let active = store.get_active_profile().unwrap();
     assert_eq!(active.history.len(), 1);
     let record = &active.history[0];
-    assert_eq!(record.exercise_type, ExerciseType::Lesson { number: 3 });
+    assert_eq!(
+        record.exercise_type,
+        ExerciseType::Lesson {
+            number: 3,
+            exercise: None
+        }
+    );
     assert_eq!(record.lesson_id, Some(3));
     assert_eq!(record.lesson_title.as_deref(), Some("الدرس 3: تمرين مكثف"));
     assert_eq!(record.date_iso, "2026-11-07T03:00:00Z");
@@ -111,7 +117,13 @@ fn test_ipc_save_session_result_null_lesson_id_stores_none_and_number_zero() {
     assert_eq!(active.history.len(), 1);
     let record = &active.history[0];
     // Must be Lesson { number: 0 } and lesson_id: None, never invent 1!
-    assert_eq!(record.exercise_type, ExerciseType::Lesson { number: 0 });
+    assert_eq!(
+        record.exercise_type,
+        ExerciseType::Lesson {
+            number: 0,
+            exercise: None
+        }
+    );
     assert_eq!(record.lesson_id, None, "lesson_id must be None when absent/null");
     assert_eq!(record.lesson_title.as_deref(), Some("مقال: تاريخ الطباعة"));
     assert_eq!(record.date_iso, "2026-11-07T03:30:00Z");
@@ -205,6 +217,81 @@ fn test_ipc_save_session_result_stores_sample_dictation_exercise_type() {
     assert_eq!(record.lesson_title.as_deref(), Some("حين تنطق الأصابع"));
     assert_eq!(record.language.as_deref(), Some("arabic"));
     assert_eq!(record.lesson_id, None);
+}
+
+#[test]
+fn test_ipc_save_session_rejects_out_of_range_exercise_index() {
+    let mut store = ProfileStore::new();
+    for bad_ex in [0u32, 6u32] {
+        let req_json = format!(
+            r#"{{
+                "action": "SaveSessionResult",
+                "payload": {{
+                    "exercise_type": {{
+                        "type": "Lesson",
+                        "number": 1,
+                        "exercise": {}
+                    }},
+                    "lesson_id": 1,
+                    "lesson_title": "الدرس 1",
+                    "language": "arabic",
+                    "wpm": 35.0,
+                    "net_wpm": 35.0,
+                    "accuracy": 98.0,
+                    "errors": 0,
+                    "duration_seconds": 25.0,
+                    "is_test": false
+                }}
+            }}"#,
+            bad_ex
+        );
+        let req: IpcRequest = serde_json::from_str(&req_json).unwrap();
+        let res = handle_ipc_message(&mut store, req);
+        assert!(
+            matches!(res, IpcResponse::Error(_)),
+            "Exercise index {} must be rejected by IPC",
+            bad_ex
+        );
+    }
+    assert!(store.get_active_profile().unwrap().history.is_empty());
+}
+
+#[test]
+fn test_ipc_save_session_result_tracks_five_exercises() {
+    let mut store = ProfileStore::new();
+    for ex in 1..=5u32 {
+        let req_json = format!(
+            r#"{{
+                "action": "SaveSessionResult",
+                "payload": {{
+                    "exercise_type": {{
+                        "type": "Lesson",
+                        "number": 4,
+                        "exercise": {}
+                    }},
+                    "lesson_id": 4,
+                    "lesson_title": "الدرس 4",
+                    "language": "arabic",
+                    "wpm": 40.0,
+                    "net_wpm": 39.0,
+                    "accuracy": 97.5,
+                    "errors": 1,
+                    "duration_seconds": 30.0,
+                    "is_test": false
+                }}
+            }}"#,
+            ex
+        );
+        let req: IpcRequest = serde_json::from_str(&req_json).unwrap();
+        let res = handle_ipc_message(&mut store, req);
+        assert!(matches!(res, IpcResponse::Ok(_)));
+        let active = store.get_active_profile().unwrap();
+        if ex < 5 {
+            assert!(!active.is_lesson_completed("arabic", 4));
+        } else {
+            assert!(active.is_lesson_completed("arabic", 4));
+        }
+    }
 }
 
 

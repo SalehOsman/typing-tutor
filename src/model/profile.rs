@@ -46,11 +46,15 @@ fn read_valid_store<P: AsRef<Path>>(path: P) -> Option<ProfileStore> {
     }
 }
 
+pub const CURRENT_PROFILE_SCHEMA_VERSION: u32 = 1;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum ExerciseType {
     Lesson {
         number: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        exercise: Option<u32>,
     },
     Test {
         number: u32,
@@ -365,32 +369,107 @@ impl UserProfile {
         }
     }
 
-    pub fn add_record(&mut self, record: SessionRecord) {
-        if let ExerciseType::Lesson { number } = record.exercise_type {
-            let is_real_lesson = number > 0 || record.lesson_id == Some(0);
-            let passed = record.accuracy.is_finite() && record.accuracy >= 95.0;
-            if is_real_lesson && passed {
-                let primary_lang = self.normalized_primary_language();
-                let lang_key = record
-                    .language
-                    .as_deref()
-                    .map(|s| s.trim().to_ascii_lowercase())
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or_else(|| primary_lang.clone());
+    fn compute_completed_map(&self) -> BTreeMap<String, Vec<u32>> {
+        let primary_lang = self.normalized_primary_language();
+        let mut masks: BTreeMap<(String, u32), u8> = BTreeMap::new();
+        for rec in &self.history {
+            let ExerciseType::Lesson { number, exercise } = rec.exercise_type else {
+                continue;
+            };
+            let is_real_lesson = number > 0 || rec.lesson_id == Some(0);
+            let passed = rec.accuracy.is_finite() && rec.accuracy >= 95.0;
+            if !is_real_lesson || !passed {
+                continue;
+            }
+            let rec_lang = rec
+                .language
+                .as_deref()
+                .map(|s| s.trim().to_ascii_lowercase())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| primary_lang.clone());
 
-                let lang_list = self.completed_lessons_by_language.entry(lang_key.clone()).or_default();
+            let mask = masks.entry((rec_lang, number)).or_insert(0);
+            match exercise {
+                Some(ex) if (1..=5).contains(&ex) => *mask |= 1u8 << (ex - 1),
+                None if number < 19 => *mask |= 0b11111,
+                _ => {}
+            }
+        }
+
+        let mut per_lang: BTreeMap<String, Vec<u32>> = BTreeMap::new();
+        for ((lang, num), mask) in masks {
+            if mask == 0b11111 {
+                per_lang.entry(lang).or_default().push(num);
+            }
+        }
+        per_lang
+    }
+
+    pub fn migrate_from_v0(&mut self) {
+        let primary_lang = self.normalized_primary_language();
+        if self.history.is_empty() {
+            self.completed_lessons.retain(|&n| n < 19);
+            self.completed_lessons.sort_unstable();
+            self.completed_lessons.dedup();
+            for list in self.completed_lessons_by_language.values_mut() {
+                list.retain(|&n| n < 19);
+                list.sort_unstable();
+                list.dedup();
+            }
+            if !self.completed_lessons.is_empty()
+                && !self.completed_lessons_by_language.contains_key(&primary_lang)
+            {
+                self.completed_lessons_by_language
+                    .insert(primary_lang, self.completed_lessons.clone());
+            }
+        } else {
+            self.completed_lessons_by_language = self.compute_completed_map();
+            self.completed_lessons = self
+                .completed_lessons_by_language
+                .get(&primary_lang)
+                .cloned()
+                .unwrap_or_default();
+        }
+    }
+
+    pub fn add_record(&mut self, record: SessionRecord) {
+        let affected_lang = if let ExerciseType::Lesson { number, .. } = record.exercise_type {
+            let primary_lang = self.normalized_primary_language();
+            let lang_key = record
+                .language
+                .as_deref()
+                .map(|s| s.trim().to_ascii_lowercase())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| primary_lang.clone());
+            Some((lang_key, number))
+        } else {
+            None
+        };
+        self.history.push(record);
+
+        if let Some((lang_key, number)) = affected_lang {
+            let derived = self.compute_completed_map();
+            if derived
+                .get(&lang_key)
+                .is_some_and(|list| list.contains(&number))
+            {
+                let lang_list = self
+                    .completed_lessons_by_language
+                    .entry(lang_key.clone())
+                    .or_default();
                 if !lang_list.contains(&number) {
                     lang_list.push(number);
                     lang_list.sort_unstable();
                 }
 
-                if lang_key == primary_lang && !self.completed_lessons.contains(&number) {
+                if lang_key == self.normalized_primary_language()
+                    && !self.completed_lessons.contains(&number)
+                {
                     self.completed_lessons.push(number);
                     self.completed_lessons.sort_unstable();
                 }
             }
         }
-        self.history.push(record);
     }
 
     pub fn completed_lessons_for(&self, language: &str) -> Vec<u32> {
@@ -398,27 +477,9 @@ impl UserProfile {
         if let Some(list) = self.completed_lessons_by_language.get(&norm_lang) {
             return list.clone();
         }
-        let primary_lang = self.normalized_primary_language();
-        let mut derived = Vec::new();
-        for rec in &self.history {
-            if let ExerciseType::Lesson { number } = rec.exercise_type {
-                let is_real_lesson = number > 0 || rec.lesson_id == Some(0);
-                let passed = rec.accuracy.is_finite() && rec.accuracy >= 95.0;
-                if is_real_lesson && passed {
-                    let rec_lang = rec
-                        .language
-                        .as_deref()
-                        .map(|s| s.trim().to_ascii_lowercase())
-                        .filter(|s| !s.is_empty())
-                        .unwrap_or_else(|| primary_lang.clone());
-                    if rec_lang == norm_lang && !derived.contains(&number) {
-                        derived.push(number);
-                    }
-                }
-            }
-        }
-        derived.sort_unstable();
-        derived
+        self.compute_completed_map()
+            .remove(&norm_lang)
+            .unwrap_or_default()
     }
 
     pub fn is_lesson_completed(&self, language: &str, number: u32) -> bool {
@@ -482,6 +543,8 @@ impl UserProfile {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProfileStore {
+    #[serde(default)]
+    pub schema_version: u32,
     pub active_user: String,
     pub profiles: Vec<UserProfile>,
     #[serde(default)]
@@ -495,11 +558,24 @@ impl ProfileStore {
         let mut default_profile = UserProfile::new("المتدرب", "arabic", "مبتدئ", 30);
         default_profile.is_default = true;
         Self {
+            schema_version: CURRENT_PROFILE_SCHEMA_VERSION,
             active_user: default_profile.name.clone(),
             profiles: vec![default_profile],
             custom_articles: Vec::new(),
             app_settings: AppSettings::default(),
         }
+    }
+
+    /// Migrates v0 profile histories to schema v1 (5-exercise model + legacy Lesson 19 scrub).
+    pub fn migrate_if_needed(&mut self) -> bool {
+        if self.schema_version >= CURRENT_PROFILE_SCHEMA_VERSION {
+            return false;
+        }
+        for profile in &mut self.profiles {
+            profile.migrate_from_v0();
+        }
+        self.schema_version = CURRENT_PROFILE_SCHEMA_VERSION;
+        true
     }
 
     pub fn load_or_create<P: AsRef<Path>>(path: P) -> Self {
@@ -509,12 +585,18 @@ impl ProfileStore {
         store
     }
 
+    pub fn load_or_default_with_status<P: AsRef<Path>>(path: P) -> (Self, LoadStatus) {
+        let (mut store, status) = Self::load_or_default_with_status_raw(path);
+        store.migrate_if_needed();
+        (store, status)
+    }
+
     /// Loads a ProfileStore from the given path along with the outcome status.
     /// If reading profiles.json fails due to an I/O error (e.g. file lock or permissions),
     /// the file is NOT quarantined (bytes may be valid) and TransientIoError is reported.
     /// If the file is read but invalid JSON or has empty profiles, it is quarantined to
     /// profiles.json.corrupted.<unix_seconds> and restored from .bak if valid.
-    pub fn load_or_default_with_status<P: AsRef<Path>>(path: P) -> (Self, LoadStatus) {
+    fn load_or_default_with_status_raw<P: AsRef<Path>>(path: P) -> (Self, LoadStatus) {
         let path_ref = path.as_ref();
         let parent = path_ref.parent().unwrap_or(Path::new("."));
         let file_name = path_ref
@@ -538,6 +620,7 @@ impl ProfileStore {
                 && let Ok(single_profile) = UserProfile::load_from_file(&legacy_path)
             {
                 let store = ProfileStore {
+                    schema_version: CURRENT_PROFILE_SCHEMA_VERSION,
                     active_user: single_profile.name.clone(),
                     profiles: vec![single_profile],
                     custom_articles: Vec::new(),

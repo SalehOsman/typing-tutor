@@ -482,10 +482,21 @@ pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcRespo
                     Some(trimmed)
                 }
             });
+            if let Some(ExerciseType::Lesson { exercise: Some(ex), .. }) = &exercise_type
+                && !(1..=5).contains(ex)
+            {
+                return IpcResponse::Error(format!(
+                    "Invalid lesson exercise index: {} (expected 1..=5)",
+                    ex
+                ));
+            }
             let resolved_exercise_type = exercise_type.unwrap_or(if is_test {
                 ExerciseType::Test { number: num }
             } else {
-                ExerciseType::Lesson { number: num }
+                ExerciseType::Lesson {
+                    number: num,
+                    exercise: None,
+                }
             });
             let record = SessionRecord {
                 exercise_type: resolved_exercise_type,
