@@ -1213,4 +1213,28 @@
   - `cargo build --release`: `Finished release profile [optimized]` cleanly in `59.84s`.
   - `npx --yes ecc-agentshield scan --path f:\arabictyping`: `Grade A (100/100)`, `0` findings.
 
+## 2026-11-30 - Wave 2 Transport Unification, Browser Persistence & Robustness (`GAP-17` .. `GAP-19`)
+- **Branch**: `feature/wave2-transport-persistence` (branched from `feature/wave1-critical-fixes` at `d6289a7`).
+- **Scope & Strict One-Active-Feature Sequence**:
+  - **`GAP-17` (`eba99d6`) — Unified `/api/profile` + `/api/ipc` Transport, Windows Rename Retry & Shutdown Flush**:
+    - Extracted `ProfilePersistenceMode::{Sync, Worker}`, `UnifiedApiState`, and `handle_unified_api_request` in `src/ui/ipc.rs`; wired both desktop WebView2 `app://` protocol (`src/ui/window.rs`) and `BrowserServerState` (`src/ui/browser_server.rs`) through this single router.
+    - Eliminated `window.ipc.postMessage` (`with_ipc_handler`) in `src/ui/window.rs` and `assets/ui/app.js`; replaced with serialized FIFO `fetch('/api/ipc')` (`ipcInFlightCount`/`ipcPendingTail`) propagating backend errors synchronously to `#save-error-banner`, plus `sessionStorage` reload `/api/profile` refresh and updated `tests/js/helpers/dom_vm_harness.js`.
+    - Added bounded sharing-violation retry/backoff (`rename_with_retry`, `[15, 30, 60, 120] ms` on Windows errors `5 | 32 | 33` / `PermissionDenied`) in `src/storage.rs` and used it across `src/model/profile.rs`, `src/dictations.rs`, and `src/storage.rs`.
+    - Added persistence flush hooks on `WindowEvent::CloseRequested | Destroyed`, `Event::LoopDestroyed` (`WM_ENDSESSION` shutdown exit), `CTRL_CLOSE | CTRL_LOGOFF | CTRL_SHUTDOWN`, and browser server `shutdown_requested` drain (`wait_for_inflight_requests`).
+  - **`GAP-18` (`55de4ce`) — Disk-Backed Durable State & `LOCALAPPDATA` WebView2 Cache Relocation**:
+    - Added `CustomArticle`, `AppSettings` (`theme`, `ui_language`, `font_ar`, `font_en`, `sound_theme`, `pace_racer_visible`, `auto_next`, `show_sample_dictations`, `dictation_speed`), `UserProfile::weak_keys`, and `UserProfile::words_war_high_scores` in `src/model/profile.rs` (`#[serde(default)]`).
+    - Added validated IPC handlers `UpdateAppSettings`, `SaveCustomArticle`, `DeleteCustomArticle`, `MigrateCustomArticles`, `UpdateWeakKeys`, and `UpdateWordsWarHighScore` in `src/ui/ipc.rs`.
+    - Wired `assets/ui/app.js` (`applyDurableAppStateFromStore`, `migrateLegacyLocalStorageState`, debounced/flushed `UpdateWeakKeys`, and `profileStore` primary reads across ephemeral browser ports with `localStorage` fallback/mirror compatibility) and covered end-to-end behavior in `tests/js/durable_backend_state.test.js`.
+    - Added `resolve_webview2_cache_dir` and `resolve_app_storage_paths` in `src/storage.rs` (wired into `src/ui/window.rs`) moving `WebView2` cache to `%LOCALAPPDATA%\TypingTutor\WebView2` with safe migration while keeping durable data in Roaming `%APPDATA%\TypingTutor`.
+  - **`GAP-19` (`2da9d9d`) — Server Concurrency/Body Hardening, `HTTP Range` / `.m4a` / `.bak` & Tab Reactivation**:
+    - Bounded `browser_server.rs` concurrency (`MAX_CONCURRENT_CONNECTIONS = 32`, `try_acquire_connection_slot`, `503 Service Unavailable`), enforced host/origin/token/content-type before reading body, validated strict `Content-Length` + rejected `Transfer-Encoding: chunked`, and enforced endpoint caps (`25 MB` uploads, `2 MB` `/api/*`, `64 KB` static) with bounded reads.
+    - Implemented real HTTP `Range` (`206 Partial Content` + `Content-Range`, `416 Range Not Satisfiable`) via `Seek`/`Read::take` in `src/ui/window.rs` and forwarded `Range`/`Content-Range` in `src/ui/browser_server.rs`.
+    - Added `.m4a` magic-byte detection (`audio/mp4`), `is_valid_file_name`, `get_mime_type`, UI `accept=`/i18n labels (`index.html`, `ar.json`, `en.json`), and atomic `index.json.bak` creation/recovery in `src/dictations.rs`.
+    - Replaced the browser-mode mutex lockout with local `.browser_session.json` + authenticated `POST /api/activate` reactivation channel (`try_reactivate_browser_session`).
+- **Verification Evidence (Run After Final Code Edit `2da9d9d`)**:
+  - `node --test tests/js/*.test.js`: `318 passed, 0 failed` (`4517.28ms`).
+  - `cargo test --all-targets`: `199 passed, 0 failed` across 32 integration suites (plus 0 tests in lib/bin unit harnesses).
+  - `cargo clippy --all-targets`: `0 errors`, 11 pre-existing warnings in `src/` (`0` new warnings in `src/` or `tests/`).
+  - `cargo build --release`: `Finished release profile [optimized]` cleanly in `1m 48s`.
+  - `npx --yes ecc-agentshield scan --path .`: `Grade A (100/100)`, `0` findings.
 
