@@ -567,6 +567,42 @@
     "evidence": "node --test tests/js/*.test.js passed (325 passed, 0 failed, 5040.10ms) and cargo test --all-targets passed (191 passed across 28 Rust integration suites, 0 failed, no duplicate JS re-run). Replaced non-greedy modal regex in tests/js/i18n_independence.test.js with balanced extractElementById covering all 9 modals/dialogs (with explicit allowlist for settings.preferences.ui_lang_ar autonym), removed phantom legacy shims (btn-repeat, input-article-title, custom-dictation-text) from tests/js/helpers/dom_vm_harness.js while pointing tests/js/scripts_load_together.test.js to real index.html element IDs, deleted duplicate tests/js_tests.rs wrapper, and pruned all 48 legacy curriculum.(arabic|english).(lesson|stage|test).* keys from both ar.json and en.json (96 entries) while enforcing active unit/lesson/test key coverage in tests/js/i18n_keys.test.js."
   },
   {
+    "id": "CUR-01",
+    "category": "architecture",
+    "behavior": "Extend ExerciseType::Lesson with optional sub-exercise index (1..=5), gate lesson completion in profile.rs on passing all 5 exercises (accuracy >= 95%) while preserving 0..=18 legacy records and blocking false credit from legacy Lesson 19 Review, refactor assets_embed.rs to load dynamic units/lessons without beginner level wrapper, remove Beginner Review Lesson 19 assets, and strip Beginner framing from curriculum/test i18n keys.",
+    "verification": "cargo test --test profile_tests --test ipc_profile_tests --test profile_store_tests --test embedded_assets_tests",
+    "status": "passing",
+    "evidence": "cargo test --test profile_tests --test ipc_profile_tests --test profile_store_tests passed (17 + 8 + 22 = 47 passed, 0 failed); cargo test --test embedded_assets_tests passed (6 passed, 0 failed); node --test tests/js/*.test.js passed (326 passed, 0 failed). Extended ExerciseType::Lesson with optional exercise (1..=5) validated in SaveSessionResult IPC, added ProfileStore schema_version=1 migration scrubbing legacy Lesson 19 Review while preserving 0..=18 completions, refactored assets_embed.rs and dom_vm_harness.js to resolve indexed curriculum assets with explicit Result errors, removed Beginner framing from curriculum test & resume i18n strings, and pre-added bilingual Numpad & exercise step keys."
+  },
+  {
+    "id": "CUR-02",
+    "category": "architecture",
+    "behavior": "Remove composeLessonText and Intensive Mode dead code/UI bindings, add Clear navigation guard plus Numpad keycode/operator resolution and NUMPAD_MAPPINGS in typing-core.js/app.js, update certificate-core.js single-pass 5/5 aggregation and Lesson Certificate calculation with legacy-19 exclusion, scope WeakKeys digits/operators without cross-language leakage, and update curriculum-checker.js for 22 lessons x 5 exercises and numpad unit validation.",
+    "verification": "node --test tests/js/progress_aggregation.test.js tests/js/keystroke_engine.test.js tests/js/lesson_text_composition.test.js tests/js/curriculum_checker.test.js",
+    "status": "active"
+  },
+  {
+    "id": "CUR-03",
+    "category": "ui",
+    "behavior": "Implement #numpad-view visual grid and right-hand guide toggling inside #keyboard-view, force LTR paragraph direction for numeric exercises, add #numlock-indicator status warning, implement Single-Open Accordion dropdown (#dropdown-lessons) with per-lesson x/5 progress and clickable 1..5 sub-exercises, add exercise step bar (Exercise X of 5), sequential Ex 1->5->Next Lesson navigation, Repeat exercise retention, and Analytics exercise display.",
+    "verification": "cargo test --test ui_layout_direction_tests && node --test tests/js/keyboard_shift_visual_guide.test.js tests/js/resume_card.test.js tests/js/lesson_badges.test.js tests/js/i18n_keys.test.js tests/js/i18n_independence.test.js",
+    "status": "not-started"
+  },
+  {
+    "id": "CUR-04",
+    "category": "curriculum",
+    "behavior": "Author and validate all 22 Arabic lessons x 5 simplified exercises (00..18 core QWERTY/TopRow at 70-140 chars per exercise with rhythmic pre-word drills for L00, plus Numpad unit lessons 19..21 covering 4-5-6, 7-8-9/1-2-3/0, and . + - * /) and update Comprehensive Curriculum Assessment copy without Beginner framing.",
+    "verification": "node --test tests/js/curriculum_checker.test.js tests/js/foundation_review_pedagogy.test.js && cargo test --test embedded_assets_tests",
+    "status": "not-started"
+  },
+  {
+    "id": "CUR-05",
+    "category": "curriculum",
+    "behavior": "Author and validate all 22 English lessons x 5 simplified exercises (00..18 core QWERTY/TopRow at 70-140 chars per exercise with pre-vowel rhythmic patterns for L00-03 and natural words from L04+, plus symmetric Numpad unit lessons 19..21), enforce full AR/EN i18n parity, and pass full Rust, JS, and Clippy test gates.",
+    "verification": "cargo clippy --all-targets -- -D warnings && cargo test --all-targets && node --test tests/js/*.test.js",
+    "status": "not-started"
+  },
+  {
     "id": "GAP-24",
     "category": "documentation",
     "behavior": "Add SIL OFL 1.1 font licenses and explicit audio license statements, fix owner/repository metadata in LICENSE/Cargo.toml/CONTRIBUTING.md, rewrite README.md bilingually (AR+EN) with accurate lesson/article counts, A4 portrait orientation, SmartScreen guidance, and data paths, update CHANGELOG.md, and archive superseded design/plan logs.",

@@ -6,6 +6,11 @@ const UI_DIR = path.resolve(__dirname, '../../../assets/ui');
 const CURRICULUM_DIR = path.resolve(UI_DIR, '../curriculum');
 
 let cachedCurriculumBundle = null;
+function resolveCurriculumRelPath(lang, itemId) {
+  const slug = String(itemId || '').replace(/^(?:ar|en)-/, '');
+  return `${slug}.json`;
+}
+
 function loadCurriculumBundleFromDisk() {
   if (cachedCurriculumBundle) return cachedCurriculumBundle;
   const bundle = {
@@ -17,25 +22,32 @@ function loadCurriculumBundleFromDisk() {
     const idxPath = path.join(CURRICULUM_DIR, lang, 'index.json');
     if (fs.existsSync(idxPath)) {
       const idxJson = JSON.parse(fs.readFileSync(idxPath, 'utf8'));
-      const beginner = (idxJson.levels || []).find((l) => l.id === 'beginner');
-      if (beginner) {
-        bundle.index[lang] = {
-          language: lang,
-          units: beginner.units || [],
-          test: beginner.test || null
-        };
+      const units = Array.isArray(idxJson.units)
+        ? idxJson.units
+        : (((idxJson.levels || []).find((l) => l.id === 'beginner') || {}).units || []);
+      const testId = idxJson.test !== undefined
+        ? idxJson.test
+        : (((idxJson.levels || []).find((l) => l.id === 'beginner') || {}).test || null);
+      bundle.index[lang] = {
+        language: lang,
+        units,
+        test: testId
+      };
+      for (const unit of units) {
+        for (const lessonId of (unit.lessons || [])) {
+          const lp = path.join(CURRICULUM_DIR, lang, resolveCurriculumRelPath(lang, lessonId));
+          if (fs.existsSync(lp)) {
+            const parsed = JSON.parse(fs.readFileSync(lp, 'utf8'));
+            bundle.lessons[lang][String(parsed.order)] = parsed;
+          }
+        }
       }
-    }
-    for (let order = 0; order <= 19; order++) {
-      const num = order < 10 ? `0${order}` : `${order}`;
-      const lp = path.join(CURRICULUM_DIR, lang, `beginner-${num}.json`);
-      if (fs.existsSync(lp)) {
-        bundle.lessons[lang][String(order)] = JSON.parse(fs.readFileSync(lp, 'utf8'));
+      if (typeof testId === 'string') {
+        const tp = path.join(CURRICULUM_DIR, lang, resolveCurriculumRelPath(lang, testId));
+        if (fs.existsSync(tp)) {
+          bundle.tests[lang] = JSON.parse(fs.readFileSync(tp, 'utf8'));
+        }
       }
-    }
-    const tp = path.join(CURRICULUM_DIR, lang, 'beginner-test.json');
-    if (fs.existsSync(tp)) {
-      bundle.tests[lang] = JSON.parse(fs.readFileSync(tp, 'utf8'));
     }
   }
   cachedCurriculumBundle = bundle;

@@ -1,6 +1,7 @@
 use typing_tutor::model::article::Article;
 use typing_tutor::ui::assets_embed::{
-    build_curriculum_bundle_json, ArticleAssets, CurriculumAssets, EmbeddedAssets,
+    build_curriculum_bundle_json, read_curriculum_value, resolve_curriculum_rel_path,
+    ArticleAssets, CurriculumAssets, EmbeddedAssets,
 };
 
 #[test]
@@ -189,5 +190,26 @@ fn test_single_embedded_curriculum_and_no_dev_checker_in_ui_assets() {
     assert!(
         !app_src.contains("CURRICULUM_DATA_STATIC") && !app_src.contains("CURRICULUM_INDEX_STATIC"),
         "app.js must not duplicate inline CURRICULUM_DATA_STATIC/CURRICULUM_INDEX_STATIC"
+    );
+}
+
+#[test]
+fn test_resolve_curriculum_rel_path_and_explicit_missing_error() {
+    assert_eq!(
+        resolve_curriculum_rel_path("arabic", "ar-numpad-19"),
+        "arabic/numpad-19.json"
+    );
+    assert_eq!(
+        resolve_curriculum_rel_path("english", "en-beginner-00"),
+        "english/beginner-00.json"
+    );
+    assert_eq!(
+        resolve_curriculum_rel_path("arabic", "ar-beginner-test"),
+        "arabic/beginner-test.json"
+    );
+    let missing_res = read_curriculum_value("arabic/does-not-exist-99.json", false);
+    assert!(
+        missing_res.is_err(),
+        "Missing curriculum asset must return an explicit Err instead of swallowing Option"
     );
 }

@@ -503,8 +503,8 @@ test('test_ar_beginner_test_i18n_keys_and_dropdown_guard', () => {
 
   assert.strictEqual(
     ar['test.ar-beginner-test.title'],
-    'اختبار المستوى المبتدئ',
-    'ar.json must contain test.ar-beginner-test.title = "اختبار المستوى المبتدئ"'
+    'الاختبار الشامل للمنهج',
+    'ar.json must contain test.ar-beginner-test.title without Beginner framing'
   );
   assert.ok(
     ar['test.ar-beginner-test.summary'],
@@ -513,13 +513,55 @@ test('test_ar_beginner_test_i18n_keys_and_dropdown_guard', () => {
 
   assert.strictEqual(
     en['test.ar-beginner-test.title'],
-    'Beginner Level Test (Arabic)',
-    'en.json must contain test.ar-beginner-test.title = "Beginner Level Test (Arabic)"'
+    'Comprehensive Curriculum Assessment (Arabic)',
+    'en.json must contain test.ar-beginner-test.title without Beginner framing'
   );
   assert.ok(
     en['test.ar-beginner-test.summary'],
     'en.json must contain test.ar-beginner-test.summary'
   );
+
+  for (const k of [
+    'test.ar-beginner-test.title',
+    'test.ar-beginner-test.summary',
+    'test.en-beginner-test.title',
+    'test.en-beginner-test.summary',
+    'resume.no_completed'
+  ]) {
+    assert.equal(/مبتدئ/.test(ar[k]), false, `ar.json[${k}] must not mention مبتدئ: ${ar[k]}`);
+    assert.equal(/beginner/i.test(en[k]), false, `en.json[${k}] must not mention Beginner: ${en[k]}`);
+  }
+
+  for (const requiredKey of [
+    'unit.numpad',
+    'exercise.role.1',
+    'exercise.role.2',
+    'exercise.role.3',
+    'exercise.role.4',
+    'exercise.role.5',
+    'exercise.step_indicator',
+    'exercise.short_badge',
+    'guide.numlock_off',
+    'lesson.not_found',
+    'completed_bar.next_exercise',
+    'completed_bar.next_lesson',
+    'completed_bar.next_test',
+    'lesson.ar-numpad-19.title',
+    'lesson.ar-numpad-20.title',
+    'lesson.ar-numpad-21.title',
+    'lesson.en-numpad-19.title',
+    'lesson.en-numpad-20.title',
+    'lesson.en-numpad-21.title',
+    'key.numpad.0',
+    'key.numpad.5',
+    'key.numpad.decimal',
+    'key.numpad.add',
+    'key.numpad.divide'
+  ]) {
+    assert.ok(ar[requiredKey] && ar[requiredKey].trim().length > 0, `ar.json missing ${requiredKey}`);
+    assert.ok(en[requiredKey] && en[requiredKey].trim().length > 0, `en.json missing ${requiredKey}`);
+    assert.equal(/[\u0600-\u06FF]/.test(en[requiredKey]), false, `en.json[${requiredKey}] must not contain Arabic script`);
+  }
 
   const appJs = fs.readFileSync(path.join(uiDir, 'app.js'), 'utf8');
   assert.ok(
