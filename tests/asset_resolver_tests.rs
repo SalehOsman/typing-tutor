@@ -1,6 +1,5 @@
 use std::fs;
 use std::path::PathBuf;
-use typing_tutor::assets::loader::AssetRegistry;
 use typing_tutor::ui::window::{resolve_asset, resolve_asset_with_roots};
 
 fn unique_temp_dir(suffix: &str) -> PathBuf {
@@ -145,12 +144,9 @@ fn test_articles_asset_resolves_in_release_mode_without_disk() {
     let json_text = String::from_utf8(asset.bytes.into_owned()).unwrap();
     let parsed: serde_json::Value = serde_json::from_str(&json_text).unwrap();
     assert_eq!(parsed.as_array().map(|a| a.len()), Some(80));
-
-    // AssetRegistry must also fall back to embedded ArticleAssets when disk directory does not exist
-    let missing_disk_registry = AssetRegistry::new("non_existent_assets_dir_xyz");
-    let ar_science = missing_disk_registry.get_articles("arabic", Some("science"));
-    assert_eq!(ar_science.len(), 10);
-    assert!(!ar_science[0].title.is_empty());
+    assert_eq!(parsed[0]["language"], "arabic");
+    assert_eq!(parsed[0]["category"], "history");
+    assert!(!parsed[0]["title"].as_str().unwrap_or("").is_empty());
 }
 
 

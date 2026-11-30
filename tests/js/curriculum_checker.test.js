@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const checker = require('../../assets/ui/curriculum-checker.js');
+const checker = require('./helpers/curriculum-checker.js');
 
 // ============================================================================
 // 8 Broken-Fixture Tests (Red tests proving validator catches every violation)

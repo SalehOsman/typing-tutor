@@ -3,6 +3,44 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const UI_DIR = path.resolve(__dirname, '../../../assets/ui');
+const CURRICULUM_DIR = path.resolve(UI_DIR, '../curriculum');
+
+let cachedCurriculumBundle = null;
+function loadCurriculumBundleFromDisk() {
+  if (cachedCurriculumBundle) return cachedCurriculumBundle;
+  const bundle = {
+    index: {},
+    lessons: { arabic: {}, english: {} },
+    tests: {}
+  };
+  for (const lang of ['arabic', 'english']) {
+    const idxPath = path.join(CURRICULUM_DIR, lang, 'index.json');
+    if (fs.existsSync(idxPath)) {
+      const idxJson = JSON.parse(fs.readFileSync(idxPath, 'utf8'));
+      const beginner = (idxJson.levels || []).find((l) => l.id === 'beginner');
+      if (beginner) {
+        bundle.index[lang] = {
+          language: lang,
+          units: beginner.units || [],
+          test: beginner.test || null
+        };
+      }
+    }
+    for (let order = 0; order <= 19; order++) {
+      const num = order < 10 ? `0${order}` : `${order}`;
+      const lp = path.join(CURRICULUM_DIR, lang, `beginner-${num}.json`);
+      if (fs.existsSync(lp)) {
+        bundle.lessons[lang][String(order)] = JSON.parse(fs.readFileSync(lp, 'utf8'));
+      }
+    }
+    const tp = path.join(CURRICULUM_DIR, lang, 'beginner-test.json');
+    if (fs.existsSync(tp)) {
+      bundle.tests[lang] = JSON.parse(fs.readFileSync(tp, 'utf8'));
+    }
+  }
+  cachedCurriculumBundle = bundle;
+  return cachedCurriculumBundle;
+}
 
 function createDomAndWindowStub(options = {}) {
   const elementsById = new Map();
@@ -425,6 +463,7 @@ function createDomAndWindowStub(options = {}) {
   const builtinArticlesData = fs.existsSync(articlesJsonPath)
     ? JSON.parse(fs.readFileSync(articlesJsonPath, 'utf8'))
     : [];
+  const builtinCurriculumData = loadCurriculumBundleFromDisk();
 
   const defaultFetch = options.fetch || (async (url) => {
     fetchCalls.push({ url });
@@ -432,6 +471,7 @@ function createDomAndWindowStub(options = {}) {
       if (url.includes('i18n/ar.json')) return { ok: true, status: 200, json: async () => arDict };
       if (url.includes('i18n/en.json')) return { ok: true, status: 200, json: async () => enDict };
       if (url.includes('articles/all_articles.json')) return { ok: true, status: 200, json: async () => builtinArticlesData };
+      if (url === '/api/curriculum') return { ok: true, status: 200, json: async () => builtinCurriculumData };
       if (url === '/api/ipc') return { ok: true, status: 200, json: async () => ({ status: 'Ok', data: {} }) };
     }
     return {
@@ -448,6 +488,7 @@ function createDomAndWindowStub(options = {}) {
       en: enDict
     },
     __INITIAL_ARTICLES__: options.preloadArticles === false ? undefined : builtinArticlesData,
+    __INITIAL_CURRICULUM__: options.preloadCurriculum === false ? undefined : builtinCurriculumData,
     __INITIAL_PROFILE_STORE__: options.initialProfileStore || undefined,
     console,
     Date,

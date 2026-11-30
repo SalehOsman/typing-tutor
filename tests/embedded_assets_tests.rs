@@ -1,5 +1,7 @@
 use typing_tutor::model::article::Article;
-use typing_tutor::ui::assets_embed::{ArticleAssets, CurriculumAssets, EmbeddedAssets};
+use typing_tutor::ui::assets_embed::{
+    build_curriculum_bundle_json, ArticleAssets, CurriculumAssets, EmbeddedAssets,
+};
 
 #[test]
 fn test_embedded_assets_load() {
@@ -78,22 +80,37 @@ fn test_embedded_curriculum_assets() {
         CurriculumAssets::get("english/index.json").is_some(),
         "english/index.json must be embedded"
     );
-    assert!(
-        CurriculumAssets::get("arabic/beginner-00.json").is_some(),
-        "arabic/beginner-00.json must be embedded"
-    );
-    assert!(
-        CurriculumAssets::get("english/beginner-00.json").is_some(),
-        "english/beginner-00.json must be embedded"
-    );
-    assert!(
-        CurriculumAssets::get("arabic/beginner-test.json").is_some(),
-        "arabic/beginner-test.json must be embedded"
-    );
-    assert!(
-        CurriculumAssets::get("english/beginner-test.json").is_some(),
-        "english/beginner-test.json must be embedded"
-    );
+    for lang in ["arabic", "english"] {
+        for num in 0..=19 {
+            let rel = format!("{}/beginner-{:02}.json", lang, num);
+            let asset = CurriculumAssets::get(&rel)
+                .unwrap_or_else(|| panic!("{} must be embedded", rel));
+            let val: serde_json::Value = serde_json::from_slice(&asset.data)
+                .unwrap_or_else(|e| panic!("{} invalid JSON: {}", rel, e));
+            assert_eq!(val["order"].as_u64(), Some(num as u64));
+            if lang == "arabic" && num == 1 {
+                let stage0 = val["stages"][0]["text"].as_str().unwrap_or("");
+                assert!(stage0.contains('ب') && stage0.contains('ت'));
+            }
+        }
+        let test_rel = format!("{}/beginner-test.json", lang);
+        let test_asset = CurriculumAssets::get(&test_rel)
+            .unwrap_or_else(|| panic!("{} must be embedded", test_rel));
+        let test_val: serde_json::Value = serde_json::from_slice(&test_asset.data).unwrap();
+        assert!(
+            test_val["text"]
+                .as_str()
+                .map(|s| s.chars().count() >= 300)
+                .unwrap_or(false),
+            "{} must contain at least 300 chars",
+            test_rel
+        );
+    }
+
+    let bundle_json = build_curriculum_bundle_json(false).expect("bundle builds cleanly");
+    let bundle: serde_json::Value = serde_json::from_str(&bundle_json).unwrap();
+    assert_eq!(bundle["index"]["arabic"]["language"], "arabic");
+    assert_eq!(bundle["index"]["english"]["language"], "english");
 }
 
 #[test]
@@ -157,5 +174,20 @@ fn test_embedded_articles_single_source_and_clean_schema() {
     assert!(
         !app_src.contains("const ARABIC_ARTICLES") && !app_src.contains("const ENGLISH_ARTICLES"),
         "app.js must not duplicate hardcoded ARABIC_ARTICLES/ENGLISH_ARTICLES blobs"
+    );
+}
+
+#[test]
+fn test_single_embedded_curriculum_and_no_dev_checker_in_ui_assets() {
+    assert!(
+        EmbeddedAssets::get("curriculum-checker.js").is_none(),
+        "Dev validator curriculum-checker.js must not be bundled in production EmbeddedAssets (assets/ui/)"
+    );
+
+    let app_js = EmbeddedAssets::get("app.js").expect("app.js must be embedded");
+    let app_src = String::from_utf8_lossy(&app_js.data);
+    assert!(
+        !app_src.contains("CURRICULUM_DATA_STATIC") && !app_src.contains("CURRICULUM_INDEX_STATIC"),
+        "app.js must not duplicate inline CURRICULUM_DATA_STATIC/CURRICULUM_INDEX_STATIC"
     );
 }

@@ -323,14 +323,13 @@ impl DictationStore {
         }
 
         // Migration deduplication: if entry with same legacy_id exists, return it
-        if let Some(ref leg_id) = legacy_id {
-            if let Some(existing) = self
+        if let Some(ref leg_id) = legacy_id
+            && let Some(existing) = self
                 .entries
                 .iter()
                 .find(|e| e.legacy_id.as_deref() == Some(leg_id.as_str()))
-            {
-                return Ok(existing.clone());
-            }
+        {
+            return Ok(existing.clone());
         }
 
         if bytes.len() as u64 > MAX_AUDIO_BYTES {

@@ -753,6 +753,24 @@ pub fn handle_unified_api_request(
         ));
     }
 
+    if path == "/api/curriculum" {
+        if method != "GET" {
+            return Some(json_api_response(
+                wry::http::StatusCode::METHOD_NOT_ALLOWED,
+                format_save_status_json(Some("Method not allowed")),
+            ));
+        }
+        match crate::ui::assets_embed::build_curriculum_bundle_json(cfg!(debug_assertions)) {
+            Ok(json) => return Some(json_api_response(wry::http::StatusCode::OK, json)),
+            Err(err) => {
+                return Some(json_api_response(
+                    wry::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    format_save_status_json(Some(&err)),
+                ));
+            }
+        }
+    }
+
     if path == "/api/ipc" {
         if method != "POST" {
             return Some(json_api_response(

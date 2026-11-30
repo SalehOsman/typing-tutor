@@ -448,13 +448,13 @@ pub fn resolve_asset_with_roots(
     if is_debug {
         for root in disk_roots {
             let candidate = root.join(target_file);
-            if candidate.is_file() {
-                if let Ok(bytes) = fs::read(&candidate) {
-                    return Some(ResolvedAsset {
-                        bytes: Cow::Owned(bytes),
-                        mime,
-                    });
-                }
+            if candidate.is_file()
+                && let Ok(bytes) = fs::read(&candidate)
+            {
+                return Some(ResolvedAsset {
+                    bytes: Cow::Owned(bytes),
+                    mime,
+                });
             }
         }
     }
@@ -463,7 +463,7 @@ pub fn resolve_asset_with_roots(
     // Per Reviewer Note 2: Release mode must not even read the roots
     if let Some(asset) = EmbeddedAssets::get(target_file) {
         return Some(ResolvedAsset {
-            bytes: Cow::from(asset.data),
+            bytes: asset.data,
             mime,
         });
     }

@@ -961,3 +961,68 @@ fn test_browser_reactivation_channel_reopens_tab_and_cancels_bye_deadline() {
     assert!(!stale_launched);
 }
 
+#[test]
+fn test_api_curriculum_endpoint_requires_token_and_serves_complete_bundle() {
+    let tmp = TempTestDir::new("api_curriculum");
+    let state = create_test_state(tmp.path());
+    let token = state.token.clone();
+    let (port, _handle) = start_browser_server_background(state).unwrap();
+
+    let send_raw = |raw: &str| -> String {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        stream.write_all(raw.as_bytes()).unwrap();
+        stream.flush().unwrap();
+        let mut resp = String::new();
+        let _ = stream.read_to_string(&mut resp);
+        resp
+    };
+
+    // Unauthenticated GET /api/curriculum must return 403
+    let unauth_req = format!(
+        "GET /api/curriculum HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",
+        port
+    );
+    let unauth_resp = send_raw(&unauth_req);
+    assert!(
+        unauth_resp.starts_with("HTTP/1.1 403"),
+        "Unauthenticated GET /api/curriculum must be rejected with 403, got: {}",
+        unauth_resp
+    );
+
+    // Authenticated GET /api/curriculum must return 200 with full index, 40 lessons, and 2 tests
+    let auth_req = format!(
+        "GET /api/curriculum HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-TT-Token: {}\r\nConnection: close\r\n\r\n",
+        port, token
+    );
+    let auth_resp = send_raw(&auth_req);
+    assert!(
+        auth_resp.starts_with("HTTP/1.1 200"),
+        "Authenticated GET /api/curriculum must return 200, got: {}",
+        auth_resp
+    );
+
+    let (_, body) = auth_resp.split_once("\r\n\r\n").expect("HTTP response body separator");
+    let bundle: serde_json::Value = serde_json::from_str(body).expect("Valid /api/curriculum JSON");
+    assert_eq!(bundle["index"]["arabic"]["language"], "arabic");
+    assert_eq!(bundle["index"]["english"]["language"], "english");
+    for lang in ["arabic", "english"] {
+        for order in 0..=19 {
+            let key = order.to_string();
+            assert!(
+                bundle["lessons"][lang][&key].is_object(),
+                "Missing {} lesson {} in /api/curriculum bundle",
+                lang,
+                order
+            );
+        }
+        assert!(
+            bundle["tests"][lang]["text"]
+                .as_str()
+                .map(|s| s.chars().count() >= 300)
+                .unwrap_or(false),
+            "Missing or short level test for {}",
+            lang
+        );
+    }
+}
+

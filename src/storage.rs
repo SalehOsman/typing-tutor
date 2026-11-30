@@ -69,10 +69,10 @@ pub fn prepare_data_dir(appdata_root: &Path) -> io::Result<PathBuf> {
     // Remove any stale .profiles.json.tmp.* files left behind by crashed processes
     if let Ok(entries) = fs::read_dir(&target_dir) {
         for entry in entries.flatten() {
-            if let Some(name) = entry.file_name().to_str() {
-                if name.starts_with(".profiles.json.tmp.") {
-                    let _ = fs::remove_file(entry.path());
-                }
+            if let Some(name) = entry.file_name().to_str()
+                && name.starts_with(".profiles.json.tmp.")
+            {
+                let _ = fs::remove_file(entry.path());
             }
         }
     }
@@ -176,7 +176,7 @@ pub fn copy_dir_all(src: &Path, dst: &Path) -> io::Result<()> {
         if ty.is_dir() {
             copy_dir_all(&entry.path(), &dst_child)?;
         } else {
-            fs::copy(&entry.path(), &dst_child)?;
+            fs::copy(entry.path(), &dst_child)?;
         }
     }
     Ok(())

@@ -465,8 +465,7 @@ impl UserProfile {
     }
 
     pub fn save_to_file<P: AsRef<Path>>(&self, path: P) -> std::io::Result<()> {
-        let json = serde_json::to_string_pretty(self)
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+        let json = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
         if let Some(parent) = path.as_ref().parent() {
             fs::create_dir_all(parent)?;
         }
@@ -535,22 +534,22 @@ impl ProfileStore {
 
             // Check legacy profile.json in same parent folder if present
             let legacy_path = parent.join("profile.json");
-            if legacy_path.exists() {
-                if let Ok(single_profile) = UserProfile::load_from_file(&legacy_path) {
-                    let store = ProfileStore {
-                        active_user: single_profile.name.clone(),
-                        profiles: vec![single_profile],
-                        custom_articles: Vec::new(),
-                        app_settings: AppSettings::default(),
-                    };
-                    if store.save_atomic(path_ref).is_ok() {
-                        let _ = crate::storage::rename_with_retry(
-                            &legacy_path,
-                            &parent.join("profile.json.bak"),
-                        );
-                    }
-                    return (store, LoadStatus::NotFound);
+            if legacy_path.exists()
+                && let Ok(single_profile) = UserProfile::load_from_file(&legacy_path)
+            {
+                let store = ProfileStore {
+                    active_user: single_profile.name.clone(),
+                    profiles: vec![single_profile],
+                    custom_articles: Vec::new(),
+                    app_settings: AppSettings::default(),
+                };
+                if store.save_atomic(path_ref).is_ok() {
+                    let _ = crate::storage::rename_with_retry(
+                        &legacy_path,
+                        &parent.join("profile.json.bak"),
+                    );
                 }
+                return (store, LoadStatus::NotFound);
             }
             return (Self::new(), LoadStatus::NotFound);
         }
@@ -650,8 +649,7 @@ impl ProfileStore {
         let parent = path_ref.parent().unwrap_or(Path::new("."));
         fs::create_dir_all(parent)?;
 
-        let json = serde_json::to_string_pretty(self)
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+        let json = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
 
         let file_name = path_ref
             .file_name()

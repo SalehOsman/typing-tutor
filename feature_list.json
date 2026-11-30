@@ -555,7 +555,8 @@
     "category": "architecture",
     "behavior": "Eliminate double-embedded curriculum duplication (remove CURRICULUM_DATA_STATIC from app.js in favor of CurriculumAssets or single bundle), exclude curriculum-checker.js from production EmbeddedAssets, prune dead Rust engine/game/assets/cli modules and unused unicode-segmentation dependency, and eliminate all 14 Clippy warnings.",
     "verification": "cargo clippy --all-targets -- -D warnings && cargo test --all-targets && node --test tests/js/*.test.js",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "cargo clippy --all-targets -- -D warnings passed with 0 warnings; cargo test --all-targets passed (192 passed across 29 integration suites, 0 failed); node --test tests/js/*.test.js passed (324 passed, 0 failed, 4966.85ms). Removed ~46 KB inline CURRICULUM_DATA_STATIC/CURRICULUM_INDEX_STATIC duplication and obsolete scripts/sync_curriculum_bundle.js in favor of single-source CurriculumAssets served via GET /api/curriculum (with DOMContentLoaded hydration and async loadCurriculumBundle()), moved curriculum-checker.js to tests/js/helpers/, pruned dead src/{engine,game,assets}/, src/bin/cli.rs, src/model/lesson.rs, obsolete Rust unit tests, and unused unicode-segmentation dependency, and fixed all remaining Clippy warnings across profile.rs, window.rs, storage.rs, and dictations.rs."
   },
   {
     "id": "GAP-23",
