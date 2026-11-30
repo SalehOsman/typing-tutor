@@ -38,7 +38,7 @@ impl std::fmt::Display for DictationError {
             DictationError::TooLarge => write!(f, "Audio file exceeds maximum size of 20MB"),
             DictationError::UnsupportedAudio => write!(
                 f,
-                "Unsupported audio format. Supported formats: WAV, MP3, OGG, WebM"
+                "Unsupported audio format. Supported formats: WAV, MP3, OGG, WebM, M4A"
             ),
             DictationError::InvalidInput(msg) => write!(f, "Invalid input: {}", msg),
             DictationError::ReadOnly => write!(
@@ -71,8 +71,14 @@ fn detect_audio_format(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
     if bytes.len() >= 4 && &bytes[0..4] == b"OggS" {
         return Some(("audio/ogg", "ogg"));
     }
-    if bytes.len() >= 4 && &bytes[0..4] == &[0x1A, 0x45, 0xDF, 0xA3] {
+    if bytes.len() >= 4 && bytes[0..4] == [0x1A, 0x45, 0xDF, 0xA3] {
         return Some(("audio/webm", "webm"));
+    }
+    if bytes.len() >= 12
+        && &bytes[4..8] == b"ftyp"
+        && matches!(&bytes[8..12], b"M4A " | b"M4B " | b"isom" | b"mp42" | b"iso2")
+    {
+        return Some(("audio/mp4", "m4a"));
     }
     None
 }
@@ -97,18 +103,42 @@ fn is_valid_file_name(file_name: &str) -> bool {
     if !is_valid_id(base) {
         return false;
     }
-    matches!(ext, "wav" | "mp3" | "ogg" | "webm")
+    matches!(ext, "wav" | "mp3" | "ogg" | "webm" | "m4a")
 }
 
 fn sweep_stale_temp_files(dir: &Path) {
     if let Ok(entries) = fs::read_dir(dir) {
         for entry in entries.flatten() {
             let file_name = entry.file_name().to_string_lossy().to_string();
-            if file_name.starts_with(".index.json.tmp.") || (file_name.starts_with('.') && file_name.contains(".tmp.")) {
+            if file_name.starts_with(".index.json.tmp.")
+                || file_name.starts_with(".index.json.bak.tmp.")
+                || (file_name.starts_with('.') && file_name.contains(".tmp."))
+            {
                 let _ = fs::remove_file(entry.path());
             }
         }
     }
+}
+
+fn filter_valid_entries(loaded_entries: Vec<DictationEntry>) -> Vec<DictationEntry> {
+    let mut valid_entries = Vec::with_capacity(loaded_entries.len());
+    for entry in loaded_entries {
+        if is_valid_id(&entry.id) && is_valid_file_name(&entry.file_name) {
+            valid_entries.push(entry);
+        } else {
+            eprintln!(
+                "Warning: Dropping invalid dictation entry from index: id='{}', file_name='{}'",
+                entry.id, entry.file_name
+            );
+        }
+    }
+    valid_entries
+}
+
+fn read_valid_index(path: &Path) -> Option<Vec<DictationEntry>> {
+    let content = fs::read_to_string(path).ok()?;
+    let loaded_entries = serde_json::from_str::<Vec<DictationEntry>>(&content).ok()?;
+    Some(filter_valid_entries(loaded_entries))
 }
 
 pub struct DictationStore {
@@ -127,7 +157,17 @@ impl DictationStore {
         sweep_stale_temp_files(dir);
 
         let index_path = dir.join("index.json");
+        let bak_path = dir.join("index.json.bak");
         if !index_path.exists() {
+            if let Some(entries) = read_valid_index(&bak_path) {
+                let recovered = Self {
+                    dir: dir.to_path_buf(),
+                    entries,
+                    read_only: false,
+                };
+                let _ = recovered.save_index_atomic();
+                return Ok(recovered);
+            }
             return Ok(Self {
                 dir: dir.to_path_buf(),
                 entries: Vec::new(),
@@ -138,6 +178,15 @@ impl DictationStore {
         let content = match fs::read_to_string(&index_path) {
             Ok(c) => c,
             Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                if let Some(entries) = read_valid_index(&bak_path) {
+                    let recovered = Self {
+                        dir: dir.to_path_buf(),
+                        entries,
+                        read_only: false,
+                    };
+                    let _ = recovered.save_index_atomic();
+                    return Ok(recovered);
+                }
                 return Ok(Self {
                     dir: dir.to_path_buf(),
                     entries: Vec::new(),
@@ -147,51 +196,44 @@ impl DictationStore {
             Err(e) => {
                 // Non-quarantining read-only fallback on transient read I/O error
                 eprintln!(
-                    "Warning: Failed to read dictation index.json (I/O error: {}). Opening store empty and read-only.",
+                    "Warning: Failed to read dictation index.json (I/O error: {}). Opening store read-only.",
                     e
                 );
+                let entries = read_valid_index(&bak_path).unwrap_or_default();
                 return Ok(Self {
                     dir: dir.to_path_buf(),
-                    entries: Vec::new(),
+                    entries,
                     read_only: true,
                 });
             }
         };
 
         match serde_json::from_str::<Vec<DictationEntry>>(&content) {
-            Ok(loaded_entries) => {
-                let mut valid_entries = Vec::with_capacity(loaded_entries.len());
-                for entry in loaded_entries {
-                    if is_valid_id(&entry.id) && is_valid_file_name(&entry.file_name) {
-                        valid_entries.push(entry);
-                    } else {
-                        eprintln!(
-                            "Warning: Dropping invalid dictation entry from index: id='{}', file_name='{}'",
-                            entry.id, entry.file_name
-                        );
-                    }
-                }
-                Ok(Self {
-                    dir: dir.to_path_buf(),
-                    entries: valid_entries,
-                    read_only: false,
-                })
-            }
+            Ok(loaded_entries) => Ok(Self {
+                dir: dir.to_path_buf(),
+                entries: filter_valid_entries(loaded_entries),
+                read_only: false,
+            }),
             Err(_) => {
                 let quarantine_success = Self::quarantine_corrupted_index(dir, &index_path);
+                let bak_entries = read_valid_index(&bak_path);
                 if quarantine_success {
-                    Ok(Self {
+                    let recovered = Self {
                         dir: dir.to_path_buf(),
-                        entries: Vec::new(),
+                        entries: bak_entries.unwrap_or_default(),
                         read_only: false,
-                    })
+                    };
+                    if !recovered.entries.is_empty() {
+                        let _ = recovered.save_index_atomic();
+                    }
+                    Ok(recovered)
                 } else {
                     eprintln!(
-                        "Warning: Failed to quarantine corrupted index.json. Opening store empty and read-only."
+                        "Warning: Failed to quarantine corrupted index.json. Opening store read-only."
                     );
                     Ok(Self {
                         dir: dir.to_path_buf(),
-                        entries: Vec::new(),
+                        entries: bak_entries.unwrap_or_default(),
                         read_only: true,
                     })
                 }
@@ -232,6 +274,22 @@ impl DictationStore {
                 .open(&temp_path)?;
             file.write_all(data.as_bytes())?;
             file.sync_all()?;
+        }
+
+        if read_valid_index(&index_path).is_some() {
+            let bak_path = self.dir.join("index.json.bak");
+            let bak_tmp = self
+                .dir
+                .join(format!(".index.json.bak.tmp.{}.{}", pid, nanos));
+            let backup_res = (|| -> io::Result<()> {
+                fs::copy(&index_path, &bak_tmp)?;
+                crate::storage::rename_with_retry(&bak_tmp, &bak_path)?;
+                Ok(())
+            })();
+            if let Err(e) = backup_res {
+                let _ = fs::remove_file(&bak_tmp);
+                eprintln!("Warning: failed to create dictation index backup: {}", e);
+            }
         }
 
         if let Err(e) = crate::storage::rename_with_retry(&temp_path, &index_path) {

@@ -476,3 +476,70 @@ fn test_route_errors_are_valid_json_with_special_chars() {
     let _ = fs::remove_dir_all(dir);
 }
 
+#[test]
+fn test_route_get_audio_supports_http_range_206_and_416() {
+    let dir = temp_dictations_dir("route_range");
+    let mut store = DictationStore::open(&dir).unwrap();
+
+    let mut wav = vec![0u8; 64];
+    wav[0..4].copy_from_slice(b"RIFF");
+    wav[8..12].copy_from_slice(b"WAVE");
+    for (i, b) in wav[12..].iter_mut().enumerate() {
+        *b = (i as u8).wrapping_add(1);
+    }
+
+    let entry = store
+        .add("Range Route", "Sample text with ten or more characters", "english", &wav)
+        .unwrap();
+
+    // 1. Explicit closed byte range 12-19
+    let req_part = wry::http::Request::builder()
+        .method("GET")
+        .uri(format!("app://localhost/api/dictations/{}/audio", entry.id))
+        .header("Range", "bytes=12-19")
+        .body(Vec::new())
+        .unwrap();
+    let res_part = handle_dictation_route(&req_part, Ok(&mut store)).unwrap();
+    assert_eq!(res_part.status(), 206);
+    assert_eq!(res_part.headers().get("Content-Range").unwrap(), "bytes 12-19/64");
+    assert_eq!(res_part.headers().get("Content-Length").unwrap(), "8");
+    assert_eq!(res_part.body().as_ref(), &wav[12..20]);
+
+    // 2. Open-ended range 50-
+    let req_tail = wry::http::Request::builder()
+        .method("GET")
+        .uri(format!("app://localhost/api/dictations/{}/audio", entry.id))
+        .header("Range", "bytes=50-")
+        .body(Vec::new())
+        .unwrap();
+    let res_tail = handle_dictation_route(&req_tail, Ok(&mut store)).unwrap();
+    assert_eq!(res_tail.status(), 206);
+    assert_eq!(res_tail.headers().get("Content-Range").unwrap(), "bytes 50-63/64");
+    assert_eq!(res_tail.body().as_ref(), &wav[50..64]);
+
+    // 3. Suffix range -6
+    let req_suffix = wry::http::Request::builder()
+        .method("GET")
+        .uri(format!("app://localhost/api/dictations/{}/audio", entry.id))
+        .header("Range", "bytes=-6")
+        .body(Vec::new())
+        .unwrap();
+    let res_suffix = handle_dictation_route(&req_suffix, Ok(&mut store)).unwrap();
+    assert_eq!(res_suffix.status(), 206);
+    assert_eq!(res_suffix.headers().get("Content-Range").unwrap(), "bytes 58-63/64");
+    assert_eq!(res_suffix.body().as_ref(), &wav[58..64]);
+
+    // 4. Out-of-bounds range -> 416 Range Not Satisfiable
+    let req_oob = wry::http::Request::builder()
+        .method("GET")
+        .uri(format!("app://localhost/api/dictations/{}/audio", entry.id))
+        .header("Range", "bytes=100-200")
+        .body(Vec::new())
+        .unwrap();
+    let res_oob = handle_dictation_route(&req_oob, Ok(&mut store)).unwrap();
+    assert_eq!(res_oob.status(), 416);
+    assert_eq!(res_oob.headers().get("Content-Range").unwrap(), "bytes */64");
+
+    let _ = fs::remove_dir_all(dir);
+}
+

@@ -558,3 +558,64 @@ fn test_dictation_store_created_at_is_iso8601() {
     let _ = fs::remove_dir_all(dir);
 }
 
+#[test]
+fn test_dictation_store_detects_m4a_and_reloads() {
+    let dir = temp_dictations_dir("detect_m4a");
+    let mut m4a = vec![0u8; 32];
+    m4a[0..4].copy_from_slice(&24u32.to_be_bytes());
+    m4a[4..8].copy_from_slice(b"ftyp");
+    m4a[8..12].copy_from_slice(b"M4A ");
+
+    {
+        let mut store = DictationStore::open(&dir).unwrap();
+        let entry = store
+            .add("M4A Test", "Sample text with ten or more characters", "arabic", &m4a)
+            .unwrap();
+        assert_eq!(entry.mime, "audio/mp4");
+        assert!(entry.file_name.ends_with(".m4a"));
+    }
+
+    let reopened = DictationStore::open(&dir).unwrap();
+    assert_eq!(reopened.list().len(), 1);
+    assert_eq!(reopened.list()[0].mime, "audio/mp4");
+    assert!(reopened.list()[0].file_name.ends_with(".m4a"));
+
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn test_dictation_store_creates_index_bak_and_recovers_from_missing_or_corrupt_index() {
+    let dir = temp_dictations_dir("index_bak_recovery");
+    {
+        let mut store = DictationStore::open(&dir).unwrap();
+        store
+            .add("First Dict", "First sample text with ten chars", "arabic", &sample_wav())
+            .unwrap();
+        store
+            .add("Second Dict", "Second sample text with ten chars", "english", &sample_wav())
+            .unwrap();
+    }
+
+    let index_path = dir.join("index.json");
+    let bak_path = dir.join("index.json.bak");
+    assert!(index_path.exists());
+    assert!(bak_path.exists(), "Second save must create index.json.bak");
+
+    // 1. Corrupt index.json -> quarantined, recovered from .bak cleanly without losing entries
+    fs::write(&index_path, "{BROKEN_JSON").unwrap();
+    let recovered = DictationStore::open(&dir).unwrap();
+    assert!(!recovered.is_read_only());
+    assert!(
+        !recovered.list().is_empty(),
+        "Recovered store must contain entries from index.json.bak"
+    );
+    assert!(recovered.list().iter().any(|e| e.title == "First Dict"));
+
+    // 2. Delete index.json completely -> recovers from index.json.bak
+    let _ = fs::remove_file(&index_path);
+    let recovered2 = DictationStore::open(&dir).unwrap();
+    assert!(!recovered2.list().is_empty());
+
+    let _ = fs::remove_dir_all(dir);
+}
+

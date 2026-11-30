@@ -531,7 +531,8 @@
     "category": "security",
     "behavior": "Bound concurrency and reject unauthenticated/oversized request bodies in browser_server.rs, implement real HTTP Range (206 Partial Content), .m4a audio support, and index.json.bak recovery in DictationStore, and replace the 30-minute headless browser mutex lockout with a local tab reactivation channel.",
     "verification": "cargo test --test browser_server_tests --test dictation_store_tests --test dictation_route_tests --test support_url_tests",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "cargo test --test browser_server_tests --test dictation_store_tests --test dictation_route_tests --test support_url_tests passed (20 + 19 + 28 + 7 = 74 passed, 0 failed). Verified MAX_CONCURRENT_CONNECTIONS=32 503 throttling, pre-auth 403/413/400 body cap & Content-Length validation, HTTP 206 Partial Content / 416 Range Not Satisfiable seeking across window.rs and browser_server.rs, M4A detection/MIME/UI support, atomic index.json.bak creation and recovery, and local /api/activate + .browser_session.json tab reactivation channel."
   },
   {
     "id": "GAP-20",

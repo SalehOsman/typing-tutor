@@ -133,3 +133,12 @@ fn test_single_instance_guard_behavior() {
     let guard3 = SingleInstanceGuard::try_acquire(mutex_name);
     assert!(guard3.is_some(), "Acquisition after drop must succeed");
 }
+
+#[test]
+fn test_get_mime_type_supports_m4a_ogg_and_webm() {
+    use typing_tutor::ui::window::get_mime_type;
+
+    assert_eq!(get_mime_type("sample.M4A"), "audio/mp4");
+    assert_eq!(get_mime_type("clip.ogg"), "audio/ogg");
+    assert_eq!(get_mime_type("recording.webm"), "audio/webm");
+}

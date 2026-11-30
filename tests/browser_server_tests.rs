@@ -782,3 +782,182 @@ fn test_browser_server_shutdown_requested_flag_triggers_clean_exit() {
     );
 }
 
+#[test]
+fn test_browser_server_bounds_concurrent_connections_with_503() {
+    use typing_tutor::ui::browser_server::MAX_CONCURRENT_CONNECTIONS;
+    const { assert!(MAX_CONCURRENT_CONNECTIONS >= 16); }
+
+    let tmp = TempTestDir::new("bounded_conc");
+    let mut state = create_test_state(tmp.path());
+    state.max_concurrent_connections = 1;
+
+    let (port, _handle) = start_browser_server_background(state.clone()).unwrap();
+
+    // 1. Open one incomplete HTTP connection and hold it open so it consumes the single slot
+    let mut held = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    held.write_all(b"GET /index.html HTTP/1.1\r\n").unwrap();
+    held.flush().unwrap();
+
+    // Give the accept loop a moment to acquire slot 1 and block reading remaining headers
+    for _ in 0..40 {
+        if state.active_requests.load(Ordering::SeqCst) >= 1 {
+            break;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(state.active_requests.load(Ordering::SeqCst), 1);
+
+    // 2. Second concurrent connection exceeds max_concurrent_connections=1 -> immediate 503
+    let mut overflow = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    overflow.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    let _ = overflow.write_all(
+        format!("GET /index.html HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n", port).as_bytes(),
+    );
+    let mut resp = String::new();
+    let _ = overflow.read_to_string(&mut resp);
+    assert!(
+        resp.starts_with("HTTP/1.1 503"),
+        "Expected 503 Service Unavailable when connection cap reached, got: {}",
+        resp
+    );
+
+    drop(held);
+}
+
+#[test]
+fn test_browser_server_rejects_unauthenticated_and_oversized_or_malformed_lengths() {
+    let tmp = TempTestDir::new("len_limits");
+    let mut state = create_test_state(tmp.path());
+    // Seed an audio sample for socket-level Range check
+    let mut wav = vec![0u8; 40];
+    wav[0..4].copy_from_slice(b"RIFF");
+    wav[8..12].copy_from_slice(b"WAVE");
+    for (i, b) in wav[12..].iter_mut().enumerate() {
+        *b = (i as u8).wrapping_add(10);
+    }
+    let audio_id = {
+        let mut guard = state.dictation_store.lock().unwrap();
+        guard
+            .as_mut()
+            .unwrap()
+            .add("Range Test", "Sample text with ten or more characters", "english", &wav)
+            .unwrap()
+            .id
+    };
+    state.token = "test-token-0123456789abcdef0123456789abcdef".to_string();
+
+    let (port, _handle) = start_browser_server_background(state.clone()).unwrap();
+
+    // 1. Unauthenticated request claiming huge Content-Length -> immediate 403 without reading/allocating
+    {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        let raw = format!(
+            "POST /api/dictations HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nContent-Length: 9999999999\r\n\r\n",
+            port
+        );
+        stream.write_all(raw.as_bytes()).unwrap();
+        let mut resp = String::new();
+        let _ = stream.read_to_string(&mut resp);
+        assert!(resp.starts_with("HTTP/1.1 403"), "Expected 403, got: {}", resp);
+    }
+
+    // 2. Authenticated POST /api/ipc exceeding JSON API body limit (3 MB) -> 413 Payload Too Large
+    {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        let raw = format!(
+            "POST /api/ipc HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-TT-Token: {}\r\nContent-Type: application/json\r\nContent-Length: 3145728\r\n\r\n",
+            port, state.token
+        );
+        stream.write_all(raw.as_bytes()).unwrap();
+        let mut resp = String::new();
+        let _ = stream.read_to_string(&mut resp);
+        assert!(
+            resp.starts_with("HTTP/1.1 413"),
+            "Expected 413 for oversized /api/ipc body, got: {}",
+            resp
+        );
+    }
+
+    // 3. Authenticated request with invalid negative Content-Length -> 400 Bad Request
+    {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        let raw = format!(
+            "POST /api/ipc HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-TT-Token: {}\r\nContent-Type: application/json\r\nContent-Length: -5\r\n\r\n",
+            port, state.token
+        );
+        stream.write_all(raw.as_bytes()).unwrap();
+        let mut resp = String::new();
+        let _ = stream.read_to_string(&mut resp);
+        assert!(
+            resp.starts_with("HTTP/1.1 400"),
+            "Expected 400 for invalid Content-Length, got: {}",
+            resp
+        );
+    }
+
+    // 4. Socket-level Range request returns HTTP 206 Partial Content + Content-Range
+    {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        let raw = format!(
+            "GET /api/dictations/{}/audio HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-TT-Token: {}\r\nRange: bytes=12-15\r\n\r\n",
+            audio_id, port, state.token
+        );
+        stream.write_all(raw.as_bytes()).unwrap();
+        let mut resp_bytes = Vec::new();
+        let _ = stream.read_to_end(&mut resp_bytes);
+        let resp_str = String::from_utf8_lossy(&resp_bytes);
+        assert!(
+            resp_str.starts_with("HTTP/1.1 206 Partial Content"),
+            "Expected 206 Partial Content over socket, got: {}",
+            resp_str
+        );
+        assert!(resp_str.contains("Content-Range: bytes 12-15/40"));
+        assert!(resp_bytes.ends_with(&[10, 11, 12, 13]));
+    }
+}
+
+#[test]
+fn test_browser_reactivation_channel_reopens_tab_and_cancels_bye_deadline() {
+    use typing_tutor::ui::browser_server::{
+        try_reactivate_browser_session_with, write_browser_session_info,
+    };
+
+    let tmp = TempTestDir::new("reactivate");
+    let state = create_test_state(tmp.path());
+    state.bye_deadline_ms.store(u64::MAX / 2, Ordering::SeqCst);
+
+    let (port, _handle) = start_browser_server_background(state.clone()).unwrap();
+    let session_path = tmp.path().join(".browser_session.json");
+    write_browser_session_info(&session_path, port, &state.token).unwrap();
+
+    let mut launched_url = String::new();
+    let reactivated = try_reactivate_browser_session_with(&session_path, |url| {
+        launched_url = url.to_string();
+        Ok(())
+    });
+    assert!(reactivated, "Active browser server session must reactivate");
+    assert_eq!(
+        launched_url,
+        format!("http://127.0.0.1:{}/index.html#t={}", port, state.token)
+    );
+    assert_eq!(
+        state.bye_deadline_ms.load(Ordering::SeqCst),
+        0,
+        "Reactivation must cancel pending /api/bye shutdown deadline"
+    );
+
+    // Dead port session file must fail closed (return false without launching)
+    let stale_path = tmp.path().join(".stale_session.json");
+    write_browser_session_info(&stale_path, 1, &state.token).unwrap();
+    let mut stale_launched = false;
+    assert!(!try_reactivate_browser_session_with(&stale_path, |_| {
+        stale_launched = true;
+        Ok(())
+    }));
+    assert!(!stale_launched);
+}
+

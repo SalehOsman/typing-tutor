@@ -1,15 +1,18 @@
 use crate::dictations::{DictationError, DictationStore};
 use crate::model::profile::{LoadStatus, ProfileStore};
 use serde::Deserialize;
-use crate::storage::resolve_app_storage_paths;
+use crate::storage::{resolve_app_storage_paths, APP_DIR_NAME, PROFILES_FILE_NAME};
 use crate::ui::assets_embed::{CurriculumAssets, EmbeddedAssets};
-use crate::ui::browser_server::{generate_browser_token, run_browser_fallback, BrowserServerState};
+use crate::ui::browser_server::{
+    generate_browser_token, run_browser_fallback, try_reactivate_browser_session, BrowserServerState,
+};
 use crate::ui::ipc::{
     handle_unified_api_request, ProfilePersistenceMode, ProfilePersistenceWorker, UnifiedApiState,
 };
 use std::borrow::Cow;
 use std::env;
 use std::fs;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
@@ -367,6 +370,12 @@ pub fn get_mime_type(file_name: &str) -> &'static str {
         "audio/wav"
     } else if lower.ends_with(".mp3") {
         "audio/mpeg"
+    } else if lower.ends_with(".ogg") {
+        "audio/ogg"
+    } else if lower.ends_with(".webm") {
+        "audio/webm"
+    } else if lower.ends_with(".m4a") {
+        "audio/mp4"
     } else if lower.ends_with(".json") {
         "application/json; charset=utf-8"
     } else {
@@ -495,6 +504,133 @@ struct PostDictationMeta {
     language: String,
     #[serde(default)]
     legacy_id: Option<String>,
+}
+
+fn parse_http_byte_range(header_val: &str, total_len: u64) -> Option<Result<(u64, u64), ()>> {
+    let trimmed = header_val.trim();
+    let spec = trimmed
+        .strip_prefix("bytes=")
+        .or_else(|| {
+            if trimmed.len() >= 6 && trimmed[..6].eq_ignore_ascii_case("bytes=") {
+                Some(&trimmed[6..])
+            } else {
+                None
+            }
+        })?
+        .trim();
+
+    if total_len == 0 || spec.contains(',') {
+        return Some(Err(()));
+    }
+
+    let (start_str, end_str) = match spec.split_once('-') {
+        Some((s, e)) => (s.trim(), e.trim()),
+        None => return Some(Err(())),
+    };
+
+    if start_str.is_empty() {
+        let suffix: u64 = match end_str.parse() {
+            Ok(n) if n > 0 => n,
+            _ => return Some(Err(())),
+        };
+        let start = total_len.saturating_sub(suffix);
+        return Some(Ok((start, total_len - 1)));
+    }
+
+    let start: u64 = match start_str.parse() {
+        Ok(n) => n,
+        Err(_) => return Some(Err(())),
+    };
+    if start >= total_len {
+        return Some(Err(()));
+    }
+
+    let end = if end_str.is_empty() {
+        total_len - 1
+    } else {
+        let raw_end: u64 = match end_str.parse() {
+            Ok(n) => n,
+            Err(_) => return Some(Err(())),
+        };
+        if raw_end < start {
+            return Some(Err(()));
+        }
+        raw_end.min(total_len - 1)
+    };
+
+    Some(Ok((start, end)))
+}
+
+fn serve_dictation_audio(
+    req: &wry::http::Request<Vec<u8>>,
+    audio_file: &Path,
+    mime: String,
+) -> Option<wry::http::Response<Cow<'static, [u8]>>> {
+    let mut file = fs::File::open(audio_file).ok()?;
+    let total_len = file.metadata().ok()?.len();
+
+    let range_header = req
+        .headers()
+        .get("Range")
+        .and_then(|v| v.to_str().ok());
+
+    if let Some(range_val) = range_header
+        && let Some(parsed) = parse_http_byte_range(range_val, total_len)
+    {
+        match parsed {
+            Ok((start, end)) => {
+                let slice_len = end - start + 1;
+                if file.seek(SeekFrom::Start(start)).is_err() {
+                    return None;
+                }
+                let mut buf = Vec::with_capacity((slice_len as usize).min(1024 * 1024));
+                if file.take(slice_len).read_to_end(&mut buf).is_err() {
+                    return None;
+                }
+                let actual_end = start + (buf.len() as u64).saturating_sub(1);
+                let len_str = buf.len().to_string();
+                return Some(
+                    wry::http::Response::builder()
+                        .status(wry::http::StatusCode::PARTIAL_CONTENT)
+                        .header("Content-Type", mime)
+                        .header("Content-Length", len_str)
+                        .header("Accept-Ranges", "bytes")
+                        .header(
+                            "Content-Range",
+                            format!("bytes {}-{}/{}", start, actual_end, total_len),
+                        )
+                        .body(Cow::Owned(buf))
+                        .unwrap(),
+                );
+            }
+            Err(()) => {
+                return Some(
+                    wry::http::Response::builder()
+                        .status(wry::http::StatusCode::RANGE_NOT_SATISFIABLE)
+                        .header("Content-Range", format!("bytes */{}", total_len))
+                        .header("Content-Length", "0")
+                        .header("Accept-Ranges", "bytes")
+                        .body(Cow::Borrowed(&[] as &[u8]))
+                        .unwrap(),
+                );
+            }
+        }
+    }
+
+    let mut bytes = Vec::with_capacity(total_len as usize);
+    if file.read_to_end(&mut bytes).is_err() {
+        return None;
+    }
+    let len = bytes.len().to_string();
+    Some(
+        wry::http::Response::builder()
+            .status(wry::http::StatusCode::OK)
+            .header("Content-Type", mime)
+            .header("Content-Length", len)
+            .header("Accept-Ranges", "bytes")
+            .body(Cow::Owned(bytes))
+            .unwrap(),
+    )
 }
 
 pub fn handle_dictation_route(
@@ -651,23 +787,14 @@ pub fn handle_dictation_route(
                 }
             };
             if let Some(audio_file) = store.audio_path(id) {
-                if let Ok(bytes) = fs::read(&audio_file) {
-                    let mime = store
-                        .list()
-                        .iter()
-                        .find(|e| e.id == id)
-                        .map(|e| e.mime.clone())
-                        .unwrap_or_else(|| "application/octet-stream".into());
-                    let len = bytes.len().to_string();
-                    return Some(
-                        wry::http::Response::builder()
-                            .status(wry::http::StatusCode::OK)
-                            .header("Content-Type", mime)
-                            .header("Content-Length", len)
-                            .header("Accept-Ranges", "bytes")
-                            .body(Cow::Owned(bytes))
-                            .unwrap(),
-                    );
+                let mime = store
+                    .list()
+                    .iter()
+                    .find(|e| e.id == id)
+                    .map(|e| e.mime.clone())
+                    .unwrap_or_else(|| "application/octet-stream".into());
+                if let Some(resp) = serve_dictation_audio(req, &audio_file, mime) {
+                    return Some(resp);
                 }
             }
             return Some(make_json_error(
@@ -719,6 +846,14 @@ pub fn handle_dictation_route(
     ))
 }
 
+fn get_profiles_path_only() -> PathBuf {
+    env::var("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("."))
+        .join(APP_DIR_NAME)
+        .join(PROFILES_FILE_NAME)
+}
+
 fn get_appdata_paths() -> (PathBuf, PathBuf, PathBuf, bool) {
     let base = env::var("APPDATA")
         .map(PathBuf::from)
@@ -742,7 +877,10 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
         match SingleInstanceGuard::try_acquire("Local\\TypingTutorAppMutex") {
             Some(guard) => Some(guard),
             None => {
-                if !focus_existing_window(launch_config.title) {
+                let profiles_path = get_profiles_path_only();
+                if !focus_existing_window(launch_config.title)
+                    && !try_reactivate_browser_session(&profiles_path)
+                {
                     notify_already_running();
                 }
                 return Ok(());

@@ -4,9 +4,11 @@ use crate::ui::ipc::{
     format_save_status_json, handle_unified_api_request, ProfilePersistenceMode, UnifiedApiState,
 };
 use crate::ui::window::resolve_asset;
+use serde::{Deserialize, Serialize};
 use std::env;
+use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicUsize, Ordering};
@@ -16,8 +18,12 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub const BROWSER_IDLE_TIMEOUT_SECS: u64 = 1800; // 30 minutes
 pub const DEFAULT_BYE_GRACE_SECS: u64 = 10;
+pub const MAX_CONCURRENT_CONNECTIONS: usize = 32;
 const MAX_HEADER_COUNT: usize = 64;
 const MAX_HEADER_LINE_BYTES: usize = 8 * 1024;
+const MAX_DICTATION_UPLOAD_BODY_BYTES: usize = 25 * 1024 * 1024;
+const MAX_JSON_API_BODY_BYTES: usize = 2 * 1024 * 1024;
+const MAX_STATIC_REQUEST_BODY_BYTES: usize = 64 * 1024;
 
 pub fn constant_time_eq(a: &str, b: &str) -> bool {
     let a_bytes = a.as_bytes();
@@ -131,6 +137,14 @@ pub fn check_request_allowed(
     Ok(())
 }
 
+pub struct ActiveRequestGuard(Arc<AtomicUsize>);
+
+impl Drop for ActiveRequestGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 #[derive(Clone)]
 pub struct BrowserServerState {
     pub dictation_store: Arc<Mutex<Option<DictationStore>>>,
@@ -148,6 +162,7 @@ pub struct BrowserServerState {
     pub last_save_error: Arc<Mutex<Option<String>>>,
     pub shutdown_requested: Arc<AtomicBool>,
     pub active_requests: Arc<AtomicUsize>,
+    pub max_concurrent_connections: usize,
 }
 
 fn now_unix_secs() -> u64 {
@@ -190,6 +205,24 @@ impl BrowserServerState {
             last_save_error: Arc::new(Mutex::new(None)),
             shutdown_requested: Arc::new(AtomicBool::new(false)),
             active_requests: Arc::new(AtomicUsize::new(0)),
+            max_concurrent_connections: MAX_CONCURRENT_CONNECTIONS,
+        }
+    }
+
+    pub fn try_acquire_connection_slot(&self) -> Option<ActiveRequestGuard> {
+        let cap = self.max_concurrent_connections.max(1);
+        loop {
+            let cur = self.active_requests.load(Ordering::SeqCst);
+            if cur >= cap {
+                return None;
+            }
+            if self
+                .active_requests
+                .compare_exchange(cur, cur + 1, Ordering::SeqCst, Ordering::SeqCst)
+                .is_ok()
+            {
+                return Some(ActiveRequestGuard(Arc::clone(&self.active_requests)));
+            }
         }
     }
 
@@ -243,6 +276,18 @@ pub fn handle_http_request(
     body: &[u8],
     state: &BrowserServerState,
 ) -> (u16, String, Vec<u8>) {
+    let (status, mime, _content_range, resp_body) =
+        handle_http_request_with_headers(method, raw_path, &[], body, state);
+    (status, mime, resp_body)
+}
+
+pub fn handle_http_request_with_headers(
+    method: &str,
+    raw_path: &str,
+    headers: &[(&str, &str)],
+    body: &[u8],
+    state: &BrowserServerState,
+) -> (u16, String, Option<String>, Vec<u8>) {
     let path = raw_path.split('?').next().unwrap_or("/");
 
     if path == "/api/bye" {
@@ -251,8 +296,31 @@ pub fn handle_http_request(
         return (
             200,
             "application/json; charset=utf-8".to_string(),
+            None,
             b"{\"ok\":true}".to_vec(),
         );
+    }
+
+    if path == "/api/activate" {
+        if !method.eq_ignore_ascii_case("POST") {
+            return (
+                405,
+                "application/json; charset=utf-8".to_string(),
+                None,
+                format_save_status_json(Some("Method not allowed")).into_bytes(),
+            );
+        }
+        state.bye_deadline_ms.store(0, Ordering::SeqCst);
+        state.touch();
+        let port = state.port.load(Ordering::SeqCst);
+        let resp = serde_json::json!({
+            "ok": true,
+            "reactivated": true,
+            "port": port,
+        })
+        .to_string()
+        .into_bytes();
+        return (200, "application/json; charset=utf-8".to_string(), None, resp);
     }
 
     // Any subsequent non-bye request (such as after an F5 reload) cancels pending bye shutdown
@@ -267,17 +335,21 @@ pub fn handle_http_request(
         return (
             200,
             "application/json; charset=utf-8".to_string(),
+            None,
             b"{\"ok\":true}".to_vec(),
         );
     }
 
     if path.starts_with("/api/") {
         let uri = format!("http://127.0.0.1{}", path);
-        if let Ok(wry_req) = wry::http::Request::builder()
-            .method(method)
-            .uri(&uri)
-            .body(body.to_vec())
+        let mut builder = wry::http::Request::builder().method(method).uri(&uri);
+        if let Some((_, range_val)) = headers
+            .iter()
+            .find(|(k, _)| k.trim().eq_ignore_ascii_case("range"))
         {
+            builder = builder.header("Range", range_val.trim());
+        }
+        if let Ok(wry_req) = builder.body(body.to_vec()) {
             let api_state = state.to_unified_api_state();
             if let Some(resp) = handle_unified_api_request(&wry_req, &api_state) {
                 let status = resp.status().as_u16();
@@ -287,13 +359,19 @@ pub fn handle_http_request(
                     .and_then(|v| v.to_str().ok())
                     .unwrap_or("application/octet-stream")
                     .to_string();
+                let content_range = resp
+                    .headers()
+                    .get("Content-Range")
+                    .and_then(|v| v.to_str().ok())
+                    .map(|s| s.to_string());
                 let body_bytes = resp.into_body().into_owned();
-                return (status, content_type, body_bytes);
+                return (status, content_type, content_range, body_bytes);
             }
         }
         return (
             404,
             "application/json; charset=utf-8".to_string(),
+            None,
             b"{\"error\":\"Not found\"}".to_vec(),
         );
     }
@@ -307,11 +385,13 @@ pub fn handle_http_request(
         Some(asset) => (
             200,
             asset.mime.to_string(),
+            None,
             asset.bytes.into_owned(),
         ),
         None => (
             404,
             "text/plain; charset=utf-8".to_string(),
+            None,
             b"404 Not Found".to_vec(),
         ),
     }
@@ -321,14 +401,17 @@ fn status_reason(code: u16) -> &'static str {
     match code {
         200 => "OK",
         201 => "Created",
+        206 => "Partial Content",
         400 => "Bad Request",
         403 => "Forbidden",
         404 => "Not Found",
         405 => "Method Not Allowed",
         413 => "Payload Too Large",
         415 => "Unsupported Media Type",
+        416 => "Range Not Satisfiable",
         431 => "Request Header Fields Too Large",
         500 => "Internal Server Error",
+        503 => "Service Unavailable",
         _ => "OK",
     }
 }
@@ -364,18 +447,11 @@ fn read_bounded_line<R: BufRead>(reader: &mut R, max_bytes: usize) -> Result<Opt
     }
 }
 
-struct ActiveRequestGuard(Arc<AtomicUsize>);
-
-impl Drop for ActiveRequestGuard {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::SeqCst);
-    }
-}
-
-fn serve_connection(mut stream: TcpStream, state: BrowserServerState) {
-    state.active_requests.fetch_add(1, Ordering::SeqCst);
-    let _active_guard = ActiveRequestGuard(Arc::clone(&state.active_requests));
-
+fn serve_connection_with_guard(
+    mut stream: TcpStream,
+    state: BrowserServerState,
+    _active_guard: ActiveRequestGuard,
+) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(15)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(15)));
 
@@ -398,14 +474,15 @@ fn serve_connection(mut stream: TcpStream, state: BrowserServerState) {
         }
     };
 
-    let parts: Vec<&str> = request_line.trim_end().split_whitespace().collect();
+    let parts: Vec<&str> = request_line.split_whitespace().collect();
     if parts.len() < 2 {
         return;
     }
     let method = parts[0].to_uppercase();
     let raw_path = parts[1].to_string();
 
-    let mut content_length: usize = 0;
+    let mut content_length: Option<usize> = None;
+    let mut has_chunked_encoding = false;
     let mut headers_owned: Vec<(String, String)> = Vec::new();
 
     loop {
@@ -429,7 +506,24 @@ fn serve_connection(mut stream: TcpStream, state: BrowserServerState) {
             let k_trim = k.trim().to_string();
             let v_trim = v.trim().to_string();
             if k_trim.eq_ignore_ascii_case("content-length") {
-                content_length = v_trim.parse::<usize>().unwrap_or(0);
+                let parsed = match v_trim.parse::<usize>() {
+                    Ok(n) => n,
+                    Err(_) => {
+                        write_json_error(&mut stream, 400, "Invalid Content-Length header");
+                        return;
+                    }
+                };
+                if let Some(prev) = content_length
+                    && prev != parsed
+                {
+                    write_json_error(&mut stream, 400, "Conflicting Content-Length headers");
+                    return;
+                }
+                content_length = Some(parsed);
+            } else if k_trim.eq_ignore_ascii_case("transfer-encoding")
+                && v_trim.to_ascii_lowercase().contains("chunked")
+            {
+                has_chunked_encoding = true;
             }
             headers_owned.push((k_trim, v_trim));
         }
@@ -450,28 +544,66 @@ fn serve_connection(mut stream: TcpStream, state: BrowserServerState) {
         return;
     }
 
-    // Cap maximum request payload at 25 MB to prevent memory exhaustion
-    if content_length > 25 * 1024 * 1024 {
-        write_json_error(&mut stream, 413, "Payload exceeds 25MB cap");
+    if has_chunked_encoding {
+        write_json_error(&mut stream, 400, "Chunked Transfer-Encoding is not supported");
         return;
     }
 
-    let mut body = vec![0u8; content_length];
-    if content_length > 0 && reader.read_exact(&mut body).is_err() {
+    let clean_path = raw_path.split('?').next().unwrap_or("/");
+    let max_body = if clean_path == "/api/dictations" && method == "POST" {
+        MAX_DICTATION_UPLOAD_BODY_BYTES
+    } else if clean_path.starts_with("/api/") {
+        MAX_JSON_API_BODY_BYTES
+    } else {
+        MAX_STATIC_REQUEST_BODY_BYTES
+    };
+    let len = content_length.unwrap_or(0);
+    if len > max_body {
+        write_json_error(&mut stream, 413, "Payload exceeds endpoint body limit");
         return;
     }
 
-    let (status, content_type, resp_body) = handle_http_request(&method, &raw_path, &body, &state);
+    let mut body = Vec::with_capacity(len.min(64 * 1024));
+    if len > 0
+        && (reader.by_ref().take(len as u64).read_to_end(&mut body).is_err() || body.len() != len)
+    {
+        write_json_error(&mut stream, 400, "Truncated request body");
+        return;
+    }
+
+    let (status, content_type, content_range, resp_body) =
+        handle_http_request_with_headers(&method, &raw_path, &header_refs, &body, &state);
+    let range_header_line = match content_range {
+        Some(cr) => format!("Content-Range: {}\r\n", cr),
+        None => String::new(),
+    };
     let header = format!(
-        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\n{}Accept-Ranges: bytes\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n",
         status,
         status_reason(status),
         content_type,
-        resp_body.len()
+        resp_body.len(),
+        range_header_line
     );
     let _ = stream.write_all(header.as_bytes());
     let _ = stream.write_all(&resp_body);
     let _ = stream.flush();
+}
+
+fn dispatch_accepted_connection(mut stream: TcpStream, state: BrowserServerState) {
+    let _ = stream.set_nonblocking(false);
+    if let Some(guard) = state.try_acquire_connection_slot() {
+        thread::spawn(move || {
+            serve_connection_with_guard(stream, state, guard);
+        });
+    } else {
+        let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
+        write_json_error(
+            &mut stream,
+            503,
+            "Server busy: too many concurrent connections",
+        );
+    }
 }
 
 /// Returns candidate paths for installed browsers that support standalone `--app=<url>` window mode.
@@ -582,6 +714,92 @@ pub fn launch_in_any_browser(url: &str) -> std::io::Result<()> {
         .map(|_| ())
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct BrowserSessionInfo {
+    port: u16,
+    token: String,
+}
+
+pub fn browser_session_file_path(profiles_path: &Path) -> PathBuf {
+    profiles_path
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join(".browser_session.json")
+}
+
+pub fn write_browser_session_info(path: &Path, port: u16, token: &str) -> std::io::Result<()> {
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(parent)?;
+    let payload = serde_json::to_string(&BrowserSessionInfo {
+        port,
+        token: token.to_string(),
+    })
+    .map_err(std::io::Error::other)?;
+    let tmp = parent.join(format!(".browser_session.tmp.{}", std::process::id()));
+    fs::write(&tmp, payload.as_bytes())?;
+    if let Err(e) = crate::storage::rename_with_retry(&tmp, path) {
+        let _ = fs::remove_file(&tmp);
+        return Err(e);
+    }
+    Ok(())
+}
+
+struct BrowserSessionFileGuard(PathBuf);
+
+impl Drop for BrowserSessionFileGuard {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
+}
+
+pub fn try_reactivate_browser_session_with<F>(session_path: &Path, mut open_url_fn: F) -> bool
+where
+    F: FnMut(&str) -> std::io::Result<()>,
+{
+    let raw = match fs::read_to_string(session_path) {
+        Ok(s) => s,
+        Err(_) => return false,
+    };
+    let info: BrowserSessionInfo = match serde_json::from_str(&raw) {
+        Ok(i) => i,
+        Err(_) => return false,
+    };
+    if info.port == 0 || info.token.len() < 32 {
+        return false;
+    }
+
+    let addr = SocketAddr::from(([127, 0, 0, 1], info.port));
+    let mut stream = match TcpStream::connect_timeout(&addr, Duration::from_millis(500)) {
+        Ok(s) => s,
+        Err(_) => return false,
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(1000)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(1000)));
+
+    let req = format!(
+        "POST /api/activate HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-TT-Token: {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        info.port, info.token
+    );
+    if stream.write_all(req.as_bytes()).is_err() || stream.flush().is_err() {
+        return false;
+    }
+
+    let mut resp_buf = Vec::new();
+    let _ = stream.take(4096).read_to_end(&mut resp_buf);
+    let resp_str = String::from_utf8_lossy(&resp_buf);
+    if !resp_str.starts_with("HTTP/1.1 200") {
+        return false;
+    }
+
+    let url = format!("http://127.0.0.1:{}/index.html#t={}", info.port, info.token);
+    open_url_fn(&url).is_ok()
+}
+
+pub fn try_reactivate_browser_session(profiles_path: &Path) -> bool {
+    let session_path = browser_session_file_path(profiles_path);
+    try_reactivate_browser_session_with(&session_path, launch_in_any_browser)
+}
+
 pub fn start_browser_server_background(
     state: BrowserServerState,
 ) -> std::io::Result<(u16, thread::JoinHandle<()>)> {
@@ -591,10 +809,7 @@ pub fn start_browser_server_background(
 
     let handle = thread::spawn(move || {
         for stream in listener.incoming().flatten() {
-            let st = state.clone();
-            thread::spawn(move || {
-                serve_connection(stream, st);
-            });
+            dispatch_accepted_connection(stream, state.clone());
         }
     });
 
@@ -668,6 +883,13 @@ pub fn run_browser_fallback(state: BrowserServerState) -> Result<(), Box<dyn std
     state.port.store(port, Ordering::SeqCst);
     listener.set_nonblocking(true)?;
 
+    let session_path = browser_session_file_path(&state.profiles_path);
+    let _session_guard = if write_browser_session_info(&session_path, port, &state.token).is_ok() {
+        Some(BrowserSessionFileGuard(session_path))
+    } else {
+        None
+    };
+
     let launch_url = format!("http://127.0.0.1:{}/index.html#t={}", port, state.token);
     eprintln!(
         "Starting Typing Tutor in Universal Browser Mode at http://127.0.0.1:{}/index.html",
@@ -681,11 +903,7 @@ pub fn run_browser_fallback(state: BrowserServerState) -> Result<(), Box<dyn std
     loop {
         match listener.accept() {
             Ok((stream, _addr)) => {
-                let _ = stream.set_nonblocking(false);
-                let st = state.clone();
-                thread::spawn(move || {
-                    serve_connection(stream, st);
-                });
+                dispatch_accepted_connection(stream, state.clone());
             }
             Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                 thread::sleep(Duration::from_millis(40));
