@@ -6,7 +6,7 @@
 
 <a id="النسخة-العربية"></a>
 
-**مدرب الطباعة (Typing Tutor)** تطبيق تعليمي مجاني ومفتوح المصدر لسطح مكتب Windows 11 لتعلّم الطباعة باللمس باللغتين **العربية والإنجليزية** بتصميم Fluent حديث، مبني بلغة **Rust** وتقنية **WebView2** مع وضع متصفح مدمج يعمل دون أي اعتماد خارجي.
+**مدرب الطباعة (Typing Tutor)** تطبيق تعليمي مجاني ومفتوح المصدر لسطح مكتب Windows لتعلّم الطباعة باللمس باللغتين **العربية والإنجليزية** بتصميم Fluent حديث، مبني بلغة **Rust** وتقنية **WebView2** مع وضع متصفح مدمج يعمل دون أي اعتماد خارجي.
 
 * المستودع الرسمي: <https://github.com/SalehOsman/typing-tutor>
 * الإصدار الحالي: `1.0.0` — الترخيص: `MIT` للكود المصدري
@@ -72,7 +72,7 @@ node --test tests/js/*.test.js
 
 # Typing Tutor (مدرب الطباعة)
 
-**Typing Tutor** is a free, open-source Windows 11 desktop application for learning **Arabic and English** touch typing. Built with **Rust** (`tao` / `wry` WebView2) and a Fluent UI frontend, all lessons, fonts, audio assets, and articles are embedded cleanly in a single lightweight executable with automatic **Universal Browser Mode** fallback.
+**Typing Tutor** is a free, open-source Windows desktop application for learning **Arabic and English** touch typing. Built with **Rust** (`tao` / `wry` WebView2) and a Fluent UI frontend, all lessons, fonts, audio assets, and articles are embedded cleanly in a single lightweight executable with automatic **Universal Browser Mode** fallback.
 
 * Repository: <https://github.com/SalehOsman/typing-tutor>
 * Current Release: `1.0.0` — License: `MIT`

@@ -1,5 +1,5 @@
 ; Script generated for Inno Setup 6+
-; Typing Tutor - Windows 11 Fluent Installer
+; Typing Tutor - Windows Fluent Installer
 
 #define MyAppName "Typing Tutor"
 #define MyAppEnglishName "Typing Tutor"

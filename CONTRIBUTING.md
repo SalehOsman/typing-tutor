@@ -12,7 +12,7 @@ Thank you for helping improve **Typing Tutor (مدرب الطباعة)**!
 2. Install prerequisites:
    - **Rust** (`stable` toolchain via `rustup`)
    - **Node.js** (`v21+` recommended on Windows PowerShell, or `v20+` using Git Bash, for `node:test`)
-   - **WebView2 Runtime** (pre-installed on Windows 11; optional when testing `--browser` mode)
+   - **WebView2 Runtime** (pre-installed on modern Windows and downloaded automatically by setup if needed; optional when testing `--browser` mode)
 
 ## Running Tests & Lints Before Opening a PR
 

@@ -1,5 +1,5 @@
 // Typing Tutor (مدرب الطباعة) - Modern Frontend Application Engine
-// 100% UTF-8 Arabic - Zero Mojibake - Full Windows 11 Fluent Support
+// 100% UTF-8 Arabic - Zero Mojibake - Full Windows Fluent Support
 
 let currentText = "";
 let currentTextOriginal = currentText;

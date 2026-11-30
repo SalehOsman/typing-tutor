@@ -144,4 +144,21 @@ fn test_project_metadata_uses_official_repo_and_owner_and_accurate_docs() {
             stale
         );
     }
+
+    for rel in [
+        "README.md",
+        "Cargo.toml",
+        "CHANGELOG.md",
+        "CONTRIBUTING.md",
+        "packaging/installer.iss",
+        "assets/ui/style.css",
+        "assets/ui/app.js",
+    ] {
+        let content = fs::read_to_string(root.join(rel)).unwrap();
+        assert!(
+            !content.contains("Windows 11"),
+            "{} must use 'Windows' rather than 'Windows 11'",
+            rel
+        );
+    }
 }

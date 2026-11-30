@@ -1,5 +1,5 @@
 /* ==========================================================================
-   مدرب الطباعة (Typing Tutor) - Modern Windows 11 Fluent Stylesheet
+   مدرب الطباعة (Typing Tutor) - Modern Windows Fluent Stylesheet
    ========================================================================== */
 
 /* Local Google Fonts */
@@ -89,7 +89,7 @@ body {
   flex-direction: column;
 }
 
-/* Modern Windows 11 Fluent Floating Scrollbars (Zero Legacy Arrows, Sleek Capsule) */
+/* Modern Windows Fluent Floating Scrollbars (Zero Legacy Arrows, Sleek Capsule) */
 ::-webkit-scrollbar,
 *::-webkit-scrollbar {
   width: 5px;
