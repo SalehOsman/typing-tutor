@@ -619,13 +619,14 @@ impl ProfileStore {
             if legacy_path.exists()
                 && let Ok(single_profile) = UserProfile::load_from_file(&legacy_path)
             {
-                let store = ProfileStore {
-                    schema_version: CURRENT_PROFILE_SCHEMA_VERSION,
+                let mut store = ProfileStore {
+                    schema_version: 0,
                     active_user: single_profile.name.clone(),
                     profiles: vec![single_profile],
                     custom_articles: Vec::new(),
                     app_settings: AppSettings::default(),
                 };
+                store.migrate_if_needed();
                 if store.save_atomic(path_ref).is_ok() {
                     let _ = crate::storage::rename_with_retry(
                         &legacy_path,

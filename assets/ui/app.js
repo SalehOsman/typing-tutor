@@ -1337,7 +1337,7 @@ function updateResumeCard(username) {
     : 0;
 
   const allLessonIds = Object.keys(progressMap);
-  const totalLessonsCount = allLessonIds.length || 20;
+  const totalLessonsCount = allLessonIds.length || 22;
   const passedLessonsCount = allLessonIds.filter(id => progressMap[id] && progressMap[id].status === 'passed').length;
   const passedPct = Math.round((passedLessonsCount / totalLessonsCount) * 100);
 
@@ -1593,7 +1593,14 @@ function switchActiveUser(name) {
   const resumeLessonId = (typeof CertificateCore !== 'undefined' && CertificateCore.resolveNextRecommendedLesson)
     ? CertificateCore.resolveNextRecommendedLesson(activeProgress, currentLanguage, activeCatalog)
     : 0;
-  loadLesson(typeof resumeLessonId === 'number' ? resumeLessonId : 0);
+  if (typeof resumeLessonId === 'number') {
+    const resumeEx = (activeProgress[resumeLessonId] && activeProgress[resumeLessonId].nextExercise) || 1;
+    loadLesson(resumeLessonId, resumeEx);
+  } else if (activeHistory.length > 0 && typeof loadTest === 'function') {
+    loadTest(1);
+  } else {
+    loadLesson(0, 1);
+  }
 
   if (typeof updateResumeCard === 'function') updateResumeCard(name);
   if (typeof populateLessonsDropdown === 'function') populateLessonsDropdown(currentLanguage);
@@ -1830,7 +1837,6 @@ function switchSettingsTab(tabName) {
     const langSelect = document.getElementById('select-custom-dictation-lang');
     if (langSelect) langSelect.value = currentLanguage || 'arabic';
     refreshDictationsList();
-    renderCustomDictationsList();
     renderCustomDictationsList();
   }
 }
@@ -2200,14 +2206,28 @@ async function loadCurriculumBundle() {
       const res = await fetch('/api/curriculum', { headers: getBrowserApiHeaders() });
       if (res && res.ok) {
         const data = await res.json();
-        hydrateCurriculumBundle(data);
+        return hydrateCurriculumBundle(data);
+      }
+      if (typeof showAppDialog === 'function') {
+        showAppDialog({
+          type: 'alert',
+          title: t('dialog.error_title'),
+          message: t('curriculum.load_error')
+        });
       }
     } catch (e) {
       console.warn('Failed to load curriculum bundle:', e);
+      if (typeof showAppDialog === 'function') {
+        showAppDialog({
+          type: 'alert',
+          title: t('dialog.error_title'),
+          message: t('curriculum.load_error')
+        });
+      }
     } finally {
       curriculumLoadPromise = null;
     }
-    return curriculumCache;
+    return null;
   })();
 
   return curriculumLoadPromise;
@@ -2460,19 +2480,7 @@ const ENGLISH_DIGITS_MAP = {
 
 const ARABIC_SYMBOLS_MAP = (typeof window !== 'undefined' && window.TypingCore && window.TypingCore.ARABIC_SYMBOLS_MAP)
   ? window.TypingCore.ARABIC_SYMBOLS_MAP
-  : {
-      '،': { code: 'KeyK', hand: 'right', finger: 'middle', shift: true },
-      '.': { code: 'Period', hand: 'right', finger: 'ring', shift: true },
-      ',': { code: 'Comma', hand: 'right', finger: 'middle', shift: true },
-      '؟': { code: 'Slash', hand: 'right', finger: 'pinky', shift: true },
-      ':': { code: 'Semicolon', hand: 'right', finger: 'pinky', shift: true },
-      '؛': { code: 'KeyP', hand: 'right', finger: 'pinky', shift: true },
-      '"': { code: 'Quote', hand: 'right', finger: 'pinky', shift: true },
-      '/': { code: 'KeyL', hand: 'right', finger: 'ring', shift: true },
-      '[': { code: 'KeyF', hand: 'left', finger: 'index', shift: true },
-      ']': { code: 'KeyD', hand: 'left', finger: 'middle', shift: true },
-      'ـ': { code: 'KeyJ', hand: 'right', finger: 'index', shift: true }
-    };
+  : {};
 
 const ARABIC_DIACRITICS_MAP = {
   'َ': { code: 'KeyQ', hand: 'left', finger: 'pinky', shift: true },
@@ -3164,6 +3172,11 @@ function updateThemeIcon(theme) {
    Lesson Loading & Stream Rendering
    ========================================================================== */
 
+function getLessonExercises(lessonData) {
+  if (!lessonData || !Array.isArray(lessonData.stages)) return [];
+  return lessonData.stages.filter(s => s && typeof s.text === 'string' && s.text.length > 0);
+}
+
 function updateNextButtonLabels() {
   const lblHeaderNext = document.getElementById('lbl-header-next');
   const lblInlineNext = document.getElementById('lbl-inline-next');
@@ -3171,9 +3184,7 @@ function updateNextButtonLabels() {
 
   let key = 'completed_bar.next_lesson';
   if (currentExerciseType === 'lesson') {
-    const validStages = (currentLessonData && Array.isArray(currentLessonData.stages))
-      ? currentLessonData.stages.filter(s => s && s.text && !s.generated)
-      : [];
+    const validStages = getLessonExercises(currentLessonData);
     const totalEx = validStages.length || 5;
     if (currentExerciseIndex < totalEx) {
       key = 'completed_bar.next_exercise';
@@ -3209,9 +3220,7 @@ function updateNumpadAndStepBarUi() {
   const stepBar = document.getElementById('exercise-step-bar');
   if (stepBar) {
     if (currentExerciseType === 'lesson') {
-      const validStages = (currentLessonData && Array.isArray(currentLessonData.stages))
-        ? currentLessonData.stages.filter(s => s && s.text && !s.generated)
-        : [];
+      const validStages = getLessonExercises(currentLessonData);
       const totalEx = validStages.length || 5;
       const roleLabel = getExerciseRoleLabel(currentExerciseIndex);
       stepBar.textContent = t('exercise.step_indicator', {
@@ -3323,7 +3332,7 @@ function loadLesson(num, exerciseIdx = 1) {
   currentArticleId = null;
   currentLessonData = lessonData;
 
-  const validStages = lessonData.stages.filter(s => s && s.text && !s.generated);
+  const validStages = getLessonExercises(lessonData);
   const boundedIdx = Math.min(Math.max(parsedEx - 1, 0), Math.max(validStages.length - 1, 0));
   currentExerciseIndex = validStages.length > 0 ? (boundedIdx + 1) : 1;
   const text = validStages[boundedIdx] ? String(validStages[boundedIdx].text).trim() : '';
@@ -5550,9 +5559,7 @@ function goToNextLesson() {
   }
   const stages = getCurriculumStages(currentLanguage);
   const allLessons = stages.flatMap(s => s.lessons);
-  const validStages = (currentLessonData && Array.isArray(currentLessonData.stages))
-    ? currentLessonData.stages.filter(s => s && s.text && !s.generated)
-    : [];
+  const validStages = getLessonExercises(currentLessonData);
   const totalExercises = validStages.length || 5;
   if (currentExerciseIndex < totalExercises) {
     loadLesson(currentLessonId, currentExerciseIndex + 1);

@@ -87,4 +87,9 @@ fn test_ui_physical_layout_direction_and_ordering() {
     assert!(html.contains("id=\"numlock-indicator\""), "#numlock-indicator badge must exist");
     assert!(html.contains("id=\"exercise-step-bar\""), "#exercise-step-bar indicator must exist");
     assert!(css.contains(".guide-section.numpad-mode") && css.contains(".kbd-numpad"), "CSS must style Numpad grid mode");
+    assert!(css.contains(".key.home-anchor"), "CSS must visually style tactile .home-anchor on Numpad5");
+    assert!(
+        css.contains(".keyboard-card .kbd-main-rows .key") && css.contains(".keyboard-card .kbd-numpad"),
+        "Height media queries must scope .key height to .kbd-main-rows so .numpad-tall row spans do not collapse"
+    );
 }

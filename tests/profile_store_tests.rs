@@ -850,3 +850,62 @@ fn test_save_atomic_succeeds_when_transient_windows_lock_releases_within_retry_w
     let _ = fs::remove_dir_all(&temp_dir);
 }
 
+#[test]
+fn test_legacy_profile_json_import_runs_v0_to_v1_migration_before_saving() {
+    let temp_dir = unique_temp_dir("legacy_profile_json_v1_mig");
+    let store_path = temp_dir.join("profiles.json");
+    let legacy_path = temp_dir.join("profile.json");
+
+    // Legacy single-profile JSON with completed Lesson 19 Review (must be scrubbed!) + Lesson 2
+    let legacy_json = r#"{
+        "name": "سارة",
+        "language": "arabic",
+        "level": "مبتدئ",
+        "target_wpm": 35,
+        "completed_lessons": [2, 19],
+        "history": [
+            {
+                "exercise_type": { "type": "Lesson", "number": 2 },
+                "lesson_id": 2,
+                "language": "arabic",
+                "date_iso": "2026-11-01T10:00:00Z",
+                "duration_secs": 30.0,
+                "gross_wpm": 38.0,
+                "net_wpm": 36.0,
+                "accuracy": 98.0,
+                "error_count": 2
+            },
+            {
+                "exercise_type": { "type": "Lesson", "number": 19 },
+                "lesson_id": 19,
+                "language": "arabic",
+                "date_iso": "2026-11-02T10:00:00Z",
+                "duration_secs": 40.0,
+                "gross_wpm": 40.0,
+                "net_wpm": 39.0,
+                "accuracy": 99.0,
+                "error_count": 1
+            }
+        ]
+    }"#;
+    fs::write(&legacy_path, legacy_json).unwrap();
+
+    let (store, _status) = ProfileStore::load_or_default_with_status(&store_path);
+    assert_eq!(store.schema_version, 1);
+    let profile = &store.profiles[0];
+    assert_eq!(profile.name, "سارة");
+    assert_eq!(profile.completed_lessons, vec![2]);
+    assert_eq!(
+        profile.completed_lessons_by_language.get("arabic"),
+        Some(&vec![2])
+    );
+    assert!(!profile.is_lesson_completed("arabic", 19));
+
+    let persisted = ProfileStore::load_or_default(&store_path);
+    assert_eq!(persisted.profiles[0].completed_lessons, vec![2]);
+    assert!(!persisted.profiles[0].is_lesson_completed("arabic", 19));
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+

@@ -22,23 +22,6 @@
 
   const DIGITS = new Set('0123456789'.split(''));
 
-  const STAGE_BOUNDS = {
-    introduce: { min: 60, max: 150 },
-    reinforce: { min: 150, max: 300 },
-    words: { min: 150, max: 300 },
-    sentences: { min: 150, max: 350 }
-  };
-
-  const EXPECTED_UNITS_ORDER = [
-    'intro',
-    'home-row',
-    'top-row',
-    'bottom-row',
-    'shift-symbols',
-    'numbers',
-    'review'
-  ];
-
   const EXPECTED_UNITS_V2 = [
     'intro',
     'home-row',
@@ -82,15 +65,9 @@
     for (let i = 0; i < lessons.length; i++) {
       const lesson = lessons[i];
       if (lesson.order === 0) {
-        introAnchorKeys.forEach(k => accumulatedKeys.add(k));
+        introAnchorKeys.forEach(k => addAllowedKey(accumulatedKeys, k));
       } else {
-        (lesson.new_keys || []).forEach(k => {
-          accumulatedKeys.add(k);
-          if (k === 'لا') { accumulatedKeys.add('ل'); accumulatedKeys.add('ا'); }
-          if (k === 'لأ') { accumulatedKeys.add('ل'); accumulatedKeys.add('أ'); }
-          if (k === 'لإ') { accumulatedKeys.add('ل'); accumulatedKeys.add('إ'); }
-          if (k === 'لآ') { accumulatedKeys.add('ل'); accumulatedKeys.add('آ'); }
-        });
+        (lesson.new_keys || []).forEach(k => addAllowedKey(accumulatedKeys, k));
       }
 
       for (const stage of (lesson.stages || [])) {
@@ -219,7 +196,7 @@
     for (const lesson of lessons) {
       for (const stage of (lesson.stages || [])) {
         if (stage.type === 'review') continue;
-        const bounds = STAGE_BOUNDS[stage.type];
+        const bounds = STAGE_BOUNDS_V2[stage.type];
         if (!bounds) continue;
         const len = (stage.text || '').length;
         if (len < bounds.min || len > bounds.max) {
@@ -344,42 +321,30 @@
     if (!arIndex || !enIndex) {
       return { ok: false, rule: 8, code: 'ERR_INDEX_MISMATCH', message: 'Index object missing' };
     }
-    if (!Array.isArray(arIndex.levels) || !Array.isArray(enIndex.levels)) {
-      return { ok: false, rule: 8, code: 'ERR_INDEX_MISMATCH', message: 'levels array missing' };
+    if (arIndex.levels !== undefined || enIndex.levels !== undefined) {
+      return { ok: false, rule: 8, code: 'ERR_LEGACY_LEVELS', message: 'V2 index must not contain legacy levels wrapper' };
     }
-    if (arIndex.levels.length !== enIndex.levels.length) {
-      return { ok: false, rule: 8, code: 'ERR_INDEX_MISMATCH', message: 'levels count mismatch' };
+    if (!arIndex.test || !enIndex.test) {
+      return { ok: false, rule: 8, code: 'ERR_INDEX_MISMATCH', message: 'Missing curriculum test in index' };
     }
+    const arUnitIds = (arIndex.units || []).map(u => u.id);
+    const enUnitIds = (enIndex.units || []).map(u => u.id);
 
-    for (let l = 0; l < arIndex.levels.length; l++) {
-      const arLvl = arIndex.levels[l];
-      const enLvl = enIndex.levels[l];
-      if (arLvl.id !== enLvl.id) {
-        return { ok: false, rule: 8, code: 'ERR_INDEX_MISMATCH', message: `Level ID mismatch: ${arLvl.id} vs ${enLvl.id}` };
-      }
-      if (!arLvl.test || !enLvl.test) {
-        return { ok: false, rule: 8, code: 'ERR_INDEX_MISMATCH', message: 'Missing level test in index' };
-      }
-
-      const arUnitIds = (arLvl.units || []).map(u => u.id);
-      const enUnitIds = (enLvl.units || []).map(u => u.id);
-
-      if (JSON.stringify(arUnitIds) !== JSON.stringify(EXPECTED_UNITS_ORDER)) {
-        return {
-          ok: false,
-          rule: 8,
-          code: 'ERR_INDEX_MISMATCH',
-          message: `Arabic units do not match expected 7 units order: got ${JSON.stringify(arUnitIds)}`
-        };
-      }
-      if (JSON.stringify(enUnitIds) !== JSON.stringify(EXPECTED_UNITS_ORDER)) {
-        return {
-          ok: false,
-          rule: 8,
-          code: 'ERR_INDEX_MISMATCH',
-          message: `English units do not match expected 7 units order: got ${JSON.stringify(enUnitIds)}`
-        };
-      }
+    if (JSON.stringify(arUnitIds) !== JSON.stringify(EXPECTED_UNITS_V2)) {
+      return {
+        ok: false,
+        rule: 8,
+        code: 'ERR_INDEX_MISMATCH',
+        message: `Arabic units do not match expected V2 7 units order: got ${JSON.stringify(arUnitIds)}`
+      };
+    }
+    if (JSON.stringify(enUnitIds) !== JSON.stringify(EXPECTED_UNITS_V2)) {
+      return {
+        ok: false,
+        rule: 8,
+        code: 'ERR_INDEX_MISMATCH',
+        message: `English units do not match expected V2 7 units order: got ${JSON.stringify(enUnitIds)}`
+      };
     }
 
     return { ok: true };
@@ -392,14 +357,14 @@
    * consisting strictly of the lesson's new_keys and spaces, before
    * introducing any previously learned keys or words.
    */
-  function checkRule9(lessons, lang, maxOrder = 18) {
+  function checkRule9(lessons, lang, maxOrder = 18, minPureLead = 70) {
     const accumulatedPriorKeys = new Set([' ', '\n']);
     const isArabic = lang === 'arabic';
     const introAnchorKeys = isArabic ? ['ب', 'ت'] : ['f', 'j'];
 
     for (const lesson of lessons) {
       if (lesson.order === 0) {
-        introAnchorKeys.forEach(k => accumulatedPriorKeys.add(k));
+        introAnchorKeys.forEach(k => addAllowedKey(accumulatedPriorKeys, k));
         const introStage = (lesson.stages || []).find(s => s.type === 'introduce');
         if (introStage && introStage.text) {
           const text = introStage.text;
@@ -443,13 +408,7 @@
 
           const text = introStage.text;
           const allowedNew = new Set([' ', '\n']);
-          newKeys.forEach(k => {
-            allowedNew.add(k);
-            if (k === 'لا') { allowedNew.add('ل'); allowedNew.add('ا'); }
-            if (k === 'لأ') { allowedNew.add('ل'); allowedNew.add('أ'); }
-            if (k === 'لإ') { allowedNew.add('ل'); allowedNew.add('إ'); }
-            if (k === 'لآ') { allowedNew.add('ل'); allowedNew.add('آ'); }
-          });
+          newKeys.forEach(k => addAllowedKey(allowedNew, k));
 
           let firstForeignIdx = -1;
           for (let c = 0; c < text.length; c++) {
@@ -460,7 +419,7 @@
           }
 
           const pureLength = firstForeignIdx === -1 ? text.length : firstForeignIdx;
-          if (pureLength < 70) {
+          if (pureLength < minPureLead) {
             const foreignChar = firstForeignIdx !== -1 ? text[firstForeignIdx] : null;
             if (foreignChar && !accumulatedPriorKeys.has(foreignChar)) {
               return {
@@ -479,21 +438,15 @@
               code: 'ERR_SHORT_LEAD_IN',
               lessonId: lesson.id,
               pureLength: pureLength,
-              minRequired: 70,
-              message: `Lead-in in ${lesson.id} is only ${pureLength} characters (< 70 required) before introducing other keys`
+              minRequired: minPureLead,
+              message: `Lead-in in ${lesson.id} is only ${pureLength} characters (< ${minPureLead} required) before introducing other keys`
             };
           }
         }
       }
 
       // Add to accumulated prior keys
-      (lesson.new_keys || []).forEach(k => {
-        accumulatedPriorKeys.add(k);
-        if (k === 'لا') { accumulatedPriorKeys.add('ل'); accumulatedPriorKeys.add('ا'); }
-        if (k === 'لأ') { accumulatedPriorKeys.add('ل'); accumulatedPriorKeys.add('أ'); }
-        if (k === 'لإ') { accumulatedPriorKeys.add('ل'); accumulatedPriorKeys.add('إ'); }
-        if (k === 'لآ') { accumulatedPriorKeys.add('ل'); accumulatedPriorKeys.add('آ'); }
-      });
+      (lesson.new_keys || []).forEach(k => addAllowedKey(accumulatedPriorKeys, k));
     }
 
     return { ok: true };
@@ -623,8 +576,7 @@
         }
       }
 
-      if (includeReview || lesson.order !== 19) {
-        for (const currStage of (lesson.stages || [])) {
+      for (const currStage of (lesson.stages || [])) {
           if (currStage.type !== 'reinforce' && currStage.type !== 'words' && (!includeReview || currStage.type !== 'review')) {
             continue;
           }
@@ -661,8 +613,7 @@
                 break;
               }
             }
-            if (found) break;
-          }
+          if (found) break;
         }
       }
     }
@@ -829,38 +780,12 @@
       }
     }
 
-    // Lead-in check across all 22 lessons (>= 60 pure anchor/new_keys chars)
-    const accLeadPrior = new Set([' ', '\n']);
-    const anchorKeys = lang === 'arabic' ? ['ب', 'ت'] : ['f', 'j'];
-    for (const lesson of lessons) {
-      const stage0 = (lesson.stages || [])[0];
-      const text = stage0 && stage0.text ? stage0.text : '';
-      if (lesson.order === 0) {
-        anchorKeys.forEach(k => addAllowedKey(accLeadPrior, k));
-        let pure = 0;
-        for (let c = 0; c < text.length; c++) {
-          if (accLeadPrior.has(text[c])) pure++;
-          else break;
-        }
-        if (pure < 70) {
-          return { ok: false, rule: 9, code: 'ERR_SHORT_LEAD_IN', lessonId: lesson.id, pureLength: pure, minRequired: 70, message: `Lesson 0 pure lead-in ${pure} < 70` };
-        }
-        continue;
-      }
-      const newKeys = lesson.new_keys || [];
-      if (newKeys.length > 0) {
-        const allowedNew = new Set([' ', '\n']);
-        newKeys.forEach(k => addAllowedKey(allowedNew, k));
-        let pure = 0;
-        for (let c = 0; c < text.length; c++) {
-          if (allowedNew.has(text[c])) pure++;
-          else break;
-        }
-        if (pure < 60) {
-          return { ok: false, rule: 9, code: 'ERR_SHORT_LEAD_IN', lessonId: lesson.id, pureLength: pure, minRequired: 60, message: `Lead-in in ${lesson.id} is only ${pure} (< 60)` };
-        }
-        newKeys.forEach(k => addAllowedKey(accLeadPrior, k));
-      }
+    // Zone-scoped Rule 9 pure lead-in + foreign key check across core (0..18) and numpad (19..21)
+    for (const r9 of [
+      checkRule9(coreLessons, lang, 18, 60),
+      checkRule9(numpadLessons, lang, 21, 60)
+    ]) {
+      if (!r9.ok) return r9;
     }
 
     for (const r of [
@@ -881,9 +806,7 @@
     ALL_ARABIC_LETTERS,
     ALL_ENGLISH_LETTERS,
     DIGITS,
-    STAGE_BOUNDS,
     STAGE_BOUNDS_V2,
-    EXPECTED_UNITS_ORDER,
     EXPECTED_UNITS_V2,
     checkRule1,
     checkRule2,

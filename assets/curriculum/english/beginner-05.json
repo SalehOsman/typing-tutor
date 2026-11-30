@@ -1,7 +1,6 @@
 {
   "id": "en-beginner-05",
   "language": "english",
-  "level": "beginner",
   "order": 5,
   "unit": "home-row",
   "new_keys": [
@@ -24,23 +23,23 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "g h g h gg hh gh hg ggg hhh ghg hgh gg hh g h g g h h hg gh hhh ggg h g hh gg glad half glass flag"
+      "text": "g h g h gg hh gh hg ggg hhh ghg hgh gg hh hg gh ggh hhg hgh ggg hhh gg glad half glass flag"
     },
     {
       "type": "reinforce",
-      "text": "gh hg gf hj gs hl ga h; gg hh ff jj ss ll dd kk aa ;; gha hga ghl hgl has had gala hall dash flash shall gas lag gall slash ash glass ask flask fgh jkl asd fgh"
+      "text": "gh hg gf hj gs hl ga h; gha hga ghl hgl has had gala hall dash flash shall gas lag gall slash ash glass"
     },
     {
       "type": "words",
-      "text": "glad half glass flash flag hall dash shall gas gall lag gala had has slash ash flags halls flasks salads ask dad lad alas salsa glad; hall; gala; flask"
+      "text": "glad half glass flash flag hall dash shall gas gall lag gala had has slash ash flags halls flasks glad;"
     },
     {
       "type": "sentences",
-      "text": "a glad lad has a half glass\ndad had a glad lad; all shall dash\na gala hall has a flash flag\nhalf a glass falls; dad has a flask\nall lads shall add half a salad; glad halls flash"
+      "text": "a glad lad has a half glass\ndad had a glad lad; all shall dash\na gala hall has a flash flag\nhalf a glass falls; glad halls"
     },
     {
       "type": "review",
-      "generated": true
+      "text": "gh hg glad glass flag hall dash gala shall flash;\ndad has a flask; half a glass falls; all lads dash as halls flash"
     }
   ]
 }

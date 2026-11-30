@@ -1594,7 +1594,8 @@ html[dir="ltr"] .finger-badge {
   color: var(--key-sub); /* High contrast >4.5:1 */
 }
 
-.key.home-key {
+.key.home-key,
+.key.home-anchor {
   border-bottom: 2px solid var(--primary-color);
 }
 
@@ -4040,8 +4041,16 @@ html[dir="ltr"] .finger-badge {
     padding: 8px 12px;
   }
 
-  .keyboard-card .key {
+  .keyboard-card .kbd-main-rows .key {
     height: 34px;
+    font-size: 14px;
+  }
+
+  .keyboard-card .kbd-numpad {
+    grid-auto-rows: 34px;
+  }
+
+  .keyboard-card .kbd-numpad .key {
     font-size: 14px;
   }
 
@@ -4090,8 +4099,11 @@ html[dir="ltr"] .finger-badge {
   .pace-racer-bar {
     display: none !important;
   }
-  .keyboard-card .key {
+  .keyboard-card .kbd-main-rows .key {
     height: 30px;
+  }
+  .keyboard-card .kbd-numpad {
+    grid-auto-rows: 30px;
   }
   .hand-card {
     min-height: 165px;

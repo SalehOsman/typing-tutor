@@ -1,0 +1,55 @@
+{
+  "id": "en-numpad-20",
+  "language": "english",
+  "order": 20,
+  "unit": "numpad",
+  "new_keys": [
+    "7",
+    "8",
+    "9",
+    "1",
+    "2",
+    "3",
+    "0"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-numpad-20.title",
+    "summary": "lesson.en-numpad-20.summary",
+    "tip": "lesson.en-numpad-20.tip",
+    "key_tips": {
+      "0": "key.numpad.0",
+      "1": "key.numpad.1",
+      "2": "key.numpad.2",
+      "3": "key.numpad.3",
+      "7": "key.numpad.7",
+      "8": "key.numpad.8",
+      "9": "key.numpad.9"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "7 7 8 8 9 9 789 987 1 1 2 2 3 3 123 321 0 0 70 80 90 10 20 30 789 456 123 0"
+    },
+    {
+      "type": "reinforce",
+      "text": "741 852 963 147 258 369 102 203 708 809 405 506 7890 1230 4560 9870 3210 6540 1500"
+    },
+    {
+      "type": "words",
+      "text": "105 215 340 475 585 620 735 860 945 1024 1492 1985 2026 3650 4820 6910 7425 8130 9600"
+    },
+    {
+      "type": "sentences",
+      "text": "789 123 456 0\n741 852 963 0\n130 245 678 905\n1990 2026 4600 7890\n108 206 304 809\n4560 7890 1230"
+    },
+    {
+      "type": "review",
+      "text": "741 852 963 010 203 405 607 809 1470 2580 3690 9876 5432 1000 2026 4590 8712 3064"
+    }
+  ]
+}

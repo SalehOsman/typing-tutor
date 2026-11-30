@@ -119,7 +119,7 @@ test('buildLessonProgressMap aggregates history in single pass with authentic si
   assert.equal(map[2].best, null);
 });
 
-test('resolveNextRecommendedLesson returns earliest uncompleted lesson in 0..19 and null when all completed', () => {
+test('resolveNextRecommendedLesson returns earliest uncompleted lesson in 0..21 and null when all completed', () => {
   // Case 1: fresh user, no passes -> returns 0
   const emptyMap = buildLessonProgressMap([], 'arabic');
   assert.equal(resolveNextRecommendedLesson(emptyMap, 'arabic'), 0);
@@ -138,9 +138,9 @@ test('resolveNextRecommendedLesson returns earliest uncompleted lesson in 0..19 
   const mapWith0 = buildLessonProgressMap(historyWith0, 'arabic');
   assert.equal(resolveNextRecommendedLesson(mapWith0, 'arabic'), 1);
 
-  // Case 3: All 20 lessons (0..19) passed via 5 exercises each -> returns null
+  // Case 3: All 22 lessons (0..21) passed via 5 exercises each -> returns null
   const allHistory = [];
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 22; i++) {
     for (let ex = 1; ex <= 5; ex++) {
       allHistory.push({
         exercise_type: { type: 'Lesson', number: i, exercise: ex },

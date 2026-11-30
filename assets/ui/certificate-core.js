@@ -835,7 +835,7 @@ function resolveSummaryCertificateRequests(achievements, sessionContext) {
 /**
  * Single-pass O(N) progress aggregation for beginner curriculum lessons.
  * Accepts trainee session history, training language, and optional catalog.
- * Returns an Object map keyed by lesson ID (0..19):
+ * Returns an Object map keyed by lesson ID (0..21):
  * { [id]: { id, status: 'passed' | 'attempted' | 'unstarted', attempts: number, best: { net_wpm, accuracy, date_iso } | null, firstPassDate: string | null } }
  *
  * @param {Array} history
@@ -847,7 +847,7 @@ function buildLessonProgressMap(history, language = 'arabic', catalog = null) {
   const safeHistory = Array.isArray(history) ? history : [];
   const effectiveLanguage = (language === 'english') ? 'english' : 'arabic';
 
-  // Extract lesson IDs, units, and goals from catalog if present, else default to 0..19
+  // Extract lesson IDs, units, and goals from catalog if present, else default to 0..21
   const lessonMetaMap = new Map();
   if (catalog && Array.isArray(catalog.stages)) {
     catalog.stages.forEach((stage, stageIndex) => {
@@ -866,7 +866,7 @@ function buildLessonProgressMap(history, language = 'arabic', catalog = null) {
   }
 
   if (lessonMetaMap.size === 0) {
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 22; i++) {
       lessonMetaMap.set(i, {
         id: i,
         unit: inferLessonUnit(i, '', ''),

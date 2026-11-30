@@ -1,7 +1,6 @@
 {
   "id": "en-beginner-02",
   "language": "english",
-  "level": "beginner",
   "order": 2,
   "unit": "home-row",
   "new_keys": [
@@ -24,15 +23,23 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "d k d k dd kk dk kd ddd kkk dkd kdk dd kk d k d d k k kd dk kkk ddd dk kd df jk fd kj kd dk kk dd"
+      "text": "d k d k dd kk dk kd ddd kkk dkd kdk dd kk kd dk ddk kkd kkdd ddkk df jk fd kj dk kk dd"
     },
     {
       "type": "reinforce",
-      "text": "dk kd dj kf df jk fd kj dd kk ff jj dk kd f j d k df jk kj kd dd kk ddd kkk fff jjj dkd kdk fjf jfj kd dk kf dj jk df kj fd kk dd jj ff kd dk j f k d fd kj df jk"
+      "text": "dk kd dj kf kj fd df jk dkf jkd fdk kdf ddkf kkjd ffdk jjfk dkd kdk fjf jfj ddff jjkk kd dk"
+    },
+    {
+      "type": "words",
+      "text": "dfjk kjdf fdkj jkfd dffj jkkf ddkk ffjj dkfj kfjd fdjk jdfk ddkf jjkd dfk jkd fdk kfj dkj fjd"
+    },
+    {
+      "type": "sentences",
+      "text": "kd fd jk df\ndj kf dk kd\njkd kdf dfk kdj\nffjj ddkk kd dk\njkkf dffj jkfd fdkj\nkdk dkd jfj fjf"
     },
     {
       "type": "review",
-      "generated": true
+      "text": "dd kk kd dk jk fd kj df jkd dkf jjfk ffdk kjdf dfjk jjff ddkk jfj fjf kdk dkd kkd ddk kj df"
     }
   ]
 }

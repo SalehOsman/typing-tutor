@@ -1,7 +1,6 @@
 {
   "id": "en-beginner-04",
   "language": "english",
-  "level": "beginner",
   "order": 4,
   "unit": "home-row",
   "new_keys": [
@@ -24,23 +23,23 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "aa ;;; aa ;;; aa a; a ;; a; aa ;a; a aa ;a aa aaa a; ;a a; a ;;; aa ;a; a ; as ;l ad ;k salad dad"
+      "text": "a ; a ; aa ;; a; ;a aaa ;;; a;a ;a; aa ;; ;a a; a;a ;;; aaa ;;a a;; as ;l ad ;k salad dad"
     },
     {
       "type": "reinforce",
-      "text": "a; ;a sa l; da k; fa j; aa ;; dd ff jj kk ll ss ja la ;a a; ;l as ;k ad ;j af aaa ;;; sss ddd fff lll kkk jjj a;a ;a; lad fall flask add salsa all ask"
+      "text": "a; ;a sa l; da k; fa j; aa ;; as ad af aj ak al ;s ;d ;f ;j ;k lad fall flask add salsa all ask"
     },
     {
       "type": "words",
-      "text": "ask fall salad all add sad dad lad flask falls alas salsa fad dads lads flasks salads adds lass fallal alfalfa sass alfas asks falls; lads; salads; flasks"
+      "text": "ask fall salad all add sad dad lad flask falls alas salsa fad dads lads flasks salads asks falls; lads;"
     },
     {
       "type": "sentences",
-      "text": "all lads ask dad as a flask falls\ndad adds a salad; a lad asks dad\ndad asks a lad; all salads fall\na flask falls as lads ask dad\ndad falls; a lad adds salsa salads"
+      "text": "all lads ask dad as a flask falls\ndad adds a salad; a lad asks dad\ndad asks a lad; all salads fall\na lad adds salsa salads"
     },
     {
       "type": "review",
-      "generated": true
+      "text": "a; ;a ask all dad lad sad fall flask salad salsa alas;\ndads ask lads; all flasks fall as a lad adds salsa"
     }
   ]
 }

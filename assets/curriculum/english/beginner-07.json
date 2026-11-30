@@ -1,7 +1,6 @@
 {
   "id": "en-beginner-07",
   "language": "english",
-  "level": "beginner",
   "order": 7,
   "unit": "top-row",
   "new_keys": [
@@ -24,23 +23,23 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "r u r u rr uu ru ur rrr uuu rur uru rr uu r u r r u u ur ru uuu rrr u r uu rr rust star dark yard"
+      "text": "r u r u rr uu ru ur rrr uuu rur uru rr uu ur ru rru uur ruu urr rust star dark yard"
     },
     {
       "type": "reinforce",
-      "text": "ru ur rf uj rd uk rs ul ra u; rg uh rt uy rr uu aa ;; gg hh kk dd ll ss tt yy ff jj star rust yard dark rural shut rush rug start hard art truth sugar"
+      "text": "ru ur rf uj rd uk rs ul ra u; rg uh rt uy star rust yard dark rural shut rush rug start hard art truth sugar"
     },
     {
       "type": "words",
-      "text": "trust starry duty furry draft arts yards trusts gust dust tart jar far study guard full truly usual tray radar laugh half rust; star; sturdy art guard duty"
+      "text": "trust starry duty furry draft arts yards trusts gust dust tart jar far study guard full truly usual tray"
     },
     {
       "type": "sentences",
-      "text": "hard study guards a sturdy duty\ntrust truth; start a full task fast\nthat tall guard stays at that rural yard\na lad stays glad as full trays last\nstudy art; guard a dark hall all day"
+      "text": "hard study guards a sturdy duty\ntrust truth; start a full task fast\nthat tall guard stays at that rural yard"
     },
     {
       "type": "review",
-      "generated": true
+      "text": "ru ur star rust yard dark hard study truth art guard;\nthat sturdy guard trusts a full tray at that rural hall all day"
     }
   ]
 }

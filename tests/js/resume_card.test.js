@@ -74,7 +74,7 @@ test('test_resume_card_and_lesson_menu_separate_arabic_and_english_completion', 
   assert.ok(dropdownLessons.innerHTML.includes('0/5'), 'Home-row stage counter must stay 0/5 for English');
 
   const tallyEl = sandbox.document.getElementById('resume-tally-badge');
-  assert.equal(tallyEl.textContent.trim(), '0 of 20 lessons (0%)', 'English resume tally must stay 0 of 20 lessons (0%)');
+  assert.equal(tallyEl.textContent.trim(), '0 of 22 lessons (0%)', 'English resume tally must stay 0 of 22 lessons (0%)');
 
   // Switch training language to Arabic -> Arabic Lesson 1 IS passed
   vm.runInContext('toggleLanguage()', context);
@@ -138,4 +138,35 @@ test('test_resume_card_next_repeat_buttons_and_typing_hides_card', () => {
   const firstChar = vm.runInContext('currentChars[0]', context);
   vm.runInContext(`handleKeystroke(${JSON.stringify(firstChar)}, false)`, context);
   assert.equal(ws.classList.contains('is-typing'), true, 'Typing first keystroke must activate focus mode (.is-typing)');
+});
+
+test('test_switchActiveUser_and_confirmProfileSelection_preserve_partial_nextExercise', () => {
+  const { sandbox, context } = loadIndexHtmlScriptsInSingleContext({
+    initialUiLanguage: 'en',
+    initialProfileStore: {
+      active_user: 'TrainerA',
+      profiles: [
+        {
+          name: 'TrainerA',
+          language: 'arabic',
+          level: 'beginner',
+          target_wpm: 30,
+          history: [
+            { exercise_type: { type: 'Lesson', number: 0, exercise: 1 }, language: 'arabic', net_wpm: 25, accuracy: 98, date_iso: '2026-11-30T10:01:00Z' },
+            { exercise_type: { type: 'Lesson', number: 0, exercise: 2 }, language: 'arabic', net_wpm: 25, accuracy: 98, date_iso: '2026-11-30T10:02:00Z' }
+          ],
+          is_default: true
+        }
+      ]
+    }
+  });
+
+  // Before startup modal confirmation: startup loaded Lesson 0 Ex 3
+  assert.equal(vm.runInContext('currentLessonId', context), 0);
+  assert.equal(vm.runInContext('currentExerciseIndex', context), 3);
+
+  // Confirming profile selector calls switchActiveUser -> must preserve partial Lesson 0 Ex 3 (not reset to Ex 1!)
+  sandbox.dispatchWindowEvent('keydown', { key: 'Enter', code: 'Enter' });
+  assert.equal(vm.runInContext('currentLessonId', context), 0);
+  assert.equal(vm.runInContext('currentExerciseIndex', context), 3, 'switchActiveUser/confirmProfileSelection must resume at partial nextExercise=3');
 });

@@ -1,0 +1,51 @@
+{
+  "id": "en-numpad-21",
+  "language": "english",
+  "order": 21,
+  "unit": "numpad",
+  "new_keys": [
+    ".",
+    "+",
+    "-",
+    "*",
+    "/"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-numpad-21.title",
+    "summary": "lesson.en-numpad-21.summary",
+    "tip": "lesson.en-numpad-21.tip",
+    "key_tips": {
+      ".": "key.numpad.decimal",
+      "+": "key.numpad.add",
+      "-": "key.numpad.subtract",
+      "*": "key.numpad.multiply",
+      "/": "key.numpad.divide"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": ". . + + - - * * / / .+ +- -* */ /. +* -/ +. *. -+ +/ *- ./ +*. -/. 16.5 + 3.5 * 4 - 9 / 3"
+    },
+    {
+      "type": "reinforce",
+      "text": "12.5 + 7.5 48 - 19 6.4 * 5 96 / 8 150 + 25.5 84.2 - 14.2 12 * 12 450 / 9 3.14 + 2.86"
+    },
+    {
+      "type": "words",
+      "text": "1.25 2.50 10.75 45.80 99.95 14+26 85-32 16*4 64/8 2.5+3.5 9.6-4.2 7.5*2 18.4/2 100+250"
+    },
+    {
+      "type": "sentences",
+      "text": "125.50 + 45.25 - 10.75\n480 * 2 / 16\n99.9 + 0.1 - 25.0\n36.4 / 4 + 12.5\n2026 - 1995 + 31.5"
+    },
+    {
+      "type": "review",
+      "text": "16.5 + 23.5 - 8.2 * 4 / 2 75.25 + 124.75 960 / 12 - 15 3.5 * 6 + 4.25 180.8 - 60.4 / 2"
+    }
+  ]
+}

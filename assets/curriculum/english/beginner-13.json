@@ -1,7 +1,6 @@
 {
   "id": "en-beginner-13",
   "language": "english",
-  "level": "beginner",
   "order": 13,
   "unit": "bottom-row",
   "new_keys": [
@@ -24,23 +23,23 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "z n z n zz nn zn nz zzz nnn znz nzn zz nn z n z z n n nz zn nnn zzz n z nn zz zone, name, near, fine"
+      "text": "z n z n zz nn zn nz zzz nnn znz nzn zz nn nz zn zzn nnz znn nzz zone, name, near, fine"
     },
     {
       "type": "reinforce",
-      "text": "zn nz za nj zf nh zd nk zs nl zg ny zt nu zr ni ze no zw np zq nm zv n, zc n; zz nn near zone fine name none need done zoom zero zinc prize frozen dozen citizen puzzle modern nation"
+      "text": "zn nz za nj zf nh zd nk zs nl zt nu zr ni ze no zw np near zone fine name none need done zoom zero zinc prize dozen"
     },
     {
       "type": "words",
-      "text": "open, rain, run, soon, sound, station, stone, sun, town, train, turn, window, citizen, puzzle, modern, nation, prize, zoom, zero, zinc, dozen, frozen, fine, need"
+      "text": "open, rain, run, soon, sound, station, stone, sun, town, train, turn, window, citizen, modern, nation, puzzle, zoom"
     },
     {
       "type": "sentences",
-      "text": "a clear moon shines near that quiet town\nclean modern trains arrive on time at noon\nwind, sun, and rain sustain green land zones\nten talented writers won the annual prize\ncitizens need modern zones, clean air, and peace"
+      "text": "a clear moon shines near that quiet town\nclean modern trains arrive on time at noon\nwind, sun, rain sustain green zones"
     },
     {
       "type": "review",
-      "generated": true
+      "text": "zn nz zone, name, near, fine, moon, train, noon, prize;\nten talented writers won the annual prize; citizens need clean air"
     }
   ]
 }

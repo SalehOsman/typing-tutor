@@ -333,11 +333,7 @@ function resolveInputKeyForExercise(e, chars, cursor, currentLanguage, options =
   const expectedPair = expected + nextExpected;
 
   if (code && NUMPAD_CODE_MAP[code]) {
-    const mappedNumpad = NUMPAD_CODE_MAP[code];
-    if (mappedNumpad === '.' && (rawKey === ',' || rawKey === '٫' || rawKey === '.')) {
-      return expected === '.' ? '.' : mappedNumpad;
-    }
-    return mappedNumpad;
+    return NUMPAD_CODE_MAP[code];
   }
 
   if (options && options.isNumpadLesson) {
@@ -940,7 +936,7 @@ function extractLessonWords(stages, lang) {
     if (!stage) continue;
     const rawText = typeof stage === 'string'
       ? stage
-      : (stage.text && !stage.generated ? String(stage.text) : '');
+      : (stage.text ? String(stage.text) : '');
     if (!rawText) continue;
 
     const cleanedText = rawText

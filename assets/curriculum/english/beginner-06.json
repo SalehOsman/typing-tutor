@@ -1,7 +1,6 @@
 {
   "id": "en-beginner-06",
   "language": "english",
-  "level": "beginner",
   "order": 6,
   "unit": "top-row",
   "new_keys": [
@@ -24,23 +23,23 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "t y t y tt yy ty yt ttt yyy tyt yty tt yy t y t t y y yt ty yyy ttt y t yy tt that stay flat salt"
+      "text": "t y t y tt yy ty yt ttt yyy tyt yty tt yy yt ty tty yyt ytt tyy that stay flat salt"
     },
     {
       "type": "reinforce",
-      "text": "ty yt tf yj td yk ts yl ta y; tg yh tt yy gg hh aa ;; dd kk ss ll ff jj tasty stalk stag hat flat salt stay that last fast tall day lay say task ghty fytj"
+      "text": "ty yt tf yj td yk ts yl ta y; tg yh tasty stalk stag hat flat salt stay that last fast tall day lay task"
     },
     {
       "type": "words",
-      "text": "atlas kayak jay hay shaft halts salty stall tasty flat hat stalk stay salt task tall fast last day flasks stays lays days gladly lastly shy fly sky sly slats halt lady"
+      "text": "atlas kayak jay hay shaft halts salty stall tasty flat hat stalk stay salt task tall fast last day lady"
     },
     {
       "type": "sentences",
-      "text": "a tall lady talks gladly all day\nlastly a shy lady had tasty salad\ndad says that a tall hat stays flat\na glad lad talks at that gala hall\nthat fast task lasts all day"
+      "text": "a tall lady talks gladly all day\nlastly a shy lady had tasty salad\ndad says that a tall hat stays flat\na fast task lasts"
     },
     {
       "type": "review",
-      "generated": true
+      "text": "ty yt hat flat salt stay fast last tall lady day task;\na glad lad talks at that gala hall; tasty salads stay salty"
     }
   ]
 }

@@ -74,8 +74,8 @@ test('test_rule_9_accepts_valid_lead_in', () => {
   assert.equal(res.ok, true);
 });
 
-test('test_rule_5_introduce_max_bound_is_150', () => {
-  assert.equal(checker.STAGE_BOUNDS.introduce.max, 150);
+test('test_rule_5_introduce_max_bound_is_105_in_V2', () => {
+  assert.equal(checker.STAGE_BOUNDS_V2.introduce.max, 105);
 });
 
 test('test_rule_10_rejects_identical_stages_broken_fixture', () => {
@@ -235,8 +235,8 @@ test('test_rule_12_rejects_cross_lesson_6_word_run_broken_fixture', () => {
   assert.equal(res.run, 'كمنت شسيب تنمك بيسش سالم كتب');
 });
 
-test('test_rule_12_exempts_review_lesson_19_from_cross_lesson_run', () => {
-  const validLessons = [
+test('test_rule_12_enforces_cross_lesson_run_uniqueness_on_numpad_19', () => {
+  const brokenLessons = [
     {
       id: 'ar-beginner-02',
       order: 2,
@@ -245,15 +245,17 @@ test('test_rule_12_exempts_review_lesson_19_from_cross_lesson_run', () => {
       ]
     },
     {
-      id: 'ar-beginner-19',
+      id: 'ar-numpad-19',
       order: 19,
+      unit: 'numpad',
       stages: [
-        { type: 'words', text: 'مراجعة شاملة شمس سكن سمك كتب مسك كشك مشمش كلمات المستوى' }
+        { type: 'words', text: 'إضافة أخرى شمس سكن سمك كتب مسك كشك مشمش' }
       ]
     }
   ];
-  const res = checker.checkRule12(validLessons);
-  assert.equal(res.ok, true);
+  const res = checker.checkRule12(brokenLessons);
+  assert.equal(res.ok, false);
+  assert.equal(res.code, 'ERR_CROSS_LESSON_WORD_RUN');
 });
 
 test('test_rule_1_rejects_unlearned_character_broken_fixture', () => {
@@ -391,23 +393,17 @@ test('test_rule_7_rejects_test_with_unlearned_keys_or_invalid_length_broken_fixt
 
 test('test_rule_8_rejects_structural_divergence_broken_fixture', () => {
   const validArIndex = {
-    levels: [{
-      id: 'beginner',
-      test: 'ar-beginner-test',
-      units: [
-        { id: 'intro' }, { id: 'home-row' }, { id: 'top-row' },
-        { id: 'bottom-row' }, { id: 'shift-symbols' }, { id: 'numbers' }, { id: 'review' }
-      ]
-    }]
+    test: 'ar-beginner-test',
+    units: [
+      { id: 'intro' }, { id: 'home-row' }, { id: 'top-row' },
+      { id: 'bottom-row' }, { id: 'shift-symbols' }, { id: 'numbers' }, { id: 'numpad' }
+    ]
   };
   const brokenEnIndex = {
-    levels: [{
-      id: 'beginner',
-      test: 'en-beginner-test',
-      units: [
-        { id: 'intro' }, { id: 'top-row' } // Out of order!
-      ]
-    }]
+    test: 'en-beginner-test',
+    units: [
+      { id: 'intro' }, { id: 'top-row' } // Out of order!
+    ]
   };
   const res = checker.checkRule8(validArIndex, brokenEnIndex);
   assert.equal(res.ok, false);
@@ -447,17 +443,35 @@ test('test_real_curriculum_satisfies_all_spec_rules', (t) => {
     'Object.assign({}, ARABIC_MAPPINGS, ARABIC_SYMBOLS_MAP, COMMON_SYMBOLS_MAP, ENGLISH_DIGITS_MAP)',
     context
   );
+  const enQwertyMap = vm.runInContext(
+    'Object.assign({}, ENGLISH_MAPPINGS, COMMON_SYMBOLS_MAP, ENGLISH_DIGITS_MAP)',
+    context
+  );
 
-  // Arabic V2: 22 lessons (0..18 beginner + 19..21 numpad) x 5 authored stages
-  assert.equal(fs.existsSync(path.join(curriculumDir, 'arabic', 'beginner-19.json')), false, 'arabic/beginner-19.json must be deleted');
-  const arLessons = [];
-  for (let i = 0; i <= 21; i++) {
-    const num = i < 10 ? `0${i}` : `${i}`;
-    const fname = i <= 18 ? `beginner-${num}.json` : `numpad-${num}.json`;
-    const p = path.join(curriculumDir, 'arabic', fname);
-    assert.ok(fs.existsSync(p), `Missing Arabic V2 lesson file ${p}`);
-    arLessons.push(JSON.parse(fs.readFileSync(p, 'utf8')));
-  }
+  // Rule 8: V2 flat index structural parity across both languages
+  const r8 = checker.checkRule8(arIndex, enIndex);
+  assert.ok(r8.ok, `V2 Rule 8 structural parity failed: ${r8.message}`);
+
+  const loadV2Lessons = (lang) => {
+    assert.equal(
+      fs.existsSync(path.join(curriculumDir, lang, 'beginner-19.json')),
+      false,
+      `${lang}/beginner-19.json must be deleted in V2`
+    );
+    const list = [];
+    for (let i = 0; i <= 21; i++) {
+      const num = i < 10 ? `0${i}` : `${i}`;
+      const fname = i <= 18 ? `beginner-${num}.json` : `numpad-${num}.json`;
+      const p = path.join(curriculumDir, lang, fname);
+      assert.ok(fs.existsSync(p), `Missing ${lang} V2 lesson file ${p}`);
+      list.push(JSON.parse(fs.readFileSync(p, 'utf8')));
+    }
+    return list;
+  };
+
+  const arLessons = loadV2Lessons('arabic');
+  const enLessons = loadV2Lessons('english');
+
   const v2ArRes = checker.validateCurriculumV2({
     lessons: arLessons,
     index: arIndex,
@@ -470,7 +484,19 @@ test('test_real_curriculum_satisfies_all_spec_rules', (t) => {
   });
   assert.ok(v2ArRes.ok, `Arabic V2 validation failed: ${v2ArRes.message}`);
 
-  // Clean pedagogical vocabulary & zero diacritics across all 22 Arabic lessons
+  const v2EnRes = checker.validateCurriculumV2({
+    lessons: enLessons,
+    index: enIndex,
+    testObj: enTest,
+    lang: 'english',
+    arDict,
+    enDict,
+    qwertyMap: enQwertyMap,
+    numpadMap: typingCore.NUMPAD_MAPPINGS
+  });
+  assert.ok(v2EnRes.ok, `English V2 validation failed: ${v2EnRes.message}`);
+
+  // Clean pedagogical vocabulary & zero diacritics across all 22 Arabic + 22 English lessons
   const forbiddenAr = ['شتم', 'ميت', 'نمش', 'علقم', 'طلاسم', 'أنياب', 'جحيم', 'صليب', 'صلبان', 'مصابين', 'أفاعي', 'تبيني', 'يبيني', 'تبنيت'];
   for (const lesson of arLessons) {
     for (const st of (lesson.stages || [])) {
@@ -482,39 +508,6 @@ test('test_real_curriculum_satisfies_all_spec_rules', (t) => {
       }
     }
   }
-
-  // English stays V1 until CUR-05
-  assert.ok(Array.isArray(enIndex.levels) && enIndex.levels.length === 1, 'English index stays V1 until CUR-05');
-  const enLessons = [];
-  for (let i = 0; i <= 19; i++) {
-    const num = i < 10 ? `0${i}` : `${i}`;
-    const p = path.join(curriculumDir, 'english', `beginner-${num}.json`);
-    assert.ok(fs.existsSync(p), `Missing English lesson file ${p}`);
-    enLessons.push(JSON.parse(fs.readFileSync(p, 'utf8')));
-  }
-
-  const r1En = checker.checkRule1(enLessons, 'english');
-  assert.ok(r1En.ok, `Rule 1 English failure: ${r1En.message}`);
-  const r3En = checker.checkRule3(enLessons);
-  assert.ok(r3En.ok, `Rule 3 English failure: ${r3En.message}`);
-  const r4En = checker.checkRule4(enLessons, 'english');
-  assert.ok(r4En.ok, `Rule 4 English failure: ${r4En.message}`);
-  const r5En = checker.checkRule5(enLessons);
-  assert.ok(r5En.ok, `Rule 5 English failure: ${r5En.message}`);
-  const r6En = checker.checkRule6(enLessons, arDict, enDict);
-  assert.ok(r6En.ok, `Rule 6 English failure: ${r6En.message}`);
-  const r7En = checker.checkRule7(enTest, enLessons, 'english');
-  assert.ok(r7En.ok, `Rule 7 English failure: ${r7En.message}`);
-  const r9En = checker.checkRule9(enLessons, 'english', 18);
-  assert.ok(r9En.ok, `Rule 9 English failure: ${r9En.message}`);
-  const r10En = checker.checkRule10(enLessons);
-  assert.ok(r10En.ok, `Rule 10 English failure: ${r10En.message}`);
-  const r11En = checker.checkRule11(enLessons);
-  assert.ok(r11En.ok, `Rule 11 English failure: ${r11En.message}`);
-  const r12En = checker.checkRule12(enLessons);
-  assert.ok(r12En.ok, `Rule 12 English failure: ${r12En.message}`);
-  const r13En = checker.checkRule13(enLessons);
-  assert.ok(r13En.ok, `Rule 13 English failure: ${r13En.message}`);
 
   const forbiddenEn = /\b(gay|shag|hag|gag|fat|shoot|faff|skald|daff)\b/i;
   for (const lesson of enLessons) {

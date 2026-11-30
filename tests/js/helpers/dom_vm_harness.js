@@ -22,12 +22,8 @@ function loadCurriculumBundleFromDisk() {
     const idxPath = path.join(CURRICULUM_DIR, lang, 'index.json');
     if (fs.existsSync(idxPath)) {
       const idxJson = JSON.parse(fs.readFileSync(idxPath, 'utf8'));
-      const units = Array.isArray(idxJson.units)
-        ? idxJson.units
-        : (((idxJson.levels || []).find((l) => l.id === 'beginner') || {}).units || []);
-      const testId = idxJson.test !== undefined
-        ? idxJson.test
-        : (((idxJson.levels || []).find((l) => l.id === 'beginner') || {}).test || null);
+      const units = Array.isArray(idxJson.units) ? idxJson.units : [];
+      const testId = typeof idxJson.test === 'string' ? idxJson.test : null;
       bundle.index[lang] = {
         language: lang,
         units,

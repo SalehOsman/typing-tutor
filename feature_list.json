@@ -603,7 +603,8 @@
     "category": "curriculum",
     "behavior": "Author and validate all 22 English lessons x 5 simplified exercises (00..18 core QWERTY/TopRow at 70-140 chars per exercise with pre-vowel rhythmic patterns for L00-03 and natural words from L04+, plus symmetric Numpad unit lessons 19..21), enforce full AR/EN i18n parity, and pass full Rust, JS, and Clippy test gates.",
     "verification": "cargo clippy --all-targets -- -D warnings && cargo test --all-targets && node --test tests/js/*.test.js",
-    "status": "active"
+    "status": "passing",
+    "evidence": "node --test tests/js/*.test.js passed (317 passed, 0 failed, 8826.10ms); cargo clippy --all-targets -- -D warnings passed (0 warnings, 0 errors); cargo test --all-targets passed (191 passed across 29 Rust suites, 0 failed); cargo build --release --target-dir target/rel succeeded in 1m 02s; AgentShield Grade A (100/100, 0 findings). Authored all 22 English V2 lessons x 5 simplified exercises (beginner-00..18 + numpad-19..21), flattened english/index.json top-level units, removed beginner-19.json & dead i18n keys (lesson.en-beginner-19.*, unit.review, dead intermed/advanced test keys), removed legacy V1 fallbacks across assets_embed.rs/dom_vm_harness.js/certificate-core.js/app.js/curriculum-checker.js, and resolved all 5 Major + 7 Nit code-audit findings (profile.json v0 migration, switchActiveUser nextExercise preservation, Numpad height media query isolation, curriculum load error alert, checkRule9 V2 reuse)."
   },
   {
     "id": "GAP-24",

@@ -1,7 +1,6 @@
 {
   "id": "en-beginner-00",
   "language": "english",
-  "level": "beginner",
   "order": 0,
   "unit": "intro",
   "new_keys": [],
@@ -21,8 +20,20 @@
       "text": "f f f j j j ff jj fff jjj fj jf fjj jff ffj jjf ffff jjjj fjf jfj ff jjj fff jj fj j f j"
     },
     {
+      "type": "reinforce",
+      "text": "jf fj jj ff jfj fjf jjf ffj jjj fff f j fjj jff jjjf fffj jj ff fjf jfj fj jf jjf jff"
+    },
+    {
+      "type": "words",
+      "text": "fff jjj jff fjj ffj jjf fjf jfj ffff jjjj ff jj fj jf f j jff jfj fjj fjf jjj fff jjf ffj"
+    },
+    {
+      "type": "sentences",
+      "text": "j f fff jjj fj\njjf ffj jfj fjf\nffff jjjj ff jj\nfjj jff fj jf\njj fff ff jjj\nf j jf fj fff"
+    },
+    {
       "type": "review",
-      "generated": true
+      "text": "ff jj f j jfj fjf jjj fff jff fjj jf fj jjf ffj jjjj ffff jj ff jfj jff fjf fjj fff jjj"
     }
   ]
 }

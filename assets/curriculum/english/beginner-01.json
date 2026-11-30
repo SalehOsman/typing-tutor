@@ -1,7 +1,6 @@
 {
   "id": "en-beginner-01",
   "language": "english",
-  "level": "beginner",
   "order": 1,
   "unit": "home-row",
   "new_keys": [
@@ -24,15 +23,23 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "fj jf fjf jfj fjfj jfjf fjjf jffj ffjf jjfj ffjj jjff fjfjj jffjf fjfjf jfjfj fjjfj ffjjf jjffj fjjjf jfffj ffjfj jjfjf"
+      "text": "fjfj jfjf fjjf jffj ffjf jjfj ffjj jjff fjfjj jffjf fjfjf jfjfj fjjfj ffjjf jjffj fjjjf"
     },
     {
       "type": "reinforce",
-      "text": "jfj fjf jffj fjfj jjff fjjf jfjf ffjj ffffj jjjjf fjffj jjfjj fffjj jjjff ffjfjf jjfjjf fjfjfj jfjfjf ffjjff jjffjj fffjfj jjjfjf fjfjjf jfjffj fjjffj jffjjf ffffjj jjjjff fjjjff jfffjj fjffjf jffjfj fjjfjf ffjjjf jjfffj fjfjff jfjfjj fjjjfj jfffjf ffffjfj jjjjfjf fjfjffj jfjfjff fjjffjf jffjjff"
+      "text": "fjffj jjfjj fffjj jjjff ffjfjf jjfjjf fjfjfj jfjfjf ffjjff jjffjj fffjfj jjjfjf fjfjjf jfjffj fjjffj jffjjf"
+    },
+    {
+      "type": "words",
+      "text": "ffffjj jjjjff fjjjff jfffjj fjffjf jffjfj fjjfjf ffjjjf jjfffj fjfjff jfjfjj fjjjfj jfffjf ffffjfj jjjjfjf"
+    },
+    {
+      "type": "sentences",
+      "text": "fjfjffj jfjfjff\nfjjffjf jffjjff\nfjfjjf jfjffj\nffjjfj jjffjf\nfffjjf jjjffj\nfjfjfjj jfjfjff"
     },
     {
       "type": "review",
-      "generated": true
+      "text": "fjfj jfjf ffjj jjff fjjf jffj ffjf jjfj fjffj jjfjj fjfjj jffjf fffjj jjjff fjjfj ffjjf jjffj"
     }
   ]
 }

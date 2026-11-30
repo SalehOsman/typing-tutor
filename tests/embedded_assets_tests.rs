@@ -81,51 +81,44 @@ fn test_embedded_curriculum_assets() {
         CurriculumAssets::get("english/index.json").is_some(),
         "english/index.json must be embedded"
     );
-    // Arabic V2: 22 lessons (00..=18 beginner, 19..=21 numpad), 5 stages each, no beginner-19
-    assert!(
-        CurriculumAssets::get("arabic/beginner-19.json").is_none(),
-        "arabic/beginner-19.json must be removed in V2 curriculum"
-    );
-    let ar_idx: serde_json::Value =
-        serde_json::from_slice(&CurriculumAssets::get("arabic/index.json").unwrap().data).unwrap();
-    assert!(ar_idx.get("levels").is_none(), "arabic/index.json must drop legacy levels wrapper");
-    let ar_units = ar_idx["units"].as_array().expect("arabic/index.json must have top-level units");
-    assert_eq!(ar_units.len(), 7);
-    assert_eq!(ar_units[6]["id"].as_str(), Some("numpad"));
-
-    for num in 0..=21 {
-        let rel = if num <= 18 {
-            format!("arabic/beginner-{:02}.json", num)
-        } else {
-            format!("arabic/numpad-{:02}.json", num)
-        };
-        let asset = CurriculumAssets::get(&rel)
-            .unwrap_or_else(|| panic!("{} must be embedded", rel));
-        let val: serde_json::Value = serde_json::from_slice(&asset.data)
-            .unwrap_or_else(|e| panic!("{} invalid JSON: {}", rel, e));
-        assert_eq!(val["order"].as_u64(), Some(num as u64));
-        let stages = val["stages"].as_array().expect("stages array required");
-        assert_eq!(stages.len(), 5, "{} must have 5 authored stages", rel);
-        for st in stages {
-            assert_ne!(st["generated"].as_bool(), Some(true), "{} must not have generated stages", rel);
-        }
-        if num == 1 {
-            let stage0 = val["stages"][0]["text"].as_str().unwrap_or("");
-            assert!(stage0.contains('ب') && stage0.contains('ت'));
-        }
-    }
-
-    // English stays V1 until CUR-05
-    for num in 0..=19 {
-        let rel = format!("english/beginner-{:02}.json", num);
-        let asset = CurriculumAssets::get(&rel)
-            .unwrap_or_else(|| panic!("{} must be embedded", rel));
-        let val: serde_json::Value = serde_json::from_slice(&asset.data)
-            .unwrap_or_else(|e| panic!("{} invalid JSON: {}", rel, e));
-        assert_eq!(val["order"].as_u64(), Some(num as u64));
-    }
-
+    // Both Arabic & English V2: 22 lessons (00..=18 beginner, 19..=21 numpad), 5 stages each, no beginner-19
     for lang in ["arabic", "english"] {
+        let legacy_19 = format!("{}/beginner-19.json", lang);
+        assert!(
+            CurriculumAssets::get(&legacy_19).is_none(),
+            "{} must be removed in V2 curriculum",
+            legacy_19
+        );
+        let idx_rel = format!("{}/index.json", lang);
+        let idx_val: serde_json::Value =
+            serde_json::from_slice(&CurriculumAssets::get(&idx_rel).unwrap().data).unwrap();
+        assert!(idx_val.get("levels").is_none(), "{} must drop legacy levels wrapper", idx_rel);
+        let units = idx_val["units"].as_array().expect("index.json must have top-level units");
+        assert_eq!(units.len(), 7, "{} must have 7 units", idx_rel);
+        assert_eq!(units[6]["id"].as_str(), Some("numpad"));
+
+        for num in 0..=21 {
+            let rel = if num <= 18 {
+                format!("{}/beginner-{:02}.json", lang, num)
+            } else {
+                format!("{}/numpad-{:02}.json", lang, num)
+            };
+            let asset = CurriculumAssets::get(&rel)
+                .unwrap_or_else(|| panic!("{} must be embedded", rel));
+            let val: serde_json::Value = serde_json::from_slice(&asset.data)
+                .unwrap_or_else(|e| panic!("{} invalid JSON: {}", rel, e));
+            assert_eq!(val["order"].as_u64(), Some(num as u64));
+            let stages = val["stages"].as_array().expect("stages array required");
+            assert_eq!(stages.len(), 5, "{} must have 5 authored stages", rel);
+            for st in stages {
+                assert_ne!(st["generated"].as_bool(), Some(true), "{} must not have generated stages", rel);
+            }
+            if lang == "arabic" && num == 1 {
+                let stage0 = val["stages"][0]["text"].as_str().unwrap_or("");
+                assert!(stage0.contains('ب') && stage0.contains('ت'));
+            }
+        }
+
         let test_rel = format!("{}/beginner-test.json", lang);
         let test_asset = CurriculumAssets::get(&test_rel)
             .unwrap_or_else(|| panic!("{} must be embedded", test_rel));

@@ -1,7 +1,6 @@
 {
   "id": "en-beginner-16",
   "language": "english",
-  "level": "beginner",
   "order": 16,
   "unit": "shift-symbols",
   "new_keys": [
@@ -49,23 +48,23 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z ' AA BB CC DD EE FF GG HH II JJ KK LL MM NN OO PP QQ RR SS TT UU VV WW XX YY ZZ It's London Rome"
+      "text": "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z ' AA BB CC ' IT'S OK London Rome"
     },
     {
       "type": "reinforce",
-      "text": "John's team visited London, Cairo, Rome, and Paris. Don't stop practicing; Mary's dedication showed extraordinary results across Europe. Daily dedication brings excellent success."
+      "text": "John's team visited London, Cairo, Rome, and Paris. Don't stop practicing; Mary's focus showed steady gains in Europe."
     },
     {
       "type": "words",
-      "text": "John's Mary's London Paris Rome Cairo Europe Africa Asia America Monday Friday Saturday Sunday January April August October It's Don't Dublin Berlin Madrid Tokyo Sydney Canada Mexico"
+      "text": "John's Mary's London Paris Rome Cairo Europe Africa Asia America Monday Friday April August October It's Don't Tokyo"
     },
     {
       "type": "sentences",
-      "text": "London and Paris offer rich historic culture.\nMary's report covered European trade agreements.\nIt's always exciting to learn about World History.\nMonday's conference begins promptly at ten o'clock."
+      "text": "London and Paris offer rich history.\nMary's report covered European trade.\nMonday's class begins on time."
     },
     {
       "type": "review",
-      "generated": true
+      "text": "Don't rush capital letters. Cairo, Berlin, Madrid, and Canada start with capitals. Practice makes every keystroke crisp."
     }
   ]
 }

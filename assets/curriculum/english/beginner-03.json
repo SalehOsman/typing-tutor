@@ -1,7 +1,6 @@
 {
   "id": "en-beginner-03",
   "language": "english",
-  "level": "beginner",
   "order": 3,
   "unit": "home-row",
   "new_keys": [
@@ -24,15 +23,23 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "s l s l ss ll sl ls sss lll sls lsl ss ll s l s s l l ls sl lll sss sl ls dj fk sk ls jf kd dl js"
+      "text": "s l s l ss ll sl ls sss lll sls lsl ss ll ls sl ssl lls lls sll dj fk sk ls jf kd dl js"
     },
     {
       "type": "reinforce",
-      "text": "sl ls sk ld sf lj fs jl ss ll dd kk ff jj djs lfk sld kjf jls fdk lds jkf ss ll ls sl sss lll ddd kkk fff jjj sls lsl dkd kdk fjf jfj ld sk fs jl lk sd ls sl"
+      "text": "sl ls sk ld sf lj fs jl ds lk sd kl djs lfk sld kjf jls fdk lds jkf sls lsl dkd kdk fjf jfj"
+    },
+    {
+      "type": "words",
+      "text": "sllf lssf sfjl ljsd skld dlks fsjk jksl sdfl lfds ksld slfk dfjk lskd ksjf fslj dlks sjfl ldsk"
+    },
+    {
+      "type": "sentences",
+      "text": "ls sl ld sk\nlj sf jl fs\nlfk sld kjf jls\ndjs lds fdk jkf\njj ff kk dd ll ss\nsld lsl sk fs ld"
     },
     {
       "type": "review",
-      "generated": true
+      "text": "ll ss ls sl lk sd ld sk lj sf lfk djs jls kjf sld fdk ksjf fslj lsl sls kdk dkd jfj fjf sk ld"
     }
   ]
 }

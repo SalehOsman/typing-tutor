@@ -1,7 +1,6 @@
 {
   "id": "en-beginner-12",
   "language": "english",
-  "level": "beginner",
   "order": 12,
   "unit": "bottom-row",
   "new_keys": [
@@ -24,23 +23,23 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "c , c , cc ,, c, ,c ccc ,,, c,c ,c, cc ,, c , c c , , ,c c, ,,, ccc , c ,, cc come, care, call, fact"
+      "text": "c , c , cc ,, c, ,c ccc ,,, c,c ,c, cc ,, ,c c, cc, ,,c c,, ,cc come, care, call, fact"
     },
     {
       "type": "reinforce",
-      "text": "c, ,c cd ,k cf ,j cs ,l ca ,; cg ,h ct ,y cr ,u ce ,i cw ,o cq ,p cv ,m cc ,, call come cold care city clear fact act case camp claim circle direct active catch carry create"
+      "text": "c, ,c cd ,k cf ,j cs ,l ca ,; ct ,y cr ,u ce ,i cw ,o call come cold care city clear fact act case camp claim catch"
     },
     {
       "type": "words",
-      "text": "credit, doctor, music, correct, place, piece, peace, police, price, space, voice, circle, direct, active, catch, carry, create, claim, clear, fact, act, case, camp"
+      "text": "credit, doctor, music, correct, place, piece, peace, police, price, space, voice, circle, direct, active, create"
     },
     {
       "type": "sentences",
-      "text": "clear practice creates calm, accurate results\ncall the medical office, collect the receipt\ncraft correct records, check each detail twice\nmusic, peace, cool air create a calm place\nactive care helps every doctor serve people"
+      "text": "clear practice creates calm, accurate results\ncall the office, collect the receipt\nmusic, peace, cool air create calm"
     },
     {
       "type": "review",
-      "generated": true
+      "text": "c, ,c call, care, fact, place, price, space, circle;\ncraft correct records, check each detail twice, help people actively"
     }
   ]
 }

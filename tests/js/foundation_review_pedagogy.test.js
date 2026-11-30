@@ -80,37 +80,35 @@ test('FEAT-32: ar-beginner-02 must have >= 80 chars of pure syllables before int
   );
 });
 
-test('FEAT-32 + V2: Arabic Numpad 19..21 (5 stages) replace old L19 Review; EN L19 retains structured lead-in until CUR-05', () => {
-  assert.strictEqual(fs.existsSync(path.join(curriculumDir, 'arabic/beginner-19.json')), false, 'arabic/beginner-19.json must not exist in V2');
-  for (const id of [19, 20, 21]) {
-    const arNumpad = JSON.parse(fs.readFileSync(path.join(curriculumDir, 'arabic', `numpad-${id}.json`), 'utf8'));
-    assert.strictEqual(arNumpad.unit, 'numpad');
-    assert.strictEqual(arNumpad.stages.length, 5);
-    assert.ok(arNumpad.stages[0].text.length >= 70 && arNumpad.stages[0].text.length <= 105, `ar-numpad-${id} introduce length out of [70, 105]`);
+test('FEAT-32 + V2: Arabic & English Numpad 19..21 (5 stages) replace old L19 Review', () => {
+  for (const lang of ['arabic', 'english']) {
+    assert.strictEqual(
+      fs.existsSync(path.join(curriculumDir, lang, 'beginner-19.json')),
+      false,
+      `${lang}/beginner-19.json must not exist in V2`
+    );
+    for (const id of [19, 20, 21]) {
+      const np = JSON.parse(fs.readFileSync(path.join(curriculumDir, lang, `numpad-${id}.json`), 'utf8'));
+      assert.strictEqual(np.unit, 'numpad');
+      assert.strictEqual(np.stages.length, 5);
+      assert.ok(np.stages[0].text.length >= 70 && np.stages[0].text.length <= 105, `${lang} numpad-${id} introduce length out of [70, 105]`);
+    }
   }
-
-  const en19 = loadLesson('english', '19');
-  const enText = en19.stages[0].text;
-  assert.ok(enText.length >= 70 && enText.length <= 180, `en-beginner-19 length ${enText.length} out of bounds`);
 });
 
-test('Option 2: en-beginner-00 and en-beginner-01 must be radically distinct in structure, drills, and metadata', () => {
+test('Option 2 (V2): en-beginner-00 and en-beginner-01 both expose 5 distinct authored exercises with zero shared 3-token runs', () => {
   const en00 = loadLesson('english', '00');
   const en01 = loadLesson('english', '01');
 
-  const nonReview00 = (en00.stages || []).filter(s => s && s.type !== 'review');
-  const nonReview01 = (en01.stages || []).filter(s => s && s.type !== 'review');
+  assert.strictEqual((en00.stages || []).length, 5, 'en-beginner-00 must have 5 authored stages');
+  assert.strictEqual((en01.stages || []).length, 5, 'en-beginner-01 must have 5 authored stages');
 
-  // L00 matches Arabic L00 concise single-stage orientation format; L01 delivers multi-stage speed cadence
-  assert.strictEqual(nonReview00.length, 1, 'en-beginner-00 must be concise single-stage orientation (introduce only)');
-  assert.ok(nonReview01.length >= 2, 'en-beginner-01 must expand into multi-stage cadence practice');
-
-  const text00 = nonReview00.map(s => s.text).join(' ');
-  const text01 = nonReview01.map(s => s.text).join(' ');
-  assert.ok(text00.length >= 80 && text00.length <= 150, `en-beginner-00 length ${text00.length} expected in [80, 150]`);
+  const text00 = en00.stages.map(s => s.text).join(' ');
+  const text01 = en01.stages.map(s => s.text).join(' ');
+  assert.ok(en00.stages[0].text.length >= 80 && en00.stages[0].text.length <= 105, `en-beginner-00 stage 0 length ${en00.stages[0].text.length} expected in [80, 105]`);
   assert.ok(text01.length >= 350, `en-beginner-01 combined cadence text (${text01.length}) expected >= 350 chars`);
 
-  // Must share ZERO 3-word consecutive sequences between L00 and L01
+  // Must share ZERO 3-word consecutive sequences between L00 and L01 across all 5 stages
   const words00 = text00.trim().split(/\s+/);
   const words01 = text01.trim().split(/\s+/);
   const runs00 = new Set();

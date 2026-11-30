@@ -1,5 +1,33 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## CUR-01 .. CUR-05: 5-Exercise Modular Curriculum Redesign, Single-Open Accordion UI & Right-Hand Numpad (19–21) (2026-11-30)
+- **Status**: Complete & Passing (`feature/5-exercise-curriculum-numpad` branched from `feature/wave4-architecture-test-cleanup` `31f9d74`).
+- **Evidence**:
+  - **`CUR-01` (`1378b59`, `79642b9`) — Schema v1 ProfileStore, Asset Index Refactor & Legacy 19 Scrub**:
+    - Extended `ExerciseType::Lesson { number, exercise: Option<u32> }` in `src/model/profile.rs` and rejected invalid `exercise` values (`0` or `>= 6`) in `SaveSessionResult` (`src/ui/ipc.rs`).
+    - Added `ProfileStore.schema_version = 1` migration (`migrate_if_needed()`) scrubbing legacy Lesson 19 Review completions while preserving `0..=18` legacy completions (and applying v0->v1 migration on legacy `profile.json` import before `save_atomic`).
+    - Refactored `src/ui/assets_embed.rs` to load flattened `units` / `numpad-XX.json` assets dynamically with explicit `Result` errors and updated i18n copy in `assets/ui/i18n/{ar,en}.json` removing `"المستوى المبتدئ"` / `"Beginner"` framing.
+  - **`CUR-02` (`c507196`, `cdb2745`) — Typing Core Numpad Support, 5/5 Certificate Gating & V2 Validator**:
+    - Pruned legacy Intensive Mode (`composeLessonText`, `hasIntensiveDrill`, intensive UI triggers) cleanly across `typing-core.js`, `index.html`, `app.js`, and i18n dictionaries.
+    - Added `'Clear'` navigation guard, `NUMPAD_CODE_MAP`, `NUMPAD_MAPPINGS`, Arabic laptop operator fallbacks (`×`/`÷`/`،`/`٫`/`,`), and language-scoped numeric `WeakKeys` keys (`ar:`/`en:`) in `assets/ui/typing-core.js`.
+    - Updated `assets/ui/certificate-core.js` with `5/5` distinct-exercise gating for Lesson Completion & Lesson Certificates while preserving `0..=18` legacy completions and excluding legacy Lesson `19` on `unit === 'numpad'`.
+    - Added `checkNumpadLessonV2` & `validateCurriculumV2` in `tests/js/helpers/curriculum-checker.js`.
+  - **`CUR-03` (`0f92720`, `a1b3a3c`) — Single-Open Accordion Dropdown, Exercise Step Bar & `#numpad-view` Visual Guide**:
+    - Implemented single-open `#dropdown-lessons` accordion with `0/5..5/5` ratio badges, direct `1..5` exercise buttons, persistent search query, collapsed-panel arrow-key filtering, `#exercise-step-bar`, sequential Next (`Ex 1..5 -> Next Lesson -> Comprehensive Test`), `Repeat` exercise retention, and `Ex X/5` display in Analytics.
+    - Built `#numpad-view` inside `#keyboard-view` with tactile `.home-anchor` on `Numpad5`, shared `Space`, right-hand finger highlights, forced `dir="ltr"` in `#text-display` on Numpad lessons, `#numlock-indicator` warning on NumLock OFF, and media-query height scoping so `.numpad-tall` row spans stay intact.
+  - **`CUR-04` (`22ac340`) — 22 Arabic V2 Lessons × 5 Exercises (110 Exercises) + Numpad 19–21**:
+    - Rebuilt Arabic `beginner-00..18.json` at simplified bounds (`70–105` introduce; `80–140` reinforce/words/sentences/review) with zero `{ "type": "review", "generated": true }`, zero diacritics, and new `numpad-19..21.json` (`4 5 6`, `7 8 9 1 2 3 0`, `. + - * /`).
+    - Flattened `assets/curriculum/arabic/index.json` (dropping `levels`), cleaned `arabic/beginner-test.json`, deleted `arabic/beginner-19.json`, and removed `lesson.ar-beginner-19.*` i18n keys.
+  - **`CUR-05` & Code Audit Hardening — Symmetric 22 English V2 Lessons + Cleanup**:
+    - Rebuilt English `beginner-00..18.json` (preserving pre-vowel `00–03` progression & zero 3-token overlap between `00` and `01`) plus symmetric `numpad-19..21.json`, flattened `english/index.json`, deleted `english/beginner-19.json`, pruned `lesson.en-beginner-19.*`, `unit.review`, and dead V1 intermed/advanced test i18n keys.
+    - Resolved all 5 Major & 7 Nit findings from `egm-codebase-details` audit (`profile.json` v0->v1 migration before persist, `switchActiveUser` / `confirmProfileSelection` `nextExercise` preservation + `loadTest(1)` when completed, responsive `.kbd-main-rows` media-query scoping + `.key.home-anchor`, `/api/curriculum` error alert, `getLessonExercises` deduplication, `validateCurriculumV2` reusing `checkRule9`).
+  - **Verification Gate**:
+    - `node --test tests/js/*.test.js`: `317 passed, 0 failed` (`8826.10ms`).
+    - `cargo clippy --all-targets -- -D warnings`: `0 errors, 0 warnings`.
+    - `cargo test --all-targets`: `191 passed across 29 suites, 0 failed`.
+    - `cargo build --release --target-dir target/rel`: Built cleanly in `1m 02s` (`target/rel/release/typing-tutor.exe`).
+    - `npx --yes ecc-agentshield scan --path .`: `Grade A (100/100)`, `0` findings.
+
 ## FEAT-24 (Round 2) Complete Beginner Curriculum Rewrite, Checker Rules & Standard Track (2026-11-13)
 - **Status**: Complete & Passing (on isolated branch `feature/FEAT-24-r2`).
 - **Evidence**:

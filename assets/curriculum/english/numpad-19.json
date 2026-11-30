@@ -1,0 +1,47 @@
+{
+  "id": "en-numpad-19",
+  "language": "english",
+  "order": 19,
+  "unit": "numpad",
+  "new_keys": [
+    "4",
+    "5",
+    "6"
+  ],
+  "goal": {
+    "accuracy": 95,
+    "wpm": null
+  },
+  "i18n": {
+    "title": "lesson.en-numpad-19.title",
+    "summary": "lesson.en-numpad-19.summary",
+    "tip": "lesson.en-numpad-19.tip",
+    "key_tips": {
+      "4": "key.numpad.4",
+      "5": "key.numpad.5",
+      "6": "key.numpad.6"
+    }
+  },
+  "stages": [
+    {
+      "type": "introduce",
+      "text": "4 4 4 5 5 5 6 6 6 46 64 56 65 45 54 456 654 546 645 456 44 55 66 465 564 654"
+    },
+    {
+      "type": "reinforce",
+      "text": "45 65 54 46 445 556 664 465 564 645 654 546 44 55 66 565 646 454 654 456 546 465"
+    },
+    {
+      "type": "words",
+      "text": "445 556 664 454 565 646 4564 5645 6546 4466 5544 6655 4654 5465 6456 4566 5644 4655"
+    },
+    {
+      "type": "sentences",
+      "text": "46 54 65 456\n64 45 56 654\n564 645 465\n445 556 664 546\n654 456 645 465\n45 65 54 456"
+    },
+    {
+      "type": "review",
+      "text": "46 64 54 45 56 65 455 566 644 456 654 564 645 465 546 4456 5564 6645 4565 5646 6454"
+    }
+  ]
+}

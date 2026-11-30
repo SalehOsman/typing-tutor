@@ -1,7 +1,6 @@
 {
   "id": "en-beginner-09",
   "language": "english",
-  "level": "beginner",
   "order": 9,
   "unit": "top-row",
   "new_keys": [
@@ -24,23 +23,23 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "w o w o ww oo wo ow www ooo wow owo ww oo w o w w o o ow wo ooo www o w oo ww work word flow show"
+      "text": "w o w o ww oo wo ow www ooo wow owo ww oo ow wo wwo oow woo oww work word flow show"
     },
     {
       "type": "reinforce",
-      "text": "wo ow ws ol wf oj wd ok wa o; wg oh wt oy wr ou we oi ww oo kk dd ss ll aa ;; ee ii gg hh tt yy rr uu word work show flow grow slow look wood good took door floor world whole"
+      "text": "wo ow ws ol wf oj wd ok wa o; wt oy wr ou we oi word work show flow grow slow look wood good took door floor world"
     },
     {
       "type": "words",
-      "text": "water worth write wrote fellow willow slower yellow wide wild wire wish foot food root tool wool tooth growth shadow workday follow arrow white glow flows"
+      "text": "water worth write wrote fellow willow slower yellow wide wild wire wish foot food root tool wool tooth arrow glow"
     },
     {
       "type": "sentences",
-      "text": "good words grow with daily work\nlook out at the slow water flow\nwrite true stories with real thought\nfollow good leaders; grow wise daily\nwhite lilies grow wild at that still well"
+      "text": "good words grow with daily work\nlook out at the slow water flow\nwrite true stories with real thought\nfollow wise leaders"
     },
     {
       "type": "review",
-      "generated": true
+      "text": "wo ow word work flow grow slow wood good door world;\nwhite lilies grow wild at that still well; follow good daily thought"
     }
   ]
 }

@@ -1,7 +1,6 @@
 {
   "id": "en-beginner-15",
   "language": "english",
-  "level": "beginner",
   "order": 15,
   "unit": "bottom-row",
   "new_keys": [
@@ -24,23 +23,23 @@
   "stages": [
     {
       "type": "introduce",
-      "text": ". / . / .. // ./ /. ... /// ./. /./ .. // . / . . / / /. ./ /// ... / . // .. read. write. learn. practice. and/or"
+      "text": ". / . / .. // ./ /. ... /// ./. /./ .. // /. ./ ... /// ./ ./ . / read. write. learn. and/or"
     },
     {
       "type": "reinforce",
-      "text": "./ /. .l /; .k /p .j /o .h /i .f /u .d /y .s /t .a /r .. // keep focus. type accurately. build muscle memory. speed comes with regular daily practice. read and write every day."
+      "text": "./ /. .l /; .k /p .j /o .h /i .f /u .d /y .s /t keep focus. type accurately. build memory. read and write every day."
     },
     {
       "type": "words",
-      "text": "read. write. learn. practice. start. finish. today. always. clear. direct. and/or on/off input/output yes/no true/false day/night high/low fast/slow left/right up/down in/out"
+      "text": "read. write. learn. start. finish. today. always. clear. direct. and/or on/off input/output yes/no true/false day/night"
     },
     {
       "type": "sentences",
-      "text": "type each line accurately. speed follows consistency.\ngood posture protects your hands. practice every day.\ncheck your results on screen. strive for high precision.\nregular practice builds confidence. you improve fast."
+      "text": "type each line accurately. speed follows focus.\ngood posture protects hands. practice daily.\ncheck results on screen."
     },
     {
       "type": "review",
-      "generated": true
+      "text": "./ /. keep focus. aim for clean precision. use yes/no, on/off, up/down.\nregular daily practice builds lasting speed."
     }
   ]
 }

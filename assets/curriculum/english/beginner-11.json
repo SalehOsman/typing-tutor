@@ -1,7 +1,6 @@
 {
   "id": "en-beginner-11",
   "language": "english",
-  "level": "beginner",
   "order": 11,
   "unit": "bottom-row",
   "new_keys": [
@@ -24,23 +23,23 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "v m v m vv mm vm mv vvv mmm vmv mvm vv mm v m v v m m mv vm mmm vvv m v mm vv move view make meet"
+      "text": "v m v m vv mm vm mv vvv mmm vmv mvm vv mm mv vm vvm mmv vmm mvv move view make meet"
     },
     {
       "type": "reinforce",
-      "text": "vm mv vf mj vd mk vs ml va m; vg mh vt my vr mu ve mi vw mo vq mp vv mm view move meet make more must value visit river travel summer simple marvel velvet volume movie motive massive"
+      "text": "vm mv vf mj vd mk vs ml va m; vt my vr mu ve mi vw mo view move meet make more must value visit river travel summer"
     },
     {
       "type": "words",
-      "text": "vivid silver smart smile smoke storm stream warm wave heavy leave live love travel summer marvel velvet volume motive massive smile river move value prove approve"
+      "text": "vivid silver smart smile smoke storm stream warm wave heavy leave live love travel summer marvel velvet volume value"
     },
     {
       "type": "sentences",
-      "text": "every summer visit keeps warm smiles\nwe move forward with steady simple motives\nmeet my team at the silver river view\nsmooth rhythm helps improve your daily speed\nvalues like truth always give great merit"
+      "text": "every summer visit keeps warm smiles\nwe move forward with steady simple motives\nmeet my team at the silver river view"
     },
     {
       "type": "review",
-      "generated": true
+      "text": "vm mv view move make meet more value river travel summer;\nsmooth rhythm helps improve your daily speed; values give merit"
     }
   ]
 }

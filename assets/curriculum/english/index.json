@@ -1,60 +1,63 @@
 {
   "language": "english",
-  "levels": [
+  "units": [
     {
-      "id": "beginner",
-      "units": [
-        {
-          "id": "intro",
-          "lessons": ["en-beginner-00"]
-        },
-        {
-          "id": "home-row",
-          "lessons": [
-            "en-beginner-01",
-            "en-beginner-02",
-            "en-beginner-03",
-            "en-beginner-04",
-            "en-beginner-05"
-          ]
-        },
-        {
-          "id": "top-row",
-          "lessons": [
-            "en-beginner-06",
-            "en-beginner-07",
-            "en-beginner-08",
-            "en-beginner-09",
-            "en-beginner-10"
-          ]
-        },
-        {
-          "id": "bottom-row",
-          "lessons": [
-            "en-beginner-11",
-            "en-beginner-12",
-            "en-beginner-13",
-            "en-beginner-14",
-            "en-beginner-15"
-          ]
-        },
-        {
-          "id": "shift-symbols",
-          "lessons": [
-            "en-beginner-16",
-            "en-beginner-17"
-          ]
-        },
-        {
-          "id": "numbers",
-          "lessons": ["en-beginner-18"]
-        },
-        {
-          "id": "review",
-          "lessons": ["en-beginner-19"]
-        }
-      ],
-      "test": "en-beginner-test"
+      "id": "intro",
+      "lessons": [
+        "en-beginner-00"
+      ]
+    },
+    {
+      "id": "home-row",
+      "lessons": [
+        "en-beginner-01",
+        "en-beginner-02",
+        "en-beginner-03",
+        "en-beginner-04",
+        "en-beginner-05"
+      ]
+    },
+    {
+      "id": "top-row",
+      "lessons": [
+        "en-beginner-06",
+        "en-beginner-07",
+        "en-beginner-08",
+        "en-beginner-09",
+        "en-beginner-10"
+      ]
+    },
+    {
+      "id": "bottom-row",
+      "lessons": [
+        "en-beginner-11",
+        "en-beginner-12",
+        "en-beginner-13",
+        "en-beginner-14",
+        "en-beginner-15"
+      ]
+    },
+    {
+      "id": "shift-symbols",
+      "lessons": [
+        "en-beginner-16",
+        "en-beginner-17"
+      ]
+    },
+    {
+      "id": "numbers",
+      "lessons": [
+        "en-beginner-18"
+      ]
+    },
+    {
+      "id": "numpad",
+      "lessons": [
+        "en-numpad-19",
+        "en-numpad-20",
+        "en-numpad-21"
+      ]
     }
-  ]
+  ],
+  "test": "en-beginner-test"
 }

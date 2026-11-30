@@ -1,7 +1,6 @@
 {
   "id": "en-beginner-08",
   "language": "english",
-  "level": "beginner",
   "order": 8,
   "unit": "top-row",
   "new_keys": [
@@ -24,23 +23,23 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "e i e i ee ii ei ie eee iii eie iei ee ii e i e e i i ie ei iii eee i e ii ee life fire site side"
+      "text": "e i e i ee ii ei ie eee iii eie iei ee ii ie ei eei iie eii iee life fire site side"
     },
     {
       "type": "reinforce",
-      "text": "ei ie ed ik ef ij es il ea i; eg ih et iy er iu ee ii gg hh aa ;; rr uu tt yy ll ss kk dd ff jj site life side fire tell feel hear read file tire rise ride tide free tree"
+      "text": "ei ie ed ik ef ij es il ea i; et iy er iu site life side fire tell feel hear read file tire rise ride tide free"
     },
     {
       "type": "words",
-      "text": "light skill still field first great their state street detail dear fear gear heat lead late rate sail tail life; fire; read file side; tire; tree; tide"
+      "text": "light skill still field first great their state street detail dear fear gear heat lead late rate sail tail"
     },
     {
       "type": "sentences",
-      "text": "light fires rise high as stars glitter\nthese real rules guide great skill\nfeel free; read all files; tell their side\nhear the still tide rise as trees rustle\ntake their first lead; ride far ahead"
+      "text": "light fires rise high as stars glitter\nthese real rules guide great skill\nfeel free; read all files; tell their side"
     },
     {
       "type": "review",
-      "generated": true
+      "text": "ei ie life fire side file ride tide tree rule field;\nhear the still tide rise as trees rustle; take their first lead"
     }
   ]
 }

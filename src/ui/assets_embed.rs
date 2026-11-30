@@ -63,46 +63,18 @@ pub fn build_curriculum_bundle_json(is_debug: bool) -> Result<String, String> {
         let idx_rel = format!("{}/index.json", lang);
         let idx_val = read_curriculum_value(&idx_rel, is_debug)?;
 
-        let (units_val, test_val) = if idx_val.get("units").is_some() {
-            (
-                idx_val
-                    .get("units")
-                    .cloned()
-                    .unwrap_or_else(|| serde_json::Value::Array(Vec::new())),
-                idx_val.get("test").cloned().unwrap_or(serde_json::Value::Null),
-            )
-        } else if let Some(beginner) = idx_val
-            .get("levels")
+        let units_arr = idx_val
+            .get("units")
             .and_then(|v| v.as_array())
-            .and_then(|arr| {
-                arr.iter()
-                    .find(|l| l.get("id").and_then(|s| s.as_str()) == Some("beginner"))
-                    .or_else(|| arr.first())
-            })
-        {
-            (
-                beginner
-                    .get("units")
-                    .cloned()
-                    .unwrap_or_else(|| serde_json::Value::Array(Vec::new())),
-                beginner
-                    .get("test")
-                    .cloned()
-                    .unwrap_or(serde_json::Value::Null),
-            )
-        } else {
-            return Err(format!("Curriculum index {} missing units list", idx_rel));
-        };
-
-        let units_arr = units_val
-            .as_array()
-            .ok_or_else(|| format!("Curriculum index {} field 'units' must be an array", idx_rel))?;
+            .cloned()
+            .ok_or_else(|| format!("Curriculum index {} missing units array", idx_rel))?;
+        let test_val = idx_val.get("test").cloned().unwrap_or(serde_json::Value::Null);
 
         index_map.insert(
             lang.to_string(),
             serde_json::json!({
                 "language": lang,
-                "units": units_val,
+                "units": units_arr,
                 "test": test_val,
             }),
         );
