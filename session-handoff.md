@@ -1,122 +1,59 @@
-# Session Handoff — FEAT-24 (Round 2: Beginner Curriculum Rewrite, Checker Rules & Standard Track)
+# Session Handoff — Wave 1 Critical Fixes (`GAP-11` .. `GAP-16`)
 
 ## Branch & Implementation Status
-- **Git Branch**: `feature/FEAT-24-r2`
-- **Feature ID**: `FEAT-24`
-- **Methodology**: Standard (Maestro)
-- **Status**: Complete & Passing (all 12 checker rules passing, all 295 JS tests passing, all 32 Rust suites passing, 0 clippy errors).
-- **Base Commit**: `c6c0f6b` on `main`.
+- **Git Branch**: `feature/wave1-critical-fixes` (branched from `feature/FEAT-24-r2` `9bd9e1e`; Wave 0 audit ledger at `4b22e99`)
+- **Completed Wave**: Wave 1 (`GAP-11`, `GAP-12`, `GAP-13`, `GAP-14`, `GAP-15`, `GAP-16`) + Phase 4 review refactor (`8afc98c`)
+- **Status**: Complete & Verified (`feature_list.json` `GAP-11`..`GAP-16` marked `"passing"`; `GAP-17`..`GAP-25` remain `"not-started"`)
+- **Blockers**: None
 
 ---
 
 ## Summary of Delivered Work
 
-### 1. C7 Curriculum Checker Rules & Broken Fixtures (`assets/ui/curriculum-checker.js`)
-- **Rule 10 (Stage Distinctness)**: Rejects lessons where any two stages have identical text or where one stage is a subset prefix copy of another.
-- **Rule 11 (No 4-Word Repetition Runs)**: Rejects any stage containing a run of 4 consecutive words/tokens that repeats inside that stage.
-- **Rule 12 (Cross-Lesson Isolation)**: Rejects any stage whose text is identical to the corresponding stage of the preceding lesson, and rejects 6-consecutive-word cross-lesson runs (exempting comprehensive review Lesson 19).
-- **Rule 5 Update**: Reduced `introduce` upper character bound from 180 to 150 characters.
-- **TDD Broken Fixtures**: Added 9 red broken fixtures in `tests/js/curriculum_checker.test.js` validating all error paths.
-
-### 2. Complete Beginner Curriculum Rewrite (40 Lessons)
-- **Arabic Track (`assets/curriculum/arabic/beginner-00..19.json`)**:
-  - Rewrote all 20 lessons with 100% original, pedagogically sound Arabic text.
-  - Pure lead-in $\ge 70$ keystrokes for all introduce stages.
-  - Zero unlearned characters across all stages.
-  - Addressed C3/C4/C5: removed untaught letters («امان» replaced), corrected grammatical forms («غالٍ» / «ثمين», «قال الإمام»), natural punctuation and phrase structures without tashkeel.
-- **English Track (`assets/curriculum/english/beginner-00..19.json`)**:
-  - Rewrote all 20 lessons with 100% original English text.
-  - Pure lead-in $\ge 70$ keystrokes for all introduce stages.
-  - Meaningful vocabulary (20–35 distinct real words per words stage).
-  - Addressed C9: eliminated tired drill clichés ("a sad lad; ask dad") in favor of natural phrasing.
-- **Zero Repetition Violations**:
-  - Passed all 12 spec rules in `curriculum-checker.js` with 0 errors across all 40 lessons.
-
-### 3. C6 Standard Track Composition (`assets/ui/typing-core.js`)
-- Refactored `TypingCore.composeLessonText(lessonData, 'standard')` to:
-  - Eliminate word duplication from `introduce` stages.
-  - Safely incorporate sentence structures from stage 3.
-  - Maintain standard track character length strictly between 350 and 600 characters for multi-stage lessons.
-- Preserved post-completion intensive drill mode for comprehensive practice.
-
-### 4. FEAT-47 Review Finding 1 Fix (`assets/ui/app.js`)
-- Decoupled onboarding guide from startup profile selector using `isStartupProfileConfirmed`.
-- Added `event.stopPropagation()` on Enter key in the profile selector to prevent dismiss cascade.
-- Ensured onboarding guide displays only after the trainee profile is confirmed and Lesson 0 actually begins.
-
-### 5. C8 Lesson Title Symmetry & Script Independence (`assets/ui/i18n/`)
-- Aligned lesson titles across `ar.json` and `en.json` to follow a consistent naming pattern.
-- Maintained zero Arabic Unicode characters `[\u0600-\u06FF]` in `en.json` to guarantee English UI script independence.
-
-### 6. Static In-Memory Bundle Parity
-- Re-synchronized `CURRICULUM_DATA_STATIC` in `assets/ui/app.js` using `scripts/sync_curriculum_bundle.js`.
-- Verified 100% parity across all 40 lessons via `tests/js/curriculum_bundle_parity.test.js`.
+1. **`GAP-11` (`1fcb10e`) — Typographic Punctuation Normalization & `en-sample-01`**:
+   - Expanded `TypingCore.normalizeExerciseText` (`assets/ui/typing-core.js`) to strip zero-width chars (`\uFEFF\u200B-\u200D`) and normalize NBSP (`\u00A0`), en/em/minus dashes (`[\u2013\u2014\u2212]`), curly quotes (`[\u2018\u2019\u02BC\u201C\u201D]`), and ellipsis (`\u2026`).
+   - Fixed `assets/ui/dictation-samples/samples.json` (`ar-sample-01` punctuation and `en-sample-01` `"Speaking Fingers"` + ASCII `'-'`).
+2. **`GAP-12` (`6979c2d`) — Persistent Profile Stats Hydration**:
+   - Added `TypingCore.computeProfileAggregateStats(profile)` (`assets/ui/typing-core.js`) and `hydrateProfileStoreStats(store)` (`assets/ui/app.js`) so header pill, trainee cards (`assets/ui/dictation-core.js`), and analytics modal derive `best_net_wpm`, `total_practice_time_secs`, `avgNetWpm`, and `avgAccuracy` from `profile.history` across cold starts.
+3. **`GAP-13` (`cf97adb`) — Authored Tests, Pass Criteria, Lesson 0 Certificates & Course Copy**:
+   - Restricted `getCurriculumTests(lang)` (`assets/ui/app.js`) to authored tests (`id: 1`, `{ accuracy: 95, wpm: 'target' }`) and aligned `tests/js/scripts_load_together.test.js` with the single authored test per language.
+   - Updated `CertificateCore.isPassingSession` (`assets/ui/certificate-core.js`) for `goal.wpm === 'target'`, enabled Lesson `0` certificates (`id < 0`), added `'المرحلة السابعة'` to `ARABIC_STAGE_ORDINALS`, and updated `cert.subtitle_course` / `cert.praise_course` copy in `ar.json` and `en.json`.
+4. **`GAP-14` (`3b5ff50`) — Built-in & Custom Article Repeat, Next & Category Persistence**:
+   - Updated `TypingCore.resolveRepeatTarget` (`assets/ui/typing-core.js`) and `saveSessionResult`, `goToNextLesson`, `repeatCurrentLesson`, and `loadArticle` (`0` index guard) in `assets/ui/app.js` using `currentArticleId`.
+5. **`GAP-15` (`f535783`) — LTR Direction, i18n Integrity, Modal Key Safety & 32-Char Bounds**:
+   - Fixed `.text-stream-container[dir="ltr"]` & `[dir="ltr"]`/`[dir="rtl"]` hand guide CSS rules (`assets/ui/style.css`).
+   - Added `maxlength="32"` (`assets/ui/index.html`) and aligned 32-char + case-insensitive duplicate trainee enforcement across `assets/ui/app.js`, `src/model/profile.rs`, and `src/ui/ipc.rs`.
+   - Removed raw `<bdi>` HTML from `intro_guide.rule_accuracy`, fixed `common.lang_ar`, Arabic gender & key labels, and localized 27 dictation/article/weak-keys UI strings in `ar.json`, `en.json`, `dictation-core.js`, and `app.js`.
+   - Fixed `#modal-app-dialog` Enter-on-Cancel destructive bug, topmost modal `Escape` closing inside inputs, and `#modal-add-user` Enter submission (`assets/ui/app.js`).
+6. **`GAP-16` (`33e5d5f`, `8afc98c`) — Shadda Backquote, Cross-Layout Punctuation, IME/CapsLock & Cleanup**:
+   - Updated `Backquote` shifted label & remap to Shadda (`ّ` U+0651) in `typing-core.js` and `index.html`.
+   - Added cross-layout Arabic punctuation remapping, `e.isComposing` / `keyCode === 229` IME guards, CapsLock XOR mapping, and `#capslock-indicator` badge (`app.js`, `index.html`, `style.css`, `ar.json`, `en.json`).
+   - Excluded newlines and captured Lam-Alef ligatures in `recordUserMistake`, and purged per-trainee `localStorage` keys (`user_mistakes_*`, `words_war_highscore_*`) in `confirmDeleteTrainee` (`app.js`).
+   - Deduplicated `updateCapsLockIndicator(e)` and table-drove modal `Escape` dispatch in `8afc98c`.
 
 ---
 
-## Verification Table
+## Verification Table (Run After Final Edit `8afc98c`)
 
-| Suite / Command | Scope | Result | Status |
+| Check / Command | Scope | Result | Status |
 |---|---|---|---|
-| `node --test tests/js/*.test.js` | 21 JS test files | 295 passed, 0 failed (3.6s) | PASS |
-| `cargo test --all-targets` | 32 Rust suites | 172 passed, 0 failed (8.2s) | PASS |
-| `cargo clippy --all-targets` | Rust codebase | 0 errors, 0 new warnings | PASS |
-| `cargo build --release` | Desktop executable | Built cleanly in 0.66s | PASS |
-| Checker Validation | All 40 lessons | 0 errors across Rules 1–12 | PASS |
+| `node --test tests/js/*.test.js` | 37 JS test files | 314 passed, 0 failed (`3.97s`) | PASS |
+| `cargo test --all-targets` | 32 integration suites + 3 unit harnesses | 182 passed, 0 failed | PASS |
+| `cargo clippy --all-targets` | Rust crate & tests | 0 errors, 14 pre-existing warnings in `src/` | PASS |
+| `cargo build --release` | Release desktop executable | Built in `59.84s` | PASS |
+| `npx --yes ecc-agentshield scan --path f:\arabictyping` | Repository & config security | Grade A (100/100), 0 findings | PASS |
 
 ---
 
-## Files Changed
-
-- `assets/ui/curriculum-checker.js`: Implemented Rules 10, 11, 12, and introduce max bound 150.
-- `assets/ui/typing-core.js`: Refactored `composeLessonText` standard mode (350–600 chars, no dupes, sentences included).
-- `assets/ui/app.js`: FEAT-47 finding 1 fix (onboarding modal decoupling) and regenerated `CURRICULUM_DATA_STATIC`.
-- `assets/ui/i18n/ar.json`: Symmetric lesson titles for all 20 lessons.
-- `assets/ui/i18n/en.json`: Symmetric lesson titles with pure English script independence.
-- `assets/curriculum/arabic/beginner-00.json` .. `beginner-19.json`: All 20 lessons completely rewritten.
-- `assets/curriculum/english/beginner-00.json` .. `beginner-19.json`: All 20 lessons completely rewritten.
-- `tests/js/curriculum_checker.test.js`: Added 9 broken fixtures and unit tests for Rules 10, 11, 12.
-- `tests/js/lesson_text_composition.test.js`: Added standard track composition bounds and deduplication tests.
-- `tests/js/intro_onboarding_guide.test.js`: Verified onboarding guide decoupling and startup sequence.
-- `tests/js/curriculum_wide_concise_intensive.test.js`: Updated standard track length assertions to [350, 600].
-- `tests/js/lesson_01_concise_intensive_prototype.test.js`: Updated standard track length assertions to [350, 600].
-- `feature_list.json`: Updated `FEAT-24` evidence with full verification outputs.
-- `progress.md`: Appended FEAT-24 (round 2) completion entry.
+## Files Changed (`4b22e99..HEAD`)
+- **Production code**: `assets/ui/app.js`, `assets/ui/certificate-core.js`, `assets/ui/dictation-core.js`, `assets/ui/dictation-samples/samples.json`, `assets/ui/i18n/ar.json`, `assets/ui/i18n/en.json`, `assets/ui/index.html`, `assets/ui/style.css`, `assets/ui/typing-core.js`, `src/model/profile.rs`, `src/ui/ipc.rs`
+- **Tests**: `tests/js/articles_navigation.test.js`, `tests/js/certificate_core.test.js`, `tests/js/dictation_core.test.js`, `tests/js/keyboard_shift_visual_guide.test.js`, `tests/js/profile_stats_persistence.test.js`, `tests/js/scripts_load_together.test.js`, `tests/js/typing_core.test.js`, `tests/js/ui_polish_and_dialog_safety.test.js`, `tests/profile_tests.rs`, `tests/user_ipc_tests.rs`
+- **Project state**: `feature_list.json`, `progress.md`, `session-handoff.md`
 
 ---
 
-## How to try it
-
-1. **Run the Full Automated Test Suite**:
-   ```powershell
-   node --test tests/js/*.test.js
-   cargo test --all-targets
-   ```
-   Both commands must pass completely with 0 failures (295 JS tests, 172 Rust tests).
-
-2. **Verify Curriculum Checker Rules**:
-   ```powershell
-   node -e "const { validateLesson } = require('./assets/ui/curriculum-checker.js'); const fs = require('fs'); const ar01 = JSON.parse(fs.readFileSync('./assets/curriculum/arabic/beginner-01.json', 'utf8')); console.log(validateLesson(ar01, { catalog: 'arabic', previousLesson: JSON.parse(fs.readFileSync('./assets/curriculum/arabic/beginner-00.json', 'utf8')) }));"
-   ```
-   Output: `{ valid: true, errors: [] }`.
-
-3. **Verify Standard Track Text Composition**:
-   ```powershell
-   node -e "const { TypingCore } = require('./assets/ui/typing-core.js'); const fs = require('fs'); const ar01 = JSON.parse(fs.readFileSync('./assets/curriculum/arabic/beginner-01.json', 'utf8')); const text = TypingCore.composeLessonText(ar01, 'standard'); console.log('Length:', text.length, '\nText:\n', text);"
-   ```
-   Notice:
-   - Text length is between 350 and 600 characters.
-   - Stage 0 lead-in is preserved at the start.
-   - Stage 3 sentences are included at the end.
-   - No word from `introduce` is repeated in the subsequent sections.
-
-4. **Launch and Inspect the Desktop Application**:
-   ```powershell
-   $env:APPDATA = "$env:TEMP\TypingTutorManualTest\AppData\Roaming"
-   $env:LOCALAPPDATA = "$env:TEMP\TypingTutorManualTest\AppData\Local"
-   New-Item -ItemType Directory -Force -Path $env:APPDATA | Out-Null
-   .\target\release\typing-tutor.exe
-   ```
-   - On startup, the profile selector appears.
-   - Press <kbd>Enter</kbd> to confirm the profile: the onboarding guide opens cleanly for Lesson 00 without prematurely closing.
-   - Press <kbd>Enter</kbd> or <kbd>Space</kbd> on the guide to begin typing.
+## Next Session Startup Steps (**Wave 2**: `GAP-17` .. `GAP-19`)
+1. Confirm with user to proceed with **Wave 2** on `feature/wave2-transport-persistence` (or stacked/isolated branch from `feature/wave1-critical-fixes`).
+2. Follow `feature_list.json` strictly (**One Active Feature at a Time**):
+   - Start with `GAP-17` (`status: "active"`, `/api/profile` + `/api/ipc` transport unification, Windows `fs::rename` retry, shutdown flush), run TDD Red -> Green -> verification, then mark `"passing"`.
+   - Continue sequentially through `GAP-18` (disk-backed durable user state & `LOCALAPPDATA` WebView2 cache) and `GAP-19` (server concurrency bounds, `Range` `206` audio streaming, `.m4a`, `index.json.bak`, local reactivation channel).

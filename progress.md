@@ -1197,3 +1197,20 @@
     - `GAP-24`: Add mandatory `SIL OFL 1.1` font licenses & explicit audio licenses, fix owner/repo metadata (`SalehOsman/typing-tutor`), align `README.md` (bilingual + SmartScreen + accurate counts/portrait) & `CHANGELOG.md`, and clean internal plans before release.
     - `GAP-25`: Implement true `portable.txt` data portability, add `WebView2` check/bootstrapper & license info in `packaging/installer.iss`, and pin GitHub Actions by SHA with tag-version validation.
 
+## 2026-11-30 - Wave 1 Critical Fixes (`GAP-11` .. `GAP-16`)
+- **Branch**: `feature/wave1-critical-fixes` (branched from `feature/FEAT-24-r2` at `9bd9e1e`; Wave 0 audit ledger at `4b22e99`).
+- **Scope & Strict One-Active-Feature Sequence**:
+  - **`GAP-11` (`1fcb10e`)**: Expanded `TypingCore.normalizeExerciseText` in `assets/ui/typing-core.js` to strip zero-width characters (`\uFEFF\u200B-\u200D`) and normalize NBSP (`\u00A0`), en/em/minus dashes (`[\u2013\u2014\u2212]`), curly quotes (`[\u2018\u2019\u02BC\u201C\u201D]`), and ellipsis (`\u2026`). Fixed `assets/ui/dictation-samples/samples.json` (`ar-sample-01` period, `en-sample-01` `"Speaking Fingers"` and `'-'`).
+  - **`GAP-12` (`6979c2d`)**: Added `TypingCore.computeProfileAggregateStats(profile)` and `hydrateProfileStoreStats(store)` in `assets/ui/app.js` and `assets/ui/dictation-core.js` so `best_net_wpm`, `total_practice_time_secs`, `avgNetWpm`, and `avgAccuracy` are derived dynamically from `profile.history` across cold starts.
+  - **`GAP-13` (`cf97adb`)**: Restricted `getCurriculumTests(lang)` in `assets/ui/app.js` to authored speed tests (`id: 1`, `goal: { accuracy: 95, wpm: 'target' }`), aligned `tests/js/scripts_load_together.test.js`, enforced `goal.wpm === 'target'` in `CertificateCore.isPassingSession`, allowed Lesson `0` certificates (`id < 0`), added `'المرحلة السابعة'` in `ARABIC_STAGE_ORDINALS`, and updated `cert.subtitle_course`/`cert.praise_course` copy in `ar.json`/`en.json`.
+  - **`GAP-14` (`3b5ff50`)**: Updated `TypingCore.resolveRepeatTarget` (`typing-core.js`), `saveSessionResult`, `goToNextLesson`, `repeatCurrentLesson`, and `loadArticle` (`0` index guard) in `app.js` for built-in (`category/index`) and custom articles using `currentArticleId`.
+  - **`GAP-15` (`f535783`)**: Fixed `.text-stream-container[dir="ltr"]` & `[dir="ltr"]`/`[dir="rtl"]` hand guide CSS rules (`style.css`), enforced 32-char trainee names and case-insensitive uniqueness in `app.js`/`src/model/profile.rs`/`src/ui/ipc.rs`, eliminated raw `<bdi>` HTML leaks and 27 hardcoded UI strings (`ar.json`/`en.json`/`dictation-core.js`/`app.js`), fixed `#modal-app-dialog` Enter-on-Cancel behavior, topmost modal `Escape`, and `#modal-add-user` Enter submit.
+  - **`GAP-16` (`33e5d5f`, refactor `8afc98c`)**: Fixed `Backquote` shifted label/remap to Shadda (`ّ` U+0651) in `typing-core.js`/`index.html`, added cross-layout Arabic punctuation remapping, added `e.isComposing`/`keyCode === 229` IME guards and CapsLock XOR + `#capslock-indicator` warning badge (`index.html`/`style.css`/`ar.json`/`en.json`/`app.js`), excluded newlines and recorded full Lam-Alef ligatures in `recordUserMistake`, and purged per-trainee `localStorage` keys in `confirmDeleteTrainee`. Deduplicated `updateCapsLockIndicator(e)` and table-drove modal `Escape` dispatch in `8afc98c`.
+- **Verification Evidence (Run After Final Edit)**:
+  - `node --test tests/js/*.test.js`: `314 passed, 0 failed` across 37 test files (`3.97s`).
+  - `cargo test --all-targets`: `182 passed, 0 failed` across 32 integration suites (plus 0 unit tests in lib/bin targets).
+  - `cargo clippy --all-targets`: `0 errors`, 14 pre-existing warnings in `src/` (`0` new warnings introduced).
+  - `cargo build --release`: `Finished release profile [optimized]` cleanly in `59.84s`.
+  - `npx --yes ecc-agentshield scan --path f:\arabictyping`: `Grade A (100/100)`, `0` findings.
+
+
