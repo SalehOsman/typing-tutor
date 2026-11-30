@@ -816,6 +816,139 @@ html[dir="ltr"] #btn-modal-next svg {
   color: #78a9ff;
 }
 
+/* Single-Open Lesson Accordion Styles */
+.lesson-accordion-group {
+  border-radius: 8px;
+  margin: 2px 0;
+  transition: background 0.15s ease;
+}
+
+.lesson-accordion-group.is-open {
+  background: rgba(0, 120, 212, 0.04);
+}
+
+[data-theme="dark"] .lesson-accordion-group.is-open {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.lesson-accordion-trigger {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-main);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: start;
+  font-family: inherit;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.lesson-accordion-trigger:hover,
+.lesson-accordion-trigger.focused {
+  background: rgba(0, 120, 212, 0.1);
+  color: var(--primary-color);
+}
+
+.lesson-accordion-trigger.active {
+  background: rgba(0, 120, 212, 0.12);
+  color: var(--primary-color);
+  font-weight: 600;
+}
+
+[data-theme="dark"] .lesson-accordion-trigger:hover,
+[data-theme="dark"] .lesson-accordion-trigger.focused {
+  background: rgba(43, 136, 216, 0.25);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .lesson-accordion-trigger.active {
+  background: rgba(43, 136, 216, 0.22);
+  color: #78a9ff;
+}
+
+.lesson-ratio-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--text-secondary);
+  font-feature-settings: "tnum";
+  flex-shrink: 0;
+}
+
+.lesson-ratio-badge.is-complete {
+  background: rgba(16, 124, 65, 0.14);
+  color: #107c41;
+}
+
+[data-theme="dark"] .lesson-ratio-badge {
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .lesson-ratio-badge.is-complete {
+  background: rgba(52, 211, 153, 0.2);
+  color: #6ee7b7;
+}
+
+.lesson-accordion-chevron {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  transition: transform 0.18s ease;
+  color: var(--text-secondary);
+}
+
+.lesson-accordion-group.is-open .lesson-accordion-chevron {
+  transform: rotate(180deg);
+}
+
+.lesson-exercises-panel {
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 8px 8px 8px;
+  padding-inline-start: 18px;
+}
+
+.lesson-exercises-panel.is-open {
+  display: flex;
+}
+
+.lesson-exercise-item {
+  padding: 6px 10px;
+  font-size: 12.5px;
+  border-radius: 6px;
+}
+
+.exercise-step-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: rgba(0, 120, 212, 0.08);
+  border: 1px solid rgba(0, 120, 212, 0.18);
+  color: var(--primary-color);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+[data-theme="dark"] .exercise-step-bar {
+  background: rgba(96, 165, 250, 0.14);
+  border-color: rgba(96, 165, 250, 0.28);
+  color: #93c5fd;
+}
+
 /* Fluent Settings & Font Switcher Controls */
 .nav-controls {
   display: flex;
@@ -1121,6 +1254,59 @@ html[dir="ltr"] #btn-modal-next svg {
 #keyboard-view,
 .keyboard-card {
   direction: ltr !important;
+}
+
+.kbd-main-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+
+.kbd-numpad {
+  display: none;
+  grid-template-columns: repeat(4, minmax(46px, 64px));
+  grid-auto-rows: 40px;
+  gap: 6px;
+  justify-content: center;
+  margin: 4px auto;
+  direction: ltr !important;
+}
+
+.kbd-numpad .key {
+  height: auto;
+  min-width: 0;
+  flex: none;
+}
+
+.kbd-numpad .numpad-tall {
+  grid-row: span 2;
+}
+
+.kbd-numpad .numpad-wide {
+  grid-column: span 2;
+}
+
+.kbd-numpad .numpad-muted {
+  opacity: 0.72;
+  font-size: 12px;
+}
+
+#keyboard-view.is-numpad .kbd-main-rows {
+  display: none;
+}
+
+#keyboard-view.is-numpad .kbd-numpad {
+  display: grid;
+}
+
+.guide-section.numpad-mode {
+  grid-template-columns: 320px 215px;
+  justify-content: center;
+}
+
+.guide-section.numpad-mode #left-hand-card {
+  display: none;
 }
 
 .kbd-row {

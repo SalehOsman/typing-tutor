@@ -256,6 +256,7 @@
             <div class="exercise-title" id="exercise-title" data-i18n="curriculum.default_exercise_title">الدرس 1: صف الارتكاز (أصابع اليدين)</div>
             <div class="exercise-instruction" id="exercise-instruction" data-i18n="nav.instruction_default">انظر إلى الحرف المستهدف والمفتاح المضاء وضع أصابعك في مواضعها الصحيحة</div>
             <span id="capslock-indicator" class="capslock-warning-badge" data-i18n="exercise.capslock_warning" style="display: none;">⚠️ زر Caps Lock مُفعّل</span>
+            <span id="numlock-indicator" class="capslock-warning-badge numlock-warning" data-i18n="guide.numlock_off" style="display: none;">⚠️ فعّل مفتاح NumLock للكتابة بلوحة الأرقام</span>
           </div>
           <div class="exercise-header-actions">
             <button type="button" class="btn btn-secondary btn-sm" id="btn-show-intro-guide" style="display: none;" title="إرشادات الجلسة الصحيحة وقواعد التدريب" data-i18n-title="intro_guide.btn_open">
@@ -306,6 +307,9 @@
             </button>
           </div>
         </div>
+
+        <!-- Active Lesson Exercise Step Bar -->
+        <div class="exercise-step-bar" id="exercise-step-bar" style="display: none;"></div>
 
         <!-- Non-Destructive Arabic Text Stream -->
         <div class="text-stream-container" id="text-display">
@@ -370,6 +374,7 @@
 
         <!-- Modern Fluent Keyboard Card (Strict Physical LTR Order) -->
         <div class="keyboard-card" id="keyboard-view" dir="ltr">
+          <div class="kbd-main-rows">
           <!-- Row 1: Numbers & Tilde -->
           <div class="kbd-row" dir="ltr">
             <div class="key" data-key="Backquote">ذ<span class="key-sub">ّ</span></div>
@@ -437,6 +442,32 @@
             <div class="key" data-key="Period">ز<span class="key-sub">.</span></div>
             <div class="key" data-key="Slash">ظ<span class="key-sub">؟</span></div>
             <div class="key shift-key" data-key="ShiftRight" data-i18n="keyboard.shift_right">⇧ Shift</div>
+          </div>
+          </div>
+
+          <!-- Dedicated Right-Hand Numpad View (toggled via #keyboard-view.is-numpad) -->
+          <div class="kbd-numpad" id="numpad-view" dir="ltr">
+            <div class="key numpad-key numpad-muted" data-key="NumLock">Num</div>
+            <div class="key numpad-key" data-key="NumpadDivide">/</div>
+            <div class="key numpad-key" data-key="NumpadMultiply">*</div>
+            <div class="key numpad-key" data-key="NumpadSubtract">-</div>
+
+            <div class="key numpad-key" data-key="Numpad7">7</div>
+            <div class="key numpad-key" data-key="Numpad8">8</div>
+            <div class="key numpad-key" data-key="Numpad9">9</div>
+            <div class="key numpad-key numpad-tall" data-key="NumpadAdd">+</div>
+
+            <div class="key numpad-key" data-key="Numpad4">4</div>
+            <div class="key home-anchor" data-key="Numpad5">5</div>
+            <div class="key numpad-key" data-key="Numpad6">6</div>
+
+            <div class="key numpad-key" data-key="Numpad1">1</div>
+            <div class="key numpad-key" data-key="Numpad2">2</div>
+            <div class="key numpad-key" data-key="Numpad3">3</div>
+            <div class="key numpad-key numpad-tall" data-key="NumpadEnter">↵</div>
+
+            <div class="key numpad-key numpad-wide" data-key="Numpad0">0</div>
+            <div class="key numpad-key" data-key="NumpadDecimal">.</div>
           </div>
 
           <!-- Row 5: Spacebar & Modifiers -->

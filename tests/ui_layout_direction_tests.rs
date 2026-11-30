@@ -58,4 +58,33 @@ fn test_ui_physical_layout_direction_and_ordering() {
     // 7. Verify dir="ltr" attributes on visual guide elements
     assert!(html.contains("<section class=\"guide-section\" dir=\"ltr\">"), "guide-section must have explicit dir='ltr'");
     assert!(html.contains("<div class=\"keyboard-card\" id=\"keyboard-view\" dir=\"ltr\">"), "keyboard-card must have explicit dir='ltr'");
+
+    // 8. Verify #numpad-view inside #keyboard-view, single Spacebar, #numlock-indicator, and #exercise-step-bar
+    let pos_numpad = html.find("id=\"numpad-view\"").expect("#numpad-view must exist inside #keyboard-view");
+    assert!(
+        pos_kbd < pos_numpad && pos_numpad < pos_right_card,
+        "#numpad-view must sit inside #keyboard-view before #right-hand-card"
+    );
+    for code in [
+        "NumLock", "NumpadDivide", "NumpadMultiply", "NumpadSubtract",
+        "Numpad7", "Numpad8", "Numpad9", "NumpadAdd",
+        "Numpad4", "Numpad5", "Numpad6",
+        "Numpad1", "Numpad2", "Numpad3", "NumpadEnter",
+        "Numpad0", "NumpadDecimal"
+    ] {
+        let needle = format!("data-key=\"{}\"", code);
+        assert!(html.contains(&needle), "#numpad-view must contain {}", needle);
+    }
+    assert!(
+        html.contains("class=\"key home-anchor\" data-key=\"Numpad5\""),
+        "Numpad5 must carry the tactile .home-anchor bump marker"
+    );
+    assert_eq!(
+        html.matches("data-key=\"Space\"").count(),
+        1,
+        "Exactly one shared Spacebar [data-key=\"Space\"] must exist across #keyboard-view"
+    );
+    assert!(html.contains("id=\"numlock-indicator\""), "#numlock-indicator badge must exist");
+    assert!(html.contains("id=\"exercise-step-bar\""), "#exercise-step-bar indicator must exist");
+    assert!(css.contains(".guide-section.numpad-mode") && css.contains(".kbd-numpad"), "CSS must style Numpad grid mode");
 }
