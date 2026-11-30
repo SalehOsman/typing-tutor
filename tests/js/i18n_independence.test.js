@@ -697,18 +697,50 @@ test('test_trainee_menu_rendering_and_stats_display', () => {
   assert.ok(stats2.textContent.includes('52 WPM'));
 });
 
+function extractElementById(html, elementId) {
+  const openRegex = new RegExp(`<([a-zA-Z0-9_-]+)\\b[^>]*\\bid=["']${elementId}["'][^>]*>`, 'i');
+  const openMatch = openRegex.exec(html);
+  if (!openMatch) return null;
+
+  const voidTags = new Set([
+    'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'
+  ]);
+  const tagRegex = /<(\/?)([a-zA-Z0-9_-]+)(?:\s[^>]*)?>/g;
+  tagRegex.lastIndex = openMatch.index;
+
+  let depth = 0;
+  let m;
+  while ((m = tagRegex.exec(html)) !== null) {
+    const isClosing = m[1] === '/';
+    const tag = m[2].toLowerCase();
+    const isSelfClose = m[0].endsWith('/>') || voidTags.has(tag);
+
+    if (isClosing) {
+      depth--;
+      if (depth === 0) {
+        return html.slice(openMatch.index, tagRegex.lastIndex);
+      }
+    } else if (!isSelfClose) {
+      depth++;
+    }
+  }
+  return null;
+}
+
 test('test_all_dialogs_zero_arabic_under_en_ui', () => {
   // Test held-out inspection of dialog templates in index.html under English UI
   const arabicRegex = /[\u0600-\u06FF]/;
   const enDict = JSON.parse(fs.readFileSync(path.join(uiDir, 'i18n', 'en.json'), 'utf8'));
 
-  // Scan all data-i18n targets inside dialog and modal containers in index.html
+  // Scan all data-i18n targets inside complete balanced dialog and modal containers in index.html
   const modalIds = [
     'modal-add-user',
     'modal-analytics',
     'modal-settings',
     'modal-summary',
     'modal-certificate',
+    'modal-intro-guide',
+    'modal-app-dialog',
     'game-container',
     'dropdown-users'
   ];
@@ -716,16 +748,26 @@ test('test_all_dialogs_zero_arabic_under_en_ui', () => {
   const html = fs.readFileSync(path.join(uiDir, 'index.html'), 'utf8');
 
   for (const modalId of modalIds) {
-    const modalBlockMatch = html.match(new RegExp(`<[^>]+id=["']${modalId}["'][\\s\\S]*?</div>\\s*</div>`, 'i'));
-    assert.ok(modalBlockMatch, `Modal #${modalId} must be present in index.html`);
-    const modalHtml = modalBlockMatch[0];
+    const modalHtml = extractElementById(html, modalId);
+    assert.ok(modalHtml, `Modal #${modalId} must be present and balanced in index.html`);
 
-    // Find all data-i18n keys inside this modal
-    const keyMatches = [...modalHtml.matchAll(/data-i18n(?:-title|-placeholder)?=["']([^"']+)["']/g)];
+    // Verify full balanced block extraction rather than truncated nested </div></div>
+    if (modalId === 'modal-settings') {
+      assert.ok(
+        modalHtml.includes('id="btn-close-settings"') && modalHtml.includes('data-i18n='),
+        'Balanced extractor must capture nested modal-settings contents cleanly'
+      );
+    }
+
+    // Find all data-i18n keys inside this complete modal container
+    const ALLOWED_NATIVE_AUTONYMS = new Set(['settings.preferences.ui_lang_ar']);
+    const keyMatches = [...modalHtml.matchAll(/data-i18n(?:-title|-placeholder|-aria-label)?=["']([^"']+)["']/g)];
+    assert.ok(keyMatches.length > 0, `Expected data-i18n keys inside #${modalId}`);
     for (const match of keyMatches) {
       const key = match[1];
       const translated = enDict[key];
       assert.ok(translated, `Key "${key}" in #${modalId} must have an English translation in en.json`);
+      if (ALLOWED_NATIVE_AUTONYMS.has(key)) continue;
       assert.ok(
         !arabicRegex.test(translated),
         `English translation for key "${key}" in #${modalId} must contain 0 Arabic characters, got: "${translated}"`

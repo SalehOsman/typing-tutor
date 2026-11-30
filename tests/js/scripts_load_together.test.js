@@ -658,7 +658,8 @@ test('test_in_app_dialog_visible_when_opened_computed_style: visible when opened
 test('test_in_app_dialog_focus_trapping_and_return_focus: traps Tab within dialog and restores previous active element', async () => {
   const { sandbox, context } = loadIndexHtmlScriptsInSingleContext();
 
-  const openerButton = sandbox.document.getElementById('btn-repeat') || sandbox.document.getElementById('btn-dialog-confirm');
+  const openerButton = sandbox.document.getElementById('btn-header-repeat');
+  assert.ok(openerButton, 'Real index.html #btn-header-repeat must exist');
   openerButton.focus();
   assert.strictEqual(sandbox.document.activeElement, openerButton);
 
@@ -784,9 +785,10 @@ test('test_words_war_game_input_receives_abc_without_default_prevented: typing i
 test('test_editable_elements_receive_typing_without_default_prevented: input, textarea, select, contenteditable never prevented', () => {
   const { sandbox, context } = loadIndexHtmlScriptsInSingleContext();
 
-  const textInput = sandbox.document.getElementById('input-article-title');
-  const textarea = sandbox.document.getElementById('custom-dictation-text');
+  const textInput = sandbox.document.getElementById('input-custom-article-title');
+  const textarea = sandbox.document.getElementById('textarea-custom-dictation-text');
   const select = sandbox.document.getElementById('select-dictation-speed');
+  assert.ok(textInput && textarea && select, 'All real index.html editable controls must exist');
 
   const editableElements = [textInput, textarea, select];
 
@@ -811,8 +813,9 @@ test('test_exercise_typing_retains_lam_alef_enter_and_repeat_after_button_click:
 
   vm.runInContext("loadLesson(1)", context);
 
-  // Focus sits on a button (like Repeat button after click - Reviewer Note 1)
-  const repeatBtn = sandbox.document.getElementById('btn-repeat');
+  // Focus sits on a real repeat button from index.html (Reviewer Note 1)
+  const repeatBtn = sandbox.document.getElementById('btn-header-repeat');
+  assert.ok(repeatBtn, 'Real index.html #btn-header-repeat must exist');
   repeatBtn.focus();
   assert.strictEqual(sandbox.document.activeElement, repeatBtn);
 

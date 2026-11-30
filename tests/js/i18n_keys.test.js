@@ -49,27 +49,36 @@ test('test_curriculum_keys_all_exist_in_dictionaries', () => {
   const ar = JSON.parse(fs.readFileSync(arJsonPath, 'utf8'));
   const en = JSON.parse(fs.readFileSync(enJsonPath, 'utf8'));
 
-  const languages = ['arabic', 'english'];
-  for (const lang of languages) {
-    // 4 stages
-    for (let s = 1; s <= 4; s++) {
-      const k = `curriculum.${lang}.stage.${s}.title`;
-      assert.ok(k in ar, `Missing ${k} in ar.json`);
-      assert.ok(k in en, `Missing ${k} in en.json`);
-    }
-    // 14 lessons
-    for (let l = 1; l <= 14; l++) {
-      const k = `curriculum.${lang}.lesson.${l}.title`;
-      assert.ok(k in ar, `Missing ${k} in ar.json`);
-      assert.ok(k in en, `Missing ${k} in en.json`);
-    }
-    // 6 tests
-    for (let t = 1; t <= 6; t++) {
-      const k = `curriculum.${lang}.test.${t}.title`;
-      assert.ok(k in ar, `Missing ${k} in ar.json`);
-      assert.ok(k in en, `Missing ${k} in en.json`);
-    }
+  // Active curriculum units
+  for (const unit of ['intro', 'home-row', 'top-row', 'bottom-row', 'shift-symbols', 'numbers', 'review']) {
+    const k = `unit.${unit}`;
+    assert.ok(k in ar, `Missing ${k} in ar.json`);
+    assert.ok(k in en, `Missing ${k} in en.json`);
   }
+
+  // Active beginner lessons (0..19 in both languages) and level tests
+  for (const prefix of ['ar', 'en']) {
+    for (let i = 0; i <= 19; i++) {
+      const num = i < 10 ? `0${i}` : `${i}`;
+      for (const field of ['title', 'summary', 'tip']) {
+        const k = `lesson.${prefix}-beginner-${num}.${field}`;
+        assert.ok(k in ar, `Missing ${k} in ar.json`);
+        assert.ok(k in en, `Missing ${k} in en.json`);
+      }
+    }
+    const testKey = `test.${prefix}-beginner-test.title`;
+    assert.ok(testKey in ar, `Missing ${testKey} in ar.json`);
+    assert.ok(testKey in en, `Missing ${testKey} in en.json`);
+  }
+
+  assert.ok('curriculum.default_exercise_title' in ar);
+  assert.ok('curriculum.default_exercise_title' in en);
+
+  // Dead legacy curriculum.* keys (48 per dict = 96 total) must be pruned
+  const deadAr = Object.keys(ar).filter((k) => /^curriculum\.(arabic|english)\./.test(k));
+  const deadEn = Object.keys(en).filter((k) => /^curriculum\.(arabic|english)\./.test(k));
+  assert.deepStrictEqual(deadAr, [], `Dead legacy curriculum keys left in ar.json: ${deadAr.join(', ')}`);
+  assert.deepStrictEqual(deadEn, [], `Dead legacy curriculum keys left in en.json: ${deadEn.join(', ')}`);
 
   // Categories
   const categories = ['history', 'literat', 'science', 'sports', 'general'];
@@ -78,6 +87,14 @@ test('test_curriculum_keys_all_exist_in_dictionaries', () => {
     assert.ok(k in ar, `Missing ${k} in ar.json`);
     assert.ok(k in en, `Missing ${k} in en.json`);
   }
+});
+
+test('test_no_phantom_legacy_shims_or_duplicate_js_tests_wrapper', () => {
+  const harnessSrc = fs.readFileSync(path.resolve(__dirname, 'helpers/dom_vm_harness.js'), 'utf8');
+  assert.equal(harnessSrc.includes("'btn-repeat'"), false, 'Phantom shim btn-repeat must be removed');
+  assert.equal(harnessSrc.includes("'input-article-title'"), false, 'Phantom shim input-article-title must be removed');
+  assert.equal(harnessSrc.includes("'custom-dictation-text'"), false, 'Phantom shim custom-dictation-text must be removed');
+  assert.equal(fs.existsSync(path.resolve(__dirname, '../js_tests.rs')), false, 'Duplicate tests/js_tests.rs wrapper must be removed');
 });
 
 test('test_index_html_data_i18n_keys_exist_in_dictionaries', () => {

@@ -367,19 +367,6 @@ function createDomAndWindowStub(options = {}) {
     }
   }
 
-  // Ensure special synthetic IDs referenced in legacy tests exist
-  for (const [extraId, extraTag] of [
-    ['btn-repeat', 'button'],
-    ['input-article-title', 'input'],
-    ['custom-dictation-text', 'textarea']
-  ]) {
-    if (!elementsById.has(extraId)) {
-      const el = makeElement(extraTag, extraId);
-      elementsById.set(extraId, el);
-      staticElements.push(el);
-    }
-  }
-
   documentStub = {
     activeElement: null,
     title: 'Typing Tutor',

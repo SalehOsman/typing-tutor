@@ -563,7 +563,8 @@
     "category": "quality",
     "behavior": "Fix non-greedy modal regex in tests/js/i18n_independence.test.js, remove phantom legacy element shims in tests/js/helpers/dom_vm_harness.js, remove duplicate tests/js_tests.rs CI double-run, and prune 96 dead legacy curriculum i18n keys.",
     "verification": "node --test tests/js/*.test.js && cargo test --all-targets",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "node --test tests/js/*.test.js passed (325 passed, 0 failed, 5040.10ms) and cargo test --all-targets passed (191 passed across 28 Rust integration suites, 0 failed, no duplicate JS re-run). Replaced non-greedy modal regex in tests/js/i18n_independence.test.js with balanced extractElementById covering all 9 modals/dialogs (with explicit allowlist for settings.preferences.ui_lang_ar autonym), removed phantom legacy shims (btn-repeat, input-article-title, custom-dictation-text) from tests/js/helpers/dom_vm_harness.js while pointing tests/js/scripts_load_together.test.js to real index.html element IDs, deleted duplicate tests/js_tests.rs wrapper, and pruned all 48 legacy curriculum.(arabic|english).(lesson|stage|test).* keys from both ar.json and en.json (96 entries) while enforcing active unit/lesson/test key coverage in tests/js/i18n_keys.test.js."
   },
   {
     "id": "GAP-24",
