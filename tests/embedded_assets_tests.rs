@@ -65,10 +65,15 @@ fn test_embedded_assets_include_dictation_samples() {
     );
     let readme_file = readme.unwrap();
     let readme_text = String::from_utf8_lossy(&readme_file.data);
-    assert_eq!(
-        readme_text.trim(),
-        "Provided by the project owner, who holds the distribution rights."
-    );
+    let normalized = readme_text.to_lowercase();
+    for expected in ["provided by the project owner", "ai-generated", "cc0 1.0"] {
+        assert!(
+            normalized.contains(expected),
+            "dictation-samples/README.md must explicitly state '{}', found: {}",
+            expected,
+            readme_text.trim()
+        );
+    }
 }
 
 #[test]

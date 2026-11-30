@@ -1,1 +1,1 @@
-Provided by the project owner, who holds the distribution rights.
+AI-generated dictation sample audio tracks (`ar-sample-01.mp3`, `en-sample-01.mp3`) provided by the project owner (Saleh Osman), dedicated to the public domain under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).

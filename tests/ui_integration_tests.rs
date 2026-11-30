@@ -188,10 +188,27 @@ fn test_ui_certificate_core_and_truthful_certificates_integrity() {
             wav
         );
     }
+    let sounds_lower = readme_content.to_lowercase();
+    for required in ["provided by the project owner", "ai-generated", "cc0 1.0"] {
+        assert!(
+            sounds_lower.contains(required),
+            "sounds/README.md must state '{}'",
+            required
+        );
+    }
+
+    let third_party = manifest_dir.join("THIRD_PARTY_LICENSES.md");
     assert!(
-        readme_content
-            .to_lowercase()
-            .contains("provided by the project owner"),
-        "sounds/README.md must state the files are provided by the project owner"
+        third_party.exists(),
+        "THIRD_PARTY_LICENSES.md must exist at repository root"
     );
+    let tp_content = std::fs::read_to_string(&third_party)
+        .expect("Failed to read THIRD_PARTY_LICENSES.md");
+    for required in ["MIT", "SIL Open Font License 1.1", "CC0 1.0", "Saleh Osman"] {
+        assert!(
+            tp_content.contains(required),
+            "THIRD_PARTY_LICENSES.md must mention '{}'",
+            required
+        );
+    }
 }

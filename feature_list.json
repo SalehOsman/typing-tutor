@@ -611,7 +611,7 @@
     "category": "documentation",
     "behavior": "Add SIL OFL 1.1 font licenses and explicit audio license statements, fix owner/repository metadata in LICENSE/Cargo.toml/CONTRIBUTING.md, rewrite README.md bilingually (AR+EN) with accurate lesson/article counts, A4 portrait orientation, SmartScreen guidance, and data paths, update CHANGELOG.md, and archive superseded design/plan logs.",
     "verification": "cargo test --test rebranding_tests --test ui_integration_tests",
-    "status": "not-started"
+    "status": "active"
   },
   {
     "id": "GAP-25",
