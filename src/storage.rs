@@ -386,3 +386,52 @@ pub fn current_timestamp_iso() -> String {
     )
 }
 
+
+pub const PORTABLE_MARKER_FILE: &str = "portable.txt";
+pub const PORTABLE_DATA_DIR_NAME: &str = "data";
+
+fn portable_root(exe_dir: Option<&Path>) -> Option<&Path> {
+    exe_dir.filter(|dir| dir.join(PORTABLE_MARKER_FILE).is_file())
+}
+
+/// Returns `true` only when `<exe_dir>/portable.txt` exists as a regular file.
+pub fn is_portable_mode(exe_dir: Option<&Path>) -> bool {
+    portable_root(exe_dir).is_some()
+}
+
+/// Resolves isolated portable storage paths under `<exe_dir>/data` without
+/// migrating or touching `%APPDATA%` / `%LOCALAPPDATA%`.
+pub fn resolve_portable_storage_paths(exe_dir: &Path) -> AppStoragePaths {
+    let data_dir = exe_dir.join(PORTABLE_DATA_DIR_NAME);
+    let _ = fs::create_dir_all(&data_dir);
+    AppStoragePaths {
+        dictations_dir: data_dir.join("dictations"),
+        profiles_path: data_dir.join(PROFILES_FILE_NAME),
+        webview2_dir: data_dir.join("WebView2"),
+        data_dir,
+        allow_save: true,
+    }
+}
+
+/// Resolves storage paths for runtime startup, isolating all state inside
+/// `<exe_dir>/data` when `<exe_dir>/portable.txt` is present and otherwise
+/// delegating to standard `%APPDATA%`/`%LOCALAPPDATA%` resolution.
+pub fn resolve_runtime_storage_paths(
+    exe_dir: Option<&Path>,
+    roaming_appdata: &Path,
+    local_appdata: Option<&Path>,
+) -> AppStoragePaths {
+    if let Some(dir) = portable_root(exe_dir) {
+        return resolve_portable_storage_paths(dir);
+    }
+    resolve_app_storage_paths(roaming_appdata, local_appdata)
+}
+
+/// Pure profile-path lookup shared with single-instance browser reactivation so
+/// secondary portable launches resolve `<exe_dir>/data/.browser_session.json`.
+pub fn resolve_profiles_path(exe_dir: Option<&Path>, roaming_appdata: &Path) -> PathBuf {
+    if let Some(dir) = portable_root(exe_dir) {
+        return dir.join(PORTABLE_DATA_DIR_NAME).join(PROFILES_FILE_NAME);
+    }
+    roaming_appdata.join(APP_DIR_NAME).join(PROFILES_FILE_NAME)
+}

@@ -1,7 +1,7 @@
 use crate::dictations::{DictationError, DictationStore};
 use crate::model::profile::{LoadStatus, ProfileStore};
 use serde::Deserialize;
-use crate::storage::{resolve_app_storage_paths, APP_DIR_NAME, PROFILES_FILE_NAME};
+use crate::storage::{resolve_profiles_path, resolve_runtime_storage_paths};
 use crate::ui::assets_embed::{ArticleAssets, CurriculumAssets, EmbeddedAssets};
 use crate::ui::browser_server::{
     generate_browser_token, run_browser_fallback, try_reactivate_browser_session, BrowserServerState,
@@ -855,12 +855,18 @@ pub fn handle_dictation_route(
     ))
 }
 
+fn current_exe_dir() -> Option<PathBuf> {
+    env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+}
+
 fn get_profiles_path_only() -> PathBuf {
-    env::var("APPDATA")
+    let base = env::var("APPDATA")
         .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("."))
-        .join(APP_DIR_NAME)
-        .join(PROFILES_FILE_NAME)
+        .unwrap_or_else(|_| PathBuf::from("."));
+    let exe_dir = current_exe_dir();
+    resolve_profiles_path(exe_dir.as_deref(), &base)
 }
 
 fn get_appdata_paths() -> (PathBuf, PathBuf, PathBuf, bool) {
@@ -868,7 +874,12 @@ fn get_appdata_paths() -> (PathBuf, PathBuf, PathBuf, bool) {
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from("."));
     let local_app_data = env::var_os("LOCALAPPDATA").map(PathBuf::from);
-    let paths = resolve_app_storage_paths(&base, local_app_data.as_deref());
+    let exe_dir = current_exe_dir();
+    let paths = resolve_runtime_storage_paths(
+        exe_dir.as_deref(),
+        &base,
+        local_app_data.as_deref(),
+    );
     (
         paths.dictations_dir,
         paths.profiles_path,
@@ -1040,7 +1051,7 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
             }
             let path = req.uri().path();
             let is_debug = cfg!(debug_assertions);
-            let exe_dir = env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf()));
+            let exe_dir = current_exe_dir();
 
             match resolve_asset(path, is_debug, exe_dir.as_deref()) {
                 Some(asset) => {

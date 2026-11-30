@@ -619,6 +619,6 @@
     "category": "architecture",
     "behavior": "Implement portable.txt mode storing profiles, dictations, and WebView2 data under <exe_dir>/data, add WebView2 Runtime detection/bootstrapper and LicenseFile/UninstallDisplayIcon to packaging/installer.iss, and pin GitHub Actions workflows by SHA with version/tag parity validation.",
     "verification": "cargo test --test storage_tests --test window_launch_tests && cargo build --release",
-    "status": "not-started"
+    "status": "active"
   }
 ]

@@ -424,3 +424,113 @@ fn test_resolve_app_storage_paths_relocates_webview2_from_roaming_to_localappdat
 
     let _ = fs::remove_dir_all(&temp_root);
 }
+
+#[test]
+fn test_is_portable_mode_requires_regular_file_not_directory() {
+    use typing_tutor::storage::is_portable_mode;
+
+    assert!(!is_portable_mode(None));
+
+    let root = unique_temp_dir("portable_marker");
+    assert!(!is_portable_mode(Some(&root)));
+
+    let marker_path = root.join("portable.txt");
+    fs::create_dir_all(&marker_path).unwrap();
+    assert!(
+        !is_portable_mode(Some(&root)),
+        "A directory named portable.txt must not activate portable mode"
+    );
+    fs::remove_dir(&marker_path).unwrap();
+
+    fs::write(&marker_path, b"").unwrap();
+    assert!(
+        is_portable_mode(Some(&root)),
+        "A regular portable.txt file beside the executable must activate portable mode"
+    );
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn test_resolve_runtime_storage_paths_portable_isolates_data_and_skips_legacy_migration() {
+    use typing_tutor::storage::{
+        resolve_portable_storage_paths, resolve_profiles_path, resolve_runtime_storage_paths,
+    };
+    use typing_tutor::ui::browser_server::browser_session_file_path;
+
+    let root = unique_temp_dir("portable_isolation");
+    let exe_dir = root.join("app");
+    let roaming = root.join("Roaming");
+    let local = root.join("Local");
+    fs::create_dir_all(&exe_dir).unwrap();
+    fs::write(exe_dir.join("portable.txt"), b"portable").unwrap();
+
+    // Seed legacy AppData that must remain completely untouched in portable mode.
+    let legacy_dir = roaming.join(LEGACY_APP_DIR_NAME);
+    fs::create_dir_all(&legacy_dir).unwrap();
+    fs::write(legacy_dir.join(PROFILES_FILE_NAME), b"LEGACY_UNTOUCHED").unwrap();
+
+    let portable_direct = resolve_portable_storage_paths(&exe_dir);
+    let resolved = resolve_runtime_storage_paths(Some(&exe_dir), &roaming, Some(&local));
+
+    assert_eq!(resolved, portable_direct);
+    assert_eq!(resolved.data_dir, exe_dir.join("data"));
+    assert_eq!(
+        resolved.profiles_path,
+        exe_dir.join("data").join(PROFILES_FILE_NAME)
+    );
+    assert_eq!(resolved.dictations_dir, exe_dir.join("data").join("dictations"));
+    assert_eq!(resolved.webview2_dir, exe_dir.join("data").join("WebView2"));
+    assert!(resolved.allow_save, "Portable mode must allow profile saves");
+    assert!(
+        resolved.data_dir.is_dir(),
+        "Portable mode should initialize <exe_dir>/data"
+    );
+    assert!(
+        !roaming.join(APP_DIR_NAME).exists(),
+        "Portable mode must skip Roaming AppData creation & migration"
+    );
+    assert!(
+        !local.join(APP_DIR_NAME).exists(),
+        "Portable mode must skip Local AppData creation"
+    );
+    assert_eq!(
+        resolve_profiles_path(Some(&exe_dir), &roaming),
+        resolved.profiles_path
+    );
+    assert_eq!(
+        browser_session_file_path(&resolved.profiles_path),
+        exe_dir.join("data").join(".browser_session.json")
+    );
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn test_resolve_runtime_storage_paths_standard_mode_when_no_portable_file() {
+    use typing_tutor::storage::{resolve_profiles_path, resolve_runtime_storage_paths};
+
+    let root = unique_temp_dir("standard_no_portable");
+    let exe_dir = root.join("app");
+    let roaming = root.join("Roaming");
+    let local = root.join("Local");
+    fs::create_dir_all(&exe_dir).unwrap();
+
+    let resolved = resolve_runtime_storage_paths(Some(&exe_dir), &roaming, Some(&local));
+    assert_eq!(
+        resolved.profiles_path,
+        roaming.join(APP_DIR_NAME).join(PROFILES_FILE_NAME)
+    );
+    assert_eq!(resolved.dictations_dir, roaming.join(APP_DIR_NAME).join("dictations"));
+    assert_eq!(resolved.webview2_dir, local.join(APP_DIR_NAME).join("WebView2"));
+    assert_eq!(
+        resolve_profiles_path(Some(&exe_dir), &roaming),
+        resolved.profiles_path
+    );
+    assert!(
+        !exe_dir.join("data").exists(),
+        "Standard mode must never create <exe_dir>/data"
+    );
+
+    let _ = fs::remove_dir_all(&root);
+}
