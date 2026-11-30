@@ -1256,4 +1256,26 @@
   - `cargo build --release`: `Finished release profile [optimized]` cleanly in `1m 02s`.
   - `npx --yes ecc-agentshield scan --path .`: `Grade A (100/100)`, `0` findings.
 
+## 2026-11-30 - Wave 4 Architecture Simplification, Dead Code Pruning & Test Integrity (`GAP-22` .. `GAP-23`)
+- **Branch**: `feature/wave4-architecture-test-cleanup` (branched from `feature/wave3-curriculum-articles` at `cb76a1d`).
+- **Scope & Strict One-Active-Feature Sequence**:
+  - **`GAP-22` (`984da4e`) — Single-Source Curriculum API, Dev Asset Separation, Dead Code Pruning & Zero Clippy Warnings**:
+    - Implemented single-source `build_curriculum_bundle_json` in `src/ui/assets_embed.rs` and served `GET /api/curriculum` through `handle_unified_api_request` in `src/ui/ipc.rs` (covered by token-enforced `tests/browser_server_tests.rs`).
+    - Removed ~46 KB inline `CURRICULUM_INDEX_STATIC` / `CURRICULUM_DATA_STATIC` duplication from `assets/ui/app.js` and removed obsolete `scripts/sync_curriculum_bundle.js`; implemented `hydrateCurriculumBundle` / `loadCurriculumBundle()` with `DOMContentLoaded` and `loadLesson`/`loadTest` async readiness guards, paired with `dom_vm_harness.js` disk preloading and async parity test in `tests/js/curriculum_bundle_parity.test.js`.
+    - Relocated `assets/ui/curriculum-checker.js` to `tests/js/helpers/curriculum-checker.js` so `EmbeddedAssets` no longer ships dev curriculum validator code, and expanded `tests/embedded_assets_tests.rs` to validate all 40 lessons and both level tests directly from `CurriculumAssets`.
+    - Pruned dead Rust modules (`src/engine/`, `src/game/`, `src/assets/`, `src/bin/cli.rs`, `src/model/lesson.rs`), obsolete Rust tests (`keyboard_mapping_tests.rs`, `typing_engine_tests.rs`, `game_engine_tests.rs`, `asset_loader_tests.rs`), and direct `unicode-segmentation` dependency in `Cargo.toml` / `Cargo.lock`.
+    - Eliminated all remaining Clippy warnings across `src/model/profile.rs`, `src/ui/window.rs`, `src/storage.rs`, and `src/dictations.rs` (`cargo clippy --all-targets -- -D warnings` green with 0 warnings; release binary reduced to `5,159,424` bytes / ~4.92 MB).
+  - **`GAP-23` (`ef9caeb`) — Balanced Modal Scanner, Phantom Shim Removal, `js_tests.rs` Deduplication & Dead i18n Pruning**:
+    - Replaced the non-greedy `</div>\s*</div>` modal regex in `tests/js/i18n_independence.test.js` with balanced `extractElementById` scanning across all 9 modals/dialogs (`modal-add-user`, `modal-analytics`, `modal-settings`, `modal-summary`, `modal-certificate`, `modal-intro-guide`, `modal-app-dialog`, `game-container`, `dropdown-users`) with explicit allowlist for the bilingual native autonym key `settings.preferences.ui_lang_ar`.
+    - Removed synthetic phantom legacy element shims (`btn-repeat`, `input-article-title`, `custom-dictation-text`) from `tests/js/helpers/dom_vm_harness.js` and aligned `tests/js/scripts_load_together.test.js` with real `index.html` element IDs (`btn-header-repeat`, `input-custom-article-title`, `textarea-custom-dictation-text`).
+    - Deleted duplicate `tests/js_tests.rs` Node test wrapper to avoid double-execution under `cargo test` and CI workflows.
+    - Pruned all 48 dead legacy `curriculum.(arabic|english).(lesson|stage|test).*` keys from both `assets/ui/i18n/ar.json` and `assets/ui/i18n/en.json` (96 entries) while enforcing active `unit.*`, `lesson.{ar,en}-beginner-00..19.*`, and `test.*` coverage in `tests/js/i18n_keys.test.js`.
+- **Verification Evidence (Run After Final Code Edit `ef9caeb`)**:
+  - `cargo clippy --all-targets -- -D warnings`: `0 errors`, `0 warnings`.
+  - `cargo test --all-targets`: `191 passed, 0 failed` across 28 integration suites (plus 0 tests in lib/bin unit harnesses).
+  - `node --test tests/js/*.test.js`: `325 passed, 0 failed` (`4984.3665ms`).
+  - `cargo build --release --target-dir target/rel`: `Finished release profile [optimized]` cleanly in `1m 42s` (`target/rel/release/typing-tutor.exe`, `5,159,424` bytes; default `target/release/typing-tutor.exe` was locked by running user instance PID `24308`).
+  - `npx --yes ecc-agentshield scan --path .`: `Grade A (100/100)`, `0` findings.
+
+
 

@@ -1,48 +1,52 @@
-# Session Handoff — Wave 3 Curriculum Round 3 & Practice Articles (`GAP-20` .. `GAP-21`)
+# Session Handoff — Wave 4 Architecture Simplification, Dead Code Pruning & Test Integrity (`GAP-22` .. `GAP-23`)
 
 ## Branch & Implementation Status
-- **Git Branch**: `feature/wave3-curriculum-articles` (branched from `feature/wave2-transport-persistence` `393740d`)
-- **Completed Wave**: Wave 3 (`GAP-20`, `GAP-21`)
-- **Status**: Complete & Verified (`feature_list.json` `GAP-20`..`GAP-21` marked `"passing"`; `GAP-22`..`GAP-25` remain `"not-started"`)
-- **Blockers**: None
+- **Git Branch**: `feature/wave4-architecture-test-cleanup` (branched from `feature/wave3-curriculum-articles` `cb76a1d`)
+- **Completed Wave**: Wave 4 (`GAP-22`, `GAP-23`)
+- **Status**: Complete & Verified (`feature_list.json` `GAP-22`..`GAP-23` marked `"passing"`; `GAP-24`..`GAP-25` remain `"not-started"`)
+- **Blockers**: None (Note: user's open `target/release/typing-tutor.exe` PID `24308` held a file lock on the default `target/release/` output binary, so release verification was built cleanly under `target/rel/release/typing-tutor.exe` via `--target-dir target/rel`)
 
 ---
 
 ## Summary of Delivered Work
 
-1. **`GAP-20` (`92d4af3`) — Curriculum Checker Rule 13, Intra-Lesson Deduplication & Sentence Refinements**:
-   - Added `collectRule13Violations` and `checkRule13` (forbidding 5+ consecutive shared words between stages within a lesson) in [assets/ui/curriculum-checker.js](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/curriculum-checker.js).
-   - Refactored `composeLessonText` in [assets/ui/typing-core.js](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/typing-core.js) (`collectWordRunSet`, `appendNonOverlappingWords`) to prevent repeated word runs in `standard` mode and preserve `\n` line breaks inside `sentences` stages (while keeping lessons `0..5` standard mode newline-free).
-   - Rewrote Arabic lessons `beginner-01..18.json` and English lessons `beginner-03..14,18.json`, synced `CURRICULUM_DATA_STATIC` in [assets/ui/app.js](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/app.js), and added regression coverage in [tests/js/curriculum_checker.test.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/curriculum_checker.test.js) and [tests/js/lesson_text_composition.test.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/lesson_text_composition.test.js).
-2. **`GAP-21` (`938f763`) — Original Diacritic-Free Bilingual Articles, Single Binary Embedding & History Wiring**:
-   - Replaced legacy [assets/articles/all_articles.json](file:///f:/TypingTutorWorkspace/typing-tutor/assets/articles/all_articles.json) with 80 original bilingual practice articles (40 Arabic + 40 English across `history`, `literat`, `science`, `sports`), free of untaught Arabic diacritics and smart punctuation, and verified 100% typable against `TypingCore.matchKeystroke` and keyboard maps.
-   - Added `pub struct ArticleAssets` in [src/ui/assets_embed.rs](file:///f:/TypingTutorWorkspace/typing-tutor/src/ui/assets_embed.rs), added `#[serde(default)] pub title: String` in [src/model/article.rs](file:///f:/TypingTutorWorkspace/typing-tutor/src/model/article.rs), wired `articles/` resolution in [src/ui/window.rs](file:///f:/TypingTutorWorkspace/typing-tutor/src/ui/window.rs), and added embedded fallback in [src/assets/loader.rs](file:///f:/TypingTutorWorkspace/typing-tutor/src/assets/loader.rs).
-   - Removed inline `ARABIC_ARTICLES` / `ENGLISH_ARTICLES` blobs from [assets/ui/app.js](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/app.js), added `loadBuiltinArticles()` (`fetch('articles/all_articles.json')`) populating categorized `#dropdown-articles` and recording accurate `Article` category/filename/title in session history and `renderSessionsTable`, with unit/integration verification in [tests/embedded_assets_tests.rs](file:///f:/TypingTutorWorkspace/typing-tutor/tests/embedded_assets_tests.rs), [tests/asset_resolver_tests.rs](file:///f:/TypingTutorWorkspace/typing-tutor/tests/asset_resolver_tests.rs), [tests/js/articles_navigation.test.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/articles_navigation.test.js), and [tests/js/helpers/dom_vm_harness.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/helpers/dom_vm_harness.js).
+1. **`GAP-22` (`984da4e`) — Single-Source Curriculum Endpoint, Dev Asset Exclusion, Dead Rust Pruning & Clippy Clean**:
+   - Implemented `build_curriculum_bundle_json` in [src/ui/assets_embed.rs](file:///f:/TypingTutorWorkspace/typing-tutor/src/ui/assets_embed.rs) and `GET /api/curriculum` in [src/ui/ipc.rs](file:///f:/TypingTutorWorkspace/typing-tutor/src/ui/ipc.rs), verified by [tests/browser_server_tests.rs](file:///f:/TypingTutorWorkspace/typing-tutor/tests/browser_server_tests.rs).
+   - Removed ~46 KB inline `CURRICULUM_INDEX_STATIC` / `CURRICULUM_DATA_STATIC` duplication from [assets/ui/app.js](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/app.js) and deleted obsolete `scripts/sync_curriculum_bundle.js`; wired `loadCurriculumBundle()` into `DOMContentLoaded`, `loadLesson`, and `loadTest`, backed by [tests/js/curriculum_bundle_parity.test.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/curriculum_bundle_parity.test.js) and [tests/js/helpers/dom_vm_harness.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/helpers/dom_vm_harness.js).
+   - Moved `curriculum-checker.js` out of `assets/ui/` into [tests/js/helpers/curriculum-checker.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/helpers/curriculum-checker.js) (updated [tests/js/curriculum_checker.test.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/curriculum_checker.test.js) and [tests/embedded_assets_tests.rs](file:///f:/TypingTutorWorkspace/typing-tutor/tests/embedded_assets_tests.rs)).
+   - Pruned dead Rust modules (`src/engine/`, `src/game/`, `src/assets/`, `src/bin/cli.rs`, `src/model/lesson.rs`), obsolete Rust test suites (`keyboard_mapping_tests.rs`, `typing_engine_tests.rs`, `game_engine_tests.rs`, `asset_loader_tests.rs`), and direct `unicode-segmentation` dependency in [Cargo.toml](file:///f:/TypingTutorWorkspace/typing-tutor/Cargo.toml) / [src/lib.rs](file:///f:/TypingTutorWorkspace/typing-tutor/src/lib.rs) / [src/model/mod.rs](file:///f:/TypingTutorWorkspace/typing-tutor/src/model/mod.rs).
+   - Eliminated all remaining Clippy warnings across [src/model/profile.rs](file:///f:/TypingTutorWorkspace/typing-tutor/src/model/profile.rs), [src/ui/window.rs](file:///f:/TypingTutorWorkspace/typing-tutor/src/ui/window.rs), [src/storage.rs](file:///f:/TypingTutorWorkspace/typing-tutor/src/storage.rs), and [src/dictations.rs](file:///f:/TypingTutorWorkspace/typing-tutor/src/dictations.rs).
+2. **`GAP-23` (`ef9caeb`) — Balanced Modal Scanner, Phantom Shim Removal, `js_tests.rs` Deduplication & Dead i18n Pruning**:
+   - Replaced the non-greedy `</div>\s*</div>` modal regex with balanced `extractElementById` in [tests/js/i18n_independence.test.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/i18n_independence.test.js) scanning all 9 full modals/dialogs (with explicit autonym allowlist for `settings.preferences.ui_lang_ar`).
+   - Removed phantom legacy element shims (`btn-repeat`, `input-article-title`, `custom-dictation-text`) from [tests/js/helpers/dom_vm_harness.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/helpers/dom_vm_harness.js) and updated [tests/js/scripts_load_together.test.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/scripts_load_together.test.js) to target real DOM IDs in [assets/ui/index.html](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/index.html).
+   - Removed duplicate `tests/js_tests.rs` wrapper.
+   - Pruned all 48 legacy `curriculum.(arabic|english).(lesson|stage|test).*` keys from [assets/ui/i18n/ar.json](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/i18n/ar.json) and [assets/ui/i18n/en.json](file:///f:/TypingTutorWorkspace/typing-tutor/assets/ui/i18n/en.json) (96 entries) and tightened [tests/js/i18n_keys.test.js](file:///f:/TypingTutorWorkspace/typing-tutor/tests/js/i18n_keys.test.js) to assert active curriculum keys cleanly.
 
 ---
 
-## Verification Table (Run After Final Code Edit `938f763`)
+## Verification Table (Run After Final Code Edit `ef9caeb`)
 
 | Check / Command | Scope | Result | Status |
 |---|---|---|---|
-| `node --test tests/js/*.test.js` | All JS test files | `324 passed, 0 failed` (`5133.1497ms`) | PASS |
-| `cargo test --all-targets` | 32 integration suites + 3 unit harnesses | `201 passed, 0 failed` | PASS |
-| `cargo clippy --all-targets` | Rust crate & tests | `0 errors`, 11 pre-existing warnings in `src/` (`0` new) | PASS |
-| `cargo build --release` | Release desktop executable | Built cleanly in `1m 02s` | PASS |
+| `cargo clippy --all-targets -- -D warnings` | Rust crate & all test targets | `0 errors`, `0 warnings` | PASS |
+| `cargo test --all-targets` | 28 integration suites + 2 unit harnesses | `191 passed, 0 failed` | PASS |
+| `node --test tests/js/*.test.js` | All 39 JS test files | `325 passed, 0 failed` (`4984.3665ms`) | PASS |
+| `cargo build --release --target-dir target/rel` | Release desktop executable | Built cleanly in `1m 42s` (`5,159,424` bytes) | PASS |
 | `npx --yes ecc-agentshield scan --path .` | Security & config audit | `Grade A (100/100)`, `0` findings | PASS |
 
 ---
 
-## Files Changed (`393740d..HEAD`)
-- **Curriculum & Articles**: `assets/articles/all_articles.json`, `assets/curriculum/arabic/beginner-01..18.json`, `assets/curriculum/english/beginner-03..14,18.json`
-- **Production code**: `assets/ui/app.js`, `assets/ui/curriculum-checker.js`, `assets/ui/typing-core.js`, `src/assets/loader.rs`, `src/model/article.rs`, `src/ui/assets_embed.rs`, `src/ui/window.rs`
-- **Tests**: `tests/asset_resolver_tests.rs`, `tests/embedded_assets_tests.rs`, `tests/js/articles_navigation.test.js`, `tests/js/curriculum_checker.test.js`, `tests/js/helpers/dom_vm_harness.js`, `tests/js/lesson_text_composition.test.js`
+## Files Changed (`cb76a1d..HEAD`)
+- **Build & Production Rust**: `Cargo.toml`, `Cargo.lock`, `src/lib.rs`, `src/model/mod.rs`, `src/model/profile.rs`, `src/storage.rs`, `src/dictations.rs`, `src/ui/assets_embed.rs`, `src/ui/ipc.rs`, `src/ui/window.rs` (plus deletions: `src/engine/`, `src/game/`, `src/assets/`, `src/bin/cli.rs`, `src/model/lesson.rs`)
+- **UI & i18n**: `assets/ui/app.js`, `assets/ui/i18n/ar.json`, `assets/ui/i18n/en.json` (moved `assets/ui/curriculum-checker.js` -> `tests/js/helpers/curriculum-checker.js`; deleted `scripts/sync_curriculum_bundle.js`)
+- **Tests**: `tests/asset_resolver_tests.rs`, `tests/browser_server_tests.rs`, `tests/embedded_assets_tests.rs`, `tests/js/curriculum_bundle_parity.test.js`, `tests/js/curriculum_checker.test.js`, `tests/js/helpers/curriculum-checker.js`, `tests/js/helpers/dom_vm_harness.js`, `tests/js/i18n_independence.test.js`, `tests/js/i18n_keys.test.js`, `tests/js/scripts_load_together.test.js` (deleted: `tests/asset_loader_tests.rs`, `tests/game_engine_tests.rs`, `tests/js_tests.rs`, `tests/keyboard_mapping_tests.rs`, `tests/typing_engine_tests.rs`)
 - **Project state**: `feature_list.json`, `progress.md`, `session-handoff.md`
 
 ---
 
-## Next Session Startup Steps (**Wave 4**: `GAP-22` .. `GAP-23`)
-1. Obtain user approval to proceed with **Wave 4** (`GAP-22`, `GAP-23`) on an isolated branch from `feature/wave3-curriculum-articles`.
-2. Follow `feature_list.json` strictly (**One Active Feature at a Time**):
-   - **`GAP-22`**: Eliminate double-embedded curriculum duplication (`CURRICULUM_DATA_STATIC` in `app.js` vs `CurriculumAssets`), exclude `curriculum-checker.js` from production `EmbeddedAssets`, prune dead Rust `engine`/`game`/`assets`/`cli` modules and unused `unicode-segmentation` dependency, and eliminate all Clippy warnings (`cargo clippy --all-targets -- -D warnings`).
-   - **`GAP-23`**: Fix non-greedy modal regex in `tests/js/i18n_independence.test.js`, remove phantom legacy element shims in `tests/js/helpers/dom_vm_harness.js`, remove duplicate `tests/js_tests.rs` CI double-run, and prune 96 dead legacy curriculum i18n keys.
+## Next Session Startup Steps (**Wave 5**: `GAP-24` .. `GAP-25`)
+1. Obtain user approval to proceed with **Wave 5** (`GAP-24`, `GAP-25`) on an isolated branch from `feature/wave4-architecture-test-cleanup`.
+2. Close open `typing-tutor.exe` instance (PID `24308`) if updating `target/release/typing-tutor.exe` directly via `cargo build --release`.
+3. Follow `feature_list.json` strictly (**One Active Feature at a Time**):
+   - **`GAP-24`**: Add SIL OFL 1.1 font licenses and explicit audio license statements, fix owner/repository metadata in `LICENSE`/`Cargo.toml`/`CONTRIBUTING.md`, rewrite `README.md` bilingually (AR+EN) with accurate lesson/article counts, A4 portrait orientation, SmartScreen guidance, and data paths, update `CHANGELOG.md`, and archive superseded design/plan logs.
+   - **`GAP-25`**: Implement `portable.txt` mode storing profiles, dictations, and WebView2 data under `<exe_dir>/data`, add WebView2 Runtime detection/bootstrapper and `LicenseFile`/`UninstallDisplayIcon` to `packaging/installer.iss`, and pin GitHub Actions workflows by SHA with version/tag parity validation.
