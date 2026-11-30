@@ -206,6 +206,9 @@ function setUiLanguage(lang, persist = true) {
         localStorage.setItem('ui_language', lang);
       }
     } catch (_) {}
+    if (typeof updateAppSettings === 'function') {
+      updateAppSettings({ ui_language: lang });
+    }
   }
 
   if (typeof window !== 'undefined' && window.I18nCore && typeof window.I18nCore.createTranslator === 'function') {
@@ -258,12 +261,15 @@ function setUiLanguage(lang, persist = true) {
 }
 
 async function initI18n() {
-  let storedLang = null;
-  try {
-    if (typeof localStorage !== 'undefined') {
-      storedLang = localStorage.getItem('ui_language');
-    }
-  } catch (_) {}
+  let storedLang = (typeof profileStore !== 'undefined' && profileStore && profileStore.app_settings && profileStore.app_settings.ui_language) || null;
+  if (storedLang !== 'ar' && storedLang !== 'en') {
+    storedLang = null;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        storedLang = localStorage.getItem('ui_language');
+      }
+    } catch (_) {}
+  }
 
   if (storedLang === 'ar' || storedLang === 'en') {
     currentUiLanguage = storedLang;
@@ -612,14 +618,262 @@ function escapeUiHtml(str) {
 
 let browserHeartbeatTimer = null;
 let browserPagehideBound = false;
+let desktopPagehideBound = false;
 let ipcInFlightCount = 0;
 let ipcPendingTail = Promise.resolve();
+let isCustomArticlesExplicitlyCleared = false;
+const weakKeysDirtyUsers = new Set();
+let weakKeysSyncTimer = null;
+let legacyStateMigrated = false;
 
 function isDesktopWebViewMode() {
   if (typeof window === 'undefined') return false;
   if (window.__TT_DESKTOP_MODE__ === true) return true;
   const loc = window.location || {};
   return loc.protocol === 'app:' || loc.hostname === 'app.localhost';
+}
+
+function ensureAppSettings() {
+  if (!profileStore || typeof profileStore !== 'object') return {};
+  if (!profileStore.app_settings || typeof profileStore.app_settings !== 'object') {
+    profileStore.app_settings = {};
+  }
+  return profileStore.app_settings;
+}
+
+function updateAppSettings(patch) {
+  if (!patch || typeof patch !== 'object') return;
+  const settings = ensureAppSettings();
+  Object.assign(settings, patch);
+  sendIpc({
+    action: "UpdateAppSettings",
+    payload: patch
+  });
+}
+
+function getWeakKeysMapForUser(username) {
+  const user = username || (profileStore && profileStore.active_user) || 'default';
+  const prof = (profileStore && Array.isArray(profileStore.profiles))
+    ? profileStore.profiles.find(p => p.name === user)
+    : null;
+  if (prof && prof.weak_keys && typeof prof.weak_keys === 'object' && Object.keys(prof.weak_keys).length > 0) {
+    return Object.assign({}, prof.weak_keys);
+  }
+  try {
+    const raw = (typeof localStorage !== 'undefined') ? localStorage.getItem('user_mistakes_' + user) : null;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed;
+      }
+    }
+  } catch (_) {}
+  return {};
+}
+
+function scheduleWeakKeysSync() {
+  if (weakKeysSyncTimer) {
+    clearTimeout(weakKeysSyncTimer);
+  }
+  weakKeysSyncTimer = setTimeout(() => {
+    weakKeysSyncTimer = null;
+    flushWeakKeysSync();
+  }, 400);
+}
+
+function flushWeakKeysSync() {
+  if (weakKeysSyncTimer) {
+    clearTimeout(weakKeysSyncTimer);
+    weakKeysSyncTimer = null;
+  }
+  if (weakKeysDirtyUsers.size === 0) return;
+  const pendingUsers = Array.from(weakKeysDirtyUsers);
+  weakKeysDirtyUsers.clear();
+  for (const uname of pendingUsers) {
+    const prof = (profileStore && Array.isArray(profileStore.profiles))
+      ? profileStore.profiles.find(p => p.name === uname)
+      : null;
+    if (!prof) continue;
+    const map = (prof.weak_keys && typeof prof.weak_keys === 'object') ? prof.weak_keys : {};
+    sendIpc({
+      action: "UpdateWeakKeys",
+      payload: {
+        username: prof.name,
+        mistakes: map,
+        merge: false
+      }
+    });
+  }
+}
+
+function applyDurableAppStateFromStore(store) {
+  if (!store || typeof store !== 'object') return;
+  const s = (store.app_settings && typeof store.app_settings === 'object') ? store.app_settings : {};
+
+  if (s.theme === 'dark' || s.theme === 'light') {
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.setAttribute('data-theme', s.theme);
+    }
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem('app-theme', s.theme); } catch (_) {}
+    if (typeof updateThemeIcon === 'function') updateThemeIcon(s.theme);
+  }
+
+  if (s.ui_language === 'ar' || s.ui_language === 'en') {
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem('ui_language', s.ui_language); } catch (_) {}
+    if (typeof setUiLanguage === 'function' && currentUiLanguage !== s.ui_language) {
+      setUiLanguage(s.ui_language, false);
+    }
+  }
+
+  if (typeof s.font_ar === 'string' && s.font_ar.trim()) {
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem('font_ar', s.font_ar); } catch (_) {}
+  }
+  if (typeof s.font_en === 'string' && s.font_en.trim()) {
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem('font_en', s.font_en); } catch (_) {}
+  }
+  if ((s.font_ar || s.font_en) && typeof updateExerciseFontPicker === 'function') {
+    updateExerciseFontPicker();
+  }
+
+  if (typeof s.sound_theme === 'string' && ['mechanical', 'typewriter', 'soft', 'mute'].includes(s.sound_theme)) {
+    currentSoundType = s.sound_theme;
+    isSoundEnabled = (s.sound_theme !== 'mute');
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem('key_sound', currentSoundType); } catch (_) {}
+    if (typeof syncSoundUi === 'function') syncSoundUi();
+  }
+
+  if (typeof s.pace_racer_visible === 'boolean') {
+    togglePaceRacerVisibility(s.pace_racer_visible, false);
+  }
+  if (typeof s.auto_next === 'boolean') {
+    toggleAutoNext(s.auto_next, false);
+  }
+  if (typeof s.show_sample_dictations === 'boolean') {
+    setShowSampleDictationsEnabled(s.show_sample_dictations, false);
+  }
+  if (typeof s.dictation_speed === 'number' && Number.isFinite(s.dictation_speed)) {
+    setDictationSpeed(s.dictation_speed, false);
+  }
+}
+
+function migrateLegacyLocalStorageState() {
+  if (legacyStateMigrated || !profileStore || !Array.isArray(profileStore.profiles) || profileStore.profiles.length === 0) {
+    return;
+  }
+  if (typeof localStorage === 'undefined') return;
+  legacyStateMigrated = true;
+
+  const settings = ensureAppSettings();
+  const settingsPatch = {};
+  const setIfMissing = (backendKey, val) => {
+    if (settings[backendKey] === undefined || settings[backendKey] === null) {
+      settings[backendKey] = val;
+      settingsPatch[backendKey] = val;
+    }
+  };
+
+  try {
+    const lsTheme = localStorage.getItem('app-theme');
+    if (lsTheme === 'dark' || lsTheme === 'light') setIfMissing('theme', lsTheme);
+
+    const lsLang = localStorage.getItem('ui_language');
+    if (lsLang === 'ar' || lsLang === 'en') setIfMissing('ui_language', lsLang);
+
+    const lsFontAr = localStorage.getItem('font_ar');
+    if (lsFontAr && typeof ARABIC_FONTS !== 'undefined' && ARABIC_FONTS.some(f => f.value === lsFontAr)) {
+      setIfMissing('font_ar', lsFontAr);
+    }
+    const lsFontEn = localStorage.getItem('font_en');
+    if (lsFontEn && typeof ENGLISH_FONTS !== 'undefined' && ENGLISH_FONTS.some(f => f.value === lsFontEn)) {
+      setIfMissing('font_en', lsFontEn);
+    }
+
+    const lsSound = localStorage.getItem('key_sound');
+    if (lsSound && ['mechanical', 'typewriter', 'soft', 'mute'].includes(lsSound)) {
+      setIfMissing('sound_theme', lsSound);
+    }
+
+    const lsSamples = localStorage.getItem('show_sample_dictations');
+    if (lsSamples === 'true' || lsSamples === 'false') {
+      setIfMissing('show_sample_dictations', lsSamples === 'true');
+    }
+
+    const lsSpeed = localStorage.getItem('dictation_speed');
+    if (lsSpeed !== null && String(lsSpeed).trim() !== '') {
+      const parsedSpeed = Number(lsSpeed);
+      if (Number.isFinite(parsedSpeed) && parsedSpeed > 0) {
+        const normSpeed = (window.DictationCore && typeof window.DictationCore.normalizePlaybackRate === 'function')
+          ? window.DictationCore.normalizePlaybackRate(parsedSpeed)
+          : parsedSpeed;
+        setIfMissing('dictation_speed', normSpeed);
+      }
+    }
+  } catch (_) {}
+
+  if (Object.keys(settingsPatch).length > 0) {
+    applyDurableAppStateFromStore(profileStore);
+    sendIpc({ action: "UpdateAppSettings", payload: settingsPatch });
+  }
+
+  try {
+    const rawArts = localStorage.getItem('custom_articles');
+    if (rawArts) {
+      const parsedArts = JSON.parse(rawArts);
+      if (Array.isArray(parsedArts) && parsedArts.length > 0) {
+        if (!Array.isArray(profileStore.custom_articles)) profileStore.custom_articles = [];
+        const existingIds = new Set(profileStore.custom_articles.map(a => a && a.id));
+        const missing = parsedArts.filter(a => a && typeof a.id === 'string' && a.title && a.text && !existingIds.has(a.id));
+        if (missing.length > 0) {
+          profileStore.custom_articles.push(...missing);
+          sendIpc({ action: "MigrateCustomArticles", payload: { articles: missing } });
+          if (typeof renderCustomArticlesList === 'function') renderCustomArticlesList();
+          if (typeof populateArticlesDropdown === 'function') populateArticlesDropdown(currentLanguage);
+        }
+      }
+    }
+  } catch (_) {}
+
+  for (const prof of profileStore.profiles) {
+    const hasBackendWeak = prof.weak_keys && typeof prof.weak_keys === 'object' && Object.keys(prof.weak_keys).length > 0;
+    if (!hasBackendWeak) {
+      try {
+        const rawWeak = localStorage.getItem('user_mistakes_' + prof.name)
+          || (prof.is_default ? localStorage.getItem('user_mistakes_default') : null);
+        if (rawWeak) {
+          const parsedWeak = JSON.parse(rawWeak);
+          if (parsedWeak && typeof parsedWeak === 'object' && !Array.isArray(parsedWeak) && Object.keys(parsedWeak).length > 0) {
+            prof.weak_keys = parsedWeak;
+            sendIpc({
+              action: "UpdateWeakKeys",
+              payload: { username: prof.name, mistakes: parsedWeak, merge: true }
+            });
+          }
+        }
+      } catch (_) {}
+    }
+
+    for (const tier of ['beginner', 'intermediate', 'pro']) {
+      try {
+        const rawHs = localStorage.getItem('words_war_highscore_' + prof.name + '_' + tier);
+        if (rawHs !== null && rawHs !== '') {
+          const score = Math.floor(Number(rawHs));
+          const backendScore = (prof.words_war_high_scores && typeof prof.words_war_high_scores[tier] === 'number')
+            ? prof.words_war_high_scores[tier]
+            : 0;
+          if (Number.isFinite(score) && score > 0 && score > backendScore) {
+            if (!prof.words_war_high_scores || typeof prof.words_war_high_scores !== 'object') {
+              prof.words_war_high_scores = {};
+            }
+            prof.words_war_high_scores[tier] = score;
+            sendIpc({
+              action: "UpdateWordsWarHighScore",
+              payload: { username: prof.name, tier, score }
+            });
+          }
+        }
+      } catch (_) {}
+    }
+  }
 }
 
 function hydrateProfileStoreStats(store) {
@@ -647,6 +901,8 @@ function initProfileStore() {
   if (window.__INITIAL_PROFILE_STORE__ && !isDesktopReload) {
     profileStore = window.__INITIAL_PROFILE_STORE__;
     hydrateProfileStoreStats(profileStore);
+    applyDurableAppStateFromStore(profileStore);
+    migrateLegacyLocalStorageState();
   } else if (typeof fetch !== 'undefined') {
     // Unified backend transport (/api/profile) for Browser Mode and Desktop reloads
     fetch('/api/profile', { headers: getBrowserApiHeaders() })
@@ -655,6 +911,8 @@ function initProfileStore() {
         if (data && Array.isArray(data.profiles)) {
           profileStore = data;
           hydrateProfileStoreStats(profileStore);
+          applyDurableAppStateFromStore(profileStore);
+          migrateLegacyLocalStorageState();
           const active = getActiveProfile();
           if (active) applyActiveUserPreferences(active);
           let initialId = 0;
@@ -667,9 +925,20 @@ function initProfileStore() {
           loadLesson(initialId);
           renderUserHeader();
           renderTraineesManagementList();
+          if (typeof renderCustomArticlesList === 'function') renderCustomArticlesList();
+          if (typeof populateArticlesDropdown === 'function') populateArticlesDropdown(currentLanguage);
+          if (typeof populateDictationDropdown === 'function') populateDictationDropdown(currentLanguage);
+          if (typeof updateExerciseFontPicker === 'function') updateExerciseFontPicker();
         }
       })
       .catch(() => {});
+  }
+
+  if (!desktopPagehideBound && typeof window !== 'undefined') {
+    desktopPagehideBound = true;
+    window.addEventListener('pagehide', () => {
+      flushWeakKeysSync();
+    });
   }
 
   if (!desktopMode) {
@@ -916,7 +1185,7 @@ function applyActiveUserPreferences(profile) {
   }
 
   if (prefs.font_family) {
-    saveExerciseFont(targetLang, prefs.font_family);
+    saveExerciseFont(targetLang, prefs.font_family, false);
     changeFont(prefs.font_family, false);
   }
 
@@ -1389,6 +1658,7 @@ async function confirmDeleteTrainee(name) {
   } catch (_) {}
   renderUserHeader();
   renderTraineesManagementList();
+  weakKeysDirtyUsers.delete(name);
   sendIpc({ action: "DeleteUser", payload: { name } });
 }
 
@@ -2464,6 +2734,9 @@ function populateArticlesDropdown(lang) {
 }
 
 function isShowSampleDictationsEnabled() {
+  if (typeof profileStore !== 'undefined' && profileStore && profileStore.app_settings && typeof profileStore.app_settings.show_sample_dictations === 'boolean') {
+    return profileStore.app_settings.show_sample_dictations;
+  }
   try {
     const val = localStorage.getItem('show_sample_dictations');
     if (val === null) return true;
@@ -2473,12 +2746,18 @@ function isShowSampleDictationsEnabled() {
   }
 }
 
-function setShowSampleDictationsEnabled(enabled) {
+function setShowSampleDictationsEnabled(enabled, persist = true) {
+  const flag = Boolean(enabled);
   try {
-    localStorage.setItem('show_sample_dictations', String(Boolean(enabled)));
+    localStorage.setItem('show_sample_dictations', String(flag));
   } catch (_) {}
+  if (persist) {
+    updateAppSettings({ show_sample_dictations: flag });
+  } else {
+    ensureAppSettings().show_sample_dictations = flag;
+  }
   const toggle = document.getElementById('toggle-show-samples');
-  if (toggle) toggle.checked = Boolean(enabled);
+  if (toggle) toggle.checked = flag;
   populateDictationDropdown(currentLanguage);
 }
 
@@ -2581,7 +2860,10 @@ function toggleLanguage() {
    ========================================================================== */
 
 function initTheme() {
-  const saved = localStorage.getItem('app-theme') || 'light';
+  const fromStore = (typeof profileStore !== 'undefined' && profileStore && profileStore.app_settings && profileStore.app_settings.theme) || null;
+  let fromLs = null;
+  try { fromLs = (typeof localStorage !== 'undefined') ? localStorage.getItem('app-theme') : null; } catch (_) {}
+  const saved = (fromStore === 'dark' || fromStore === 'light') ? fromStore : (fromLs || 'light');
   document.documentElement.setAttribute('data-theme', saved);
   updateThemeIcon(saved);
 }
@@ -2590,8 +2872,9 @@ function toggleTheme() {
   const current = document.documentElement.getAttribute('data-theme') || 'light';
   const next = current === 'dark' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', next);
-  localStorage.setItem('app-theme', next);
+  try { localStorage.setItem('app-theme', next); } catch (_) {}
   updateThemeIcon(next);
+  updateAppSettings({ theme: next });
 }
 
 function updateThemeIcon(theme) {
@@ -3243,15 +3526,17 @@ function recordUserMistake(char) {
   if (!char || char === ' ' || char === '\n' || char === '\r') return;
   const user = (profileStore && profileStore.active_user) || 'default';
   const storageKey = 'user_mistakes_' + user;
-  let mistakes = {};
-  try {
-    const raw = localStorage.getItem(storageKey);
-    if (raw) mistakes = JSON.parse(raw);
-  } catch (e) {}
+  const mistakes = getWeakKeysMapForUser(user);
   mistakes[char] = (mistakes[char] || 0) + 1;
+  const activeProf = getActiveProfile();
+  if (activeProf && activeProf.name === user) {
+    activeProf.weak_keys = mistakes;
+  }
   try {
     localStorage.setItem(storageKey, JSON.stringify(mistakes));
   } catch (e) {}
+  weakKeysDirtyUsers.add(user);
+  scheduleWeakKeysSync();
 }
 
 function setTestDuration(secs) {
@@ -3515,7 +3800,8 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
     profile.best_net_wpm = netWpm;
   }
 
-  // Update store in backend via IPC strictly with { action, payload } schema
+  // Flush any pending weak-key updates and save session to backend via IPC strictly with { action, payload } schema
+  flushWeakKeysSync();
   sendIpc({
     action: "SaveSessionResult",
     payload: {
@@ -3717,12 +4003,7 @@ function startWeakKeysDrill(silentIfEmpty = false) {
   closeAllDropdowns();
   const isEn = (currentLanguage === 'english');
   const user = (profileStore && profileStore.active_user) || 'default';
-  const storageKey = 'user_mistakes_' + user;
-  let mistakes = {};
-  try {
-    const raw = localStorage.getItem(storageKey);
-    if (raw) mistakes = JSON.parse(raw);
-  } catch (e) {}
+  const mistakes = getWeakKeysMapForUser(user);
 
   let drill = null;
   if (window.TypingCore && typeof window.TypingCore.buildWeakKeysDrill === 'function') {
@@ -4164,6 +4445,11 @@ function printCertificate() {
    ========================================================================== */
 
 function getCustomArticles() {
+  if (typeof profileStore !== 'undefined' && profileStore && Array.isArray(profileStore.custom_articles)) {
+    if (profileStore.custom_articles.length > 0 || isCustomArticlesExplicitlyCleared) {
+      return profileStore.custom_articles;
+    }
+  }
   try {
     const raw = localStorage.getItem('custom_articles');
     return raw ? JSON.parse(raw) : [];
@@ -4197,7 +4483,7 @@ function saveCustomArticle() {
     return;
   }
 
-  const articles = getCustomArticles();
+  const articles = [...getCustomArticles()];
   const newArt = {
     id: 'c_art_' + Date.now(),
     category: category,
@@ -4206,15 +4492,23 @@ function saveCustomArticle() {
     createdAt: new Date().toISOString()
   };
   articles.unshift(newArt);
+  if (typeof profileStore !== 'undefined' && profileStore && typeof profileStore === 'object') {
+    profileStore.custom_articles = articles;
+  }
+  isCustomArticlesExplicitlyCleared = false;
   try {
     localStorage.setItem('custom_articles', JSON.stringify(articles));
-  } catch (e) {
-    if (feedback) {
-      feedback.className = 'form-feedback error';
-      feedback.textContent = t('articles.error_save');
+  } catch (_) {}
+  sendIpc({
+    action: "SaveCustomArticle",
+    payload: {
+      id: newArt.id,
+      category: newArt.category,
+      title: newArt.title,
+      text: newArt.text,
+      createdAt: newArt.createdAt
     }
-    return;
-  }
+  });
 
   if (titleEl) titleEl.value = '';
   if (textEl) textEl.value = '';
@@ -4234,9 +4528,17 @@ async function deleteCustomArticle(id) {
   if (!confirmed) return;
   let articles = getCustomArticles();
   articles = articles.filter(a => a.id !== id);
+  if (typeof profileStore !== 'undefined' && profileStore && typeof profileStore === 'object') {
+    profileStore.custom_articles = articles;
+  }
+  isCustomArticlesExplicitlyCleared = (articles.length === 0);
   try {
     localStorage.setItem('custom_articles', JSON.stringify(articles));
   } catch (e) {}
+  sendIpc({
+    action: "DeleteCustomArticle",
+    payload: { id }
+  });
   renderCustomArticlesList();
   populateArticlesDropdown(currentLanguage);
 }
@@ -4825,13 +5127,18 @@ function syncSoundUi() {
 }
 
 function initSoundPreference() {
+  const fromStore = (typeof profileStore !== 'undefined' && profileStore && profileStore.app_settings && profileStore.app_settings.sound_theme) || null;
+  let fromLs = null;
   try {
-    const saved = localStorage.getItem('key_sound');
-    if (saved && ['mechanical', 'typewriter', 'soft', 'mute'].includes(saved)) {
-      currentSoundType = saved;
-      isSoundEnabled = (saved !== 'mute');
-    }
+    fromLs = localStorage.getItem('key_sound');
   } catch (e) {}
+  const saved = (fromStore && ['mechanical', 'typewriter', 'soft', 'mute'].includes(fromStore))
+    ? fromStore
+    : fromLs;
+  if (saved && ['mechanical', 'typewriter', 'soft', 'mute'].includes(saved)) {
+    currentSoundType = saved;
+    isSoundEnabled = (saved !== 'mute');
+  }
   syncSoundUi();
 }
 
@@ -4842,20 +5149,37 @@ function changeSoundType(val) {
   } catch (e) {}
   isSoundEnabled = (val !== 'mute');
   syncSoundUi();
+  updateAppSettings({ sound_theme: val });
   persistUserPreferences({ sound_theme: val, sound_enabled: (val !== "mute") });
   if (isSoundEnabled) {
     playSound('click');
   }
 }
 
-function togglePaceRacerVisibility(visible) {
-  isPaceRacerVisible = visible;
+function togglePaceRacerVisibility(visible, persist = true) {
+  const flag = Boolean(visible);
+  isPaceRacerVisible = flag;
   const bar = document.getElementById('pace-racer-bar');
-  if (bar) bar.style.display = visible ? 'flex' : 'none';
+  if (bar) bar.style.display = flag ? 'flex' : 'none';
+  const toggle = document.getElementById('toggle-pace-racer');
+  if (toggle) toggle.checked = flag;
+  if (persist) {
+    updateAppSettings({ pace_racer_visible: flag });
+  } else {
+    ensureAppSettings().pace_racer_visible = flag;
+  }
 }
 
-function toggleAutoNext(enabled) {
-  isAutoNextEnabled = enabled;
+function toggleAutoNext(enabled, persist = true) {
+  const flag = Boolean(enabled);
+  isAutoNextEnabled = flag;
+  const toggle = document.getElementById('toggle-auto-next');
+  if (toggle) toggle.checked = flag;
+  if (persist) {
+    updateAppSettings({ auto_next: flag });
+  } else {
+    ensureAppSettings().auto_next = flag;
+  }
 }
 
 function closeSummaryModal() {
@@ -5082,24 +5406,32 @@ let dictationAbortController = null;
 let dictationPlayToken = 0;
 
 function initDictationSpeed() {
-  try {
-    const saved = localStorage.getItem('dictation_speed');
-    if (saved !== null && saved !== undefined && String(saved).trim() !== '') {
-      const num = Number(saved);
-      if (window.DictationCore && typeof window.DictationCore.normalizePlaybackRate === 'function') {
-        currentDictationSpeed = window.DictationCore.normalizePlaybackRate(num);
-      } else if (Number.isFinite(num) && num > 0) {
-        currentDictationSpeed = num;
+  const fromStore = (typeof profileStore !== 'undefined' && profileStore && profileStore.app_settings && typeof profileStore.app_settings.dictation_speed === 'number')
+    ? profileStore.app_settings.dictation_speed
+    : null;
+  let candidate = fromStore;
+  if (candidate === null) {
+    try {
+      const saved = localStorage.getItem('dictation_speed');
+      if (saved !== null && saved !== undefined && String(saved).trim() !== '') {
+        candidate = Number(saved);
       }
+    } catch (_) {}
+  }
+  if (candidate !== null && Number.isFinite(candidate) && candidate > 0) {
+    if (window.DictationCore && typeof window.DictationCore.normalizePlaybackRate === 'function') {
+      currentDictationSpeed = window.DictationCore.normalizePlaybackRate(candidate);
+    } else {
+      currentDictationSpeed = candidate;
     }
-  } catch (_) {}
+  }
   const select = document.getElementById('select-dictation-speed');
   if (select) {
     select.value = String(currentDictationSpeed);
   }
 }
 
-function setDictationSpeed(speed) {
+function setDictationSpeed(speed, persist = true) {
   const num = Number(speed);
   const normalized = (window.DictationCore && typeof window.DictationCore.normalizePlaybackRate === 'function')
     ? window.DictationCore.normalizePlaybackRate(num)
@@ -5108,6 +5440,11 @@ function setDictationSpeed(speed) {
   try {
     localStorage.setItem('dictation_speed', String(normalized));
   } catch (_) {}
+  if (persist) {
+    updateAppSettings({ dictation_speed: normalized });
+  } else {
+    ensureAppSettings().dictation_speed = normalized;
+  }
   const select = document.getElementById('select-dictation-speed');
   if (select && select.value !== String(normalized)) {
     select.value = String(normalized);
@@ -5416,10 +5753,14 @@ function getSavedExerciseFont(lang) {
   const isEn = (lang === 'english');
   const storageKey = isEn ? 'font_en' : 'font_ar';
   const defaultFont = isEn ? 'Segoe UI Variable' : 'Cairo';
+  const validFonts = (isEn ? ENGLISH_FONTS : ARABIC_FONTS).map(f => f.value);
+  const fromStore = (typeof profileStore !== 'undefined' && profileStore && profileStore.app_settings && profileStore.app_settings[storageKey]) || null;
+  if (fromStore && validFonts.includes(fromStore)) {
+    return fromStore;
+  }
   try {
     if (typeof localStorage !== 'undefined') {
       const saved = localStorage.getItem(storageKey);
-      const validFonts = (isEn ? ENGLISH_FONTS : ARABIC_FONTS).map(f => f.value);
       if (saved && validFonts.includes(saved)) {
         return saved;
       }
@@ -5428,7 +5769,7 @@ function getSavedExerciseFont(lang) {
   return defaultFont;
 }
 
-function saveExerciseFont(lang, fontName) {
+function saveExerciseFont(lang, fontName, persistToBackend = true) {
   const isEn = (lang === 'english');
   const storageKey = isEn ? 'font_en' : 'font_ar';
   try {
@@ -5436,6 +5777,11 @@ function saveExerciseFont(lang, fontName) {
       localStorage.setItem(storageKey, fontName);
     }
   } catch (_) {}
+  if (persistToBackend) {
+    updateAppSettings({ [storageKey]: fontName });
+  } else {
+    ensureAppSettings()[storageKey] = fontName;
+  }
 }
 
 function applyExerciseFont(fontName) {
@@ -5472,7 +5818,7 @@ function updateExerciseFontPicker() {
 
 function changeFont(fontName, persist = true) {
   if (persist) {
-    saveExerciseFont(currentLanguage, fontName);
+    saveExerciseFont(currentLanguage, fontName, true);
   }
   const mainSelect = document.getElementById('font-family-select');
   const prefSelect = document.getElementById('select-exercise-font');
@@ -5501,6 +5847,7 @@ function toggleSound() {
   try {
     localStorage.setItem('key_sound', currentSoundType);
   } catch (e) {}
+  updateAppSettings({ sound_theme: currentSoundType });
   syncSoundUi();
   if (isSoundEnabled) {
     playSound('click');
@@ -6221,14 +6568,43 @@ function endWordsWarGame(isVictory = false) {
   const inputBar = document.querySelector('.game-input-bar');
   if (inputBar) inputBar.style.display = 'none';
 
-  const activeUser = (typeof profileStore !== 'undefined' && profileStore && profileStore.active_user) || 'default';
+  const activeProfile = (typeof getActiveProfile === 'function')
+    ? getActiveProfile()
+    : ((typeof profileStore !== 'undefined' && profileStore && Array.isArray(profileStore.profiles))
+      ? profileStore.profiles.find(p => p.name === profileStore.active_user) || null
+      : null);
+  const activeUser = (activeProfile && activeProfile.name) || (typeof profileStore !== 'undefined' && profileStore && profileStore.active_user) || 'default';
   const userKey = activeUser + '_' + activeGameTier;
-  let highScore = 0;
+  let highScore = gameScore;
+  if (activeProfile && activeProfile.words_war_high_scores && typeof activeProfile.words_war_high_scores[activeGameTier] === 'number') {
+    highScore = Math.max(highScore, activeProfile.words_war_high_scores[activeGameTier]);
+  }
   try {
     const saved = localStorage.getItem('words_war_highscore_' + userKey);
-    highScore = saved ? Math.max(Number(saved), gameScore) : gameScore;
+    if (saved !== null && saved !== '') {
+      const parsed = Number(saved);
+      if (Number.isFinite(parsed)) {
+        highScore = Math.max(highScore, parsed);
+      }
+    }
     localStorage.setItem('words_war_highscore_' + userKey, String(highScore));
   } catch (err) {}
+  if (activeProfile) {
+    if (!activeProfile.words_war_high_scores || typeof activeProfile.words_war_high_scores !== 'object') {
+      activeProfile.words_war_high_scores = {};
+    }
+    activeProfile.words_war_high_scores[activeGameTier] = highScore;
+    if (typeof sendIpc === 'function') {
+      sendIpc({
+        action: "UpdateWordsWarHighScore",
+        payload: {
+          username: activeProfile.name,
+          tier: activeGameTier,
+          score: highScore
+        }
+      });
+    }
+  }
 
   const titleEl = document.getElementById('game-summary-title');
   if (titleEl) {
@@ -6250,7 +6626,7 @@ function endWordsWarGame(isVictory = false) {
   if (tierEl) tierEl.textContent = getGameTierLabel(activeGameTier);
 
   const highEl = document.getElementById('game-summary-highscore');
-  if (highEl) highEl.textContent = highScore;
+  if (highEl) highEl.textContent = String(highScore);
 
   const summary = document.getElementById('game-summary-card');
   if (summary) summary.style.display = 'flex';
@@ -6609,6 +6985,7 @@ if (typeof window !== 'undefined') {
   window.renderCustomArticlesList = renderCustomArticlesList;
   window.applyDictationPlaybackSpeed = applyDictationPlaybackSpeed;
   window.initDictationSpeed = initDictationSpeed;
+  window.flushWeakKeysSync = flushWeakKeysSync;
   try {
     Object.defineProperty(window, 'currentDictationSpeed', {
       get: () => currentDictationSpeed,

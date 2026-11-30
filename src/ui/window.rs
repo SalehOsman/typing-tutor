@@ -1,10 +1,7 @@
 use crate::dictations::{DictationError, DictationStore};
 use crate::model::profile::{LoadStatus, ProfileStore};
 use serde::Deserialize;
-use crate::storage::{
-    get_legacy_webview2_candidates, migrate_webview2_dir, prepare_data_dir,
-    should_allow_profile_save, APP_DIR_NAME, LEGACY_APP_DIR_NAME, PROFILES_FILE_NAME,
-};
+use crate::storage::resolve_app_storage_paths;
 use crate::ui::assets_embed::{CurriculumAssets, EmbeddedAssets};
 use crate::ui::browser_server::{generate_browser_token, run_browser_fallback, BrowserServerState};
 use crate::ui::ipc::{
@@ -726,50 +723,14 @@ fn get_appdata_paths() -> (PathBuf, PathBuf, PathBuf, bool) {
     let base = env::var("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from("."));
-
-    let (data_dir, migration_failed) = match prepare_data_dir(&base) {
-        Ok(dir) => (dir, false),
-        Err(e) => {
-            eprintln!("Error preparing data directory: {}", e);
-            (base.join(APP_DIR_NAME), true)
-        }
-    };
-
-    let legacy_profiles_exist = base.join(LEGACY_APP_DIR_NAME).join(PROFILES_FILE_NAME).exists();
-    let allow_save = should_allow_profile_save(migration_failed, legacy_profiles_exist);
-
-    let profiles_path = data_dir.join(PROFILES_FILE_NAME);
-    let webview2_dir = data_dir.join("WebView2");
-
-    // Best-effort atomic migration of WebView2 data
-    if !webview2_dir.exists() {
-        let exe_buf = env::current_exe().ok();
-        let exe_dir = exe_buf.as_deref().and_then(|p| p.parent());
-        let local_app_data = env::var_os("LOCALAPPDATA");
-        let program_files = env::var_os("ProgramFiles");
-
-        let candidates = get_legacy_webview2_candidates(
-            exe_dir,
-            local_app_data.as_deref().map(Path::new),
-            program_files.as_deref().map(Path::new),
-        );
-
-        for candidate in candidates {
-            if candidate.exists() {
-                if let Err(e) = migrate_webview2_dir(&candidate, &webview2_dir) {
-                    eprintln!(
-                        "Warning: failed to migrate WebView2 data from {}: {}",
-                        candidate.display(),
-                        e
-                    );
-                }
-                break;
-            }
-        }
-    }
-
-    let dictations_dir = data_dir.join("dictations");
-    (dictations_dir, profiles_path, webview2_dir, allow_save)
+    let local_app_data = env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    let paths = resolve_app_storage_paths(&base, local_app_data.as_deref());
+    (
+        paths.dictations_dir,
+        paths.profiles_path,
+        paths.webview2_dir,
+        paths.allow_save,
+    )
 }
 
 pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {

@@ -523,7 +523,8 @@
     "category": "architecture",
     "behavior": "Migrate localStorage-only durable user state (custom articles, weak-key mistakes, Words War high scores, theme, UI language, pace racer, dictation speed) into disk-backed ProfileStore/backend storage so ephemeral browser ports do not wipe data, and relocate WebView2 cache directory from Roaming APPDATA to LOCALAPPDATA.",
     "verification": "cargo test --test profile_store_tests --test storage_tests && node --test tests/js/*.test.js",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "cargo test --test profile_store_tests --test storage_tests --test user_ipc_tests passed (22 + 18 + 9 = 49 passed, 0 failed), full cargo test --all-targets exited 0, cargo clippy --all-targets introduced 0 new warnings (14 pre-existing), and node --test tests/js/*.test.js passed (318 passed, 0 failed, including tests/js/durable_backend_state.test.js). Verified durable ProfileStore persistence for app_settings, custom_articles, weak_keys, and words_war_high_scores across ephemeral ports, legacy localStorage migration, and LOCALAPPDATA WebView2 cache relocation."
   },
   {
     "id": "GAP-19",

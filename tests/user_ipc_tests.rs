@@ -467,3 +467,101 @@ fn test_flush_persistence_on_event_flushes_on_loop_destroyed_and_close_requested
     let _ = fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn test_ipc_persists_app_settings_custom_articles_weak_keys_and_words_war_high_scores() {
+    use std::collections::BTreeMap;
+
+    let mut store = ProfileStore::new();
+
+    // 1. UpdateAppSettings valid + invalid rejection
+    let settings_req: IpcRequest = serde_json::from_str(
+        r#"{
+            "action": "UpdateAppSettings",
+            "payload": {
+                "theme": "DARK",
+                "ui_language": "EN",
+                "font_ar": "Amiri",
+                "font_en": "Consolas",
+                "sound_theme": "soft",
+                "pace_racer_visible": false,
+                "auto_next": false,
+                "show_sample_dictations": false,
+                "dictation_speed": 0.75
+            }
+        }"#,
+    )
+    .unwrap();
+    assert!(matches!(handle_ipc_message(&mut store, settings_req), IpcResponse::Ok(_)));
+    assert_eq!(store.app_settings.theme.as_deref(), Some("dark"));
+    assert_eq!(store.app_settings.ui_language.as_deref(), Some("en"));
+    assert_eq!(store.app_settings.pace_racer_visible, Some(false));
+    assert_eq!(store.app_settings.auto_next, Some(false));
+    assert_eq!(store.app_settings.dictation_speed, Some(0.75));
+
+    let bad_theme_req = IpcRequest::UpdateAppSettings {
+        theme: Some("neon".to_string()),
+        ui_language: None,
+        font_ar: None,
+        font_en: None,
+        sound_theme: None,
+        pace_racer_visible: None,
+        auto_next: None,
+        show_sample_dictations: None,
+        dictation_speed: None,
+    };
+    assert!(matches!(handle_ipc_message(&mut store, bad_theme_req), IpcResponse::Error(_)));
+
+    // 2. SaveCustomArticle + DeleteCustomArticle
+    let add_art = IpcRequest::SaveCustomArticle {
+        id: "c_art_1".to_string(),
+        category: "science".to_string(),
+        title: "Physics".to_string(),
+        text: "Energy and momentum conservation.".to_string(),
+        created_at: "2026-11-30T10:00:00Z".to_string(),
+    };
+    assert!(matches!(handle_ipc_message(&mut store, add_art), IpcResponse::Ok(_)));
+    assert_eq!(store.custom_articles.len(), 1);
+
+    let del_art = IpcRequest::DeleteCustomArticle {
+        id: "c_art_1".to_string(),
+    };
+    assert!(matches!(handle_ipc_message(&mut store, del_art), IpcResponse::Ok(_)));
+    assert!(store.custom_articles.is_empty());
+
+    // 3. UpdateWeakKeys (replace & merge)
+    let mut mistakes = BTreeMap::new();
+    mistakes.insert("ب".to_string(), 3);
+    let wk_req = IpcRequest::UpdateWeakKeys {
+        username: "المتدرب".to_string(),
+        mistakes,
+        merge: false,
+    };
+    assert!(matches!(handle_ipc_message(&mut store, wk_req), IpcResponse::Ok(_)));
+    assert_eq!(store.get_active_profile().unwrap().weak_keys.get("ب"), Some(&3));
+
+    // 4. UpdateWordsWarHighScore keeps max score and validates tier
+    let hs1 = IpcRequest::UpdateWordsWarHighScore {
+        username: "المتدرب".to_string(),
+        tier: "beginner".to_string(),
+        score: 500,
+    };
+    assert!(matches!(handle_ipc_message(&mut store, hs1), IpcResponse::Ok(_)));
+    let hs2 = IpcRequest::UpdateWordsWarHighScore {
+        username: "المتدرب".to_string(),
+        tier: "beginner".to_string(),
+        score: 300,
+    };
+    assert!(matches!(handle_ipc_message(&mut store, hs2), IpcResponse::Ok(_)));
+    assert_eq!(
+        store.get_active_profile().unwrap().words_war_high_scores.get("beginner"),
+        Some(&500)
+    );
+
+    let bad_tier = IpcRequest::UpdateWordsWarHighScore {
+        username: "المتدرب".to_string(),
+        tier: "godmode".to_string(),
+        score: 999,
+    };
+    assert!(matches!(handle_ipc_message(&mut store, bad_tier), IpcResponse::Error(_)));
+}
+

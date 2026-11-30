@@ -382,3 +382,45 @@ fn test_migrate_webview2_dir_skips_when_target_already_exists() {
 
     let _ = fs::remove_dir_all(&temp_dir);
 }
+
+#[test]
+fn test_resolve_webview2_cache_dir_prefers_localappdata_and_falls_back_to_roaming() {
+    use typing_tutor::storage::resolve_webview2_cache_dir;
+
+    let roaming = PathBuf::from(r"C:\Users\Alice\AppData\Roaming");
+    let local = PathBuf::from(r"C:\Users\Alice\AppData\Local");
+
+    assert_eq!(
+        resolve_webview2_cache_dir(&roaming, Some(&local)),
+        local.join(APP_DIR_NAME).join("WebView2")
+    );
+    assert_eq!(
+        resolve_webview2_cache_dir(&roaming, None),
+        roaming.join(APP_DIR_NAME).join("WebView2")
+    );
+}
+
+#[test]
+fn test_resolve_app_storage_paths_relocates_webview2_from_roaming_to_localappdata() {
+    use typing_tutor::storage::resolve_app_storage_paths;
+
+    let temp_root = unique_temp_dir("relocate_wv2_local");
+    let roaming = temp_root.join("Roaming");
+    let local = temp_root.join("Local");
+
+    // Pre-existing Roaming WebView2 cache from older version
+    let old_roaming_wv2 = roaming.join(APP_DIR_NAME).join("WebView2").join("EBWebView");
+    fs::create_dir_all(&old_roaming_wv2).unwrap();
+    fs::write(old_roaming_wv2.join("Cache.dat"), b"WV2_CACHE_BYTES").unwrap();
+
+    let paths = resolve_app_storage_paths(&roaming, Some(&local));
+    assert_eq!(paths.profiles_path, roaming.join(APP_DIR_NAME).join(PROFILES_FILE_NAME));
+    assert_eq!(paths.dictations_dir, roaming.join(APP_DIR_NAME).join("dictations"));
+    assert_eq!(paths.webview2_dir, local.join(APP_DIR_NAME).join("WebView2"));
+
+    let migrated_cache = paths.webview2_dir.join("EBWebView").join("Cache.dat");
+    assert!(migrated_cache.exists(), "Roaming WebView2 cache must migrate to LOCALAPPDATA");
+    assert_eq!(fs::read(&migrated_cache).unwrap(), b"WV2_CACHE_BYTES");
+
+    let _ = fs::remove_dir_all(&temp_root);
+}

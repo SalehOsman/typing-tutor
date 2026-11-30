@@ -664,6 +664,54 @@ fn test_legacy_profile_migration_renames_only_on_save_success() {
 }
 
 #[test]
+fn test_profile_store_persists_durable_state_custom_articles_weak_keys_high_scores_and_app_settings() {
+    use typing_tutor::model::profile::{AppSettings, CustomArticle};
+
+    let temp_dir = unique_temp_dir("durable_state_roundtrip");
+    let store_path = temp_dir.join("profiles.json");
+
+    let mut store = ProfileStore::new();
+    store.custom_articles.push(CustomArticle {
+        id: "art_1".to_string(),
+        category: "science".to_string(),
+        title: "Quantum Typing".to_string(),
+        text: "Typing fast requires steady rhythm and calm focus.".to_string(),
+        created_at: "2026-11-30T10:00:00Z".to_string(),
+    });
+    store.app_settings = AppSettings {
+        theme: Some("dark".to_string()),
+        ui_language: Some("en".to_string()),
+        font_ar: Some("Amiri".to_string()),
+        font_en: Some("Consolas".to_string()),
+        sound_theme: Some("soft".to_string()),
+        pace_racer_visible: Some(false),
+        auto_next: Some(false),
+        show_sample_dictations: Some(false),
+        dictation_speed: Some(0.75),
+    };
+    let active = store.get_active_profile_mut().unwrap();
+    active.weak_keys.insert("ش".to_string(), 7);
+    active.words_war_high_scores.insert("beginner".to_string(), 640);
+
+    store.save_atomic(&store_path).unwrap();
+
+    let (reloaded, status) = ProfileStore::load_or_default_with_status(&store_path);
+    assert_eq!(status, LoadStatus::LoadedValid);
+    assert_eq!(reloaded.custom_articles.len(), 1);
+    assert_eq!(reloaded.custom_articles[0].id, "art_1");
+    assert_eq!(reloaded.app_settings.theme.as_deref(), Some("dark"));
+    assert_eq!(reloaded.app_settings.ui_language.as_deref(), Some("en"));
+    assert_eq!(reloaded.app_settings.pace_racer_visible, Some(false));
+    assert_eq!(reloaded.app_settings.auto_next, Some(false));
+    assert_eq!(reloaded.app_settings.dictation_speed, Some(0.75));
+    let prof = reloaded.get_active_profile().unwrap();
+    assert_eq!(prof.weak_keys.get("ش"), Some(&7));
+    assert_eq!(prof.words_war_high_scores.get("beginner"), Some(&640));
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
 fn test_rename_with_retry_succeeds_after_transient_sharing_violations() {
     use std::cell::Cell;
     use std::io;

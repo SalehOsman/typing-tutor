@@ -1,7 +1,11 @@
 use crate::dictations::DictationStore;
-use crate::model::profile::{ExerciseType, ProfileStore, SessionRecord, UserPreferences};
+use crate::model::profile::{
+    AppSettings, CustomArticle, ExerciseType, ProfileStore, SessionRecord, UserPreferences,
+    UserProfile,
+};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::sync::atomic::AtomicBool;
 
 fn deserialize_strict_preferences<'de, D>(deserializer: D) -> Result<UserPreferences, D::Error>
@@ -73,6 +77,52 @@ pub enum IpcRequest {
         #[serde(deserialize_with = "deserialize_strict_preferences")]
         preferences: UserPreferences,
     },
+    UpdateAppSettings {
+        #[serde(default)]
+        theme: Option<String>,
+        #[serde(default)]
+        ui_language: Option<String>,
+        #[serde(default)]
+        font_ar: Option<String>,
+        #[serde(default)]
+        font_en: Option<String>,
+        #[serde(default)]
+        sound_theme: Option<String>,
+        #[serde(default)]
+        pace_racer_visible: Option<bool>,
+        #[serde(default)]
+        auto_next: Option<bool>,
+        #[serde(default)]
+        show_sample_dictations: Option<bool>,
+        #[serde(default)]
+        dictation_speed: Option<f64>,
+    },
+    SaveCustomArticle {
+        id: String,
+        #[serde(default)]
+        category: String,
+        title: String,
+        text: String,
+        #[serde(default, rename = "createdAt", alias = "created_at")]
+        created_at: String,
+    },
+    DeleteCustomArticle {
+        id: String,
+    },
+    MigrateCustomArticles {
+        articles: Vec<CustomArticle>,
+    },
+    UpdateWeakKeys {
+        username: String,
+        mistakes: BTreeMap<String, u32>,
+        #[serde(default)]
+        merge: bool,
+    },
+    UpdateWordsWarHighScore {
+        username: String,
+        tier: String,
+        score: u32,
+    },
     SaveSessionResult {
         #[serde(default)]
         target_user: Option<String>,
@@ -129,6 +179,66 @@ pub fn format_save_status_json(last_error: Option<&str>) -> String {
 
 use crate::storage::current_timestamp_iso;
 
+const MAX_CUSTOM_ARTICLES: usize = 500;
+const MAX_WEAK_KEYS_PER_PROFILE: usize = 200;
+
+fn find_user_mut<'a>(
+    store: &'a mut ProfileStore,
+    username: &str,
+) -> Result<&'a mut UserProfile, String> {
+    let trimmed = username.trim();
+    if trimmed.is_empty() || trimmed.chars().count() > 32 {
+        return Err("Invalid username".to_string());
+    }
+    store
+        .profiles
+        .iter_mut()
+        .find(|p| p.name == trimmed)
+        .ok_or_else(|| format!("User '{}' not found", trimmed))
+}
+
+fn normalize_custom_article(article: CustomArticle) -> Result<CustomArticle, String> {
+    let id = article.id.trim();
+    if id.is_empty() || id.chars().count() > 64 || id.chars().any(|c| c.is_control()) {
+        return Err("Invalid article id".to_string());
+    }
+    let title = article.title.trim();
+    let title_len = title.chars().count();
+    if !(2..=200).contains(&title_len) {
+        return Err("Article title must be between 2 and 200 characters".to_string());
+    }
+    let text = article.text.trim();
+    let text_len = text.chars().count();
+    if text_len == 0 || text_len > 100_000 {
+        return Err("Article text must be between 1 and 100000 characters".to_string());
+    }
+    let category = article.category.trim();
+    if category.chars().count() > 64 || category.chars().any(|c| c.is_control()) {
+        return Err("Invalid article category".to_string());
+    }
+    Ok(CustomArticle {
+        id: id.to_string(),
+        category: category.to_string(),
+        title: title.to_string(),
+        text: text.to_string(),
+        created_at: article.created_at.trim().chars().take(64).collect(),
+    })
+}
+
+fn enforce_weak_keys_cap(map: &mut BTreeMap<String, u32>) {
+    while map.len() > MAX_WEAK_KEYS_PER_PROFILE {
+        if let Some(lowest_key) = map
+            .iter()
+            .min_by_key(|&(_, count)| *count)
+            .map(|(k, _)| k.clone())
+        {
+            map.remove(&lowest_key);
+        } else {
+            break;
+        }
+    }
+}
+
 pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcResponse {
     match req {
         IpcRequest::GetStore => match serde_json::to_value(&store) {
@@ -168,22 +278,180 @@ pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcRespo
             Err(e) => IpcResponse::Error(e.to_string()),
         },
         IpcRequest::UpdatePreferences { username, preferences } => {
-            let trimmed_user = username.trim();
-            if trimmed_user.is_empty() || trimmed_user.chars().count() > 32 {
-                return IpcResponse::Error("Invalid username".to_string());
-            }
             let validated_prefs = match preferences.validate_and_normalize() {
                 Ok(p) => p,
                 Err(err) => return IpcResponse::Error(err),
             };
-            if let Some(profile) = store.profiles.iter_mut().find(|p| p.name == trimmed_user) {
-                profile.preferences = Some(validated_prefs);
-                IpcResponse::Ok(serde_json::json!({
+            match find_user_mut(store, &username) {
+                Ok(profile) => {
+                    let saved_name = profile.name.clone();
+                    profile.preferences = Some(validated_prefs);
+                    IpcResponse::Ok(serde_json::json!({
+                        "status": "updated",
+                        "username": saved_name
+                    }))
+                }
+                Err(err) => IpcResponse::Error(err),
+            }
+        }
+        IpcRequest::UpdateAppSettings {
+            theme,
+            ui_language,
+            font_ar,
+            font_en,
+            sound_theme,
+            pace_racer_visible,
+            auto_next,
+            show_sample_dictations,
+            dictation_speed,
+        } => {
+            let patch = AppSettings {
+                theme,
+                ui_language,
+                font_ar,
+                font_en,
+                sound_theme,
+                pace_racer_visible,
+                auto_next,
+                show_sample_dictations,
+                dictation_speed,
+            };
+            match store.app_settings.validate_and_merge(patch) {
+                Ok(()) => IpcResponse::Ok(serde_json::json!({
                     "status": "updated",
-                    "username": trimmed_user
-                }))
+                    "app_settings": store.app_settings
+                })),
+                Err(err) => IpcResponse::Error(err),
+            }
+        }
+        IpcRequest::SaveCustomArticle {
+            id,
+            category,
+            title,
+            text,
+            created_at,
+        } => {
+            let article = match normalize_custom_article(CustomArticle {
+                id,
+                category,
+                title,
+                text,
+                created_at,
+            }) {
+                Ok(a) => a,
+                Err(err) => return IpcResponse::Error(err),
+            };
+            let saved_id = article.id.clone();
+            if let Some(existing) = store.custom_articles.iter_mut().find(|a| a.id == saved_id) {
+                *existing = article;
             } else {
-                IpcResponse::Error(format!("User '{}' not found", trimmed_user))
+                if store.custom_articles.len() >= MAX_CUSTOM_ARTICLES {
+                    return IpcResponse::Error("Maximum custom articles limit reached".to_string());
+                }
+                store.custom_articles.insert(0, article);
+            }
+            IpcResponse::Ok(serde_json::json!({
+                "status": "saved",
+                "id": saved_id,
+                "total": store.custom_articles.len()
+            }))
+        }
+        IpcRequest::DeleteCustomArticle { id } => {
+            let trimmed = id.trim();
+            if trimmed.is_empty() || trimmed.chars().count() > 64 {
+                return IpcResponse::Error("Invalid article id".to_string());
+            }
+            let before = store.custom_articles.len();
+            store.custom_articles.retain(|a| a.id != trimmed);
+            IpcResponse::Ok(serde_json::json!({
+                "status": "deleted",
+                "id": trimmed,
+                "removed": before != store.custom_articles.len(),
+                "total": store.custom_articles.len()
+            }))
+        }
+        IpcRequest::MigrateCustomArticles { articles } => {
+            let mut added = 0usize;
+            for raw in articles {
+                if store.custom_articles.len() >= MAX_CUSTOM_ARTICLES {
+                    break;
+                }
+                if let Ok(norm) = normalize_custom_article(raw)
+                    && !store.custom_articles.iter().any(|a| a.id == norm.id)
+                {
+                    store.custom_articles.push(norm);
+                    added += 1;
+                }
+            }
+            IpcResponse::Ok(serde_json::json!({
+                "status": "migrated",
+                "added": added,
+                "total": store.custom_articles.len()
+            }))
+        }
+        IpcRequest::UpdateWeakKeys {
+            username,
+            mistakes,
+            merge,
+        } => {
+            let mut validated = BTreeMap::new();
+            for (k, count) in mistakes {
+                if k.is_empty() || k.chars().count() > 16 || k.chars().any(|c| c.is_control()) {
+                    return IpcResponse::Error("Invalid weak key entry".to_string());
+                }
+                if count > 0 {
+                    validated.insert(k, count);
+                }
+            }
+            match find_user_mut(store, &username) {
+                Ok(profile) => {
+                    if merge {
+                        for (k, count) in validated {
+                            profile
+                                .weak_keys
+                                .entry(k)
+                                .and_modify(|c| *c = c.saturating_add(count))
+                                .or_insert(count);
+                        }
+                    } else {
+                        profile.weak_keys = validated;
+                    }
+                    enforce_weak_keys_cap(&mut profile.weak_keys);
+                    IpcResponse::Ok(serde_json::json!({
+                        "status": "updated",
+                        "count": profile.weak_keys.len()
+                    }))
+                }
+                Err(err) => IpcResponse::Error(err),
+            }
+        }
+        IpcRequest::UpdateWordsWarHighScore {
+            username,
+            tier,
+            score,
+        } => {
+            let norm_tier = tier.trim().to_ascii_lowercase();
+            if !matches!(norm_tier.as_str(), "beginner" | "intermediate" | "pro") {
+                return IpcResponse::Error(format!("Unsupported Words War tier: {}", tier));
+            }
+            match find_user_mut(store, &username) {
+                Ok(profile) => {
+                    let best = profile
+                        .words_war_high_scores
+                        .entry(norm_tier.clone())
+                        .and_modify(|prev| {
+                            if score > *prev {
+                                *prev = score;
+                            }
+                        })
+                        .or_insert(score);
+                    IpcResponse::Ok(serde_json::json!({
+                        "status": "updated",
+                        "tier": norm_tier,
+                        "high_score": *best
+                    }))
+                }
+                Err(err) => IpcResponse::Error(err),
             }
         }
         IpcRequest::SaveSessionResult {

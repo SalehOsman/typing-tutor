@@ -254,6 +254,96 @@ pub fn migrate_webview2_dir(src: &Path, target_webview2_dir: &Path) -> io::Resul
     Ok(())
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppStoragePaths {
+    pub data_dir: PathBuf,
+    pub dictations_dir: PathBuf,
+    pub profiles_path: PathBuf,
+    pub webview2_dir: PathBuf,
+    pub allow_save: bool,
+}
+
+/// Resolves the WebView2 user-data/cache directory under `%LOCALAPPDATA%\TypingTutor\WebView2`
+/// (falling back to Roaming `%APPDATA%\TypingTutor\WebView2` only if `LOCALAPPDATA` is unavailable).
+pub fn resolve_webview2_cache_dir(roaming_appdata: &Path, local_appdata: Option<&Path>) -> PathBuf {
+    local_appdata
+        .unwrap_or(roaming_appdata)
+        .join(APP_DIR_NAME)
+        .join("WebView2")
+}
+
+/// Prepares Roaming `%APPDATA%\TypingTutor` for durable user data (`profiles.json`, `dictations/`)
+/// and `%LOCALAPPDATA%\TypingTutor\WebView2` for WebView2 cache, migrating any legacy or older
+/// Roaming WebView2 directory safely on first run.
+pub fn resolve_app_storage_paths(
+    roaming_appdata: &Path,
+    local_appdata: Option<&Path>,
+) -> AppStoragePaths {
+    let (data_dir, migration_failed) = match prepare_data_dir(roaming_appdata) {
+        Ok(dir) => (dir, false),
+        Err(e) => {
+            eprintln!("Error preparing data directory: {}", e);
+            (roaming_appdata.join(APP_DIR_NAME), true)
+        }
+    };
+
+    let legacy_profiles_exist = roaming_appdata
+        .join(LEGACY_APP_DIR_NAME)
+        .join(PROFILES_FILE_NAME)
+        .exists();
+    let allow_save = should_allow_profile_save(migration_failed, legacy_profiles_exist);
+
+    let profiles_path = data_dir.join(PROFILES_FILE_NAME);
+    let dictations_dir = data_dir.join("dictations");
+    let webview2_dir = resolve_webview2_cache_dir(roaming_appdata, local_appdata);
+
+    if !webview2_dir.exists() {
+        if let Some(parent) = webview2_dir.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let old_roaming_wv2 = data_dir.join("WebView2");
+        if old_roaming_wv2 != webview2_dir && old_roaming_wv2.exists() {
+            if let Err(e) = migrate_webview2_dir(&old_roaming_wv2, &webview2_dir) {
+                eprintln!(
+                    "Warning: failed to relocate Roaming WebView2 data from {}: {}",
+                    old_roaming_wv2.display(),
+                    e
+                );
+            }
+        } else {
+            let exe_buf = std::env::current_exe().ok();
+            let exe_dir = exe_buf.as_deref().and_then(|p| p.parent());
+            let program_files = std::env::var_os("ProgramFiles").map(PathBuf::from);
+
+            let candidates = get_legacy_webview2_candidates(
+                exe_dir,
+                local_appdata,
+                program_files.as_deref(),
+            );
+            for candidate in candidates {
+                if candidate.exists() {
+                    if let Err(e) = migrate_webview2_dir(&candidate, &webview2_dir) {
+                        eprintln!(
+                            "Warning: failed to migrate WebView2 data from {}: {}",
+                            candidate.display(),
+                            e
+                        );
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    AppStoragePaths {
+        data_dir,
+        dictations_dir,
+        profiles_path,
+        webview2_dir,
+        allow_save,
+    }
+}
+
 /// Returns the current UTC timestamp formatted as ISO 8601: `YYYY-MM-DDTHH:MM:SSZ`
 pub fn current_timestamp_iso() -> String {
     let now = std::time::SystemTime::now();

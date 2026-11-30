@@ -199,6 +199,29 @@ impl Default for UserPreferences {
     }
 }
 
+pub fn validate_font_name(raw: &str) -> Result<String, String> {
+    let font = raw.trim();
+    let font_len = font.chars().count();
+    if font_len == 0 || font_len > 64 {
+        return Err("font_family must be between 1 and 64 characters".to_string());
+    }
+    if font
+        .chars()
+        .any(|c| c.is_control() || matches!(c, ';' | '{' | '}' | '<' | '>' | '"' | '\''))
+    {
+        return Err("font_family contains forbidden characters".to_string());
+    }
+    Ok(font.to_string())
+}
+
+pub fn validate_sound_theme_name(raw: &str) -> Result<String, String> {
+    let theme = raw.trim().to_ascii_lowercase();
+    if !matches!(theme.as_str(), "mechanical" | "typewriter" | "soft" | "mute") {
+        return Err(format!("Unsupported sound_theme: {}", raw));
+    }
+    Ok(theme)
+}
+
 impl UserPreferences {
     pub fn validate_and_normalize(mut self) -> Result<Self, String> {
         let lang = self.training_language.trim().to_ascii_lowercase();
@@ -206,28 +229,93 @@ impl UserPreferences {
             return Err(format!("Unsupported training_language: {}", self.training_language));
         }
         self.training_language = lang;
-
-        let theme = self.sound_theme.trim().to_ascii_lowercase();
-        if !matches!(theme.as_str(), "mechanical" | "typewriter" | "soft" | "mute") {
-            return Err(format!("Unsupported sound_theme: {}", self.sound_theme));
-        }
-        self.sound_theme = theme;
-
-        let font = self.font_family.trim();
-        let font_len = font.chars().count();
-        if font_len == 0 || font_len > 64 {
-            return Err("font_family must be between 1 and 64 characters".to_string());
-        }
-        if font
-            .chars()
-            .any(|c| c.is_control() || matches!(c, ';' | '{' | '}' | '<' | '>' | '"' | '\''))
-        {
-            return Err("font_family contains forbidden characters".to_string());
-        }
-        self.font_family = font.to_string();
-
+        self.sound_theme = validate_sound_theme_name(&self.sound_theme)?;
+        self.font_family = validate_font_name(&self.font_family)?;
         self.font_size = self.font_size.clamp(16, 42);
         Ok(self)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CustomArticle {
+    pub id: String,
+    #[serde(default)]
+    pub category: String,
+    pub title: String,
+    pub text: String,
+    #[serde(default, rename = "createdAt", alias = "created_at")]
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct AppSettings {
+    #[serde(default)]
+    pub theme: Option<String>,
+    #[serde(default)]
+    pub ui_language: Option<String>,
+    #[serde(default)]
+    pub font_ar: Option<String>,
+    #[serde(default)]
+    pub font_en: Option<String>,
+    #[serde(default)]
+    pub sound_theme: Option<String>,
+    #[serde(default)]
+    pub pace_racer_visible: Option<bool>,
+    #[serde(default)]
+    pub auto_next: Option<bool>,
+    #[serde(default)]
+    pub show_sample_dictations: Option<bool>,
+    #[serde(default)]
+    pub dictation_speed: Option<f64>,
+}
+
+impl AppSettings {
+    pub fn validate_and_merge(&mut self, patch: AppSettings) -> Result<(), String> {
+        if let Some(ref theme) = patch.theme {
+            let norm = theme.trim().to_ascii_lowercase();
+            if norm != "light" && norm != "dark" {
+                return Err(format!("Unsupported theme: {}", theme));
+            }
+            self.theme = Some(norm);
+        }
+        if let Some(ref lang) = patch.ui_language {
+            let norm = lang.trim().to_ascii_lowercase();
+            if norm != "ar" && norm != "en" {
+                return Err(format!("Unsupported ui_language: {}", lang));
+            }
+            self.ui_language = Some(norm);
+        }
+        if let Some(ref font) = patch.font_ar {
+            self.font_ar = Some(validate_font_name(font)?);
+        }
+        if let Some(ref font) = patch.font_en {
+            self.font_en = Some(validate_font_name(font)?);
+        }
+        if let Some(ref st) = patch.sound_theme {
+            self.sound_theme = Some(validate_sound_theme_name(st)?);
+        }
+        if let Some(v) = patch.pace_racer_visible {
+            self.pace_racer_visible = Some(v);
+        }
+        if let Some(v) = patch.auto_next {
+            self.auto_next = Some(v);
+        }
+        if let Some(v) = patch.show_sample_dictations {
+            self.show_sample_dictations = Some(v);
+        }
+        if let Some(spd) = patch.dictation_speed {
+            if !spd.is_finite() {
+                return Err("Unsupported dictation_speed".to_string());
+            }
+            let allowed = [1.0, 0.9, 0.8, 0.75];
+            let matched = allowed
+                .iter()
+                .copied()
+                .find(|&a| (spd - a).abs() < 1e-6)
+                .ok_or_else(|| format!("Unsupported dictation_speed: {}", spd))?;
+            self.dictation_speed = Some(matched);
+        }
+        Ok(())
     }
 }
 
@@ -245,6 +333,10 @@ pub struct UserProfile {
     pub preferences: Option<UserPreferences>,
     #[serde(default)]
     pub is_default: bool,
+    #[serde(default)]
+    pub weak_keys: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub words_war_high_scores: BTreeMap<String, u32>,
 }
 
 impl UserProfile {
@@ -259,6 +351,8 @@ impl UserProfile {
             history: Vec::new(),
             preferences: None,
             is_default: false,
+            weak_keys: BTreeMap::new(),
+            words_war_high_scores: BTreeMap::new(),
         }
     }
 
@@ -391,6 +485,10 @@ impl UserProfile {
 pub struct ProfileStore {
     pub active_user: String,
     pub profiles: Vec<UserProfile>,
+    #[serde(default)]
+    pub custom_articles: Vec<CustomArticle>,
+    #[serde(default)]
+    pub app_settings: AppSettings,
 }
 
 impl ProfileStore {
@@ -400,6 +498,8 @@ impl ProfileStore {
         Self {
             active_user: default_profile.name.clone(),
             profiles: vec![default_profile],
+            custom_articles: Vec::new(),
+            app_settings: AppSettings::default(),
         }
     }
 
@@ -440,6 +540,8 @@ impl ProfileStore {
                     let store = ProfileStore {
                         active_user: single_profile.name.clone(),
                         profiles: vec![single_profile],
+                        custom_articles: Vec::new(),
+                        app_settings: AppSettings::default(),
                     };
                     if store.save_atomic(path_ref).is_ok() {
                         let _ = crate::storage::rename_with_retry(
