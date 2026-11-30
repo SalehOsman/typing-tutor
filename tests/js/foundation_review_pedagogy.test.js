@@ -90,3 +90,38 @@ test('FEAT-32: L19 review lessons must have structured rhythmic lead-in within [
   assert.ok(arText.length >= 70 && arText.length <= 180, `ar-beginner-19 length ${arText.length} out of bounds`);
   assert.ok(enText.length >= 70 && enText.length <= 180, `en-beginner-19 length ${enText.length} out of bounds`);
 });
+
+test('Option 2: en-beginner-00 and en-beginner-01 must be radically distinct in structure, drills, and metadata', () => {
+  const en00 = loadLesson('english', '00');
+  const en01 = loadLesson('english', '01');
+
+  const nonReview00 = (en00.stages || []).filter(s => s && s.type !== 'review');
+  const nonReview01 = (en01.stages || []).filter(s => s && s.type !== 'review');
+
+  // L00 matches Arabic L00 concise single-stage orientation format; L01 delivers multi-stage speed cadence
+  assert.strictEqual(nonReview00.length, 1, 'en-beginner-00 must be concise single-stage orientation (introduce only)');
+  assert.ok(nonReview01.length >= 2, 'en-beginner-01 must expand into multi-stage cadence practice');
+
+  const text00 = nonReview00.map(s => s.text).join(' ');
+  const text01 = nonReview01.map(s => s.text).join(' ');
+  assert.ok(text00.length >= 80 && text00.length <= 150, `en-beginner-00 length ${text00.length} expected in [80, 150]`);
+  assert.ok(text01.length >= 350, `en-beginner-01 combined cadence text (${text01.length}) expected >= 350 chars`);
+
+  // Must share ZERO 3-word consecutive sequences between L00 and L01
+  const words00 = text00.trim().split(/\s+/);
+  const words01 = text01.trim().split(/\s+/);
+  const runs00 = new Set();
+  for (let i = 0; i <= words00.length - 3; i++) {
+    runs00.add(words00.slice(i, i + 3).join(' '));
+  }
+  for (let i = 0; i <= words01.length - 3; i++) {
+    const run3 = words01.slice(i, i + 3).join(' ');
+    assert.strictEqual(runs00.has(run3), false, `3-word run "${run3}" repeated between en-beginner-00 and en-beginner-01`);
+  }
+
+  // Distinct i18n titles & summaries in ar.json and en.json
+  const arDict = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../assets/ui/i18n/ar.json'), 'utf8'));
+  const enDict = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../assets/ui/i18n/en.json'), 'utf8'));
+  assert.ok(arDict['lesson.en-beginner-01.title'].includes('إيقاع'), 'ar L01 title must distinguish rhythm/cadence focus');
+  assert.ok(enDict['lesson.en-beginner-01.title'].toLowerCase().includes('alternation') || enDict['lesson.en-beginner-01.title'].toLowerCase().includes('rhythm'), 'en L01 title must distinguish rhythm/alternation focus');
+});

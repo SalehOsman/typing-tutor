@@ -18,11 +18,7 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "f j f j ff jj fj jf f f j j jf fj ff jj fff jjj fjf jfj fjj jff ffj jjf jf fj f j j f ff jj"
-    },
-    {
-      "type": "reinforce",
-      "text": "jff fjj f fj fff jf f jjj fj fjjf jjj fjf fjj jj jf jjf ffj jj jjj f fjjf jffj jfj fff ff jf fff ff fjj ff jjj jfj fj jjj fjf ffj jffj jfj f ff jf jffj jf jj fjf jff jj fjf fjjf ffj"
+      "text": "f f f j j j ff jj fff jjj fj jf fjj jff ffj jjf ffff jjjj fjf jfj ff jjj fff jj fj j f j"
     },
     {
       "type": "review",

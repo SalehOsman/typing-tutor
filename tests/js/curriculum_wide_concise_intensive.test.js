@@ -88,7 +88,7 @@ test('test_compose_lesson_text_lesson_0_remains_intact', () => {
   const stdEn0 = TypingCore.composeLessonText(dEn0, 0, 'standard');
   const intEn0 = TypingCore.composeLessonText(dEn0, 0, 'intensive');
   assert.equal(stdEn0, intEn0, 'English Lesson 00 should produce identical text in standard and intensive modes');
-  assert.equal(stdEn0.length, 273, 'English Lesson 00 length should remain full orientation text (273 chars)');
+  assert.ok(stdEn0.length >= 80 && stdEn0.length <= 150, `English Lesson 00 length (${stdEn0.length}) should match concise orientation bounds [80, 150]`);
 });
 
 test('test_has_intensive_drill_rules', () => {
