@@ -44,11 +44,11 @@
     },
     {
       "type": "reinforce",
-      "text": "0 1 2 3 4 5 6 7 8 9 10 21 32 43 54 65 76 87 98 100 200 300 400 500 600 700 800 900 1000 2026 In 2026, over 1500 students completed level 4 with high scores."
+      "text": "10 21 32 43 54 65 76 87 98 109 210 321 432 543 654 765 876 987 200 300 400 600 700 800 900 1500 In 2026, over 1500 students completed level 4 with high scores."
     },
     {
       "type": "words",
-      "text": "0 1 2 3 4 5 6 7 8 9 10 15 20 25 30 50 75 100 250 500 1000 1445 2024 2025 2026 Room 101, Flight 747, Route 66, Code 404, Page 365, Total 9999 Unit 202 Area 51"
+      "text": "12 15 18 24 25 36 48 50 64 75 96 100 250 365 500 1000 1445 2024 2025 2026 Room 101, Flight 747, Route 66, Code 404, Page 365, Total 9999 Unit 202 Area 51"
     },
     {
       "type": "sentences",

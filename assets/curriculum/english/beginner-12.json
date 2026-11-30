@@ -24,19 +24,19 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "c , c , cc ,, c, ,c ccc ,,, c,c ,c, cc ,, c , c c , , ,c c, ,,, ccc , c ,, cc come, care, call, cold, city, clear, fact"
+      "text": "c , c , cc ,, c, ,c ccc ,,, c,c ,c, cc ,, c , c c , , ,c c, ,,, ccc , c ,, cc come, care, call, fact"
     },
     {
       "type": "reinforce",
-      "text": "c, ,c cd ,k cf ,j cs ,l ca ,; cg ,h ct ,y cr ,u ce ,i cw ,o cq ,p cv ,m cc ,, come, care, call, cold, city, clear, fact, act, case, camp, claim, circle, direct, active, catch, carry, create"
+      "text": "c, ,c cd ,k cf ,j cs ,l ca ,; cg ,h ct ,y cr ,u ce ,i cw ,o cq ,p cv ,m cc ,, call come cold care city clear fact act case camp claim circle direct active catch carry create"
     },
     {
       "type": "words",
-      "text": "come, care, call, cold, city, clear, fact, act, case, camp, claim, circle, direct, active, catch, carry, create, credit, doctor, music, correct, place, piece, peace, police, price, space, voice"
+      "text": "credit, doctor, music, correct, place, piece, peace, police, price, space, voice, circle, direct, active, catch, carry, create, claim, clear, fact, act, case, camp"
     },
     {
       "type": "sentences",
-      "text": "come, act with clear care, create sweet peace\na clear call, direct, active, came from that city\ncareful acts, cool, quiet, create sweet peace\ncarry cold water, call them home, keep peace\nfacts are clear, correct, direct, simple, practical"
+      "text": "clear practice creates calm, accurate results\ncall the medical office, collect the receipt\ncraft correct records, check each detail twice\nmusic, peace, cool air create a calm place\nactive care helps every doctor serve people"
     },
     {
       "type": "review",

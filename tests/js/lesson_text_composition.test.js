@@ -146,3 +146,61 @@ test('test_compose_lesson_text_intensive_mode_preserves_full_length', () => {
   const allJoined = mockLesson.stages.map(s => s.text).join('\n');
   assert.equal(intensive, allJoined);
 });
+
+test('test_compose_lesson_text_preserves_sentence_newlines_when_truncated_in_top_and_bottom_rows', () => {
+  const longSingleWithTrailingBreak = {
+    id: 'en-beginner-08',
+    order: 8,
+    unit: 'top-row',
+    stages: [
+      { type: 'introduce', text: 'e i e i ee ii ei ie '.repeat(5).trim() },
+      { type: 'words', text: 'life fire site side tell feel hear read file tire rise ride tide free tree light skill still' },
+      {
+        type: 'sentences',
+        text: 'these bright lights fill each side line with calm clarity\n' +
+          'readers study files daily while skilled hands type right keys\n' +
+          'high hills greet sunrise as fresh tides rise beside quiet reefs\n' +
+          'clear thoughts guide every careful step at great speed'
+      }
+    ]
+  };
+  const std = typingCore.composeLessonText(longSingleWithTrailingBreak, 8, 'standard');
+  const sentPart = std.split('\n').slice(2).join('\n');
+  assert.ok(sentPart.includes('\n'), `Top-row sentences in standard mode must preserve newline breaks: ${JSON.stringify(std)}`);
+
+  // Even if sentence 1 alone pushes past 420 and partial line 2 follows, newline must never be stripped into spaces for order >= 6
+  const longFirstSent = {
+    id: 'ar-beginner-10',
+    order: 10,
+    unit: 'bottom-row',
+    stages: [
+      { type: 'introduce', text: 'ج ج د د ذ ذ '.repeat(14).trim() },
+      { type: 'words', text: 'جمل ذهب جديد جبل ذكي نجد لذيذ دجاج جلد جند مسجد جلال جناح دمج جاهد حداد أجداد مدن' },
+      {
+        type: 'sentences',
+        text: 'سكن المجتهد في بيت جميل وواسع وسط الحديقة الهادئة القريبة من الجبل الكبير الذي يطل على البستان المثمر\n' +
+          'ذهب الصديق صباحا لزيارة المسجد في المدينة ثم قرأ كتابا نافعا في المكتبة الحديثة'
+      }
+    ]
+  };
+  const stdLong = typingCore.composeLessonText(longFirstSent, 10, 'standard');
+  assert.ok(stdLong.length <= 600, `Length ${stdLong.length} must stay <= 600`);
+  assert.equal((stdLong.match(/\n/g) || []).length >= 2, true, `Composed order 10 must preserve newline boundaries: ${JSON.stringify(stdLong)}`);
+});
+
+test('test_all_real_lessons_standard_mode_has_zero_repeated_5_word_runs', () => {
+  for (const lang of ['arabic', 'english']) {
+    for (let i = 0; i < 20; i++) {
+      const f = path.join(curriculumDir, lang, `beginner-${String(i).padStart(2, '0')}.json`);
+      const lessonData = JSON.parse(fs.readFileSync(f, 'utf8'));
+      const std = typingCore.composeLessonText(lessonData, i, 'standard');
+      const words = std.trim().split(/\s+/).filter(Boolean);
+      const seen = new Set();
+      for (let k = 0; k <= words.length - 5; k++) {
+        const run5 = words.slice(k, k + 5).join(' ');
+        assert.equal(seen.has(run5), false, `Repeated 5-word run "${run5}" in standard mode of ${lessonData.id}`);
+        seen.add(run5);
+      }
+    }
+  }
+});

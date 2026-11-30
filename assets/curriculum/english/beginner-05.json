@@ -24,19 +24,19 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "g h g h gg hh gh hg ggg hhh ghg hgh gg hh g h g g h h hg gh hhh ggg h g hh gg glad half glass flash flag hall"
+      "text": "g h g h gg hh gh hg ggg hhh ghg hgh gg hh g h g g h h hg gh hhh ggg h g hh gg glad half glass flag"
     },
     {
       "type": "reinforce",
-      "text": "gh hg gf hj gs hl ga h; gg hh ff jj ss ll dd kk aa ;; glad half glass flash flag hall dash shall gas gag hag hash shad shag jag gall lag gala had has slash"
+      "text": "gh hg gf hj gs hl ga h; gg hh ff jj ss ll dd kk aa ;; gha hga ghl hgl has had gala hall dash flash shall gas lag gall slash ash glass ask flask fgh jkl asd fgh"
     },
     {
       "type": "words",
-      "text": "glad half glass flash flag hall dash shall gas gag hag hash shad shag jag gall lag gala flags halls had has slash fall salad flask ask add dad lad alas salsa fads"
+      "text": "glad half glass flash flag hall dash shall gas gall lag gala had has slash ash flags halls flasks salads ask dad lad alas salsa glad; hall; gala; flask"
     },
     {
       "type": "sentences",
-      "text": "a glad lad has a flash flag\nall lads shall add half a glass\na flash flags all half halls\na lad has a glad dad; all shall dash\na half glass falls as a lad flags"
+      "text": "a glad lad has a half glass\ndad had a glad lad; all shall dash\na gala hall has a flash flag\nhalf a glass falls; dad has a flask\nall lads shall add half a salad; glad halls flash"
     },
     {
       "type": "review",

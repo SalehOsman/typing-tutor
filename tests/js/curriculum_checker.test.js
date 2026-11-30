@@ -519,4 +519,62 @@ test('test_real_curriculum_satisfies_all_spec_rules', (t) => {
   assert.ok(r12Ar.ok, `Rule 12 Arabic failure: ${r12Ar.message}`);
   const r12En = checker.checkRule12(enLessons);
   assert.ok(r12En.ok, `Rule 12 English failure: ${r12En.message}`);
+
+  // Rule 13: No 5+ consecutive shared words between stages in the same lesson
+  const r13Ar = checker.checkRule13(arLessons);
+  assert.ok(r13Ar.ok, `Rule 13 Arabic failure: ${r13Ar.message}`);
+  const r13En = checker.checkRule13(enLessons);
+  assert.ok(r13En.ok, `Rule 13 English failure: ${r13En.message}`);
+
+  // Clean pedagogical vocabulary: no inappropriate/awkward words in lessons 0..19
+  const forbiddenEn = /\b(gay|shag|hag|gag|fat|shoot|faff|skald|daff)\b/i;
+  for (const lesson of enLessons) {
+    for (const st of (lesson.stages || [])) {
+      if (st.text) {
+        assert.equal(forbiddenEn.test(st.text), false, `Forbidden/inappropriate EN token in ${lesson.id} (${st.type}): ${st.text}`);
+      }
+    }
+  }
+  const forbiddenAr = ['شتم', 'ميت', 'نمش', 'علقم', 'طلاسم', 'أنياب', 'جحيم', 'صليب', 'صلبان', 'مصابين', 'أفاعي', 'تبيني', 'يبيني', 'تبنيت'];
+  for (const lesson of arLessons) {
+    for (const st of (lesson.stages || [])) {
+      if (!st.text) continue;
+      const tokens = String(st.text).trim().split(/\s+/);
+      for (const bad of forbiddenAr) {
+        assert.equal(tokens.includes(bad), false, `Inappropriate AR token "${bad}" in ${lesson.id} (${st.type})`);
+      }
+    }
+  }
+});
+
+test('test_rule_13_forbids_5_consecutive_shared_words_between_stages_within_lesson', () => {
+  const broken = [
+    {
+      id: 'en-beginner-04',
+      order: 4,
+      stages: [
+        { type: 'introduce', text: 'aa ;; aa ;; as ask all fall lad' },
+        { type: 'reinforce', text: 'as ask all fall lad salad adds flask' },
+        { type: 'words', text: 'alpha beta gamma delta epsilon zeta' }
+      ]
+    }
+  ];
+  const failRes = checker.checkRule13(broken);
+  assert.equal(failRes.ok, false);
+  assert.equal(failRes.rule, 13);
+  assert.equal(failRes.code, 'ERR_INTRA_LESSON_STAGE_WORD_RUN');
+
+  const valid = [
+    {
+      id: 'en-beginner-04',
+      order: 4,
+      stages: [
+        { type: 'introduce', text: 'aa ;; aa ;; as ask all fall' },
+        { type: 'reinforce', text: 'as ask all fall flask dad lad alas' },
+        { type: 'words', text: 'salad adds fall dad lad flask alas' }
+      ]
+    }
+  ];
+  const passRes = checker.checkRule13(valid);
+  assert.equal(passRes.ok, true, `4 shared words should pass Rule 13: ${passRes.message}`);
 });

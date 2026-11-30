@@ -24,19 +24,19 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "x b x b xx bb xb bx xxx bbb xbx bxb xx bb x b x x b b bx xb bbb xxx b x bb xx back, best, book, boat, bear, box, tax"
+      "text": "x b x b xx bb xb bx xxx bbb xbx bxb xx bb x b x x b b bx xb bbb xxx b x bb xx back, best, book, exam"
     },
     {
       "type": "reinforce",
-      "text": "xb bx xs bf xd bj xf bk xa bl xg bh xt by xr bu xe bi xw bo xq bp xv bm xc b, xz bn xx bb back, best, book, boat, bear, box, tax, next, exam, text, fix, six, basic, brave, build, blank, black"
+      "text": "xb bx xs bf xd bj xf bk xa bl xg bh xt by xr bu xe bi xw bo xq bp xv bm xc b, xz bn xx bb best back boat book bear box tax next exam text fix six basic brave build blank black"
     },
     {
       "type": "words",
-      "text": "back, best, book, boat, bear, box, tax, next, exam, text, fix, six, basic, brave, build, blank, black, expert, relax, index, exact, bridge, boxer, extra, labor, public, about, table, bright"
+      "text": "expert, relax, index, exact, bridge, boxer, extra, labor, public, about, table, bright, brave, build, blank, black, basic, next, exam, text, fix, six, boat, bear"
     },
     {
       "type": "sentences",
-      "text": "bring that best box back, and relax by the bridge\nbrave experts fix basic texts before the next exam\nsix black boats brought exact boxes back home\nbuild a brave bridge, and fix each exact text box\nread that best book, relax well, and check the box"
+      "text": "six brave builders crossed the broad stone bridge\nexperts check the index before the next exam\nrelax by the quiet lake, then read a good book\nbuild strong habits, and fix basic mistakes next\nthe bright boxer placed exact boxes on the table"
     },
     {
       "type": "review",

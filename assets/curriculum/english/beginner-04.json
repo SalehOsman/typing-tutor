@@ -24,19 +24,19 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "aa ;;; aa ;;; aa a; a ;; a; aa ;a; a aa ;a aa aaa a; ;a a; a ;;; aa ;a; a ; as ;l ad ;k af ;j fa ja sa la ask fall"
+      "text": "aa ;;; aa ;;; aa a; a ;; a; aa ;a; a aa ;a aa aaa a; ;a a; a ;;; aa ;a; a ; as ;l ad ;k salad dad"
     },
     {
       "type": "reinforce",
-      "text": "a; ;a as ;l ad ;k af ;j aa ;; dd ff jj kk ll ss sa l; da k; fa j; fa ja sa la ;a a; ;l as ;k ad ;j af aaa ;;; sss ddd fff lll kkk jjj a;a ;a; ask fall salad all add sad dad"
+      "text": "a; ;a sa l; da k; fa j; aa ;; dd ff jj kk ll ss ja la ;a a; ;l as ;k ad ;j af aaa ;;; sss ddd fff lll kkk jjj a;a ;a; lad fall flask add salsa all ask"
     },
     {
       "type": "words",
-      "text": "ask fall salad all add sad dad lad flask falls alas salsa fad fads dads lads flasks salads adds daff daffs skald skalds sass alfa alfas alfalfa faff faffs dals kaf kafs lass fallal"
+      "text": "ask fall salad all add sad dad lad flask falls alas salsa fad dads lads flasks salads adds lass fallal alfalfa sass alfas asks falls; lads; salads; flasks"
     },
     {
       "type": "sentences",
-      "text": "all salads fall as a flask falls\ndad asks a lad; a flask falls\na sad lad asks all lads\nall lads ask dad; dad adds salads\na flask falls; a lad asks dad"
+      "text": "all lads ask dad as a flask falls\ndad adds a salad; a lad asks dad\ndad asks a lad; all salads fall\na flask falls as lads ask dad\ndad falls; a lad adds salsa salads"
     },
     {
       "type": "review",

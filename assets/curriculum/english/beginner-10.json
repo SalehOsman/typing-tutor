@@ -24,19 +24,19 @@
   "stages": [
     {
       "type": "introduce",
-      "text": "q p q p qq pp qp pq qqq ppp qpq pqp qq pp q p q q p p pq qp ppp qqq p q pp qq quiet quit quote pupil power pure"
+      "text": "q p q p qq pp qp pq qqq ppp qpq pqp qq pp q p q q p p pq qp ppp qqq p q pp qq quiet quit quote pupil"
     },
     {
       "type": "reinforce",
-      "text": "qp pq qa p; qf pj qd pk qs pl qg ph qt py qr pu qe pi qw po qq pp quiet quit quote pupil proud power sport shape apply speak speed equip pulse pure plate proof proper equal"
+      "text": "qp pq qa p; qf pj qd pk qs pl qg ph qt py qr pu qe pi qw po qq pp quote quiet pupil quit proud power sport shape apply speak speed equip pulse pure plate proof proper equal"
     },
     {
       "type": "words",
-      "text": "quiet quit quote pupil proud power sport shape apply speak speed equip pulse pure plate proof proper equal play plot plus pool poor post pour push paper apple sleep deep drop help hope"
+      "text": "play plot plus pool post pour push paper apple sleep deep drop help hope pupil proud sport speed equip pulse pure proof proper equal report reports purpose supply"
     },
     {
       "type": "sentences",
-      "text": "a quiet pupil helps speak with pride\nproud pupils keep proper speed at play\nequip all pupils with proper paper sheets\napply high speed to keep that great shape\nput that pure plate aside with quiet hope"
+      "text": "quiet pupils shape steady typed words with pride\nequip all desks with proper paper sheets\nkeep steady speed to type proper reports\nquietly pause; adjust posture for proper speed\nproud pupils type great work with quiet hope"
     },
     {
       "type": "review",

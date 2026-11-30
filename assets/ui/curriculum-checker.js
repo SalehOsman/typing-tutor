@@ -773,6 +773,64 @@
     return violations;
   }
 
+  /**
+   * Rule 13: No run of 5 or more consecutive words may appear in two distinct
+   * stages of the same lesson (e.g. introduce vs reinforce vs words vs sentences).
+   */
+  function collectRule13Violations(lessons) {
+    const violations = [];
+    for (const lesson of lessons) {
+      const stages = (lesson.stages || []).filter(
+        s => s && s.type !== 'review' && typeof s.text === 'string' && s.text.trim().length > 0
+      );
+      for (let i = 0; i < stages.length; i++) {
+        const wordsA = String(stages[i].text).trim().split(/\s+/).filter(Boolean);
+        if (wordsA.length < 5) continue;
+        const runs5 = new Set();
+        for (let k = 0; k <= wordsA.length - 5; k++) {
+          runs5.add(wordsA.slice(k, k + 5).join(' '));
+        }
+        for (let j = i + 1; j < stages.length; j++) {
+          const wordsB = String(stages[j].text).trim().split(/\s+/).filter(Boolean);
+          if (wordsB.length < 5) continue;
+          for (let k = 0; k <= wordsB.length - 5; k++) {
+            const run5 = wordsB.slice(k, k + 5).join(' ');
+            if (runs5.has(run5)) {
+              violations.push({
+                rule: 13,
+                code: 'ERR_INTRA_LESSON_STAGE_WORD_RUN',
+                lessonId: lesson.id,
+                stageA: stages[i].type,
+                stageB: stages[j].type,
+                run: run5
+              });
+              break;
+            }
+          }
+        }
+      }
+    }
+    return violations;
+  }
+
+  function checkRule13(lessons) {
+    const violations = collectRule13Violations(lessons);
+    if (violations.length > 0) {
+      const v = violations[0];
+      return {
+        ok: false,
+        rule: 13,
+        code: v.code,
+        lessonId: v.lessonId,
+        stageA: v.stageA,
+        stageB: v.stageB,
+        run: v.run,
+        message: `Run of 5 consecutive words "${v.run}" is shared between "${v.stageA}" and "${v.stageB}" in ${v.lessonId}`
+      };
+    }
+    return { ok: true };
+  }
+
   return {
     ALL_ARABIC_LETTERS,
     ALL_ENGLISH_LETTERS,
@@ -791,8 +849,10 @@
     checkRule10,
     checkRule11,
     checkRule12,
+    checkRule13,
     collectRule10Violations,
     collectRule11Violations,
-    collectRule12Violations
+    collectRule12Violations,
+    collectRule13Violations
   };
 }));

@@ -539,7 +539,8 @@
     "category": "quality",
     "behavior": "Resolve FEAT-24 round 2 escalated curriculum findings: add checker Rule 13 forbidding 5+ consecutive shared words between lesson stages, fix stage duplication in lessons 02-18 and standard track, rewrite awkward/ungrammatical AR & EN sentences, replace inappropriate vocabulary, and preserve newline breaks in sentence stages.",
     "verification": "node --test tests/js/curriculum_checker.test.js tests/js/lesson_text_composition.test.js tests/js/curriculum_bundle_parity.test.js",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "node --test tests/js/curriculum_checker.test.js tests/js/lesson_text_composition.test.js tests/js/curriculum_bundle_parity.test.js passed (34 passed, 0 failed), and full JS suite node --test tests/js/*.test.js passed (321 passed, 0 failed). Added checker Rule 13 forbidding 5+ consecutive shared words between stages within a lesson, rewrote lessons ar-01..18 and en-03..18 to remove intra-lesson stage duplication and awkward/inappropriate vocabulary while satisfying Rules 1-13, updated composeLessonText in typing-core.js to deduplicate word runs and preserve sentence newline breaks cleanly, and synced CURRICULUM_DATA_STATIC in app.js."
   },
   {
     "id": "GAP-21",

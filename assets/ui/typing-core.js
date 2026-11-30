@@ -809,91 +809,105 @@ function composeLessonText(lessonData, lessonNum, mode = 'standard') {
   }
 
   // Standard mode for multi-stage lessons: 350–600 characters, includes sentences where possible,
-  // and eliminates duplicate words tail from introduce.
-  const introText = stageMap.introduce || stageList[0].text;
-  const introTokens = introText.split(/\s+/).filter(Boolean);
-  const introTailSet = new Set(introTokens.slice(-6));
+  // eliminates repeated 4-word runs across stages, and preserves newline breaks in sentence stages.
+  const collectWordRunSet = (text, span = 4) => {
+    const runs = new Set();
+    const tokens = String(text || '').trim().split(/\s+/).filter(Boolean);
+    for (let i = 0; i <= tokens.length - span; i++) {
+      runs.add(tokens.slice(i, i + span).join(' '));
+    }
+    return runs;
+  };
 
+  const appendNonOverlappingWords = (sourceText, existingParts, maxTotalLen, minTargetLen = 0) => {
+    const tokens = String(sourceText || '').trim().split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) return '';
+    const introTailSet = new Set(String(existingParts[0] || '').trim().split(/\s+/).filter(Boolean).slice(-8));
+    const existingRuns = collectWordRunSet(existingParts.join(' '), 4);
+
+    const filtered = [];
+    let skippingIntroTail = true;
+    for (const w of tokens) {
+      if (skippingIntroTail && introTailSet.has(w)) {
+        continue;
+      }
+      skippingIntroTail = false;
+      filtered.push(w);
+    }
+    const candidatePool = filtered.length > 0 ? filtered : tokens;
+    const added = [];
+    for (const w of candidatePool) {
+      if (added.length >= 3) {
+        const probeRun4 = [...added.slice(-3), w].join(' ');
+        if (existingRuns.has(probeRun4)) continue;
+      }
+      const nextStr = added.length ? `${added.join(' ')} ${w}` : w;
+      const nextLen = currentLength + separator.length + nextStr.length;
+      if (nextLen > maxTotalLen && (minTargetLen === 0 || currentLength + separator.length + added.join(' ').length >= minTargetLen)) {
+        break;
+      }
+      added.push(w);
+    }
+    return added.join(' ');
+  };
+
+  const introText = stageMap.introduce || stageList[0].text;
   const parts = [introText];
   let currentLength = introText.length;
 
-  // 1. Add words from 'words' stage (or 'reinforce' if no words), skipping any duplicate tail words
+  // 1. Add words from 'words' stage (or 'reinforce' if no words), avoiding duplicate runs
   const wordSource = stageMap.words || (stageMap.sentences ? null : stageMap.reinforce);
   if (wordSource) {
-    const words = wordSource.split(/\s+/).filter(Boolean);
-    const nonDuplicateWords = [];
-    let skippedTail = true;
-    for (const w of words) {
-      if (skippedTail && introTailSet.has(w)) {
-        continue;
-      }
-      skippedTail = false;
-      nonDuplicateWords.push(w);
-    }
-    const wordPool = nonDuplicateWords.length > 0 ? nonDuplicateWords : words;
-    const addedWords = [];
-    for (const w of wordPool) {
-      const candidateLen = currentLength + separator.length + (addedWords.length ? 1 : 0) + addedWords.join(' ').length + w.length;
-      if (stageMap.sentences && candidateLen > 280) {
-        break;
-      }
-      if (candidateLen >= 550) {
-        break;
-      }
-      addedWords.push(w);
-    }
-    if (addedWords.length > 0) {
-      parts.push(addedWords.join(' '));
-      currentLength += separator.length + addedWords.join(' ').length;
+    const wordCap = stageMap.sentences ? 280 : 550;
+    const chunk = appendNonOverlappingWords(wordSource, parts, wordCap, 0);
+    if (chunk) {
+      parts.push(chunk);
+      currentLength += separator.length + chunk.length;
     }
   }
 
-  // 2. Add sentences from 'sentences' stage if available
+  // 2. Add sentences from 'sentences' stage while preserving line breaks
   if (stageMap.sentences) {
     const sentText = stageMap.sentences;
     const sentLines = sentText.split(/\n+/).map(s => s.trim()).filter(Boolean);
     const addedSentences = [];
-    if (sentLines.length > 1) {
-      for (const line of sentLines) {
-        if (currentLength + separator.length + line.length > 580) {
-          if (currentLength >= 350) break;
+    for (const line of sentLines) {
+      const nextLen = currentLength + separator.length + line.length;
+      if (nextLen > 580) {
+        if (addedSentences.length === 0 || currentLength < 350) {
+          // Trim only the overflowing line on word boundaries without stripping previous line breaks
+          const lineWords = line.split(/\s+/).filter(Boolean);
+          const trimmedLine = [];
+          for (const w of lineWords) {
+            const candidateLine = trimmedLine.length ? `${trimmedLine.join(' ')} ${w}` : w;
+            if (currentLength + separator.length + candidateLine.length > 580 && trimmedLine.length > 0) {
+              break;
+            }
+            trimmedLine.push(w);
+          }
+          if (trimmedLine.length > 0) {
+            const partial = trimmedLine.join(' ');
+            addedSentences.push(partial);
+            currentLength += separator.length + partial.length;
+          }
         }
-        addedSentences.push(line);
-        currentLength += separator.length + line.length;
-        if (currentLength >= 420) break;
+        break;
       }
+      addedSentences.push(line);
+      currentLength = nextLen;
+      if (currentLength >= 440) break;
     }
     if (addedSentences.length > 0) {
       parts.push(addedSentences.join(separator));
-    } else {
-      const sentWords = sentText.split(/\s+/).filter(Boolean);
-      const addedWords = [];
-      for (const w of sentWords) {
-        if (currentLength + separator.length + (addedWords.length ? 1 : 0) + addedWords.join(' ').length + w.length > 580) {
-          if (currentLength >= 350) break;
-        }
-        addedWords.push(w);
-      }
-      if (addedWords.length > 0) {
-        parts.push(addedWords.join(' '));
-        currentLength += separator.length + addedWords.join(' ').length;
-      }
     }
   }
 
-  // 3. Fallback: if still below 350 characters and reinforce stage exists, append from reinforce
+  // 3. Fallback: if still below 350 characters and reinforce stage exists, append non-overlapping words
   if (currentLength < 350 && stageMap.reinforce && !parts.includes(stageMap.reinforce)) {
-    const reinfWords = stageMap.reinforce.split(/\s+/).filter(Boolean);
-    const addedWords = [];
-    for (const w of reinfWords) {
-      if (currentLength + separator.length + (addedWords.length ? 1 : 0) + addedWords.join(' ').length + w.length > 580) {
-        if (currentLength >= 350) break;
-      }
-      addedWords.push(w);
-    }
-    if (addedWords.length > 0) {
-      parts.push(addedWords.join(' '));
-      currentLength += separator.length + addedWords.join(' ').length;
+    const chunk = appendNonOverlappingWords(stageMap.reinforce, parts, 580, 350);
+    if (chunk) {
+      parts.push(chunk);
+      currentLength += separator.length + chunk.length;
     }
   }
 
