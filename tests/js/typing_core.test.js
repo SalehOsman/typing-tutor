@@ -848,6 +848,17 @@ test('test_resolve_repeat_target_dictation_then_article_then_repeat: reloads the
   assert.notStrictEqual(target.kind, 'dictation');
 });
 
+test('test_resolve_repeat_target_supports_app_currentArticleId_for_articles_and_custom_articles', () => {
+  assert.deepStrictEqual(
+    resolveRepeatTarget({ currentExerciseType: 'article', currentArticleId: 'science/1' }),
+    { kind: 'article', category: 'science', index: '1', key: 'science:1' }
+  );
+  assert.deepStrictEqual(
+    resolveRepeatTarget({ currentExerciseType: 'custom-article', currentArticleId: 'custom_42' }),
+    { kind: 'custom-article', id: 'custom_42' }
+  );
+});
+
 test('test_resolve_repeat_target_invalid_or_missing_state_error_path: defaults safely to lesson 1', () => {
   assert.deepStrictEqual(resolveRepeatTarget(null), { kind: 'lesson', id: 1 });
   assert.deepStrictEqual(resolveRepeatTarget(undefined), { kind: 'lesson', id: 1 });

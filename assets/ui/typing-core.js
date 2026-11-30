@@ -735,14 +735,20 @@ function resolveRepeatTarget(state) {
   }
 
   if (type === 'article') {
-    const cat = state.currentArticleCat || state.category || null;
-    const idx = state.currentArticleIdx !== undefined ? state.currentArticleIdx : (state.index !== undefined ? state.index : null);
+    let cat = state.currentArticleCat || state.category || null;
+    let idx = state.currentArticleIdx !== undefined ? state.currentArticleIdx : (state.index !== undefined ? state.index : null);
+    const rawId = state.currentArticleId || state.articleId || null;
+    if ((!cat || idx === null) && typeof rawId === 'string' && rawId.includes('/')) {
+      const slashIdx = rawId.indexOf('/');
+      cat = rawId.slice(0, slashIdx);
+      idx = rawId.slice(slashIdx + 1);
+    }
     const key = state.currentArticleKey || state.key || (cat && idx !== null ? `${cat}:${idx}` : null);
     return { kind: 'article', category: cat, index: idx, key };
   }
 
   if (type === 'custom-article') {
-    const id = state.currentCustomArticleId || state.customArticleId || state.id || null;
+    const id = state.currentCustomArticleId || state.customArticleId || state.currentArticleId || state.id || null;
     return { kind: 'custom-article', id };
   }
 

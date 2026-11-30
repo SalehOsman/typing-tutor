@@ -491,7 +491,8 @@
     "category": "quality",
     "behavior": "Fix TypingCore.resolveRepeatTarget, goToNextLesson, and saveSessionResult for built-in and custom articles using currentArticleId while preserving backward compatibility with separate category/index fields.",
     "verification": "node --test tests/js/typing_core.test.js tests/js/articles_navigation.test.js",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "node --test tests/js/typing_core.test.js tests/js/articles_navigation.test.js: 56 passed, 0 failed (432ms). Verified built-in and custom article repeat, sequential next-article navigation, and accurate Article category recording."
   },
   {
     "id": "GAP-15",

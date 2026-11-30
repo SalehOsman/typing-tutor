@@ -3388,10 +3388,23 @@ function saveSessionResult(durationSecs, netWpm, grossWpm, accuracy) {
     }
     exerciseType = { type: 'Dictation', id: dictId };
   } else if (isArticle) {
+    let artCategory = currentExerciseType === 'custom-article' ? 'custom' : 'general';
+    let artFilename = (lessonTitle || 'article') + '.txt';
+    if (typeof currentArticleId === 'string' && currentArticleId.includes('/')) {
+      const slashIdx = currentArticleId.indexOf('/');
+      artCategory = currentArticleId.slice(0, slashIdx) || artCategory;
+      artFilename = `${artCategory}_${currentArticleId.slice(slashIdx + 1)}.txt`;
+    } else if (currentExerciseType === 'custom-article' && currentArticleId) {
+      const customArt = getCustomArticles().find(a => a.id === currentArticleId);
+      if (customArt) {
+        if (customArt.category) artCategory = customArt.category;
+        artFilename = `${customArt.id}.txt`;
+      }
+    }
     exerciseType = {
       type: 'Article',
-      category: (typeof currentArticleCategory === 'string' && currentArticleCategory) ? currentArticleCategory : 'general',
-      filename: (typeof currentArticleFilename === 'string' && currentArticleFilename) ? currentArticleFilename : ((lessonTitle || 'article') + '.txt'),
+      category: artCategory,
+      filename: artFilename,
       title: lessonTitle
     };
   } else if (isWeakKeys) {
@@ -4780,10 +4793,28 @@ function goToNextLesson() {
     }
     return;
   }
+  if (currentExerciseType === 'custom-article') {
+    const customArticles = getCustomArticles();
+    if (customArticles.length > 0) {
+      const currIdx = customArticles.findIndex(a => a.id === currentArticleId);
+      const nextIdx = currIdx !== -1 ? (currIdx + 1) % customArticles.length : 0;
+      loadCustomArticle(customArticles[nextIdx].id);
+      return;
+    }
+  }
   if (currentExerciseType === 'article' || currentExerciseType === 'custom-article') {
     const articlesSource = (currentLanguage === 'english') ? ENGLISH_ARTICLES : ARABIC_ARTICLES;
-    const catKeys = Object.keys(articlesSource);
-    loadArticle(catKeys[0], Object.keys(articlesSource[catKeys[0]])[0]);
+    const flatList = [];
+    for (const [catKey, catItems] of Object.entries(articlesSource)) {
+      for (const idxKey of Object.keys(catItems)) {
+        flatList.push({ cat: catKey, idx: idxKey });
+      }
+    }
+    if (flatList.length > 0) {
+      const currIdx = flatList.findIndex(item => `${item.cat}/${item.idx}` === currentArticleId);
+      const nextIdx = currIdx !== -1 ? (currIdx + 1) % flatList.length : 0;
+      loadArticle(flatList[nextIdx].cat, flatList[nextIdx].idx);
+    }
     return;
   }
   if (currentExerciseType === 'test') {
@@ -4825,7 +4856,9 @@ function repeatCurrentLesson() {
     return;
   }
   if (target.kind === 'article') {
-    if (typeof target.id === 'string' && target.id.includes('/')) {
+    if (target.category && target.index !== null && target.index !== undefined) {
+      loadArticle(target.category, target.index);
+    } else if (typeof target.id === 'string' && target.id.includes('/')) {
       const parts = target.id.split('/');
       loadArticle(parts[0], parts[1]);
     } else {
@@ -4910,7 +4943,7 @@ function loadArticle(cat, idx) {
   const articlesSource = isEn ? ENGLISH_ARTICLES : ARABIC_ARTICLES;
   const targetCat = cat || Object.keys(articlesSource)[0];
   const catObj = articlesSource[targetCat] || articlesSource[Object.keys(articlesSource)[0]];
-  const targetIdx = idx || Object.keys(catObj)[0];
+  const targetIdx = (idx !== undefined && idx !== null && String(idx) !== '') ? String(idx) : Object.keys(catObj)[0];
   const art = catObj[targetIdx] || catObj[Object.keys(catObj)[0]] || {
     title: t('article.general_title'),
     category: t('article.general_category'),
