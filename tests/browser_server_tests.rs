@@ -697,3 +697,88 @@ fn test_socket_level_host_origin_content_type_and_valid_requests() {
     );
 }
 
+#[test]
+fn test_unified_api_router_handles_profile_ipc_and_save_status_in_sync_and_worker_modes() {
+    use typing_tutor::ui::ipc::{
+        handle_unified_api_request, ProfilePersistenceMode, ProfilePersistenceWorker, UnifiedApiState,
+    };
+
+    let tmp = TempTestDir::new("unified_api");
+    let profiles_path = tmp.path().join("profiles.json");
+    let dict_store = DictationStore::open(&tmp.path().join("dictations")).unwrap();
+    let profile_store = ProfileStore::default();
+    profile_store.save_atomic(&profiles_path).unwrap();
+
+    let worker = Arc::new(ProfilePersistenceWorker::spawn(profiles_path.clone()));
+    let worker_state = UnifiedApiState {
+        dictation_store: Arc::new(Mutex::new(Some(dict_store))),
+        profile_store: Arc::new(Mutex::new(profile_store)),
+        profiles_path: profiles_path.clone(),
+        allow_save: true,
+        blocked_reason: "none",
+        blocked_logged: Arc::new(AtomicBool::new(false)),
+        last_save_error: worker.last_save_error_handle(),
+        persistence: ProfilePersistenceMode::Worker(Arc::clone(&worker)),
+    };
+
+    // 1. GET /api/profile returns store JSON via unified router
+    let get_prof_req = wry::http::Request::builder()
+        .method("GET")
+        .uri("app://localhost/api/profile")
+        .body(Vec::new())
+        .unwrap();
+    let prof_resp = handle_unified_api_request(&get_prof_req, &worker_state).expect("handles /api/profile");
+    assert_eq!(prof_resp.status(), 200);
+    let loaded: ProfileStore = serde_json::from_slice(prof_resp.body()).unwrap();
+    assert_eq!(loaded.profiles.len(), 1);
+
+    // 2. POST /api/ipc with unknown user synchronously returns { ok: false, error }
+    let bad_ipc_req = wry::http::Request::builder()
+        .method("POST")
+        .uri("app://localhost/api/ipc")
+        .body(br#"{"action":"SwitchUser","payload":{"name":"ghost"}}"#.to_vec())
+        .unwrap();
+    let bad_resp = handle_unified_api_request(&bad_ipc_req, &worker_state).expect("handles /api/ipc");
+    assert_eq!(bad_resp.status(), 200);
+    let bad_json: serde_json::Value = serde_json::from_slice(bad_resp.body()).unwrap();
+    assert_eq!(bad_json["ok"], false);
+    assert_eq!(bad_json["error"], "المستخدم غير موجود");
+
+    // 3. POST /api/ipc CreateUser enqueues worker save and flushes cleanly
+    let create_req = wry::http::Request::builder()
+        .method("POST")
+        .uri("app://localhost/api/ipc")
+        .body(r#"{"action":"CreateUser","payload":{"name":"نورة","level":"مبتدئ","target_wpm":40}}"#.as_bytes().to_vec())
+        .unwrap();
+    let create_resp = handle_unified_api_request(&create_req, &worker_state).expect("handles CreateUser");
+    assert_eq!(create_resp.status(), 200);
+    worker.flush();
+
+    let (disk_store, _) = ProfileStore::load_or_default_with_status(&profiles_path);
+    assert_eq!(disk_store.active_user, "نورة");
+
+    // 4. GET /api/save-status returns unified { ok: true, error: null }
+    let status_req = wry::http::Request::builder()
+        .method("GET")
+        .uri("app://localhost/api/save-status")
+        .body(Vec::new())
+        .unwrap();
+    let status_resp = handle_unified_api_request(&status_req, &worker_state).expect("handles /api/save-status");
+    assert_eq!(status_resp.status(), 200);
+    let status_json: serde_json::Value = serde_json::from_slice(status_resp.body()).unwrap();
+    assert_eq!(status_json["ok"], true);
+}
+
+#[test]
+fn test_browser_server_shutdown_requested_flag_triggers_clean_exit() {
+    let tmp = TempTestDir::new("shutdown_flag");
+    let state = create_test_state(tmp.path());
+    assert!(!should_exit_browser_server(&state, 0));
+
+    state.shutdown_requested.store(true, Ordering::SeqCst);
+    assert!(
+        should_exit_browser_server(&state, 0),
+        "OS logoff/shutdown signal flag must trigger browser server clean exit"
+    );
+}
+

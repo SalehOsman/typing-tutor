@@ -210,7 +210,7 @@ impl DictationStore {
             target = dir.join(format!("index.json.corrupted.{}.{}", timestamp, suffix));
             suffix += 1;
         }
-        fs::rename(index_path, target).is_ok()
+        crate::storage::rename_with_retry(index_path, &target).is_ok()
     }
 
     fn save_index_atomic(&self) -> io::Result<()> {
@@ -234,7 +234,7 @@ impl DictationStore {
             file.sync_all()?;
         }
 
-        if let Err(e) = fs::rename(&temp_path, &index_path) {
+        if let Err(e) = crate::storage::rename_with_retry(&temp_path, &index_path) {
             let _ = fs::remove_file(&temp_path);
             return Err(e);
         }
@@ -329,7 +329,7 @@ impl DictationStore {
             }
         }
 
-        if let Err(e) = fs::rename(&temp_audio_path, &audio_path) {
+        if let Err(e) = crate::storage::rename_with_retry(&temp_audio_path, &audio_path) {
             let _ = fs::remove_file(&temp_audio_path);
             return Err(DictationError::Io(e));
         }

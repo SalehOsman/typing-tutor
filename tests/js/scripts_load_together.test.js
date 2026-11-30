@@ -103,6 +103,54 @@ test('test_save_error_banner_appears_on_rust_save_status_and_ipc_error_fixture',
   assert.match(banner.textContent, /المستخدم غير موجود/);
 });
 
+test('test_send_ipc_uses_unified_fetch_transport_without_postMessage_and_serializes_fifo', async () => {
+  const appJsPath = path.resolve(__dirname, '../../assets/ui/app.js');
+  const appCode = fs.readFileSync(appJsPath, 'utf8');
+  assert.doesNotMatch(appCode, /window\.ipc\.postMessage/, 'app.js must eliminate silent window.ipc.postMessage');
+
+  const events = [];
+  let releaseFirst = null;
+  let callIndex = 0;
+
+  const { sandbox } = loadIndexHtmlScriptsInSingleContext({
+    fetch: async (url, init) => {
+      if (url === '/api/ipc') {
+        const idx = ++callIndex;
+        const parsed = JSON.parse(init.body);
+        events.push(`start:${idx}:${parsed.action}`);
+        if (idx === 1) {
+          await new Promise(resolve => { releaseFirst = resolve; });
+        }
+        events.push(`end:${idx}:${parsed.action}`);
+        return {
+          ok: idx !== 2,
+          status: idx === 2 ? 500 : 200,
+          json: async () => (idx === 2 ? { ok: false, error: 'Sync disk failure' } : { status: 'Ok', data: {} })
+        };
+      }
+      return { ok: true, status: 200, json: async () => ([]), arrayBuffer: async () => new ArrayBuffer(0) };
+    }
+  });
+
+  const p1 = sandbox.sendIpc({ action: 'CreateUser', payload: { name: 'A' } });
+  const p2 = sandbox.sendIpc({ action: 'SwitchUser', payload: { name: 'A' } });
+
+  // Second request must wait for first in-flight request (strict FIFO ordering)
+  assert.deepStrictEqual(events, ['start:1:CreateUser']);
+  releaseFirst();
+  await Promise.all([p1, p2]);
+
+  assert.deepStrictEqual(events, [
+    'start:1:CreateUser',
+    'end:1:CreateUser',
+    'start:2:SwitchUser',
+    'end:2:SwitchUser'
+  ]);
+  const banner = sandbox.document.getElementById('save-error-banner');
+  assert.equal(banner.style.display, 'block', 'HTTP 500 from /api/ipc must immediately propagate to #save-error-banner');
+  assert.match(banner.textContent, /Sync disk failure/);
+});
+
 test('test_stateful_key_event_collector_with_100ms_gap_and_live_app_listeners', async () => {
   const { sandbox, context } = loadIndexHtmlScriptsInSingleContext();
 

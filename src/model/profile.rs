@@ -442,7 +442,10 @@ impl ProfileStore {
                         profiles: vec![single_profile],
                     };
                     if store.save_atomic(path_ref).is_ok() {
-                        let _ = fs::rename(&legacy_path, parent.join("profile.json.bak"));
+                        let _ = crate::storage::rename_with_retry(
+                            &legacy_path,
+                            &parent.join("profile.json.bak"),
+                        );
                     }
                     return (store, LoadStatus::NotFound);
                 }
@@ -466,7 +469,7 @@ impl ProfileStore {
                             parent.join(format!("{}.corrupted.{}.{}", file_name, unix_secs, suffix));
                         suffix += 1;
                     }
-                    let rename_res = fs::rename(path_ref, &quarantine_path);
+                    let rename_res = crate::storage::rename_with_retry(path_ref, &quarantine_path);
 
                     match rename_res {
                         Ok(()) => {
@@ -591,7 +594,7 @@ impl ProfileStore {
             let bak_tmp = parent.join(format!(".{}.bak.tmp.{}.{}", file_name, pid, nanos));
             let backup_res = (|| -> std::io::Result<()> {
                 fs::copy(path_ref, &bak_tmp)?;
-                fs::rename(&bak_tmp, &bak_path)?;
+                crate::storage::rename_with_retry(&bak_tmp, &bak_path)?;
                 Ok(())
             })();
             if let Err(e) = backup_res {
@@ -605,7 +608,7 @@ impl ProfileStore {
         }
 
         // Atomically replace destination (never delete destination first)
-        if let Err(e) = fs::rename(&tmp_path, path_ref) {
+        if let Err(e) = crate::storage::rename_with_retry(&tmp_path, path_ref) {
             let _ = fs::remove_file(&tmp_path);
             return Err(e);
         }

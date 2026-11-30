@@ -427,6 +427,7 @@ function createDomAndWindowStub(options = {}) {
     if (typeof url === 'string') {
       if (url.includes('i18n/ar.json')) return { ok: true, status: 200, json: async () => arDict };
       if (url.includes('i18n/en.json')) return { ok: true, status: 200, json: async () => enDict };
+      if (url === '/api/ipc') return { ok: true, status: 200, json: async () => ({ status: 'Ok', data: {} }) };
     }
     return {
       ok: true,
@@ -442,13 +443,6 @@ function createDomAndWindowStub(options = {}) {
       en: enDict
     },
     __INITIAL_PROFILE_STORE__: options.initialProfileStore || undefined,
-    ipc: options.enableIpc
-      ? {
-          postMessage: (msg) => {
-            ipcMessages.push(JSON.parse(msg));
-          }
-        }
-      : undefined,
     console,
     Date,
     Math,
@@ -522,6 +516,8 @@ function createDomAndWindowStub(options = {}) {
       hash: options.hash || '',
       pathname: '/index.html',
       search: '',
+      protocol: 'app:',
+      hostname: 'app.localhost',
       href: 'app://localhost/index.html'
     },
     history: {
@@ -544,6 +540,11 @@ function createDomAndWindowStub(options = {}) {
     },
     fetch: (url, init) => {
       fetchCalls.push({ url, init });
+      if (url === '/api/ipc' && init && typeof init.body === 'string') {
+        try {
+          ipcMessages.push(JSON.parse(init.body));
+        } catch (_) {}
+      }
       return defaultFetch(url, init);
     },
     addEventListener: (type, fn) => {

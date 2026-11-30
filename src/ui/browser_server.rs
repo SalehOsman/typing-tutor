@@ -1,18 +1,18 @@
 use crate::dictations::DictationStore;
 use crate::model::profile::ProfileStore;
 use crate::ui::ipc::{
-    append_log_entry, format_save_status_json, handle_ipc_message, IpcRequest, IpcResponse,
+    format_save_status_json, handle_unified_api_request, ProfilePersistenceMode, UnifiedApiState,
 };
-use crate::ui::window::{handle_dictation_route, resolve_asset};
+use crate::ui::window::resolve_asset;
 use std::env;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub const BROWSER_IDLE_TIMEOUT_SECS: u64 = 1800; // 30 minutes
 pub const DEFAULT_BYE_GRACE_SECS: u64 = 10;
@@ -146,6 +146,8 @@ pub struct BrowserServerState {
     pub bye_grace_duration: Duration,
     pub bye_deadline_ms: Arc<AtomicU64>,
     pub last_save_error: Arc<Mutex<Option<String>>>,
+    pub shutdown_requested: Arc<AtomicBool>,
+    pub active_requests: Arc<AtomicUsize>,
 }
 
 fn now_unix_secs() -> u64 {
@@ -186,15 +188,36 @@ impl BrowserServerState {
             bye_grace_duration: Duration::from_secs(DEFAULT_BYE_GRACE_SECS),
             bye_deadline_ms: Arc::new(AtomicU64::new(0)),
             last_save_error: Arc::new(Mutex::new(None)),
+            shutdown_requested: Arc::new(AtomicBool::new(false)),
+            active_requests: Arc::new(AtomicUsize::new(0)),
         }
     }
 
     pub fn touch(&self) {
         self.last_activity_secs.store(now_unix_secs(), Ordering::SeqCst);
     }
+
+    pub fn to_unified_api_state(&self) -> UnifiedApiState {
+        UnifiedApiState {
+            dictation_store: Arc::clone(&self.dictation_store),
+            profile_store: Arc::clone(&self.profile_store),
+            profiles_path: self.profiles_path.clone(),
+            allow_save: self.allow_save,
+            blocked_reason: self.blocked_reason,
+            blocked_logged: Arc::clone(&self.blocked_logged),
+            last_save_error: Arc::clone(&self.last_save_error),
+            persistence: ProfilePersistenceMode::Sync {
+                profiles_path: self.profiles_path.clone(),
+            },
+        }
+    }
 }
 
 pub fn should_exit_browser_server(state: &BrowserServerState, startup_secs: u64) -> bool {
+    if state.shutdown_requested.load(Ordering::SeqCst) {
+        return true;
+    }
+
     let deadline_ms = state.bye_deadline_ms.load(Ordering::SeqCst);
     if deadline_ms > 0 && now_unix_millis() >= deadline_ms {
         return true;
@@ -236,136 +259,16 @@ pub fn handle_http_request(
     state.bye_deadline_ms.store(0, Ordering::SeqCst);
     state.touch();
 
-    if path == "/index.html" || path == "/" {
+    if matches!(path, "/index.html" | "/" | "/api/profile" | "/api/ipc" | "/api/heartbeat") {
         state.client_connected_once.store(true, Ordering::SeqCst);
     }
 
     if path == "/api/heartbeat" {
-        state.client_connected_once.store(true, Ordering::SeqCst);
         return (
             200,
             "application/json; charset=utf-8".to_string(),
             b"{\"ok\":true}".to_vec(),
         );
-    }
-
-    if path == "/api/save-status" && method == "GET" {
-        let last_err = state
-            .last_save_error
-            .lock()
-            .ok()
-            .and_then(|g| g.clone());
-        let body_json = format_save_status_json(last_err.as_deref());
-        return (
-            200,
-            "application/json; charset=utf-8".to_string(),
-            body_json.into_bytes(),
-        );
-    }
-
-    if path == "/api/profile" && method == "GET" {
-        state.client_connected_once.store(true, Ordering::SeqCst);
-        if let Ok(store) = state.profile_store.lock() {
-            let json = serde_json::to_string(&*store).unwrap_or_else(|_| "{}".to_string());
-            return (
-                200,
-                "application/json; charset=utf-8".to_string(),
-                json.into_bytes(),
-            );
-        }
-        let err_body = format_save_status_json(Some("Profile store lock poisoned"));
-        return (
-            500,
-            "application/json; charset=utf-8".to_string(),
-            err_body.into_bytes(),
-        );
-    }
-
-    if path == "/api/ipc" && method == "POST" {
-        state.client_connected_once.store(true, Ordering::SeqCst);
-        let data_dir = state
-            .profiles_path
-            .parent()
-            .unwrap_or_else(|| Path::new("."));
-        match serde_json::from_slice::<IpcRequest>(body) {
-            Ok(ipc_req) => {
-                if let Ok(mut store) = state.profile_store.lock() {
-                    let res = handle_ipc_message(&mut store, ipc_req);
-                    if let IpcResponse::Error(ref err) = res {
-                        eprintln!("Error handling HTTP IPC message: {}", err);
-                        let err_body = format_save_status_json(Some(err));
-                        return (
-                            200,
-                            "application/json; charset=utf-8".to_string(),
-                            err_body.into_bytes(),
-                        );
-                    }
-                    if state.allow_save {
-                        match store.save_atomic(&state.profiles_path) {
-                            Ok(()) => {
-                                if let Ok(mut guard) = state.last_save_error.lock() {
-                                    *guard = None;
-                                }
-                            }
-                            Err(e) => {
-                                let msg = format!("Failed to save profile store atomically: {}", e);
-                                eprintln!("{}", msg);
-                                append_log_entry(data_dir, &msg);
-                                if let Ok(mut guard) = state.last_save_error.lock() {
-                                    *guard = Some(msg.clone());
-                                }
-                                let err_body = format_save_status_json(Some(&msg));
-                                return (
-                                    500,
-                                    "application/json; charset=utf-8".to_string(),
-                                    err_body.into_bytes(),
-                                );
-                            }
-                        }
-                    } else {
-                        let msg = format!(
-                            "Warning: Profile saving blocked for this session because {}. User data preserved.",
-                            state.blocked_reason
-                        );
-                        if !state.blocked_logged.swap(true, Ordering::SeqCst) {
-                            eprintln!("{}", msg);
-                            append_log_entry(data_dir, &msg);
-                        }
-                        if let Ok(mut guard) = state.last_save_error.lock() {
-                            *guard = Some(msg.clone());
-                        }
-                        let err_body = format_save_status_json(Some(&msg));
-                        return (
-                            500,
-                            "application/json; charset=utf-8".to_string(),
-                            err_body.into_bytes(),
-                        );
-                    }
-                    let json = serde_json::to_string(&res)
-                        .unwrap_or_else(|_| "{\"ok\":true}".to_string());
-                    return (
-                        200,
-                        "application/json; charset=utf-8".to_string(),
-                        json.into_bytes(),
-                    );
-                }
-                let err_body = format_save_status_json(Some("Profile store lock poisoned"));
-                return (
-                    500,
-                    "application/json; charset=utf-8".to_string(),
-                    err_body.into_bytes(),
-                );
-            }
-            Err(err) => {
-                let msg = format!("Invalid IPC JSON: {}", err);
-                let err_body = format_save_status_json(Some(&msg));
-                return (
-                    400,
-                    "application/json; charset=utf-8".to_string(),
-                    err_body.into_bytes(),
-                );
-            }
-        }
     }
 
     if path.starts_with("/api/") {
@@ -375,15 +278,8 @@ pub fn handle_http_request(
             .uri(&uri)
             .body(body.to_vec())
         {
-            let mut guard = state.dictation_store.lock();
-            let store_arg = match guard {
-                Ok(ref mut opt) => match opt.as_mut() {
-                    Some(s) => Ok(s),
-                    None => Err("Dictation store failed to initialize"),
-                },
-                Err(_) => Err("Dictation store lock poisoned"),
-            };
-            if let Some(resp) = handle_dictation_route(&wry_req, store_arg) {
+            let api_state = state.to_unified_api_state();
+            if let Some(resp) = handle_unified_api_request(&wry_req, &api_state) {
                 let status = resp.status().as_u16();
                 let content_type = resp
                     .headers()
@@ -468,7 +364,18 @@ fn read_bounded_line<R: BufRead>(reader: &mut R, max_bytes: usize) -> Result<Opt
     }
 }
 
+struct ActiveRequestGuard(Arc<AtomicUsize>);
+
+impl Drop for ActiveRequestGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 fn serve_connection(mut stream: TcpStream, state: BrowserServerState) {
+    state.active_requests.fetch_add(1, Ordering::SeqCst);
+    let _active_guard = ActiveRequestGuard(Arc::clone(&state.active_requests));
+
     let _ = stream.set_read_timeout(Some(Duration::from_secs(15)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(15)));
 
@@ -694,12 +601,67 @@ pub fn start_browser_server_background(
     Ok((port, handle))
 }
 
+static SHUTDOWN_FLAGS: OnceLock<Mutex<Vec<Weak<AtomicBool>>>> = OnceLock::new();
+
+#[cfg(target_os = "windows")]
+unsafe extern "system" fn browser_console_ctrl_handler(ctrl_type: u32) -> i32 {
+    // CTRL_C_EVENT=0, CTRL_BREAK_EVENT=1, CTRL_CLOSE_EVENT=2, CTRL_LOGOFF_EVENT=5, CTRL_SHUTDOWN_EVENT=6
+    if matches!(ctrl_type, 0 | 1 | 2 | 5 | 6)
+        && let Some(list) = SHUTDOWN_FLAGS.get()
+        && let Ok(mut flags) = list.lock()
+    {
+        flags.retain(|w| {
+            if let Some(flag) = w.upgrade() {
+                flag.store(true, Ordering::SeqCst);
+                true
+            } else {
+                false
+            }
+        });
+        return 1;
+    }
+    0
+}
+
+fn register_shutdown_flag(flag: &Arc<AtomicBool>) {
+    let list = SHUTDOWN_FLAGS.get_or_init(|| Mutex::new(Vec::new()));
+    if let Ok(mut guard) = list.lock() {
+        guard.retain(|w| w.strong_count() > 0);
+        guard.push(Arc::downgrade(flag));
+    }
+    #[cfg(target_os = "windows")]
+    {
+        static HOOK_ONCE: std::sync::Once = std::sync::Once::new();
+        HOOK_ONCE.call_once(|| {
+            #[link(name = "kernel32")]
+            unsafe extern "system" {
+                fn SetConsoleCtrlHandler(
+                    handler_routine: Option<unsafe extern "system" fn(u32) -> i32>,
+                    add: i32,
+                ) -> i32;
+            }
+            unsafe {
+                let _ = SetConsoleCtrlHandler(Some(browser_console_ctrl_handler), 1);
+            }
+        });
+    }
+}
+
+fn wait_for_inflight_requests(state: &BrowserServerState, max_wait: Duration) {
+    let start = Instant::now();
+    while state.active_requests.load(Ordering::SeqCst) > 0 && start.elapsed() < max_wait {
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
 pub fn run_browser_fallback(state: BrowserServerState) -> Result<(), Box<dyn std::error::Error>> {
     if state.token.len() < 32 {
         let msg = "Browser fallback mode refused to start: secure random token is unavailable or invalid.";
         eprintln!("Error: {}", msg);
         return Err(msg.into());
     }
+
+    register_shutdown_flag(&state.shutdown_requested);
 
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     let port = listener.local_addr()?.port();
@@ -738,5 +700,6 @@ pub fn run_browser_fallback(state: BrowserServerState) -> Result<(), Box<dyn std
         }
     }
 
+    wait_for_inflight_requests(&state, Duration::from_secs(2));
     Ok(())
 }

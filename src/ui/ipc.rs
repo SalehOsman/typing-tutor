@@ -1,5 +1,8 @@
+use crate::dictations::DictationStore;
 use crate::model::profile::{ExerciseType, ProfileStore, SessionRecord, UserPreferences};
 use serde::{Deserialize, Deserializer, Serialize};
+use std::borrow::Cow;
+use std::sync::atomic::AtomicBool;
 
 fn deserialize_strict_preferences<'de, D>(deserializer: D) -> Result<UserPreferences, D::Error>
 where
@@ -409,4 +412,173 @@ impl Drop for ProfilePersistenceWorker {
             let _ = handle.join();
         }
     }
+}
+
+#[derive(Clone)]
+pub enum ProfilePersistenceMode {
+    Sync { profiles_path: PathBuf },
+    Worker(Arc<ProfilePersistenceWorker>),
+}
+
+#[derive(Clone)]
+pub struct UnifiedApiState {
+    pub dictation_store: Arc<Mutex<Option<DictationStore>>>,
+    pub profile_store: Arc<Mutex<ProfileStore>>,
+    pub profiles_path: PathBuf,
+    pub allow_save: bool,
+    pub blocked_reason: &'static str,
+    pub blocked_logged: Arc<AtomicBool>,
+    pub last_save_error: Arc<Mutex<Option<String>>>,
+    pub persistence: ProfilePersistenceMode,
+}
+
+fn json_api_response(
+    status: wry::http::StatusCode,
+    body: String,
+) -> wry::http::Response<Cow<'static, [u8]>> {
+    wry::http::Response::builder()
+        .status(status)
+        .header("Content-Type", "application/json; charset=utf-8")
+        .body(Cow::Owned(body.into_bytes()))
+        .unwrap()
+}
+
+/// Unified HTTP/IPC request router shared between desktop WebView2 (`app://`) and browser mode.
+pub fn handle_unified_api_request(
+    req: &wry::http::Request<Vec<u8>>,
+    state: &UnifiedApiState,
+) -> Option<wry::http::Response<Cow<'static, [u8]>>> {
+    let path = req.uri().path();
+    if !path.starts_with("/api/") {
+        return None;
+    }
+    let method = req.method().as_str();
+
+    if path == "/api/save-status" {
+        if method != "GET" {
+            return Some(json_api_response(
+                wry::http::StatusCode::METHOD_NOT_ALLOWED,
+                format_save_status_json(Some("Method not allowed")),
+            ));
+        }
+        let last_err = state.last_save_error.lock().ok().and_then(|g| g.clone());
+        return Some(json_api_response(
+            wry::http::StatusCode::OK,
+            format_save_status_json(last_err.as_deref()),
+        ));
+    }
+
+    if path == "/api/profile" {
+        if method != "GET" {
+            return Some(json_api_response(
+                wry::http::StatusCode::METHOD_NOT_ALLOWED,
+                format_save_status_json(Some("Method not allowed")),
+            ));
+        }
+        if let Ok(store) = state.profile_store.lock() {
+            let json = serde_json::to_string(&*store).unwrap_or_else(|_| "{}".to_string());
+            return Some(json_api_response(wry::http::StatusCode::OK, json));
+        }
+        return Some(json_api_response(
+            wry::http::StatusCode::INTERNAL_SERVER_ERROR,
+            format_save_status_json(Some("Profile store lock poisoned")),
+        ));
+    }
+
+    if path == "/api/ipc" {
+        if method != "POST" {
+            return Some(json_api_response(
+                wry::http::StatusCode::METHOD_NOT_ALLOWED,
+                format_save_status_json(Some("Method not allowed")),
+            ));
+        }
+        let data_dir = state
+            .profiles_path
+            .parent()
+            .unwrap_or_else(|| Path::new("."));
+        let ipc_req = match serde_json::from_slice::<IpcRequest>(req.body()) {
+            Ok(r) => r,
+            Err(err) => {
+                let msg = format!("Invalid IPC JSON: {}", err);
+                return Some(json_api_response(
+                    wry::http::StatusCode::BAD_REQUEST,
+                    format_save_status_json(Some(&msg)),
+                ));
+            }
+        };
+
+        let Ok(mut store) = state.profile_store.lock() else {
+            return Some(json_api_response(
+                wry::http::StatusCode::INTERNAL_SERVER_ERROR,
+                format_save_status_json(Some("Profile store lock poisoned")),
+            ));
+        };
+
+        let res = handle_ipc_message(&mut store, ipc_req);
+        if let IpcResponse::Error(ref err) = res {
+            eprintln!("Error handling IPC message: {}", err);
+            return Some(json_api_response(
+                wry::http::StatusCode::OK,
+                format_save_status_json(Some(err)),
+            ));
+        }
+
+        if !state.allow_save {
+            let msg = format!(
+                "Warning: Profile saving blocked for this session because {}. User data preserved.",
+                state.blocked_reason
+            );
+            if !state.blocked_logged.swap(true, Ordering::SeqCst) {
+                eprintln!("{}", msg);
+                append_log_entry(data_dir, &msg);
+            }
+            if let Ok(mut guard) = state.last_save_error.lock() {
+                *guard = Some(msg.clone());
+            }
+            return Some(json_api_response(
+                wry::http::StatusCode::INTERNAL_SERVER_ERROR,
+                format_save_status_json(Some(&msg)),
+            ));
+        }
+
+        match &state.persistence {
+            ProfilePersistenceMode::Sync { profiles_path } => {
+                match store.save_atomic(profiles_path) {
+                    Ok(()) => {
+                        if let Ok(mut guard) = state.last_save_error.lock() {
+                            *guard = None;
+                        }
+                    }
+                    Err(e) => {
+                        let msg = format!("Failed to save profile store atomically: {}", e);
+                        eprintln!("{}", msg);
+                        append_log_entry(data_dir, &msg);
+                        if let Ok(mut guard) = state.last_save_error.lock() {
+                            *guard = Some(msg.clone());
+                        }
+                        return Some(json_api_response(
+                            wry::http::StatusCode::INTERNAL_SERVER_ERROR,
+                            format_save_status_json(Some(&msg)),
+                        ));
+                    }
+                }
+            }
+            ProfilePersistenceMode::Worker(worker) => {
+                worker.enqueue_save(store.clone());
+            }
+        }
+
+        let json = serde_json::to_string(&res).unwrap_or_else(|_| "{\"ok\":true}".to_string());
+        return Some(json_api_response(wry::http::StatusCode::OK, json));
+    }
+
+    let mut guard = state.dictation_store.lock();
+    let store_arg = match guard {
+        Ok(ref mut opt) => match opt.as_mut() {
+            Some(s) => Ok(s),
+            None => Err("Dictation store failed to initialize"),
+        },
+        Err(_) => Err("Dictation store lock poisoned"),
+    };
+    crate::ui::window::handle_dictation_route(req, store_arg)
 }

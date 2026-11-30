@@ -8,15 +8,14 @@ use crate::storage::{
 use crate::ui::assets_embed::{CurriculumAssets, EmbeddedAssets};
 use crate::ui::browser_server::{generate_browser_token, run_browser_fallback, BrowserServerState};
 use crate::ui::ipc::{
-    append_log_entry, format_save_status_json, handle_ipc_message, IpcRequest, IpcResponse,
-    ProfilePersistenceWorker,
+    handle_unified_api_request, ProfilePersistenceMode, ProfilePersistenceWorker, UnifiedApiState,
 };
 use std::borrow::Cow;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use tao::{
     event::{Event, StartCause, WindowEvent},
     event_loop::{ControlFlow, EventLoop},
@@ -830,7 +829,10 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let store_json = serde_json::to_string(&initial_store).unwrap_or_else(|_| "{}".to_string());
-    let init_script = format!("window.__INITIAL_PROFILE_STORE__ = {};", store_json);
+    let init_script = format!(
+        "window.__TT_DESKTOP_MODE__ = true;\nwindow.__INITIAL_PROFILE_STORE__ = {};",
+        store_json
+    );
 
     let store_lock = Arc::new(Mutex::new(initial_store));
     let blocked_logged = Arc::new(AtomicBool::new(false));
@@ -909,43 +911,26 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let mut web_context = WebContext::new(Some(webview2_dir));
-    let dictation_store_protocol = Arc::clone(&dictation_store);
-    let store_for_ipc = Arc::clone(&store_lock);
-    let blocked_logged_ipc = Arc::clone(&blocked_logged);
     let persistence_worker = Arc::new(ProfilePersistenceWorker::spawn(profiles_path.clone()));
-    let worker_for_ipc = Arc::clone(&persistence_worker);
-    let worker_for_protocol = Arc::clone(&persistence_worker);
-    let data_dir_for_ipc = profiles_path
-        .parent()
-        .map(|p| p.to_path_buf())
-        .unwrap_or_else(|| PathBuf::from("."));
+    register_worker_shutdown_hook(&persistence_worker);
+
+    let api_state_for_protocol = UnifiedApiState {
+        dictation_store: Arc::clone(&dictation_store),
+        profile_store: Arc::clone(&store_lock),
+        profiles_path: profiles_path.clone(),
+        allow_save,
+        blocked_reason,
+        blocked_logged: Arc::clone(&blocked_logged),
+        last_save_error: persistence_worker.last_save_error_handle(),
+        persistence: ProfilePersistenceMode::Worker(Arc::clone(&persistence_worker)),
+    };
 
     let webview_res = WebViewBuilder::new_with_web_context(&mut web_context)
         .with_custom_protocol("app".into(), move |_webview, req| {
+            if let Some(resp) = handle_unified_api_request(&req, &api_state_for_protocol) {
+                return resp;
+            }
             let path = req.uri().path();
-            if path == "/api/save-status" {
-                let last_err = worker_for_protocol.last_save_error();
-                let body_json = format_save_status_json(last_err.as_deref());
-                return wry::http::Response::builder()
-                    .status(wry::http::StatusCode::OK)
-                    .header("Content-Type", "application/json; charset=utf-8")
-                    .body(Cow::Owned(body_json.into_bytes()))
-                    .unwrap();
-            }
-            if path.starts_with("/api/") {
-                let mut guard = dictation_store_protocol.lock();
-                let store_arg = match guard {
-                    Ok(ref mut opt) => match opt.as_mut() {
-                        Some(s) => Ok(s),
-                        None => Err("Dictation store failed to initialize"),
-                    },
-                    Err(_) => Err("Dictation store lock poisoned"),
-                };
-                if let Some(resp) = handle_dictation_route(&req, store_arg) {
-                    return resp;
-                }
-            }
-
             let is_debug = cfg!(debug_assertions);
             let exe_dir = env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf()));
 
@@ -984,38 +969,6 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
                 false
             }
         })
-        .with_ipc_handler(move |req: wry::http::Request<String>| {
-            let msg = req.body();
-            match serde_json::from_str::<IpcRequest>(msg) {
-                Ok(ipc_req) => {
-                    if let Ok(mut store) = store_for_ipc.lock() {
-                        let res = handle_ipc_message(&mut store, ipc_req);
-                        if let IpcResponse::Error(err) = res {
-                            eprintln!("Error handling IPC message: {}", err);
-                            return;
-                        }
-                        if allow_save {
-                            worker_for_ipc.enqueue_save(store.clone());
-                        } else {
-                            let warn_msg = format!(
-                                "Warning: Profile saving blocked for this session because {}. User data preserved.",
-                                blocked_reason
-                            );
-                            if !blocked_logged_ipc.swap(true, Ordering::SeqCst) {
-                                eprintln!("{}", warn_msg);
-                                append_log_entry(&data_dir_for_ipc, &warn_msg);
-                            }
-                            if let Ok(mut err_guard) = worker_for_ipc.last_save_error_handle().lock() {
-                                *err_guard = Some(warn_msg);
-                            }
-                        }
-                    }
-                }
-                Err(err) => {
-                    eprintln!("Failed to parse IPC message: {}", err);
-                }
-            }
-        })
         .build(&window);
 
     let _webview = match webview_res {
@@ -1032,16 +985,89 @@ pub fn run_desktop_app() -> Result<(), Box<dyn std::error::Error>> {
         let _ = (&_webview, &_web_context, &persistence_worker);
         *control_flow = ControlFlow::Wait;
 
+        flush_persistence_on_event(&event, &persistence_worker);
         match event {
             Event::NewEvents(StartCause::Init) => {}
             Event::WindowEvent {
-                event: WindowEvent::CloseRequested,
+                event: WindowEvent::CloseRequested | WindowEvent::Destroyed,
                 ..
             } => {
-                persistence_worker.flush();
                 *control_flow = ControlFlow::Exit;
             }
             _ => (),
         }
     });
+}
+
+/// Flushes queued persistence writes when a Tao `WindowEvent` closes or destroys the window.
+pub fn flush_persistence_on_window_event(
+    event: &WindowEvent,
+    worker: &ProfilePersistenceWorker,
+) -> bool {
+    if matches!(event, WindowEvent::CloseRequested | WindowEvent::Destroyed) {
+        worker.flush();
+        true
+    } else {
+        false
+    }
+}
+
+/// Flushes queued persistence writes on window close, destruction, or `Event::LoopDestroyed` (including Windows `WM_ENDSESSION`).
+pub fn flush_persistence_on_event<T>(
+    event: &Event<'_, T>,
+    worker: &ProfilePersistenceWorker,
+) -> bool {
+    match event {
+        Event::WindowEvent { event, .. } => flush_persistence_on_window_event(event, worker),
+        Event::LoopDestroyed => {
+            worker.flush();
+            true
+        }
+        _ => false,
+    }
+}
+
+static WORKER_SHUTDOWN_HOOKS: OnceLock<Mutex<Vec<Weak<ProfilePersistenceWorker>>>> =
+    OnceLock::new();
+
+#[cfg(target_os = "windows")]
+unsafe extern "system" fn desktop_console_ctrl_handler(ctrl_type: u32) -> i32 {
+    if matches!(ctrl_type, 0 | 1 | 2 | 5 | 6)
+        && let Some(list) = WORKER_SHUTDOWN_HOOKS.get()
+        && let Ok(mut workers) = list.lock()
+    {
+        workers.retain(|w| {
+            if let Some(worker) = w.upgrade() {
+                worker.flush();
+                true
+            } else {
+                false
+            }
+        });
+    }
+    0
+}
+
+fn register_worker_shutdown_hook(worker: &Arc<ProfilePersistenceWorker>) {
+    let list = WORKER_SHUTDOWN_HOOKS.get_or_init(|| Mutex::new(Vec::new()));
+    if let Ok(mut guard) = list.lock() {
+        guard.retain(|w| w.strong_count() > 0);
+        guard.push(Arc::downgrade(worker));
+    }
+    #[cfg(target_os = "windows")]
+    {
+        static HOOK_ONCE: std::sync::Once = std::sync::Once::new();
+        HOOK_ONCE.call_once(|| {
+            #[link(name = "kernel32")]
+            unsafe extern "system" {
+                fn SetConsoleCtrlHandler(
+                    handler_routine: Option<unsafe extern "system" fn(u32) -> i32>,
+                    add: i32,
+                ) -> i32;
+            }
+            unsafe {
+                let _ = SetConsoleCtrlHandler(Some(desktop_console_ctrl_handler), 1);
+            }
+        });
+    }
 }

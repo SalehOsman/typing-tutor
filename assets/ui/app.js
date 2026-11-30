@@ -612,6 +612,15 @@ function escapeUiHtml(str) {
 
 let browserHeartbeatTimer = null;
 let browserPagehideBound = false;
+let ipcInFlightCount = 0;
+let ipcPendingTail = Promise.resolve();
+
+function isDesktopWebViewMode() {
+  if (typeof window === 'undefined') return false;
+  if (window.__TT_DESKTOP_MODE__ === true) return true;
+  const loc = window.location || {};
+  return loc.protocol === 'app:' || loc.hostname === 'app.localhost';
+}
 
 function hydrateProfileStoreStats(store) {
   if (!store || !Array.isArray(store.profiles)) return;
@@ -626,11 +635,20 @@ function hydrateProfileStoreStats(store) {
 
 function initProfileStore() {
   initBrowserLaunchToken();
-  if (window.__INITIAL_PROFILE_STORE__) {
+  const desktopMode = isDesktopWebViewMode();
+  let isDesktopReload = false;
+  if (desktopMode && typeof sessionStorage !== 'undefined') {
+    try {
+      isDesktopReload = sessionStorage.getItem('tt_webview_booted') === '1';
+      sessionStorage.setItem('tt_webview_booted', '1');
+    } catch (_) {}
+  }
+
+  if (window.__INITIAL_PROFILE_STORE__ && !isDesktopReload) {
     profileStore = window.__INITIAL_PROFILE_STORE__;
     hydrateProfileStoreStats(profileStore);
   } else if (typeof fetch !== 'undefined') {
-    // Universal Browser Mode (Chrome, Firefox, Brave, Opera, etc.): fetch profile from local server
+    // Unified backend transport (/api/profile) for Browser Mode and Desktop reloads
     fetch('/api/profile', { headers: getBrowserApiHeaders() })
       .then(res => (res && res.ok ? res.json() : null))
       .then(data => {
@@ -652,14 +670,16 @@ function initProfileStore() {
         }
       })
       .catch(() => {});
+  }
 
-    if (!browserHeartbeatTimer && !(window.ipc && window.ipc.postMessage)) {
+  if (!desktopMode) {
+    if (!browserHeartbeatTimer) {
       browserHeartbeatTimer = setInterval(() => {
         fetch('/api/heartbeat', { method: 'POST', headers: getBrowserApiHeaders() }).catch(() => {});
       }, 5000);
     }
 
-    if (!browserPagehideBound && !(window.ipc && window.ipc.postMessage) && typeof window !== 'undefined') {
+    if (!browserPagehideBound && typeof window !== 'undefined') {
       browserPagehideBound = true;
       window.addEventListener('pagehide', () => {
         try {
@@ -671,6 +691,7 @@ function initProfileStore() {
       });
     }
   }
+
   renderUserHeader();
   if (typeof populateLessonsDropdown === 'function') {
     populateLessonsDropdown(currentLanguage);
@@ -699,35 +720,64 @@ function persistUserPreferences(prefs) {
   });
 }
 
-function sendIpc(reqObj) {
-  try {
-    if (window.ipc && window.ipc.postMessage) {
-      window.ipc.postMessage(JSON.stringify(reqObj));
-      setTimeout(checkBackendSaveStatus, 80);
-    } else if (typeof fetch !== 'undefined') {
-      fetch('/api/ipc', {
-        method: 'POST',
-        headers: getBrowserApiHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(reqObj)
-      })
-        .then(async res => {
-          const data = res ? await res.json().catch(() => ({})) : {};
-          if (!res || !res.ok) {
-            showSaveErrorBanner(data.error || (res ? `HTTP ${res.status}` : 'Network error'));
-            return;
-          }
-          if (data && ((data.ok === false && data.error) || data.status === 'Error')) {
-            showSaveErrorBanner(data.error || (typeof data.data === 'string' ? data.data : 'Save error'));
-          }
-        })
-        .catch(err => {
-          showSaveErrorBanner(err && err.message ? err.message : 'Network error');
-        });
-    }
-  } catch (e) {
-    console.error("IPC send error:", e);
-    showSaveErrorBanner(e && e.message ? e.message : 'IPC error');
+function executeIpcFetch(reqObj) {
+  if (typeof fetch === 'undefined') {
+    const msg = 'Fetch API unavailable for /api/ipc';
+    showSaveErrorBanner(msg);
+    return Promise.resolve({ ok: false, error: msg });
   }
+  try {
+    return fetch('/api/ipc', {
+      method: 'POST',
+      headers: getBrowserApiHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(reqObj)
+    })
+      .then(async res => {
+        const data = res ? await res.json().catch(() => ({})) : {};
+        if (!res || !res.ok) {
+          const msg = data.error || (res ? `HTTP ${res.status}` : 'Network error');
+          showSaveErrorBanner(msg);
+          return { ok: false, error: msg, status: res ? res.status : 0 };
+        }
+        if (data && ((data.ok === false && data.error) || data.status === 'Error')) {
+          const msg = data.error || (typeof data.data === 'string' ? data.data : 'Save error');
+          showSaveErrorBanner(msg);
+          return { ok: false, error: msg };
+        }
+        if (isDesktopWebViewMode()) {
+          setTimeout(checkBackendSaveStatus, 100);
+          setTimeout(checkBackendSaveStatus, 450);
+        }
+        return data;
+      })
+      .catch(err => {
+        const msg = err && err.message ? err.message : 'Network error';
+        showSaveErrorBanner(msg);
+        return { ok: false, error: msg };
+      });
+  } catch (e) {
+    const msg = e && e.message ? e.message : 'IPC error';
+    console.error("IPC send error:", e);
+    showSaveErrorBanner(msg);
+    return Promise.resolve({ ok: false, error: msg });
+  }
+}
+
+function sendIpc(reqObj) {
+  const startNow = () => {
+    ipcInFlightCount++;
+    const p = executeIpcFetch(reqObj).finally(() => {
+      ipcInFlightCount--;
+    });
+    ipcPendingTail = p.catch(() => {});
+    return p;
+  };
+  if (ipcInFlightCount === 0) {
+    return startNow();
+  }
+  const queued = ipcPendingTail.then(startNow, startNow);
+  ipcPendingTail = queued.catch(() => {});
+  return queued;
 }
 
 function getActiveProfile() {

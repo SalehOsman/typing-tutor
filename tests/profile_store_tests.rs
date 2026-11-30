@@ -663,3 +663,142 @@ fn test_legacy_profile_migration_renames_only_on_save_success() {
     let _ = fs::remove_dir_all(&temp_dir);
 }
 
+#[test]
+fn test_rename_with_retry_succeeds_after_transient_sharing_violations() {
+    use std::cell::Cell;
+    use std::io;
+    use std::time::Duration;
+    use typing_tutor::storage::rename_with_retry_with;
+
+    let attempts = Cell::new(0usize);
+    let sleeps = Cell::new(0usize);
+    let backoffs = [
+        Duration::from_millis(1),
+        Duration::from_millis(2),
+        Duration::from_millis(4),
+    ];
+
+    let res = rename_with_retry_with(
+        &backoffs,
+        || {
+            let n = attempts.get() + 1;
+            attempts.set(n);
+            if n < 3 {
+                // Simulate Windows ERROR_SHARING_VIOLATION (32) or PermissionDenied
+                #[cfg(windows)]
+                {
+                    Err(io::Error::from_raw_os_error(32))
+                }
+                #[cfg(not(windows))]
+                {
+                    Err(io::Error::new(io::ErrorKind::PermissionDenied, "locked"))
+                }
+            } else {
+                Ok(())
+            }
+        },
+        |_| {
+            sleeps.set(sleeps.get() + 1);
+        },
+    );
+
+    assert!(res.is_ok(), "Transient sharing violation must succeed on retry");
+    assert_eq!(attempts.get(), 3, "Should stop immediately once rename succeeds");
+    assert_eq!(sleeps.get(), 2, "Should sleep once per failed transient attempt");
+}
+
+#[test]
+fn test_rename_with_retry_stops_after_bounded_attempts_and_fails_fast_on_non_transient() {
+    use std::cell::Cell;
+    use std::io;
+    use std::time::Duration;
+    use typing_tutor::storage::rename_with_retry_with;
+
+    let backoffs = [
+        Duration::from_millis(1),
+        Duration::from_millis(2),
+        Duration::from_millis(4),
+    ];
+
+    // 1. Permanent sharing violation must stop after initial + backoffs.len() attempts
+    let perm_attempts = Cell::new(0usize);
+    let perm_sleeps = Cell::new(0usize);
+    let perm_res = rename_with_retry_with(
+        &backoffs,
+        || {
+            perm_attempts.set(perm_attempts.get() + 1);
+            Err(io::Error::new(io::ErrorKind::PermissionDenied, "still locked"))
+        },
+        |_| {
+            perm_sleeps.set(perm_sleeps.get() + 1);
+        },
+    );
+    assert!(perm_res.is_err());
+    assert_eq!(perm_attempts.get(), 4, "1 initial + 3 bounded retries");
+    assert_eq!(perm_sleeps.get(), 3);
+
+    // 2. Non-transient NotFound must fail fast on attempt 1 with 0 retries
+    let nf_attempts = Cell::new(0usize);
+    let nf_sleeps = Cell::new(0usize);
+    let nf_res = rename_with_retry_with(
+        &backoffs,
+        || {
+            nf_attempts.set(nf_attempts.get() + 1);
+            Err(io::Error::new(io::ErrorKind::NotFound, "missing"))
+        },
+        |_| {
+            nf_sleeps.set(nf_sleeps.get() + 1);
+        },
+    );
+    assert!(nf_res.is_err());
+    assert_eq!(nf_attempts.get(), 1, "Non-transient errors must not be retried");
+    assert_eq!(nf_sleeps.get(), 0);
+}
+
+#[cfg(windows)]
+#[test]
+fn test_save_atomic_succeeds_when_transient_windows_lock_releases_within_retry_window() {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::sync::{Arc, Barrier};
+    use std::thread;
+    use std::time::Duration;
+    const FILE_SHARE_READ: u32 = 0x00000001;
+
+    let temp_dir = unique_temp_dir("transient_lock_retry");
+    let store_path = temp_dir.join("profiles.json");
+
+    let mut initial = ProfileStore::new();
+    initial.active_user = "before_lock".to_string();
+    initial.save_atomic(&store_path).unwrap();
+
+    let locked_file = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(&store_path)
+        .expect("Lock profiles.json transiently");
+
+    let barrier = Arc::new(Barrier::new(2));
+    let barrier_bg = Arc::clone(&barrier);
+    let releaser = thread::spawn(move || {
+        barrier_bg.wait();
+        thread::sleep(Duration::from_millis(25));
+        drop(locked_file);
+    });
+
+    barrier.wait();
+    let mut updated = ProfileStore::new();
+    updated.active_user = "after_transient_lock".to_string();
+    let save_res = updated.save_atomic(&store_path);
+    releaser.join().unwrap();
+
+    assert!(
+        save_res.is_ok(),
+        "save_atomic must recover via bounded rename retry when transient Windows lock releases: {:?}",
+        save_res
+    );
+    let loaded = ProfileStore::load_or_default(&store_path);
+    assert_eq!(loaded.active_user, "after_transient_lock");
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+

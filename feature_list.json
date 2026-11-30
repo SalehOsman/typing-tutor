@@ -515,7 +515,8 @@
     "category": "architecture",
     "behavior": "Unify desktop WebView2 and browser mode behind a single /api/profile + /api/ipc request/response transport with synchronous UI error propagation, add bounded Windows fs::rename retry/backoff on sharing violations, and guarantee clean persistence flush on OS logoff/shutdown.",
     "verification": "cargo test --test browser_server_tests --test user_ipc_tests --test profile_store_tests",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "cargo test --test browser_server_tests --test user_ipc_tests --test profile_store_tests passed (17 + 8 + 21 = 46 passed, 0 failed), cargo test --test ui_api_urls_tests passed (2 passed, 0 failed), and node --test tests/js/*.test.js passed (315 passed, 0 failed). Verified unified handle_unified_api_request across window.rs and browser_server.rs, elimination of window.ipc.postMessage with FIFO /api/ipc fetch + synchronous #save-error-banner propagation, bounded Windows rename_with_retry backoff, and persistence flush on Event::LoopDestroyed/CloseRequested/console shutdown."
   },
   {
     "id": "GAP-18",

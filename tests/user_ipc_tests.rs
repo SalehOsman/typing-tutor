@@ -417,3 +417,53 @@ fn test_update_preferences_rejects_username_over_32_chars() {
     );
 }
 
+#[test]
+fn test_flush_persistence_on_event_flushes_on_loop_destroyed_and_close_requested() {
+    use std::path::Path;
+    use tao::event::{Event, StartCause, WindowEvent};
+    use typing_tutor::ui::window::{flush_persistence_on_event, flush_persistence_on_window_event};
+
+    let dir = env::temp_dir().join(format!("tt_shutdown_flush_test_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let target_path = dir.join("profiles.json");
+
+    let worker = ProfilePersistenceWorker::spawn(target_path.clone());
+    let mut store = ProfileStore::new();
+    store.active_user = "shutdown_saved_user".to_string();
+    worker.enqueue_save(store);
+
+    // Non-shutdown event does not flush
+    let init_ev: Event<'_, ()> = Event::NewEvents(StartCause::Init);
+    assert!(!flush_persistence_on_event(&init_ev, &worker));
+
+    // LoopDestroyed (emitted by tao on Windows WM_ENDSESSION OS logoff/shutdown before exit(0)) MUST flush
+    let loop_ev: Event<'_, ()> = Event::LoopDestroyed;
+    assert!(flush_persistence_on_event(&loop_ev, &worker));
+
+    let (loaded, _) = ProfileStore::load_or_default_with_status(&target_path);
+    assert_eq!(
+        loaded.active_user, "shutdown_saved_user",
+        "Event::LoopDestroyed must flush queued ProfileStore writes before OS shutdown exit"
+    );
+
+    // WindowEvent::CloseRequested MUST also flush
+    let mut store2 = ProfileStore::new();
+    store2.active_user = "close_saved_user".to_string();
+    worker.enqueue_save(store2);
+    assert!(flush_persistence_on_window_event(&WindowEvent::CloseRequested, &worker));
+
+    let (loaded2, _) = ProfileStore::load_or_default_with_status(&target_path);
+    assert_eq!(loaded2.active_user, "close_saved_user");
+
+    // Verify window.rs routes IPC through the unified custom protocol API without legacy with_ipc_handler
+    let window_rs = fs::read_to_string(Path::new("src/ui/window.rs")).unwrap();
+    assert!(
+        !window_rs.contains(".with_ipc_handler("),
+        "window.rs must use unified /api/ipc transport instead of legacy one-way with_ipc_handler"
+    );
+
+    drop(worker);
+    let _ = fs::remove_dir_all(&dir);
+}
+

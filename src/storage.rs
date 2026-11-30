@@ -1,12 +1,58 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 pub const LEGACY_APP_DIR_NAME: &str = "ArabicTyping";
 pub const LEGACY_INSTALL_DIR_NAME: &str = "ArabicTyping";
 pub const LEGACY_WEBVIEW2_DIR_NAME: &str = "arabictyping.exe.WebView2";
 pub const APP_DIR_NAME: &str = "TypingTutor";
 pub const PROFILES_FILE_NAME: &str = "profiles.json";
+
+const RENAME_RETRY_BACKOFFS: [Duration; 4] = [
+    Duration::from_millis(15),
+    Duration::from_millis(30),
+    Duration::from_millis(60),
+    Duration::from_millis(120),
+];
+
+fn is_transient_rename_error(err: &io::Error) -> bool {
+    #[cfg(windows)]
+    {
+        if matches!(err.raw_os_error(), Some(5 | 32 | 33)) {
+            return true;
+        }
+    }
+    err.kind() == io::ErrorKind::PermissionDenied
+}
+
+/// Executes a rename operation with bounded retries on transient sharing/lock violations.
+pub fn rename_with_retry_with<F, S>(
+    backoffs: &[Duration],
+    mut op: F,
+    mut sleep_fn: S,
+) -> io::Result<()>
+where
+    F: FnMut() -> io::Result<()>,
+    S: FnMut(Duration),
+{
+    let mut attempt = 0usize;
+    loop {
+        match op() {
+            Ok(()) => return Ok(()),
+            Err(err) if attempt < backoffs.len() && is_transient_rename_error(&err) => {
+                sleep_fn(backoffs[attempt]);
+                attempt += 1;
+            }
+            Err(err) => return Err(err),
+        }
+    }
+}
+
+/// Atomically renames `from` to `to`, retrying boundedly on transient Windows sharing locks.
+pub fn rename_with_retry(from: &Path, to: &Path) -> io::Result<()> {
+    rename_with_retry_with(&RENAME_RETRY_BACKOFFS, || fs::rename(from, to), std::thread::sleep)
+}
 
 /// Prepares the application data directory under the provided appdata root.
 /// Returns the path to the app data directory, creating it if missing.
@@ -200,7 +246,7 @@ pub fn migrate_webview2_dir(src: &Path, target_webview2_dir: &Path) -> io::Resul
         return Ok(());
     }
 
-    if let Err(e) = fs::rename(&temp_dir, target_webview2_dir) {
+    if let Err(e) = rename_with_retry(&temp_dir, target_webview2_dir) {
         let _ = fs::remove_dir_all(&temp_dir);
         return Err(e);
     }
