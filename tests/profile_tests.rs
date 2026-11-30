@@ -445,3 +445,15 @@ fn test_record_user_session_unknown_target_user_returns_error_without_crediting_
         "Active trainee must not be credited when target_user is unknown"
     );
 }
+
+#[test]
+fn test_add_user_rejects_case_insensitive_duplicates() {
+    use typing_tutor::model::profile::ProfileStore;
+
+    let mut store = ProfileStore::new();
+    store
+        .add_user("Alice", "beginner", 30, "english")
+        .expect("First Alice must succeed");
+    let dup = store.add_user("alice", "beginner", 30, "english");
+    assert!(dup.is_err(), "Case-insensitive duplicate trainee name must be rejected");
+}

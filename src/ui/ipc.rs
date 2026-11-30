@@ -166,7 +166,7 @@ pub fn handle_ipc_message(store: &mut ProfileStore, req: IpcRequest) -> IpcRespo
         },
         IpcRequest::UpdatePreferences { username, preferences } => {
             let trimmed_user = username.trim();
-            if trimmed_user.is_empty() || trimmed_user.chars().count() > 64 {
+            if trimmed_user.is_empty() || trimmed_user.chars().count() > 32 {
                 return IpcResponse::Error("Invalid username".to_string());
             }
             let validated_prefs = match preferences.validate_and_normalize() {

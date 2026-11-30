@@ -499,7 +499,8 @@
     "category": "quality",
     "behavior": "Fix CSS .text-stream-container[dir='ltr'] punctuation inversion and hand-guide RTL locks; remove raw <bdi> from intro_guide.rule_accuracy; fix missing common.lang_ar, key.ar.ى direction, Arabic gender agreement, and hardcoded dictation/weak-keys strings; fix #modal-app-dialog Enter-on-Cancel destructive bug, modal Escape handling in inputs/stacking, and 32-char trainee name enforcement across JS and Rust.",
     "verification": "node --test tests/js/ui_polish_and_dialog_safety.test.js tests/js/i18n_keys.test.js tests/js/i18n_independence.test.js && cargo test --test user_ipc_tests --test profile_tests",
-    "status": "not-started"
+    "status": "passing",
+    "evidence": "node --test tests/js/ui_polish_and_dialog_safety.test.js tests/js/i18n_keys.test.js tests/js/i18n_independence.test.js: 43 passed, 0 failed (746ms); cargo test --test user_ipc_tests --test profile_tests: 22 passed, 0 failed."
   },
   {
     "id": "GAP-16",

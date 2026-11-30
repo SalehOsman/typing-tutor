@@ -401,3 +401,19 @@ fn test_ipc_save_session_result_unknown_target_user_returns_error() {
     );
 }
 
+#[test]
+fn test_update_preferences_rejects_username_over_32_chars() {
+    use typing_tutor::model::profile::UserPreferences;
+    let mut store = ProfileStore::new();
+    let req = IpcRequest::UpdatePreferences {
+        username: "x".repeat(33),
+        preferences: UserPreferences::default(),
+    };
+    let res = handle_ipc_message(&mut store, req);
+    assert!(
+        matches!(res, IpcResponse::Error(ref msg) if msg == "Invalid username"),
+        "Username > 32 chars must return Invalid username error, got: {:?}",
+        res
+    );
+}
+

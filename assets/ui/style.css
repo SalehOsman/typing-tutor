@@ -1024,11 +1024,19 @@ html[dir="ltr"] #btn-modal-next svg {
   background: #ffffff;
   border: 1px solid #e0e0e0;
   border-radius: 8px;
-  direction: rtl;
   text-align: start;
   white-space: pre-wrap;
   word-wrap: break-word;
   transition: font-family 0.2s ease;
+}
+
+.text-stream-container[dir="rtl"],
+.text-stream-container:not([dir]) {
+  direction: rtl;
+}
+
+.text-stream-container[dir="ltr"] {
+  direction: ltr;
 }
 
 .char-correct,
@@ -1132,7 +1140,18 @@ html[dir="ltr"] #btn-modal-next svg {
   font-size: 13px;
   font-weight: 700;
   color: var(--text-main);
+}
+
+html[dir="rtl"] .hand-card-title,
+html[dir="rtl"] .finger-col-label,
+html[dir="rtl"] .finger-badge {
   direction: rtl;
+}
+
+html[dir="ltr"] .hand-card-title,
+html[dir="ltr"] .finger-col-label,
+html[dir="ltr"] .finger-badge {
+  direction: ltr;
 }
 
 .hand-tag {
@@ -1231,7 +1250,6 @@ html[dir="ltr"] #btn-modal-next svg {
   font-weight: 600;
   color: var(--text-secondary);
   margin-top: 3px;
-  direction: rtl;
 }
 
 /* Palm Base connecting all 5 fingers */
@@ -1318,7 +1336,6 @@ html[dir="ltr"] #btn-modal-next svg {
   font-size: 12px;
   font-weight: 700;
   text-align: center;
-  direction: rtl;
   min-height: 28px;
   display: flex;
   align-items: center;

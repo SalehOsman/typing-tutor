@@ -645,7 +645,12 @@ impl ProfileStore {
         if trimmed.chars().count() > 32 {
             return Err("اسم المتدرب طويل جداً (الحد الأقصى 32 حرفاً)");
         }
-        if self.profiles.iter().any(|p| p.name == trimmed) {
+        let trimmed_lower = trimmed.to_lowercase();
+        if self
+            .profiles
+            .iter()
+            .any(|p| p.name.to_lowercase() == trimmed_lower)
+        {
             return Err("اسم المتدرب موجود بالفعل");
         }
 

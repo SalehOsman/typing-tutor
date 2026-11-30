@@ -206,7 +206,9 @@ function renderDictationDropdownItemHtml(item, idx, isEn) {
 
 function renderCustomDictationRowHtml(d, customT) {
   const t = getTranslator(customT);
-  const langLabel = d.language === 'english' ? 'English' : (t('common.lang_ar') || 'عربي');
+  const langLabel = d.language === 'english'
+    ? (t('common.language_english') || 'English')
+    : (t('common.language_arabic') || 'العربية');
   const sizeKb = ((d.size_bytes || 0) / 1024).toFixed(1);
   const practiceLabel = t('common.practice') || 'تدرب الآن';
   const deleteLabel = t('common.delete') || 'حذف';
