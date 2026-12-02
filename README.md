@@ -30,8 +30,8 @@
 
 | النسخة القياسية (مثبّت Windows) | النسخة المحمولة (Portable ZIP) |
 |---|---|
-| مثبّت رسمي سريع مع فحص وتشغيل WebView2 تلقائياً عند الحاجة | شغّل التطبيق مباشرة من أي مجلد أو فلاشة (مضمّن معها `portable.txt`) |
-| [**⬇️ تحميل المثبّت `TypingTutor-Setup.exe`**](https://github.com/SalehOsman/typing-tutor/releases/latest/download/TypingTutor-Setup.exe) | [**📦 تحميل النسخة المحمولة `TypingTutor-v1.0.1-Portable.zip`**](https://github.com/SalehOsman/typing-tutor/releases/latest) |
+| مثبّت رسمي يفحص ويثبّت تلقائياً حزمة VC++ 2015–2022 (x64) وWebView2 عند الحاجة | شغّل التطبيق مباشرة من أي مجلد أو فلاشة (مضمّن معها `portable.txt`؛ يتطلب VC++ Redistributable x64) |
+| [**⬇️ تحميل المثبّت `TypingTutor-Setup.exe`**](https://github.com/SalehOsman/typing-tutor/releases/latest/download/TypingTutor-Setup.exe) | [**📦 تحميل النسخة المحمولة `TypingTutor-v1.0.2-Portable.zip`**](https://github.com/SalehOsman/typing-tutor/releases/latest) |
 
 > **100% مجاني ويعمل بلا إنترنت (`~5 MB`)** — كل الدروس والخطوط والصوتيات والمقالات مدمجة داخل ملف واحد دون أي اشتراكات أو إعلانات.
 
@@ -109,11 +109,12 @@
 <br/>
 
 1. **تنبيه Windows SmartScreen**: لأن الملف التنفيذي غير موقّع بشهادة تجارية بعد، قد يعرض Windows رسالة *«Windows protected your PC»* عند التشغيل الأول. انقر **معلومات إضافية (`More info`)** ثم **تشغيل على أي حال (`Run anyway`)**.
-2. **وضع المتصفح البديل**: إذا تعذّر تشغيل WebView2، يفتح التطبيق تلقائياً في متصفحك الافتراضي على العنوان المحلي (`127.0.0.1`) بحماية رمز الجلسة، أو يمكنك تشغيله مباشرة بالأمر:
+2. **متطلب التشغيل للنسخة المحمولة (Portable ZIP)**: على أجهزة Windows النظيفة التي لا تحتوي على مكتبة تشغيل Microsoft Visual C++ 2015–2022 (x64)، ثبّت [`vc_redist.x64.exe`](https://aka.ms/vs/17/release/vc_redist.x64.exe) مرة واحدة (بينما يقوم المثبّت `TypingTutor-Setup.exe` بفحصها وتثبيتها تلقائياً).
+3. **وضع المتصفح البديل**: إذا تعذّر تشغيل WebView2، يفتح التطبيق تلقائياً في متصفحك الافتراضي على العنوان المحلي (`127.0.0.1`) بحماية رمز الجلسة، أو يمكنك تشغيله مباشرة بالأمر:
    ```cmd
    typing-tutor.exe --browser
    ```
-3. **مسارات حفظ البيانات**:
+4. **مسارات حفظ البيانات**:
    * **التثبيت القياسي**: تُحفظ ملفات المتدربين والإعدادات والإملاءات في `%APPDATA%\TypingTutor` (`profiles.json`، و`dictations/`، و`typing-tutor.log`، و`.browser_session.json`)، وملفات WebView2 المؤقتة في `%LOCALAPPDATA%\TypingTutor\WebView2`.
    * **الوضع المحمول (`portable.txt`)**: عند وجود ملف باسم `portable.txt` بجانب `typing-tutor.exe` (وهو مضمّن تلقائياً في النسخة المحمولة)، تُحفظ كل البيانات السابقة داخل `<exe_dir>\data` دون المساس بـ `%APPDATA%` أو `%LOCALAPPDATA%`.
 

@@ -3,7 +3,7 @@
 
 #define MyAppName "Typing Tutor"
 #define MyAppEnglishName "Typing Tutor"
-#define MyAppVersion "1.0.1"
+#define MyAppVersion "1.0.2"
 #define MyAppPublisher "Saleh Osman"
 #define MyAppURL "https://github.com/SalehOsman/typing-tutor"
 #define MyAppExeName "typing-tutor.exe"
@@ -29,8 +29,9 @@ UninstallDisplayIcon={app}\app.ico
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
+ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-PrivilegesRequired=lowest
+PrivilegesRequired=admin
 
 [Languages]
 Name: "arabic"; MessagesFile: "compiler:Languages\Arabic.isl"
@@ -53,12 +54,43 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilen
 
 [Run]
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; Check: ShouldInstallWebView2; StatusMsg: "Installing Microsoft Edge WebView2 Runtime..."; Flags: waituntilterminated
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Check: ShouldLaunchAfterInstall; Flags: nowait postinstall skipifsilent
 
 [Code]
 var
-  DownloadPage: TDownloadWizardPage;
+  VCRedistDownloadPage: TDownloadWizardPage;
+  WebView2DownloadPage: TDownloadWizardPage;
+  VCRedistDownloaded: Boolean;
   WebView2Downloaded: Boolean;
+  VCRedistInstallFailed: Boolean;
+  NeedsReboot: Boolean;
+
+function HasVCRedistVersion(const RootKey: Integer; const SubKey: String): Boolean;
+var
+  Installed, Major, Minor: Cardinal;
+begin
+  Result := False;
+  if RegQueryDWordValue(RootKey, SubKey, 'Installed', Installed) and (Installed = 1) then
+  begin
+    if RegQueryDWordValue(RootKey, SubKey, 'Major', Major) and
+       RegQueryDWordValue(RootKey, SubKey, 'Minor', Minor) then
+    begin
+      if (Major > 14) or ((Major = 14) and (Minor >= 28)) then
+        Result := True;
+    end;
+  end;
+end;
+
+function IsVCRedistInstalled: Boolean;
+begin
+  Result :=
+    FileExists(ExpandConstant('{sys}\vcruntime140.dll')) and
+    FileExists(ExpandConstant('{sys}\vcruntime140_1.dll')) and
+    (
+      HasVCRedistVersion(HKLM, 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64') or
+      HasVCRedistVersion(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x64')
+    );
+end;
 
 function HasWebView2Version(const RootKey: Integer; const SubKey: String): Boolean;
 var
@@ -80,45 +112,182 @@ begin
     HasWebView2Version(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}');
 end;
 
+function ShouldInstallVCRedist: Boolean;
+begin
+  Result := VCRedistDownloaded and FileExists(ExpandConstant('{tmp}\vc_redist.x64.exe'));
+end;
+
 function ShouldInstallWebView2: Boolean;
 begin
   Result := WebView2Downloaded and FileExists(ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe'));
 end;
 
+function ShouldLaunchAfterInstall: Boolean;
+begin
+  Result := (not NeedsReboot) and (not VCRedistInstallFailed);
+end;
+
+function NeedRestart(): Boolean;
+begin
+  Result := NeedsReboot;
+end;
+
 procedure InitializeWizard;
 begin
+  VCRedistDownloaded := False;
   WebView2Downloaded := False;
-  DownloadPage := CreateDownloadPage(
+  VCRedistInstallFailed := False;
+  NeedsReboot := False;
+
+  VCRedistDownloadPage := CreateDownloadPage(
+    'Microsoft Visual C++ Redistributable (x64)',
+    'Downloading Microsoft Visual C++ 2015-2022 Redistributable (x64)...',
+    nil
+  );
+  VCRedistDownloadPage.ShowBaseNameInsteadOfUrl := True;
+
+  WebView2DownloadPage := CreateDownloadPage(
     'Microsoft Edge WebView2 Runtime',
     'Downloading Microsoft Edge WebView2 Evergreen Bootstrapper...',
     nil
   );
-  DownloadPage.ShowBaseNameInsteadOfUrl := True;
+  WebView2DownloadPage.ShowBaseNameInsteadOfUrl := True;
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  if (CurPageID = wpReady) and (not IsWebView2Installed) then
+  if CurPageID <> wpReady then
+    Exit;
+
+  if (not IsVCRedistInstalled) and (not ShouldInstallVCRedist) then
   begin
-    WebView2Downloaded := False;
-    DownloadPage.Clear;
-    DownloadPage.Add('https://go.microsoft.com/fwlink/p/?LinkId=2124703', 'MicrosoftEdgeWebview2Setup.exe', '');
-    DownloadPage.Show;
+    VCRedistDownloaded := False;
+    VCRedistDownloadPage.Clear;
+    VCRedistDownloadPage.Add('https://aka.ms/vs/17/release/vc_redist.x64.exe', 'vc_redist.x64.exe', '');
+    VCRedistDownloadPage.Show;
     try
       try
-        DownloadPage.Download;
+        VCRedistDownloadPage.Download;
+        VCRedistDownloaded := True;
+      except
+        VCRedistDownloaded := False;
+        Result := False;
+        if (not WizardSilent) and (not VCRedistDownloadPage.AbortedByUser) then
+          SuppressibleMsgBox(
+            'Could not download Microsoft Visual C++ 2015-2022 Redistributable (x64), which is required to run Typing Tutor. Please check your internet connection or install vc_redist.x64.exe manually from https://aka.ms/vs/17/release/vc_redist.x64.exe and retry.',
+            mbError, MB_OK, IDOK
+          );
+      end;
+    finally
+      VCRedistDownloadPage.Hide;
+    end;
+    if not Result then
+      Exit;
+  end;
+
+  if (not IsWebView2Installed) and (not ShouldInstallWebView2) then
+  begin
+    WebView2Downloaded := False;
+    WebView2DownloadPage.Clear;
+    WebView2DownloadPage.Add('https://go.microsoft.com/fwlink/p/?LinkId=2124703', 'MicrosoftEdgeWebview2Setup.exe', '');
+    WebView2DownloadPage.Show;
+    try
+      try
+        WebView2DownloadPage.Download;
         WebView2Downloaded := True;
       except
         WebView2Downloaded := False;
-        if (not WizardSilent) and (not DownloadPage.AbortedByUser) then
+        if WebView2DownloadPage.AbortedByUser then
+          Result := False
+        else if not WizardSilent then
           SuppressibleMsgBox(
             'Could not download Microsoft Edge WebView2 Runtime. Setup will continue and Typing Tutor will automatically fall back to your web browser if WebView2 is unavailable.',
             mbInformation, MB_OK, IDOK
           );
       end;
     finally
-      DownloadPage.Hide;
+      WebView2DownloadPage.Hide;
+    end;
+  end;
+end;
+
+procedure UninstallLegacyPerUserInstall;
+var
+  SubKey, UninstallCmd, ExePath, Params: String;
+  QuotePos, SpacePos, ResultCode: Integer;
+begin
+  SubKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{1C553011-EED2-4F8F-81D1-072EE96F83A8}_is1';
+  UninstallCmd := '';
+  if not RegQueryStringValue(HKCU, SubKey, 'QuietUninstallString', UninstallCmd) then
+    if not RegQueryStringValue(HKCU, SubKey, 'UninstallString', UninstallCmd) then
+      Exit;
+
+  UninstallCmd := Trim(UninstallCmd);
+  if UninstallCmd = '' then
+    Exit;
+
+  ExePath := '';
+  Params := '';
+  if UninstallCmd[1] = '"' then
+  begin
+    Delete(UninstallCmd, 1, 1);
+    QuotePos := Pos('"', UninstallCmd);
+    if QuotePos > 0 then
+    begin
+      ExePath := Copy(UninstallCmd, 1, QuotePos - 1);
+      Params := Trim(Copy(UninstallCmd, QuotePos + 1, MaxInt));
+    end;
+  end else
+  begin
+    SpacePos := Pos(' ', UninstallCmd);
+    if SpacePos > 0 then
+    begin
+      ExePath := Copy(UninstallCmd, 1, SpacePos - 1);
+      Params := Trim(Copy(UninstallCmd, SpacePos + 1, MaxInt));
+    end else
+      ExePath := UninstallCmd;
+  end;
+
+  if Params = '' then
+    Params := '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES'
+  else if Pos('/VERYSILENT', Uppercase(Params)) = 0 then
+    Params := '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES';
+
+  if (ExePath <> '') and FileExists(ExePath) then
+    Exec(ExePath, Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+begin
+  if CurStep = ssInstall then
+  begin
+    UninstallLegacyPerUserInstall;
+
+    if ShouldInstallVCRedist then
+    begin
+      if not Exec(ExpandConstant('{tmp}\vc_redist.x64.exe'), '/install /quiet /norestart', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+      begin
+        VCRedistInstallFailed := True;
+        if not WizardSilent then
+          SuppressibleMsgBox(
+            'Failed to launch Microsoft Visual C++ 2015-2022 Redistributable (x64). Please install vc_redist.x64.exe manually from https://aka.ms/vs/17/release/vc_redist.x64.exe before launching Typing Tutor.',
+            mbError, MB_OK, IDOK
+          );
+      end else if ResultCode = 3010 then
+      begin
+        NeedsReboot := True;
+      end else if (ResultCode <> 0) and (ResultCode <> 1638) then
+      begin
+        VCRedistInstallFailed := True;
+        if not WizardSilent then
+          SuppressibleMsgBox(
+            Format('Microsoft Visual C++ 2015-2022 Redistributable (x64) installation returned exit code %d. Please install vc_redist.x64.exe manually from https://aka.ms/vs/17/release/vc_redist.x64.exe before launching Typing Tutor.', [ResultCode]),
+            mbError, MB_OK, IDOK
+          );
+      end;
     end;
   end;
 end;
