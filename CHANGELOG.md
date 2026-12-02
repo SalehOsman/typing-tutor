@@ -4,6 +4,13 @@ All notable changes to **Typing Tutor (مدرب الطباعة)** are documented
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2] - 2026-12-03
+
+### Changed
+- **Dynamic MSVC CRT Linkage:** Removed `.cargo/config.toml` (`+crt-static`), `scripts/verify_pe_imports.ps1`, and the static-CRT PE import check in [`.github/workflows/release.yml`](.github/workflows/release.yml) to restore `v1.0.0` dynamic MSVC CRT linkage and avoid the `Trojan:Win32/Bearfoos.B!ml` Microsoft Defender false positive observed on static-CRT builds.
+- **Installer VC++ Bootstrapper (`packaging/installer.iss`):** Configured `ArchitecturesAllowed=x64compatible`, `PrivilegesRequired=admin`, legacy per-user uninstall cleanup, combined file and registry detection for VC++ 2015–2022 (x64), and automatic `vc_redist.x64.exe` download/install with explicit exit-code (`0`/`1638`/`3010`) and download failure handling.
+- **Portable ZIP Prerequisite Docs:** Documented the Microsoft Visual C++ 2015–2022 Redistributable (x64) prerequisite for Portable ZIP users in [`README.md`](README.md) and [`README.en.md`](README.en.md).
+
 ## [1.0.1] - 2026-12-03
 
 ### Fixed

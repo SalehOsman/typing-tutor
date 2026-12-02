@@ -1,5 +1,18 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## GAP-28: Revert Static CRT & Add `vc_redist.x64.exe` Bootstrapper to Installer (`v1.0.2`) (2026-12-03)
+- **Status**: Complete & Passing (`feature/gap-28-installer-vcredist` ready to merge to `main` and tag `v1.0.2`).
+- **Evidence**:
+  - **Dynamic MSVC CRT Restoration**: Removed `.cargo/config.toml`, `scripts/verify_pe_imports.ps1`, and the static-CRT PE import check in [`.github/workflows/release.yml`](.github/workflows/release.yml) while preserving [`scripts/generate_sha256sums.ps1`](scripts/generate_sha256sums.ps1). `target/release/typing-tutor.exe` built cleanly at `5,207,040` bytes (exact `v1.0.0` byte size).
+  - **Installer VC++ Bootstrapper ([`packaging/installer.iss`](packaging/installer.iss))**: Configured `ArchitecturesAllowed=x64compatible`, `PrivilegesRequired=admin`, `UninstallLegacyPerUserInstall` (`HKCU` `QuietUninstallString`/`UninstallString` upgraded to `/VERYSILENT /NORESTART /SUPPRESSMSGBOXES`), `IsVCRedistInstalled` (requiring `{sys}\vcruntime140.dll`, `{sys}\vcruntime140_1.dll`, and `HKLM` `VC\Runtimes\x64` `Installed = 1` & `>= 14.28`), independent `VCRedistDownloadPage` (fatal on abort/offline failure) and `WebView2DownloadPage` (non-fatal browser fallback) with `not ShouldInstall*` guards, and `CurStepChanged(ssInstall)` `Exec` of `vc_redist.x64.exe /install /quiet /norestart` (handling `0`, `1638`, `3010` -> `NeedsReboot := True` before `NeedRestart()` and `ShouldLaunchAfterInstall`).
+  - **Tests & Docs (`1.0.2`)**: Updated [`tests/window_launch_tests.rs`](tests/window_launch_tests.rs) (`test_dynamic_crt_build_uses_default_msvc_linkage`, extended `test_installer_iss_metadata_and_webview2_bootstrapper`, preserved `release_script_tests::test_generate_sha256sums_script_outputs_hashes_with_filenames`) and bumped [`Cargo.toml`](Cargo.toml), [`Cargo.lock`](Cargo.lock), [`README.md`](README.md), [`README.en.md`](README.en.md), and [`CHANGELOG.md`](CHANGELOG.md) to `1.0.2`.
+  - **Verification Gate**:
+    - `cargo clippy --all-targets -- -D warnings`: `0 errors, 0 warnings`.
+    - `cargo test --all-targets`: `200 passed across 29 test targets, 0 failed` (and `window_launch_tests` `5/5`, `rebranding_tests` `3/3`, `ui_integration_tests` `3/3` re-verified after final edits).
+    - `node --test tests/js/*.test.js`: `317 passed, 0 failed` (`10557.81ms`).
+    - `cargo build --release`: `1m 08s` (`target/release/typing-tutor.exe`, `5,207,040` bytes).
+    - `npx --yes ecc-agentshield scan --path .`: `Grade A (100/100)`, `0` findings.
+
 ## GAP-27: Fix SHA256SUMS.txt Filenames & Release v1.0.1 (2026-12-03)
 - **Status**: Complete & Passing (`feature/gap-26-static-crt` ready to merge to `main` and tag `v1.0.1`).
 - **Evidence**:

@@ -30,8 +30,8 @@
 
 | Standard Windows Installer | Portable ZIP Edition |
 |---|---|
-| Official setup wizard with automatic WebView2 Runtime detection & installation | Extract anywhere or run straight from a USB drive (`portable.txt` included) |
-| [**⬇️ Download `TypingTutor-Setup.exe`**](https://github.com/SalehOsman/typing-tutor/releases/latest/download/TypingTutor-Setup.exe) | [**📦 Download `TypingTutor-v1.0.1-Portable.zip`**](https://github.com/SalehOsman/typing-tutor/releases/latest) |
+| Official setup wizard with automatic VC++ 2015–2022 (x64) & WebView2 Runtime installation when needed | Extract anywhere or run straight from a USB drive (`portable.txt` included; requires VC++ Redistributable x64) |
+| [**⬇️ Download `TypingTutor-Setup.exe`**](https://github.com/SalehOsman/typing-tutor/releases/latest/download/TypingTutor-Setup.exe) | [**📦 Download `TypingTutor-v1.0.2-Portable.zip`**](https://github.com/SalehOsman/typing-tutor/releases/latest) |
 
 > **100% Free & Offline (`~5 MB`)** — all lessons, Arabic & Latin typefaces, audio samples, and 80 articles live inside one lightweight executable with zero ads or subscriptions.
 
@@ -103,11 +103,12 @@
 <br/>
 
 1. **Windows SmartScreen:** Because the binary is not yet signed with a paid Authenticode certificate, Windows may show *"Windows protected your PC"* on first launch. Click **More info** → **Run anyway**, or build directly from source.
-2. **Universal Browser Mode (`--browser`):** If WebView2 Runtime is unavailable or restricted, Typing Tutor automatically opens in your default browser on localhost (`127.0.0.1`) with per-session token protection. You can also launch browser mode explicitly via:
+2. **Portable ZIP Prerequisite:** On clean Windows systems without Microsoft Visual C++ 2015–2022 Redistributable (x64), install [`vc_redist.x64.exe`](https://aka.ms/vs/17/release/vc_redist.x64.exe) once (`TypingTutor-Setup.exe` checks and installs it automatically).
+3. **Universal Browser Mode (`--browser`):** If WebView2 Runtime is unavailable or restricted, Typing Tutor automatically opens in your default browser on localhost (`127.0.0.1`) with per-session token protection. You can also launch browser mode explicitly via:
    ```cmd
    typing-tutor.exe --browser
    ```
-3. **Storage &amp; Portable Mode:**
+4. **Storage &amp; Portable Mode:**
    * **Standard Mode:** User profiles, custom articles, dictations, logs, and browser session state reside in `%APPDATA%\TypingTutor`; WebView2 cache lives in `%LOCALAPPDATA%\TypingTutor\WebView2`.
    * **Portable Mode (`portable.txt`):** Place an empty `portable.txt` file beside `typing-tutor.exe` (automatically bundled inside the Portable ZIP release). All data—`profiles.json`, `dictations/`, `WebView2/`, `typing-tutor.log`, and `.browser_session.json`—stays isolated under `<exe_dir>\data`.
 
