@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
     Generates GNU sha256sum-compatible SHA256SUMS.txt with LF line endings
-    for all release artifact files in the specified directory.
+    for all release artifact files in the specified directory using .NET BCL SHA256.
 #>
 param(
     [Parameter(Mandatory = $true)]
@@ -23,9 +23,20 @@ if (-not $files) {
     throw "No release artifact files found in: $resolvedDir"
 }
 
-$lines = foreach ($file in $files) {
-    $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-    "$hash  $($file.Name)"
+$sha256 = [System.Security.Cryptography.SHA256]::Create()
+try {
+    $lines = foreach ($file in $files) {
+        $stream = [System.IO.File]::OpenRead($file.FullName)
+        try {
+            $hashBytes = $sha256.ComputeHash($stream)
+        } finally {
+            $stream.Dispose()
+        }
+        $hash = ([System.BitConverter]::ToString($hashBytes) -replace '-', '').ToLowerInvariant()
+        "$hash  $($file.Name)"
+    }
+} finally {
+    $sha256.Dispose()
 }
 
 $outPath = Join-Path $resolvedDir 'SHA256SUMS.txt'

@@ -413,10 +413,12 @@ mod windows_crt_tests {
     fn test_generate_sha256sums_script_outputs_hashes_with_filenames() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
         let script_path = root.join("scripts").join("generate_sha256sums.ps1");
+        let script_src = fs::read_to_string(&script_path).unwrap_or_else(|e| {
+            panic!("Missing {} ({})", script_path.display(), e);
+        });
         assert!(
-            script_path.is_file(),
-            "Missing {} — release checksum generator script must exist",
-            script_path.display()
+            !script_src.contains("Get-FileHash"),
+            "scripts/generate_sha256sums.ps1 must use .NET SHA256 rather than Get-FileHash (which breaks under pwsh-inherited PSModulePath on GitHub Actions)"
         );
 
         let release_yml = fs::read_to_string(root.join(".github/workflows/release.yml")).unwrap();
@@ -448,6 +450,7 @@ mod windows_crt_tests {
         fs::write(&sums_file, b"stale checksum content").unwrap();
 
         let output = std::process::Command::new("powershell")
+            .env("PSModulePath", temp_dir.to_str().unwrap())
             .args([
                 "-NoProfile",
                 "-ExecutionPolicy",
