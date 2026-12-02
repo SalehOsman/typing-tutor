@@ -31,7 +31,7 @@
 | Standard Windows Installer | Portable ZIP Edition |
 |---|---|
 | Official setup wizard with automatic WebView2 Runtime detection & installation | Extract anywhere or run straight from a USB drive (`portable.txt` included) |
-| [**⬇️ Download `TypingTutor-Setup.exe`**](https://github.com/SalehOsman/typing-tutor/releases/latest/download/TypingTutor-Setup.exe) | [**📦 Download `TypingTutor-v1.0.0-Portable.zip`**](https://github.com/SalehOsman/typing-tutor/releases/latest) |
+| [**⬇️ Download `TypingTutor-Setup.exe`**](https://github.com/SalehOsman/typing-tutor/releases/latest/download/TypingTutor-Setup.exe) | [**📦 Download `TypingTutor-v1.0.1-Portable.zip`**](https://github.com/SalehOsman/typing-tutor/releases/latest) |
 
 > **100% Free & Offline (`~5 MB`)** — all lessons, Arabic & Latin typefaces, audio samples, and 80 articles live inside one lightweight executable with zero ads or subscriptions.
 

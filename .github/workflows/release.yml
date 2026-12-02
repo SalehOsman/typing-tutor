@@ -78,8 +78,7 @@ jobs:
 
       - name: Generate SHA256 Checksums
         shell: powershell
-        run: |
-          Get-ChildItem -Path dist -File | Where-Object { $_.Name -ne 'SHA256SUMS.txt' } | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $($_.Name)" } | Out-File -FilePath dist\SHA256SUMS.txt -Encoding ascii
+        run: ./scripts/generate_sha256sums.ps1 -Directory dist
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5

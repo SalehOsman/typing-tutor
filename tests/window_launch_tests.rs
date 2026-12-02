@@ -408,4 +408,75 @@ mod windows_crt_tests {
             "release.yml must target target\\release\\typing-tutor.exe in PE import verification"
         );
     }
+
+    #[test]
+    fn test_generate_sha256sums_script_outputs_hashes_with_filenames() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let script_path = root.join("scripts").join("generate_sha256sums.ps1");
+        assert!(
+            script_path.is_file(),
+            "Missing {} — release checksum generator script must exist",
+            script_path.display()
+        );
+
+        let release_yml = fs::read_to_string(root.join(".github/workflows/release.yml")).unwrap();
+        assert!(
+            release_yml.contains("scripts/generate_sha256sums.ps1"),
+            "release.yml must invoke scripts/generate_sha256sums.ps1"
+        );
+        assert!(
+            !release_yml.contains("$($_.Name)"),
+            "release.yml must not reference nonexistent Get-FileHash $_.Name property"
+        );
+
+        let unique = format!(
+            "tt_sha256_test_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        );
+        let temp_dir = std::env::temp_dir().join(unique);
+        fs::create_dir_all(&temp_dir).unwrap();
+
+        let setup_file = temp_dir.join("TypingTutor-Setup.exe");
+        let zip_file = temp_dir.join("TypingTutor-v1.0.1-Portable.zip");
+        let sums_file = temp_dir.join("SHA256SUMS.txt");
+        fs::write(&setup_file, b"abc").unwrap();
+        fs::write(&zip_file, b"").unwrap();
+        fs::write(&sums_file, b"stale checksum content").unwrap();
+
+        let output = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                script_path.to_str().unwrap(),
+                "-Directory",
+                temp_dir.to_str().unwrap(),
+            ])
+            .output()
+            .expect("Failed to execute powershell generate_sha256sums.ps1");
+
+        let sums_raw = fs::read_to_string(&sums_file);
+        let _ = fs::remove_dir_all(&temp_dir);
+
+        assert!(
+            output.status.success(),
+            "generate_sha256sums.ps1 failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let sums = sums_raw.expect("SHA256SUMS.txt must be written");
+        assert!(
+            !sums.contains('\r'),
+            "SHA256SUMS.txt must use LF line endings for GNU sha256sum compatibility"
+        );
+        let expected = concat!(
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  TypingTutor-Setup.exe\n",
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  TypingTutor-v1.0.1-Portable.zip\n"
+        );
+        assert_eq!(sums, expected);
+    }
 }

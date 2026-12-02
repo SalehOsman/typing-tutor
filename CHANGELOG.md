@@ -4,11 +4,12 @@ All notable changes to **Typing Tutor (مدرب الطباعة)** are documented
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.1] - 2026-12-03
 
 ### Fixed
 - **Standalone Windows CRT Linkage (`+crt-static`):** Configured static C Runtime linkage in [`.cargo/config.toml`](.cargo/config.toml) for Windows MSVC targets, eliminating dynamic Microsoft Visual C++ Redistributable (`VCRUNTIME140.dll` / `VCRUNTIME140_1.dll`) dependencies from `typing-tutor.exe` across both the Windows Installer and Portable ZIP builds.
 - **Release & CI PE Import Verification:** Added pure-Rust PE Import Directory tests in [`tests/window_launch_tests.rs`](tests/window_launch_tests.rs) and a post-build [`scripts/verify_pe_imports.ps1`](scripts/verify_pe_imports.ps1) gate in [`.github/workflows/release.yml`](.github/workflows/release.yml).
+- **Release Checksum Filenames (`SHA256SUMS.txt`):** Replaced the inline `Get-FileHash` expression (`$_.Name`) in [`.github/workflows/release.yml`](.github/workflows/release.yml) with [`scripts/generate_sha256sums.ps1`](scripts/generate_sha256sums.ps1) so every entry in `SHA256SUMS.txt` prints `<sha256>  <filename>` with LF line endings.
 
 ## [1.0.0] - 2026-11-30
 

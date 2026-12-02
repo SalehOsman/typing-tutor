@@ -1,5 +1,19 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## GAP-27: Fix SHA256SUMS.txt Filenames & Release v1.0.1 (2026-12-03)
+- **Status**: Complete & Passing (`feature/gap-26-static-crt` ready to merge to `main` and tag `v1.0.1`).
+- **Evidence**:
+  - **Checksum Script ([`scripts/generate_sha256sums.ps1`](scripts/generate_sha256sums.ps1) & [`.github/workflows/release.yml`](.github/workflows/release.yml))**: Replaced broken inline `Get-FileHash ... $($_.Name)` expression (which produced blank filenames in `v1.0.0` `SHA256SUMS.txt`) with `scripts/generate_sha256sums.ps1`, emitting sorted `<sha256>  <filename>` entries with LF line endings and excluding `SHA256SUMS.txt`.
+  - **TDD Execution Test ([`tests/window_launch_tests.rs`](tests/window_launch_tests.rs))**: Added `test_generate_sha256sums_script_outputs_hashes_with_filenames` (observed RED failure before creating the script, then GREEN passing all `7/7` tests in `window_launch_tests`).
+  - **Version Bump (`1.0.1`)**: Updated [`Cargo.toml`](Cargo.toml), [`Cargo.lock`](Cargo.lock), [`packaging/installer.iss`](packaging/installer.iss), [`README.md`](README.md), [`README.en.md`](README.en.md), and [`CHANGELOG.md`](CHANGELOG.md) (`## [1.0.1] - 2026-12-03`).
+  - **Verification Gate**:
+    - `cargo clippy --all-targets -- -D warnings`: `0 errors, 0 warnings`.
+    - `cargo test --all-targets`: `202 passed across 29 test targets, 0 failed`.
+    - `node --test tests/js/*.test.js`: `317 passed, 0 failed` (`9370.25ms`).
+    - `cargo build --release`: `1m 05s` (`target/release/typing-tutor.exe`, `5,319,168` bytes).
+    - `scripts/verify_pe_imports.ps1 -Path target\release\typing-tutor.exe`: `PASSED` (`18` OS DLLs, `kernel32.dll` present, `0` forbidden VC++/WebView2 DLLs).
+    - `npx --yes ecc-agentshield scan --path .`: `Grade A (100/100)`, `0` findings.
+
 ## GAP-26: Static CRT Linkage (+crt-static) for Windows Portable & Installer Distributions (2026-12-03)
 - **Status**: Complete & Passing (`feature/gap-26-static-crt` branched from `main` `dd9528d`).
 - **Evidence**:

@@ -3,7 +3,7 @@
 
 #define MyAppName "Typing Tutor"
 #define MyAppEnglishName "Typing Tutor"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.1"
 #define MyAppPublisher "Saleh Osman"
 #define MyAppURL "https://github.com/SalehOsman/typing-tutor"
 #define MyAppExeName "typing-tutor.exe"
