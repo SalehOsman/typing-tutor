@@ -31,7 +31,7 @@
 | النسخة القياسية (مثبّت Windows) | النسخة المحمولة (Portable ZIP) |
 |---|---|
 | مثبّت رسمي سريع مع فحص وتشغيل WebView2 تلقائياً عند الحاجة | شغّل التطبيق مباشرة من أي مجلد أو فلاشة (مضمّن معها `portable.txt`) |
-| [**⬇️ تحميل المثبّت `TypingTutor-Setup.exe`**](https://github.com/SalehOsman/typing-tutor/releases/latest/download/TypingTutor-Setup.exe) | [**📦 تحميل النسخة المحمولة `TypingTutor-v1.0.0-Portable.zip`**](https://github.com/SalehOsman/typing-tutor/releases/latest) |
+| [**⬇️ تحميل المثبّت `TypingTutor-Setup.exe`**](https://github.com/SalehOsman/typing-tutor/releases/latest/download/TypingTutor-Setup.exe) | [**📦 تحميل النسخة المحمولة `TypingTutor-v1.0.1-Portable.zip`**](https://github.com/SalehOsman/typing-tutor/releases/latest) |
 
 > **100% مجاني ويعمل بلا إنترنت (`~5 MB`)** — كل الدروس والخطوط والصوتيات والمقالات مدمجة داخل ملف واحد دون أي اشتراكات أو إعلانات.
 

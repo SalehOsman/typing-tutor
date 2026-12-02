@@ -1,5 +1,34 @@
 # Progress Log - مدرب الطباعة (Arabic Typing Tutor)
 
+## GAP-27: Fix SHA256SUMS.txt Filenames & Release v1.0.1 (2026-12-03)
+- **Status**: Complete & Passing (`feature/gap-26-static-crt` ready to merge to `main` and tag `v1.0.1`).
+- **Evidence**:
+  - **Checksum Script ([`scripts/generate_sha256sums.ps1`](scripts/generate_sha256sums.ps1) & [`.github/workflows/release.yml`](.github/workflows/release.yml))**: Replaced broken inline `Get-FileHash ... $($_.Name)` expression (which produced blank filenames in `v1.0.0` `SHA256SUMS.txt`) with `scripts/generate_sha256sums.ps1`, emitting sorted `<sha256>  <filename>` entries with LF line endings and excluding `SHA256SUMS.txt`.
+  - **TDD Execution Test ([`tests/window_launch_tests.rs`](tests/window_launch_tests.rs))**: Added `test_generate_sha256sums_script_outputs_hashes_with_filenames` (observed RED failure before creating the script, then GREEN passing all `7/7` tests in `window_launch_tests`).
+  - **Version Bump (`1.0.1`)**: Updated [`Cargo.toml`](Cargo.toml), [`Cargo.lock`](Cargo.lock), [`packaging/installer.iss`](packaging/installer.iss), [`README.md`](README.md), [`README.en.md`](README.en.md), and [`CHANGELOG.md`](CHANGELOG.md) (`## [1.0.1] - 2026-12-03`).
+  - **Verification Gate**:
+    - `cargo clippy --all-targets -- -D warnings`: `0 errors, 0 warnings`.
+    - `cargo test --all-targets`: `202 passed across 29 test targets, 0 failed`.
+    - `node --test tests/js/*.test.js`: `317 passed, 0 failed` (`9370.25ms`).
+    - `cargo build --release`: `1m 05s` (`target/release/typing-tutor.exe`, `5,319,168` bytes).
+    - `scripts/verify_pe_imports.ps1 -Path target\release\typing-tutor.exe`: `PASSED` (`18` OS DLLs, `kernel32.dll` present, `0` forbidden VC++/WebView2 DLLs).
+    - `npx --yes ecc-agentshield scan --path .`: `Grade A (100/100)`, `0` findings.
+
+## GAP-26: Static CRT Linkage (+crt-static) for Windows Portable & Installer Distributions (2026-12-03)
+- **Status**: Complete & Passing (`feature/gap-26-static-crt` branched from `main` `dd9528d`).
+- **Evidence**:
+  - **Static CRT Configuration ([`.cargo/config.toml`](.cargo/config.toml))**: Configured `rustflags = ["-C", "target-feature=+crt-static"]` scoped to `[target.'cfg(all(windows, target_env = "msvc"))']`, embedding `libcmt.lib`, `libvcruntime.lib`, and `libucrt.lib` inside `typing-tutor.exe` for both the Inno Setup installer and Portable ZIP without modifying `packaging/installer.iss` (`PrivilegesRequired=lowest` preserved).
+  - **PE Import Regression Tests ([`tests/window_launch_tests.rs`](tests/window_launch_tests.rs))**: Added pure-Rust PE32/PE32+ Import Directory parser `parse_pe_imported_dlls` and tests `test_windows_msvc_binary_has_no_vcruntime_dll_imports`, `test_cargo_config_enables_static_crt_for_windows_msvc`, and `test_release_workflow_verifies_static_crt_pe_imports` (observed RED failure reporting `vcruntime140.dll` prior to `.cargo/config.toml`, then GREEN after enabling `+crt-static`).
+  - **Release Workflow Gate ([`scripts/verify_pe_imports.ps1`](scripts/verify_pe_imports.ps1) & [`.github/workflows/release.yml`](.github/workflows/release.yml))**: Added standalone PE32/PE32+ verifier enforcing `kernel32.dll` presence and zero `vcruntime140*`, `msvcp140*`, `concrt140*`, `vccorlib140*`, or `webview2loader.dll` imports immediately after `Compile Release Binary` and before `iscc packaging/installer.iss` / `Package Portable ZIP`.
+  - **Cleanup & Docs**: Removed stale pre-fix `dist/TypingTutor-Setup.exe`, documented the fix under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md), and archived the implementation plan under [`docs/archive/plans/2026-12-03-static-crt-portable-installer.md`](docs/archive/plans/2026-12-03-static-crt-portable-installer.md).
+  - **Verification Gate**:
+    - `cargo clippy --all-targets -- -D warnings`: `0 errors, 0 warnings`.
+    - `cargo test --all-targets`: `201 passed across 29 test targets, 0 failed` (including `6/6` in `window_launch_tests`).
+    - `node --test tests/js/*.test.js`: `317 passed, 0 failed` (`8861.83ms`).
+    - `cargo build --release`: `1m 02s` (`target/release/typing-tutor.exe`, `5,319,168` bytes).
+    - `scripts/verify_pe_imports.ps1 -Path target\release\typing-tutor.exe`: `PASSED` (`18` OS DLL imports, `kernel32.dll` present, `0` forbidden VC++/WebView2 DLLs).
+    - `npx --yes ecc-agentshield scan --path .`: `Grade A (100/100)`, `0` findings.
+
 ## CUR-01 .. CUR-05: 5-Exercise Modular Curriculum Redesign, Single-Open Accordion UI & Right-Hand Numpad (19–21) (2026-11-30)
 - **Status**: Complete & Passing (`feature/5-exercise-curriculum-numpad` branched from `feature/wave4-architecture-test-cleanup` `31f9d74`).
 - **Evidence**:
