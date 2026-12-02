@@ -51,6 +51,10 @@ jobs:
       - name: Compile Release Binary
         run: cargo build --release
 
+      - name: Verify Static CRT PE Imports
+        shell: powershell
+        run: ./scripts/verify_pe_imports.ps1 -Path target\release\typing-tutor.exe
+
       - name: Run Rust Test Verification
         run: cargo test --all-targets
 

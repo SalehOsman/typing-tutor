@@ -1,41 +1,38 @@
-# Session Handoff — Project Backlog Complete (`CUR-01`..`CUR-05` + Content Safety + `GAP-24`..`GAP-25`)
+# Session Handoff — `GAP-26` Static CRT Linkage Complete (`feature/gap-26-static-crt`)
 
 ## Branch & Implementation Status
-- **Git Branch**: `feature/wave5-docs-portable-ci` (carries `feature/5-exercise-curriculum-numpad` `CUR-01`..`CUR-05` + `b53a887` content safety + Wave 5 `GAP-24`..`GAP-25`)
-- **All Backlog Features Passing**: Every item in [`feature_list.json`](feature_list.json) (`FEAT-01`..`FEAT-47`, `GAP-01`..`GAP-25`, `CUR-01`..`CUR-05`) is marked `"passing"` with zero `"active"` or `"not-started"` rows remaining.
-- **Blockers**: None locally (`iscc` Inno Setup compiler is not installed on the local workstation and runs inside Windows GitHub Actions `.github/workflows/release.yml`).
+- **Git Branch**: `feature/gap-26-static-crt` (branched from `main` at `dd9528d`)
+- **All Backlog Features Passing**: Every item in [`feature_list.json`](feature_list.json) (`FEAT-01`..`FEAT-47`, `GAP-01`..`GAP-26`, `CUR-01`..`CUR-05`) is marked `"passing"` with zero `"active"` or `"not-started"` rows remaining.
+- **Blockers**: None locally (`iscc` Inno Setup compiler is not installed on the local workstation; Windows Installer and Portable ZIP release artifacts are built by `.github/workflows/release.yml` on tag push).
 
 ---
 
-## Wave 5 Summary (`GAP-24` & `GAP-25`)
-
-1. **`GAP-24` — Licensing, Documentation & Historical Archive (`6dd9f07`, `f55f51c` + audit fixes)**:
-   - Added SIL Open Font License 1.1 + upstream copyright attributions for Google Fonts (`Almarai`, `Amiri`, `Cairo`, `Tajawal`) in [`assets/ui/fonts/OFL.txt`](assets/ui/fonts/OFL.txt).
-   - Documented AI-generated project owner audio assets under CC0 1.0 Universal in [`assets/ui/sounds/README.md`](assets/ui/sounds/README.md), [`assets/ui/dictation-samples/README.md`](assets/ui/dictation-samples/README.md), and [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
-   - Updated [`LICENSE`](LICENSE), [`Cargo.toml`](Cargo.toml), and [`CONTRIBUTING.md`](CONTRIBUTING.md) with `Saleh Osman` and official repo URL `https://github.com/SalehOsman/typing-tutor`.
-   - Rewrote bilingual [`README.md`](README.md) (`AR + EN`) and updated [`CHANGELOG.md`](CHANGELOG.md) accurately (`22` lessons × `5` exercises/language + Right-Hand Numpad `19–21`, `2` comprehensive tests + timed `open, 1, 2, 3, 5` min tests, `80` articles, `2` dictation samples + `MP3/WAV/OGG/WebM/M4A` & mic recording, `A4 Portrait` certificates, Windows SmartScreen guide, `%APPDATA%` / `%LOCALAPPDATA%` / `portable.txt` paths).
-   - Archived superseded specs (`docs/curriculum-spec.md`, `docs/modern-fluent-ui-design.md`, `docs/multi-user-analytics-design.md`) and `2026-11-06..09` plans into [`docs/archive/`](docs/archive/).
-
-2. **`GAP-25` — Portable Mode, Installer WebView2 Bootstrapper & SHA-Pinned CI/Release (`77833ee` + final commit)**:
-   - Implemented `portable.txt` isolation (`<exe_dir>/data` for `profiles.json`, `dictations/`, `WebView2/`, `typing-tutor.log`, and `.browser_session.json`) in [`src/storage.rs`](src/storage.rs), [`src/ui/window.rs`](src/ui/window.rs), and [`src/ui/browser_server.rs`](src/ui/browser_server.rs).
-   - Updated [`packaging/installer.iss`](packaging/installer.iss) with `Saleh Osman` publisher metadata, `LicenseFile=LICENSE`, `UninstallDisplayIcon={app}\app.ico`, HKLM/HKCU WebView2 Registry detection, stock Inno Setup 6 `CreateDownloadPage` Evergreen Bootstrapper download/install with non-fatal offline fallback and cancel guard.
-   - SHA-pinned all external actions in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and [`.github/workflows/release.yml`](.github/workflows/release.yml) (`actions/checkout` v4.4.0, `dtolnay/rust-toolchain` master + `toolchain: stable` + `clippy`, `actions/setup-node` v4.4.0, `softprops/action-gh-release` v3.0.5), enforced least-privilege `permissions`, fixed `node --test tests/js/*.test.js` with `shell: bash`, added version/tag parity validation, and staged `portable.txt` inside portable ZIPs.
-   - Boxed `PersistenceCommand::Save(Box<ProfileStore>)` in [`src/ui/ipc.rs`](src/ui/ipc.rs) to clear Clippy `large_enum_variant` cleanly.
+## `GAP-26` Summary — Static CRT (`+crt-static`) for Windows Installer & Portable Releases
+1. **Static CRT Configuration ([`.cargo/config.toml`](.cargo/config.toml))**:
+   - Enabled `rustflags = ["-C", "target-feature=+crt-static"]` strictly under `[target.'cfg(all(windows, target_env = "msvc"))']`.
+   - Eliminates `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`, and dynamic UCRT `api-ms-win-crt-*.dll` dependencies from `typing-tutor.exe` in both the Inno Setup installer and Portable ZIP without requiring admin elevation (`PrivilegesRequired=lowest` in [`packaging/installer.iss`](packaging/installer.iss) stays intact).
+2. **PE Import Regression Tests ([`tests/window_launch_tests.rs`](tests/window_launch_tests.rs))**:
+   - Added pure-Rust PE32/PE32+ Import Directory parser `parse_pe_imported_dlls` and tests `test_windows_msvc_binary_has_no_vcruntime_dll_imports`, `test_cargo_config_enables_static_crt_for_windows_msvc`, and `test_release_workflow_verifies_static_crt_pe_imports`.
+3. **Release Verification Gate ([`scripts/verify_pe_imports.ps1`](scripts/verify_pe_imports.ps1) & [`.github/workflows/release.yml`](.github/workflows/release.yml))**:
+   - Added `scripts/verify_pe_imports.ps1` and wired `Verify Static CRT PE Imports` into `.github/workflows/release.yml` directly after `Compile Release Binary` and before `iscc packaging/installer.iss` and `Package Portable ZIP`.
+4. **Cleanup & Docs**:
+   - Removed stale pre-fix `dist/TypingTutor-Setup.exe`, recorded the change under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md), and archived the plan to [`docs/archive/plans/2026-12-03-static-crt-portable-installer.md`](docs/archive/plans/2026-12-03-static-crt-portable-installer.md).
 
 ---
 
-## Final Verification Table (After Final Code & Doc Edits)
+## Final Verification Table
 
 | Check / Command | Scope | Result | Status |
 |---|---|---|---|
-| `cargo clippy --all-targets -- -D warnings` | Rust crate & all test targets | `0 errors, 0 warnings` (`3.27s`) | PASS |
-| `cargo test --all-targets` | All `29` Rust test suites (`198` tests total) | `198 passed, 0 failed` | PASS |
-| `node --test tests/js/*.test.js` | All active JavaScript test files | `317 passed, 0 failed` (`11212.45ms`) | PASS |
-| `cargo build --release` | Release desktop executable | `1m 03s` (`target/release/typing-tutor.exe`, `5,207,040` bytes) | PASS |
+| `cargo clippy --all-targets -- -D warnings` | Rust crate & all test targets | `0 errors, 0 warnings` | PASS |
+| `cargo test --all-targets` | All `29` Rust test targets (`201` tests total) | `201 passed, 0 failed` | PASS |
+| `node --test tests/js/*.test.js` | All active JavaScript test files | `317 passed, 0 failed` (`8861.83ms`) | PASS |
+| `cargo build --release` | Release desktop executable | `1m 02s` (`target/release/typing-tutor.exe`, `5,319,168` bytes) | PASS |
+| `scripts/verify_pe_imports.ps1 -Path target\release\typing-tutor.exe` | Release binary PE Import Directory | `18` Windows OS DLLs, `kernel32.dll` present, `0` forbidden VC++/WebView2 DLLs | PASS |
 | `npx --yes ecc-agentshield scan --path .` | Security & configuration audit | `Grade A (100/100)`, `0` findings | PASS |
 
 ---
 
 ## Next Session / Release Steps
-1. Review and merge `feature/wave5-docs-portable-ci` into `main` cleanly (`git checkout main && git merge --no-ff feature/wave5-docs-portable-ci`).
-2. Push `main` and create release tag `v1.0.0` (`git tag -a v1.0.0 -m "Typing Tutor v1.0.0" && git push origin main --tags`) so GitHub Actions [`release.yml`](.github/workflows/release.yml) runs `iscc packaging/installer.iss`, builds `TypingTutor-v1.0.0-Portable.zip` + `SHA256SUMS.txt`, and publishes the GitHub Release.
+1. Review and merge `feature/gap-26-static-crt` into `main` (`git checkout main && git merge --no-ff feature/gap-26-static-crt`).
+2. Because `v1.0.0` is already tagged on `origin`, when ready to publish a new GitHub Release (`v1.0.1`), bump `version = "1.0.1"` in [`Cargo.toml`](Cargo.toml), `#define MyAppVersion "1.0.1"` in [`packaging/installer.iss`](packaging/installer.iss), move `[Unreleased]` to `[1.0.1]` in [`CHANGELOG.md`](CHANGELOG.md) (and update download label in [`README.md`](README.md) / [`README.en.md`](README.en.md)), then tag and push `v1.0.1` so [`.github/workflows/release.yml`](.github/workflows/release.yml) builds the updated `TypingTutor-Setup.exe` and `TypingTutor-v1.0.1-Portable.zip`.
